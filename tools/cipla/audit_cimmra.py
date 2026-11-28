@@ -76,6 +76,23 @@ if 'plausible( lv_from_dmy ) = abap_true THEN lv_from_dmy' not in inc:
 if not re.search(r'IF strlen\( lv \) = 8 AND lv CO \'0123456789\' AND plausible\( lv \) = abap_true\.', inc):
     fail.append('ZFI_CIMMRA_BP TO_DATE hands back dates that are not calendar dates')
 
+# 28.11.2026 - what HONC, ZMMS and the employee upload taught, for CIMMRA.
+if 'ls_data-vendor-central_data-bankdetail' in inc:
+    fail.append('ZFI_CIMMRA_BP sends bank details on the supplier - S/4HANA drops them (CVI_EI 004) '
+                'and the vendor is created without its account')
+if 'APPEND ls_bk TO ls_data-partner-central_data-bankdetail-bankdetails.' not in inc:
+    fail.append('ZFI_CIMMRA_BP does not put the bank details on the business partner')
+if not re.search(r'LOOP AT lt_bk_new INTO DATA\(ls_bk_chk\)\.[\s\S]{0,200}FROM lfbk', inc):
+    fail.append('ZFI_CIMMRA_BP does not check that a new bank account reached the vendor (LFBK)')
+if re.search(r'^\s*ROLLBACK WORK\s*\.', inc, re.M):
+    fail.append('ZFI_CIMMRA_BP uses a bare ROLLBACK WORK - the partner buffers stay for the next vendor '
+                '(CX_FSBP_PARTNER_INCONSISTENT, HONC)')
+if not re.search(r'ENDTRY\.\s*\n\s*discard\( \)\.\s*\n\s*DATA\(lv_bad\) = abap_false\.', inc):
+    fail.append('ZFI_CIMMRA_BP does not discard what VALIDATE_SINGLE left before MAINTAIN')
+if "CALL METHOD ('VMD_EI_API')=>('INITIALIZE')." not in inc:
+    fail.append('ZFI_CIMMRA_BP does not empty the supplier API buffer after a vendor - WY 111 / CVI_API 007 '
+                'on every vendor after the first')
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:

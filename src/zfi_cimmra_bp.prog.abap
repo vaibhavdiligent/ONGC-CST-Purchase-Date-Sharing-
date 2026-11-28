@@ -28,11 +28,18 @@
 *                 not shown in BP and the next save in BP can lose them.
 *               - account group -> BP grouping (CVIC_VEND_TO_BP1) and the
 *                 supplier roles (CVIC_VEND_TO_BP2)
+*               - bank details -> the business partner (BUT0BK); CVI
+*                 writes LFBK from them (28.11.2026 - sent on the supplier
+*                 they were dropped, CVI_EI 004)
 *               - PAN, GST classification, MSME (J_1IPANNO, VEN_CLASS,
-*                 J_1ISSIST), bank, company code, purchasing org and
+*                 J_1ISSIST), company code, purchasing org and
 *                 withholding tax -> the supplier part, as before
 *               - TAN exemptions -> J_1ITAN_EXEM_SAVE, as before
 * Change      : S/4HANA conversion, November 2026
+*               28.11.2026: bank details on the partner; validation and
+*               failed rows discarded with BAPI_TRANSACTION_ROLLBACK, not a
+*               bare ROLLBACK WORK; supplier API buffer emptied after each
+*               vendor; exemption placeholder and TO_DATE (CIMMRA QA, 1199)
 *
 * ABAP Cloud  : CL_MD_BP_MAINTAIN, CVI_VEND_LINK and the CVIC_* mapping
 *               tables are not released for ABAP Cloud - this is classic
@@ -182,6 +189,10 @@ CLASS lcl_cimmra_bp DEFINITION FINAL.
     "! just closed, and the next vendor is refused without a fresh start.
     CLASS-METHODS reset_bp.
 
+    "! Throws away what is open: BAPI_TRANSACTION_ROLLBACK and a fresh
+    "! partner memory.
+    CLASS-METHODS discard.
+
     "! Validate, maintain, commit. False when anything stopped it; the
     "! reasons are in CT_ERROR.
     CLASS-METHODS save
@@ -299,9 +310,28 @@ CLASS lcl_cimmra_bp IMPLEMENTATION.
   METHOD reset_bp.
     TRY.
         CALL FUNCTION 'BUP_MEMORY_CENTRAL_INIT'.
-      CATCH cx_sy_dyn_call_illegal_func.
-        RETURN.
+      CATCH cx_sy_dyn_call_illegal_func ##NO_HANDLER.
     ENDTRY.
+    " The supplier and customer APIs keep a buffer of their own, which
+    " neither BAPI_TRANSACTION_COMMIT nor _ROLLBACK empties: the next new
+    " vendor was checked against the last one - WY 111 "Supplier ##1 does not
+    " match interval of number range" and CVI_API 007 (ZMMS_BP_MASS_UPLOAD,
+    " productive run 27.11.2026). Called by name: skipped where absent.
+    TRY.
+        CALL METHOD ('VMD_EI_API')=>('INITIALIZE').
+      CATCH cx_sy_dyn_call_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        CALL METHOD ('CMD_EI_API')=>('INITIALIZE').
+      CATCH cx_sy_dyn_call_error ##NO_HANDLER.
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD discard.
+    " BAPI_TRANSACTION_ROLLBACK refreshes the buffers the business partner
+    " functions registered; a bare ROLLBACK WORK does not.
+    CALL FUNCTION 'BAPI_TRANSACTION_ROLLBACK'.
+    reset_bp( ).
   ENDMETHOD.
 
   METHOD comp.
@@ -392,10 +422,16 @@ CLASS lcl_cimmra_bp IMPLEMENTATION.
           EXPORTING i_data        = is_data
           IMPORTING et_return_map = lt_map ).
       CATCH cx_root INTO DATA(lx_val).
+        discard( ).
         add( EXPORTING iv_text = |Validation failed: { lx_val->get_text( ) }|
              CHANGING  ct      = ct_error ).
         RETURN.
     ENDTRY.
+    " What the validation left in the partner's buffers goes before the real
+    " posting - left there, a new bank account or number met itself and a
+    " failed vendor ended the run at COMMIT WORK with the short dump
+    " CX_FSBP_PARTNER_INCONSISTENT (HONC, CRS 20.11.2026).
+    discard( ).
     DATA(lv_bad) = abap_false.
     LOOP AT lt_map INTO DATA(ls_map) WHERE type CA 'EAX'.
       APPEND VALUE bapiret2( type = ls_map-type id = ls_map-id number = ls_map-number
@@ -414,8 +450,7 @@ CLASS lcl_cimmra_bp IMPLEMENTATION.
           EXPORTING i_data   = lt_in
           IMPORTING e_return = lt_ret ).
       CATCH cx_root INTO DATA(lx_mnt).
-        ROLLBACK WORK.
-        reset_bp( ).
+        discard( ).
         add( EXPORTING iv_text = |Maintain failed: { lx_mnt->get_text( ) }|
              CHANGING  ct      = ct_error ).
         RETURN.
@@ -440,8 +475,7 @@ CLASS lcl_cimmra_bp IMPLEMENTATION.
       ENDLOOP.
     ENDLOOP.
     IF lv_bad = abap_true.
-      ROLLBACK WORK.
-      reset_bp( ).
+      discard( ).
       RETURN.
     ENDIF.
 
@@ -1003,37 +1037,83 @@ CLASS lcl_cimmra_bp IMPLEMENTATION.
     ENDIF.
     ls_data-vendor-central_data-central = ls_vc.
 
-    " ---- supplier: bank details -----------------------------------------
+    " ---- bank details: on the business partner ---------------------------
+    " In S/4HANA the partner's bank details (BUT0BK) lead and CVI writes the
+    " supplier's (LFBK) from them. Sent on the supplier, as in ECC, they were
+    " dropped without an error - CVI_EI 004 "Bank data is provided from the
+    " business partner" - and the vendor came without its account (the same
+    " fault as ZFI_EMP_UPLD and ZMMS_BP_MASS_UPLOAD, 11.2026). Each line is
+    " keyed by its bank details ID; a new account takes the next free one, an
+    " account the partner has is left as it is (its holder updated).
+    TYPES: BEGIN OF lty_bk,
+             bkvid TYPE bu_bkvid,
+             banks TYPE banks,
+             bankl TYPE bankk,
+             bankn TYPE bankn,
+             koinh TYPE koinh_fi,
+           END OF lty_bk.
+    DATA: lt_bk_old TYPE STANDARD TABLE OF lty_bk WITH EMPTY KEY,
+          lt_bk_new TYPE STANDARD TABLE OF lty_bk WITH EMPTY KEY,
+          lv_bk_max TYPE i.
     IF it_bank IS SUPPLIED.
+      IF lv_bp IS NOT INITIAL.
+        SELECT bkvid, banks, bankl, bankn, koinh FROM but0bk
+          WHERE partner = @lv_bp
+          ORDER BY bkvid
+          INTO CORRESPONDING FIELDS OF TABLE @lt_bk_old.
+      ENDIF.
+      LOOP AT lt_bk_old INTO DATA(ls_bk_old).
+        IF ls_bk_old-bkvid CO '0123456789 ' AND ls_bk_old-bkvid IS NOT INITIAL.
+          IF CONV i( ls_bk_old-bkvid ) > lv_bk_max.
+            lv_bk_max = CONV i( ls_bk_old-bkvid ).
+          ENDIF.
+        ENDIF.
+      ENDLOOP.
       LOOP AT it_bank ASSIGNING FIELD-SYMBOL(<ls_bank>).
-        DATA(lv_bankn) = comp( is_any = <ls_bank> iv_comp = 'BANKN' ).
-        DATA(lv_bankl) = to_upper( comp( is_any = <ls_bank> iv_comp = 'BANKL' ) ).
-        DATA(lv_banks) = to_upper( comp( is_any = <ls_bank> iv_comp = 'BANKS' ) ).
-        IF lv_bankn IS INITIAL OR lv_bankl IS INITIAL.
+        DATA ls_bk_in TYPE lty_bk.
+        CLEAR ls_bk_in.
+        ls_bk_in-bankn = condense( comp( is_any = <ls_bank> iv_comp = 'BANKN' ) ).
+        ls_bk_in-bankl = to_upper( condense( comp( is_any = <ls_bank> iv_comp = 'BANKL' ) ) ).
+        ls_bk_in-banks = to_upper( comp( is_any = <ls_bank> iv_comp = 'BANKS' ) ).
+        IF ls_bk_in-banks IS INITIAL.
+          ls_bk_in-banks = lv_land.
+        ENDIF.
+        IF ls_bk_in-bankn IS INITIAL OR ls_bk_in-bankl IS INITIAL.
           CONTINUE.
         ENDIF.
-        IF lv_banks IS INITIAL.
-          lv_banks = lv_land.
+        IF line_exists( lt_bk_new[ banks = ls_bk_in-banks bankl = ls_bk_in-bankl bankn = ls_bk_in-bankn ] ).
+          CONTINUE.                                " twice in the file
         ENDIF.
-        DATA lv_bhave TYPE abap_bool.
-        CLEAR lv_bhave.
-        IF iv_change = abap_true.
-          SELECT SINGLE @abap_true FROM lfbk
-            WHERE lifnr = @lv_lifnr AND banks = @lv_banks
-              AND bankl = @lv_bankl AND bankn = @lv_bankn INTO @lv_bhave.
-        ENDIF.
-        DATA ls_bk TYPE cvis_ei_cvi_bankdetail.
-        CLEAR ls_bk.
-        ls_bk-task           = COND #( WHEN lv_bhave = abap_true THEN c_update ELSE c_insert ).
-        ls_bk-data_key-banks = lv_banks.
-        ls_bk-data_key-bankl = lv_bankl.
-        ls_bk-data_key-bankn = lv_bankn.
         DATA(lv_koinh) = comp( is_any = <ls_bank> iv_comp = 'KOINH' ).
+        DATA ls_bk TYPE bus_ei_bupa_bankdetail.
+        CLEAR ls_bk.
+        READ TABLE lt_bk_old INTO DATA(ls_bk_same)
+          WITH KEY banks = ls_bk_in-banks bankl = ls_bk_in-bankl bankn = ls_bk_in-bankn.
+        IF sy-subrc = 0.
+          " The partner has this account: only a different holder is sent.
+          IF lv_koinh IS INITIAL
+          OR to_upper( lv_koinh ) = to_upper( condense( CONV string( ls_bk_same-koinh ) ) ).
+            CONTINUE.
+          ENDIF.
+          ls_bk-task     = c_update.
+          ls_bk-data_key = ls_bk_same-bkvid.
+        ELSE.
+          lv_bk_max += 1.
+          ls_bk-task     = c_insert.
+          ls_bk-data_key = |{ lv_bk_max WIDTH = 4 ALIGN = RIGHT PAD = '0' }|.
+          set( EXPORTING iv_comp = 'BANK_CTRY' iv_value = ls_bk_in-banks
+               CHANGING  cs_data = ls_bk-data cs_datax = ls_bk-datax ).
+          set( EXPORTING iv_comp = 'BANK_KEY' iv_value = ls_bk_in-bankl
+               CHANGING  cs_data = ls_bk-data cs_datax = ls_bk-datax ).
+          set( EXPORTING iv_comp = 'BANK_ACCT' iv_value = ls_bk_in-bankn
+               CHANGING  cs_data = ls_bk-data cs_datax = ls_bk-datax ).
+          APPEND ls_bk_in TO lt_bk_new.
+        ENDIF.
         IF lv_koinh IS NOT INITIAL.
-          set( EXPORTING iv_comp = 'KOINH' iv_value = lv_koinh
+          set( EXPORTING iv_comp = 'ACCOUNTHOLDER' iv_value = lv_koinh
                CHANGING  cs_data = ls_bk-data cs_datax = ls_bk-datax ).
         ENDIF.
-        APPEND ls_bk TO ls_data-vendor-central_data-bankdetail-bankdetails.
+        APPEND ls_bk TO ls_data-partner-central_data-bankdetail-bankdetails.
       ENDLOOP.
     ENDIF.
 
@@ -1144,6 +1224,25 @@ CLASS lcl_cimmra_bp IMPLEMENTATION.
       RETURN.
     ENDIF.
     SELECT SINGLE adrnr FROM lfa1 WHERE lifnr = @lv_new INTO @lv_adrnr.
+
+    " ---- the new bank accounts, read back from the supplier ---------------
+    " "Created" alone hid a vendor without its account; the response file
+    " now says so, with where to look.
+    LOOP AT lt_bk_new INTO DATA(ls_bk_chk).
+      DATA lv_bkok TYPE abap_bool.
+      CLEAR lv_bkok.
+      SELECT SINGLE @abap_true FROM lfbk
+        WHERE lifnr = @lv_new AND banks = @ls_bk_chk-banks
+          AND bankl = @ls_bk_chk-bankl AND bankn = @ls_bk_chk-bankn
+        INTO @lv_bkok.
+      IF lv_bkok = abap_false.
+        add( EXPORTING iv_type = 'W'
+                       iv_text = |Vendor { lv_new ALPHA = OUT } was saved, but bank account | &&
+                                 |{ ls_bk_chk-bankn } / { ls_bk_chk-bankl } is not on the vendor | &&
+                                 |(LFBK) - check business partner { lv_bp ALPHA = OUT } in BP and MDS_PPO2|
+             CHANGING  ct      = et_error ).
+      ENDIF.
+    ENDLOOP.
 
     " ---- TAN exemptions (J_1ITAN_EXEM_SAVE, as in ECC) -------------------
     IF it_tan IS SUPPLIED AND lv_bukrs IS NOT INITIAL.
