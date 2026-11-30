@@ -93,6 +93,16 @@ if "CALL METHOD ('VMD_EI_API')=>('INITIALIZE')." not in inc:
     fail.append('ZFI_CIMMRA_BP does not empty the supplier API buffer after a vendor - WY 111 / CVI_API 007 '
                 'on every vendor after the first')
 
+# QA 30.11.2026: "No Records Found" with the file in AL11 - the incoming file
+# was deleted whatever happened, and nothing said why.
+if not re.search(r"IF lv_in_rc = 0 AND lv_ar_rc = 0\.", _vc):
+    fail.append('ZFI_CIMMRA_VENDOR_CREATE reads and deletes the incoming file without checking that it '
+                'and the archive file opened - the file is lost and "No Records Found" says nothing')
+if re.search(r"ENDIF\.\s*\n\s*DELETE DATASET gv_file_inc\.", _vc) and 'ELSE.\n        CLOSE DATASET gv_file_inc.' not in _vc:
+    fail.append('ZFI_CIMMRA_VENDOR_CREATE deletes the incoming file outside the success branch')
+if 'MESSAGE lv_why1 TYPE' not in _vc:
+    fail.append('ZFI_CIMMRA_VENDOR_CREATE says "No Records Found" without the reason')
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:

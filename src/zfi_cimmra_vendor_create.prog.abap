@@ -396,6 +396,9 @@ DATA: lv_date        TYPE sy-datum,
       lv_from_date   TYPE sy-datum.
 
 DATA: lr_setnam TYPE RANGE OF setleaf-setname.
+" Why nothing was processed - shown with "No Records Found" (QA, 30.11.2026:
+" the message came with the file in AL11 and said nothing more).
+DATA gt_why TYPE string_table.
 *      lr_vbund TYPE RANGE OF setleaf-setname.
 
 
@@ -484,7 +487,8 @@ ID_NAME = CO_ZMM_INC  ORDER BY  ID_NAME ID_NUMBER .   ENDSELECT.
         empty_directory_list   = 7
         OTHERS                 = 8.
     IF sy-subrc <> 0.
-* Implement suitable error handling here
+      APPEND |Directory { gv_dir_inc } could not be read (EPS2_GET_DIRECTORY_LISTING | &&
+             |return code { sy-subrc }: 4 = no authorisation, 7 = directory empty)| TO gt_why.
     ENDIF.
   ELSE.
     MESSAGE text-001 TYPE co_s DISPLAY LIKE co_e.
@@ -500,7 +504,13 @@ ENDFORM.
 FORM fetch_data_al11 .
   IF  NOT ta_files IS INITIAL.
 
+    DATA(lv_all_files) = lines( ta_files ).
     DELETE ta_files WHERE name NP co_pattern.
+    IF ta_files IS INITIAL.
+      APPEND |No file named { co_pattern } in { gv_inc } | &&
+             |({ lv_all_files } other file(s) there). The program deletes a file once | &&
+             |it has read it - put the file there again to re-run it| TO gt_why.
+    ENDIF.
 
     CLEAR: wa_files1, wa_files.
 
@@ -516,20 +526,31 @@ FORM fetch_data_al11 .
       " Code Remediation S4 AL11 file path change **END OF CHANGE BY ABAP7 25.10.2026
 
       OPEN DATASET gv_file_inc FOR INPUT IN TEXT MODE ENCODING DEFAULT. "opening incoming file
-
+      DATA(lv_in_rc) = sy-subrc.
       OPEN DATASET gv_file_arch FOR OUTPUT IN TEXT MODE ENCODING DEFAULT. "opening archving file
-      IF sy-subrc = 0.
+      DATA(lv_ar_rc) = sy-subrc.
+      " S/4HANA 30.11.2026: the incoming file was deleted whenever it had been
+      " listed - also when it could not be opened, or the archive could not
+      " be written - and nothing was read: "No Records Found", file gone.
+      " Now it is read, archived and deleted only when both files open; else
+      " it stays where it is and the reason is shown.
+      IF lv_in_rc = 0 AND lv_ar_rc = 0.
+        DATA(lv_rows_before) = lines( ta_dataal11 ).
         DO.
           READ DATASET gv_file_inc INTO wa_tab.
           IF sy-subrc <> 0.
             EXIT.
           ENDIF.
+          " CIMMRA's file has Windows line ends (CR LF); on the Linux
+          " application server the CR stayed in the last column.
+          REPLACE ALL OCCURRENCES OF cl_abap_char_utilities=>cr_lf(1) IN wa_tab-rec WITH ``.
+          " Every line to the archive - before, only the heading line was.
+          PERFORM archive_file.
 
           gv_string = wa_tab.
           WHILE gv_string <> space.
             IF wa_tab+0(3) CA 'id'. "ignore header line
               CLEAR : gv_string.
-              PERFORM archive_file."moving file to archive folder
             ELSE.
               SPLIT wa_tab AT '|' INTO wa_al11-id
                                        wa_al11-lifnr
@@ -675,13 +696,27 @@ FORM fetch_data_al11 .
           ENDWHILE.
           CLEAR: wa_tab.
         ENDDO.
+        CLOSE DATASET gv_file_inc. "closing incoming file
+        CLOSE DATASET gv_file_arch.""closing archiving file
+        DELETE DATASET gv_file_inc. "deleting incoming file after moving file to archive folder
+        IF lines( ta_dataal11 ) = lv_rows_before.
+          APPEND |File { wa_files-name } was read but has no data line - | &&
+                 |line 1 is the heading, the vendors start in line 2| TO gt_why.
+        ENDIF.
       ELSE.
+        CLOSE DATASET gv_file_inc.
+        CLOSE DATASET gv_file_arch.
+        IF lv_in_rc <> 0.
+          APPEND |File { gv_file_inc } could not be opened for reading - check the | &&
+                 |file's permissions at operating system level (AL11)| TO gt_why.
+        ENDIF.
+        IF lv_ar_rc <> 0.
+          APPEND |The archive file { gv_file_arch } could not be written - check | &&
+                 |ZPARAM_TABLE { co_zmm_arc }: the directory must exist on the application | &&
+                 |server and be writable. The incoming file was left in place| TO gt_why.
+        ENDIF.
         MESSAGE text-003 TYPE co_s DISPLAY LIKE co_e.
       ENDIF.
-
-      DELETE DATASET gv_file_inc. "deleting incoming file after moving file to archive folder
-      CLOSE DATASET gv_file_inc. "closing incoming file
-      CLOSE DATASET gv_file_arch.""closing archiving file
       CLEAR : wa_files.
     ENDLOOP.
     CLEAR: gv_file_inc,gv_string,gv_file_arch.
@@ -698,6 +733,11 @@ ENDFORM.
 *       text
 *----------------------------------------------------------------------*
 FORM call_rfc_vendor .
+  " Nothing read: FOR ALL ENTRIES with an empty table would read every
+  " supplier (LFA1) and every state for nothing.
+  IF ta_dataal11 IS INITIAL.
+    RETURN.
+  ENDIF.
 
   DATA(lt_string_rows) = VALUE string_table( ). " Internal table of type standard table
   DATA(lt_string_rows1) = VALUE string_table( ). " Internal table of type standard table
@@ -1347,7 +1387,16 @@ ENDSELECT.
     MESSAGE 'Data Sent Successfully' TYPE 'S'.
 
   ELSE.
-    MESSAGE: 'No Records Found '  TYPE 'I'.
+    " Say why - in a background job each reason goes to the job log.
+    IF gt_why IS INITIAL.
+      MESSAGE: 'No Records Found '  TYPE 'I'.
+    ELSE.
+      LOOP AT gt_why INTO DATA(lv_why).
+        MESSAGE lv_why TYPE 'S'.
+      ENDLOOP.
+      DATA(lv_why1) = |No Records Found - { gt_why[ 1 ] }|.
+      MESSAGE lv_why1 TYPE 'I'.
+    ENDIF.
   ENDIF.
 ENDFORM.
 *&---------------------------------------------------------------------*
