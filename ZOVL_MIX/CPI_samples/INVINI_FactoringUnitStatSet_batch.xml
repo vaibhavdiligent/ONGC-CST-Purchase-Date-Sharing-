@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SAMPLE WRITE-BACK PAYLOAD  (CPI -> SAP)
+  Service    : ZOVL_MIX_INVINI_SRV
+  Entity set : FactoringUnitStatSet   (entity type FactoringUnitStat)
+  CPI OData V2 receiver: Operation = Create (POST), Batch Processing = ON,
+                         CSRF Protected = ON
+  One record per <batchChangeSet>, so a bad record fails alone (HTTP 400)
+  and all other records are still saved (HTTP 201).
+  Source: createAndAuthorizeFactor response Factoring_Units[0] - posted ONCE PER INVOICE of the FU; Company_Code, Internal_Reference_Number, Invoice_Number, Vendor_Id come from the InvoiceInitSet read row.
+-->
+<batchParts>
+  <batchChangeSet>
+    <batchChangeSetPart>
+      <method>POST</method>
+      <FactoringUnitStatSet>
+        <FactoringUnitStat>
+          <Company_Code>OVL</Company_Code>
+          <Internal_Reference_Number>43001288702025</Internal_Reference_Number>
+          <Invoice_Number>BPS/BLR/9/25-26</Invoice_Number>
+          <Vendor_Id>100001</Vendor_Id>
+          <Factor_Name>RF-030722-000001</Factor_Name>
+          <Unique_Reference_Id>RF-030722-000001</Unique_Reference_Id>
+          <success>true</success>
+          <Error_Code></Error_Code>
+          <Error_Description></Error_Description>
+          <FactorId></FactorId>
+        </FactoringUnitStat>
+      </FactoringUnitStatSet>
+    </batchChangeSetPart>
+  </batchChangeSet>
+  <batchChangeSet>
+    <batchChangeSetPart>
+      <method>POST</method>
+      <FactoringUnitStatSet>
+        <FactoringUnitStat>
+          <Company_Code>OVL</Company_Code>
+          <Internal_Reference_Number>43001288712025</Internal_Reference_Number>
+          <Invoice_Number>BPS/BLR/10/25-26</Invoice_Number>
+          <Vendor_Id>100001</Vendor_Id>
+          <Factor_Name>RF-030722-000001</Factor_Name>
+          <Unique_Reference_Id>RF-030722-000001</Unique_Reference_Id>
+          <success>true</success>
+          <Error_Code></Error_Code>
+          <Error_Description></Error_Description>
+          <FactorId></FactorId>
+        </FactoringUnitStat>
+      </FactoringUnitStatSet>
+    </batchChangeSetPart>
+  </batchChangeSet>
+  <batchChangeSet>
+    <batchChangeSetPart>
+      <method>POST</method>
+      <FactoringUnitStatSet>
+        <FactoringUnitStat>
+          <Company_Code>OVL</Company_Code>
+          <Internal_Reference_Number>43001288802025</Internal_Reference_Number>
+          <Invoice_Number>INV-778</Invoice_Number>
+          <Vendor_Id>100003</Vendor_Id>
+          <Factor_Name></Factor_Name>
+          <Unique_Reference_Id></Unique_Reference_Id>
+          <success>false</success>
+          <Error_Code>M1_0003</Error_Code>
+          <Error_Description>Duplicate Invoice</Error_Description>
+          <FactorId></FactorId>
+        </FactoringUnitStat>
+      </FactoringUnitStatSet>
+    </batchChangeSetPart>
+  </batchChangeSet>
+</batchParts>

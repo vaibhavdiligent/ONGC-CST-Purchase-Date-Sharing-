@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SAMPLE WRITE-BACK PAYLOAD  (CPI -> SAP)
+  Service    : ZOVL_MIX_VENDET_SRV
+  Entity set : VendorClassSet   (entity type VendorClass)
+  CPI OData V2 receiver: Operation = Create (POST), Batch Processing = ON,
+                         CSRF Protected = ON
+  One record per <batchChangeSet>, so a bad record fails alone (HTTP 400)
+  and all other records are still saved (HTTP 201).
+  Source: PAN_DATA_LIST[].CLASSIFICATION_DETAILS[] - PAN = parent PAN_DATA_LIST[].PAN.
+-->
+<batchParts>
+  <batchChangeSet>
+    <batchChangeSetPart>
+      <method>POST</method>
+      <VendorClassSet>
+        <VendorClass>
+          <PAN>AAGCA2119R</PAN>
+          <CLASSIFICATION_YEAR>2025-26</CLASSIFICATION_YEAR>
+          <ENTERPRISE_TYPE>Medium</ENTERPRISE_TYPE>
+          <CLASSIFICATION_DATE>2025-04-01 00:00:00.0</CLASSIFICATION_DATE>
+        </VendorClass>
+      </VendorClassSet>
+    </batchChangeSetPart>
+  </batchChangeSet>
+  <batchChangeSet>
+    <batchChangeSetPart>
+      <method>POST</method>
+      <VendorClassSet>
+        <VendorClass>
+          <PAN>AAGCA2119R</PAN>
+          <CLASSIFICATION_YEAR>2024-25</CLASSIFICATION_YEAR>
+          <ENTERPRISE_TYPE>Not An MSME</ENTERPRISE_TYPE>
+          <CLASSIFICATION_DATE>2024-04-27 00:00:00.0</CLASSIFICATION_DATE>
+        </VendorClass>
+      </VendorClassSet>
+    </batchChangeSetPart>
+  </batchChangeSet>
+  <batchChangeSet>
+    <batchChangeSetPart>
+      <method>POST</method>
+      <VendorClassSet>
+        <VendorClass>
+          <PAN>AAIPQ6704D</PAN>
+          <CLASSIFICATION_YEAR>2026-27</CLASSIFICATION_YEAR>
+          <ENTERPRISE_TYPE>Micro</ENTERPRISE_TYPE>
+          <CLASSIFICATION_DATE>2026-04-22 00:00:00.0</CLASSIFICATION_DATE>
+        </VendorClass>
+      </VendorClassSet>
+    </batchChangeSetPart>
+  </batchChangeSet>
+</batchParts>

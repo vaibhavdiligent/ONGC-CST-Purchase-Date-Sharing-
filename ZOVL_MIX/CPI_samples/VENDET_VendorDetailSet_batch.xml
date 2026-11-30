@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SAMPLE WRITE-BACK PAYLOAD  (CPI -> SAP)
+  Service    : ZOVL_MIX_VENDET_SRV
+  Entity set : VendorDetailSet   (entity type VendorDetail)
+  CPI OData V2 receiver: Operation = Create (POST), Batch Processing = ON,
+                         CSRF Protected = ON
+  One record per <batchChangeSet>, so a bad record fails alone (HTTP 400)
+  and all other records are still saved (HTTP 201).
+  Source: getVendorDetailsByPan PAN_DATA_LIST[] - NIC_DETAILS.* flattened.
+-->
+<batchParts>
+  <batchChangeSet>
+    <batchChangeSetPart>
+      <method>POST</method>
+      <VendorDetailSet>
+        <VendorDetail>
+          <PAN>AAGCA2119R</PAN>
+          <SELLER_NAME>M/S AAKASH EXPLORATION SERVICES LIMITED</SELLER_NAME>
+          <IS_LINKED>true</IS_LINKED>
+          <SELLER_ID>SELLER00002575</SELLER_ID>
+          <UDHYAM_REG_NO>UDYAM-GJ-01-0006970</UDHYAM_REG_NO>
+          <UDHYAM_REG_DATE>2007-01-17 00:00:00.0</UDHYAM_REG_DATE>
+          <ORG_TYPE>Public Limited Company</ORG_TYPE>
+          <TYPE_OF_DATA>01</TYPE_OF_DATA>
+          <INCORPORATION_DATE>2007-01-17 00:00:00.0</INCORPORATION_DATE>
+          <DATE_OF_COMMENCEMENT></DATE_OF_COMMENCEMENT>
+          <DATE_OF_CHANGE_OF_ENTERPRISE_TYPE>2024-04-27 00:00:00.0</DATE_OF_CHANGE_OF_ENTERPRISE_TYPE>
+          <NIC_2_DIGIT>09</NIC_2_DIGIT>
+          <NIC_4_DIGIT>0910</NIC_4_DIGIT>
+          <NIC_5_DIGIT>09104</NIC_5_DIGIT>
+          <NIC_DESCRIPTION></NIC_DESCRIPTION>
+          <MAJOR_ACTIVITY>Services</MAJOR_ACTIVITY>
+          <DIC>AHMADABAD</DIC>
+          <MSME_DFO>AHMADABAD</MSME_DFO>
+          <OFFICIAL_ADDRESS>424-426, 4th Floor, Shukan Mall, B/h. Visat Petrol Pump, Ahmedabad</OFFICIAL_ADDRESS>
+          <UNIT_PLANT_ADDRESS>Flat No:- 424-426 4TH FLOOR, Building:- SHUKAN MALL, Ahmedabad</UNIT_PLANT_ADDRESS>
+          <SOCIAL_CATEGORY>General</SOCIAL_CATEGORY>
+          <GENDER>Male</GENDER>
+          <CONTACT_NUMBER></CONTACT_NUMBER>
+          <EMAIL_ID>hemang@aakashexploration.com</EMAIL_ID>
+          <GST_REGISTRATION_NUMBER>07AAGCA2119R6Z9</GST_REGISTRATION_NUMBER>
+          <REG_AGENCY>M1EX</REG_AGENCY>
+          <DEREG_DATE></DEREG_DATE>
+          <ERROR_CODE></ERROR_CODE>
+          <ERROR_DESCRIPTION></ERROR_DESCRIPTION>
+        </VendorDetail>
+      </VendorDetailSet>
+    </batchChangeSetPart>
+  </batchChangeSet>
+  <batchChangeSet>
+    <batchChangeSetPart>
+      <method>POST</method>
+      <VendorDetailSet>
+        <VendorDetail>
+          <PAN>AAIPQ6704D</PAN>
+          <SELLER_NAME>VIKAS CONTRACTORS</SELLER_NAME>
+          <IS_LINKED>false</IS_LINKED>
+          <SELLER_ID></SELLER_ID>
+          <UDHYAM_REG_NO>UDYAM-DL-09-0008274</UDHYAM_REG_NO>
+          <UDHYAM_REG_DATE>2014-12-01 05:30:00.0</UDHYAM_REG_DATE>
+          <ORG_TYPE>Proprietary</ORG_TYPE>
+          <TYPE_OF_DATA>01</TYPE_OF_DATA>
+          <INCORPORATION_DATE>2014-12-01 05:30:00.0</INCORPORATION_DATE>
+          <DATE_OF_COMMENCEMENT></DATE_OF_COMMENCEMENT>
+          <DATE_OF_CHANGE_OF_ENTERPRISE_TYPE></DATE_OF_CHANGE_OF_ENTERPRISE_TYPE>
+          <NIC_2_DIGIT>42</NIC_2_DIGIT>
+          <NIC_4_DIGIT>4220</NIC_4_DIGIT>
+          <NIC_5_DIGIT>42209</NIC_5_DIGIT>
+          <NIC_DESCRIPTION></NIC_DESCRIPTION>
+          <MAJOR_ACTIVITY>Trading</MAJOR_ACTIVITY>
+          <DIC>SOUTH EAST</DIC>
+          <MSME_DFO>SOUTH EAST</MSME_DFO>
+          <OFFICIAL_ADDRESS>GROUND FLOOR, LEFT FRONT, 337, GROUND FLOOR, E, SOUTH DELHI</OFFICIAL_ADDRESS>
+          <UNIT_PLANT_ADDRESS>Flat No:- GROUND FLOOR, LEFT FRONT 337 BLOCK E, JAMIA NAGAR, NEW DELHI</UNIT_PLANT_ADDRESS>
+          <SOCIAL_CATEGORY>General</SOCIAL_CATEGORY>
+          <GENDER>Male</GENDER>
+          <CONTACT_NUMBER></CONTACT_NUMBER>
+          <EMAIL_ID>contractorsvikas@gmail.com</EMAIL_ID>
+          <GST_REGISTRATION_NUMBER></GST_REGISTRATION_NUMBER>
+          <REG_AGENCY>M1EX</REG_AGENCY>
+          <DEREG_DATE></DEREG_DATE>
+          <ERROR_CODE></ERROR_CODE>
+          <ERROR_DESCRIPTION></ERROR_DESCRIPTION>
+        </VendorDetail>
+      </VendorDetailSet>
+    </batchChangeSetPart>
+  </batchChangeSet>
+</batchParts>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SAMPLE WRITE-BACK PAYLOAD  (CPI -> SAP)
+  Service    : ZOVL_MIX_VENDET_SRV
+  Entity set : VendorBankSet   (entity type VendorBank)
+  CPI OData V2 receiver: Operation = Create (POST), Batch Processing = ON,
+                         CSRF Protected = ON
+  One record per <batchChangeSet>, so a bad record fails alone (HTTP 400)
+  and all other records are still saved (HTTP 201).
+  Source: PAN_DATA_LIST[].BANK_DETAILS[] - PAN = parent PAN. Skip entries where both values are empty.
+-->
+<batchParts>
+  <batchChangeSet>
+    <batchChangeSetPart>
+      <method>POST</method>
+      <VendorBankSet>
+        <VendorBank>
+          <PAN>AAGCA2119R</PAN>
+          <IFSC_CODE>DBMD0085090</IFSC_CODE>
+          <ACCOUNT_NUMBER>561437397645</ACCOUNT_NUMBER>
+        </VendorBank>
+      </VendorBankSet>
+    </batchChangeSetPart>
+  </batchChangeSet>
+</batchParts>

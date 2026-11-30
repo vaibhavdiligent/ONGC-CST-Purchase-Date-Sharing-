@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SAMPLE WRITE-BACK PAYLOAD  (CPI -> SAP)
+  Service    : ZOVL_MIX_INVSTAT_SRV
+  Entity set : InvStatusResultSet   (entity type InvStatusResult)
+  CPI OData V2 receiver: Operation = Create (POST), Batch Processing = ON,
+                         CSRF Protected = ON
+  One record per <batchChangeSet>, so a bad record fails alone (HTTP 400)
+  and all other records are still saved (HTTP 201).
+  Source: getTransactionDetails response - one record per Factoring_Units[].Invoices[] (FU fields repeated). For No Records Found (M1_0019) post one record per queried Factor_Name with blank Invoice_Number.
+-->
+<batchParts>
+  <batchChangeSet>
+    <batchChangeSetPart>
+      <method>POST</method>
+      <InvStatusResultSet>
+        <InvStatusResult>
+          <Factor_Name>RF-040322-000011</Factor_Name>
+          <Invoice_Number>INV1</Invoice_Number>
+          <Vendor_ID></Vendor_ID>
+          <Status>Action Pending on Buyer Authorizer</Status>
+          <StatusCode>Buyer_Auth</StatusCode>
+          <Due_Date>30/04/2022</Due_Date>
+          <ApprovedAmt>3000.46</ApprovedAmt>
+          <Invoice_Amount>1000.23</Invoice_Amount>
+          <Invoice_Date>18/09/2017</Invoice_Date>
+          <Approved_Amount>1000.23</Approved_Amount>
+          <GRN_Date>20/09/2017</GRN_Date>
+          <Timestamp>2022-03-04 19:12:19.232</Timestamp>
+          <Error_Code></Error_Code>
+          <Error_Description></Error_Description>
+        </InvStatusResult>
+      </InvStatusResultSet>
+    </batchChangeSetPart>
+  </batchChangeSet>
+  <batchChangeSet>
+    <batchChangeSetPart>
+      <method>POST</method>
+      <InvStatusResultSet>
+        <InvStatusResult>
+          <Factor_Name>RF-030722-000001</Factor_Name>
+          <Invoice_Number></Invoice_Number>
+          <Vendor_ID></Vendor_ID>
+          <Status></Status>
+          <StatusCode></StatusCode>
+          <Due_Date></Due_Date>
+          <ApprovedAmt></ApprovedAmt>
+          <Invoice_Amount></Invoice_Amount>
+          <Invoice_Date></Invoice_Date>
+          <Approved_Amount></Approved_Amount>
+          <GRN_Date></GRN_Date>
+          <Timestamp></Timestamp>
+          <Error_Code>M1_0019</Error_Code>
+          <Error_Description>No Records Found</Error_Description>
+        </InvStatusResult>
+      </InvStatusResultSet>
+    </batchChangeSetPart>
+  </batchChangeSet>
+</batchParts>

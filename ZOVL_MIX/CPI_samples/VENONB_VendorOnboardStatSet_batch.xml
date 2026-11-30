@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SAMPLE WRITE-BACK PAYLOAD  (CPI -> SAP)
+  Service    : ZOVL_MIX_VENONB_SRV
+  Entity set : VendorOnboardStatSet   (entity type VendorOnboardStat)
+  CPI OData V2 receiver: Operation = Create (POST), Batch Processing = ON,
+                         CSRF Protected = ON
+  One record per <batchChangeSet>, so a bad record fails alone (HTTP 400)
+  and all other records are still saved (HTTP 201).
+  Source: onboardVendor response array - one record per entry, names 1:1.
+-->
+<batchParts>
+  <batchChangeSet>
+    <batchChangeSetPart>
+      <method>POST</method>
+      <VendorOnboardStatSet>
+        <VendorOnboardStat>
+          <Vendor_Id>100001</Vendor_Id>
+          <Seller_Id>SELLER00001</Seller_Id>
+          <Vendor_PAN>AAACC2498P</Vendor_PAN>
+          <Vendor_GSTN>16CJJPP0638R1ZI</Vendor_GSTN>
+          <Vendor_Contact_Name>Ramesh Kumar</Vendor_Contact_Name>
+          <Vendor_Bank_Account_No>341901500</Vendor_Bank_Account_No>
+          <Vendor_IFSC>ICIC0000713</Vendor_IFSC>
+          <Status>Success</Status>
+          <Message>Successfully Processed</Message>
+          <Error_Code></Error_Code>
+        </VendorOnboardStat>
+      </VendorOnboardStatSet>
+    </batchChangeSetPart>
+  </batchChangeSet>
+  <batchChangeSet>
+    <batchChangeSetPart>
+      <method>POST</method>
+      <VendorOnboardStatSet>
+        <VendorOnboardStat>
+          <Vendor_Id>100002</Vendor_Id>
+          <Seller_Id></Seller_Id>
+          <Vendor_PAN>AAIPQ6704D</Vendor_PAN>
+          <Vendor_GSTN></Vendor_GSTN>
+          <Vendor_Contact_Name>Vikas</Vendor_Contact_Name>
+          <Vendor_Bank_Account_No></Vendor_Bank_Account_No>
+          <Vendor_IFSC></Vendor_IFSC>
+          <Status>Failed</Status>
+          <Message>Invalid Vendor Details</Message>
+          <Error_Code>M1_0005</Error_Code>
+        </VendorOnboardStat>
+      </VendorOnboardStatSet>
+    </batchChangeSetPart>
+  </batchChangeSet>
+</batchParts>
