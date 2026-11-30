@@ -198,6 +198,17 @@ Add a secondary index on `FACTOR_NAME`; the Invoice Status service uses it for u
 | ERROR_DESCRIPTION | | CHAR | 255 |
 | ERNAM / ERDAT / ERZET | | data elements | |
 
+## 4a. Fast path – import with abapGit standalone (`ZABAPGIT_STANDALONE`)
+
+`ZOVL_MIX_abapgit.zip` contains the 9 classes and the 7 tables, so you can skip steps 1–2 below.
+
+1. Create package `ZOVL_MIX` in SE21/SE80 (local or transportable).
+2. Run `ZABAPGIT_STANDALONE` and choose **New Offline** (repository name `ZOVL_MIX`, package `ZOVL_MIX`, folder logic **Prefix**).
+3. In the repository, choose **Import zip** and select `ZOVL_MIX_abapgit.zip` → **Pull**. Activate any objects that are still inactive.
+4. Continue with **step 3 below** (`/IWBEP/REG_MODEL`). Service registration is not part of the zip.
+
+Optional: create a secondary index on `ZOVL_MIX_FU-FACTOR_NAME` in SE11.
+
 ## 4. Build steps (no SEGW)
 
 Build in this order, because each step depends on the one before.
