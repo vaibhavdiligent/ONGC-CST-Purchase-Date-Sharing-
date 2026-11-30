@@ -416,11 +416,11 @@ DATA: it_ycis_shortfall TYPE STANDARD TABLE OF ycis_shortfall.
 *   status 'P' (Pending) instead of creating the sales order. The CHECKER
 *   program YCIS_APPROVE approves the pending rows and creates the orders.
 TABLES: ycis_apprvl, ycis_wf_appr.
-* PDR go-live (GAIL 17.11.2026): Strategic Monthly Discount (May/June'26)
-* switched OFF - the option is NOT displayed on the selection screen of
-* T-codes YRVG004 / YRVG004_A / _E / _V / _F / _P and cannot be run.
-* To activate it again set the value to 'X' (no other change needed).
-CONSTANTS gc_smd_active TYPE c VALUE ' '.
+* Strategic Monthly Discount (May/June'26): switched OFF for the PDR
+* go-live (GAIL 17.11.2026), ACTIVATED again on GAIL request 30.11.2026 -
+* the option is shown on T-codes YRVG004 / YRVG004_A / _E / _V / _F / _P.
+* To switch it off again set the value to ' '.
+CONSTANTS gc_smd_active TYPE c VALUE 'X'.
 DATA: gv_maker_mode TYPE char1 VALUE 'X'.   " X = save for approval (maker)
 DATA: gt_stg_office TYPE STANDARD TABLE OF vkbur.  " offices staged (for L2 mail)
 DATA: gv_stg_dup TYPE i.   " rows found ALREADY with L2/L3 on Execute (GAIL 06.08.2026)
@@ -534,15 +534,12 @@ PARAMETERS: r_month  RADIOBUTTON GROUP rd1 USER-COMMAND r1 DEFAULT 'X',   "Added
             r_annual RADIOBUTTON GROUP rd1,
             r_consis RADIOBUTTON GROUP rd1. "Added by Adarsh/Archana against charm: 4000006427, TR: DVRK9A12BV
 *   CIS 2026-27 - Additional Discount for May / June 2026 (dedicated option)
-*   PDR go-live (GAIL 18.11.2026): Strategic Monthly Discount NOT on the
-*   selection screen - SMD is not part of the go-live. To bring the option
-*   back: remove the NO-DISPLAY line, un-comment the 4 lines below it and
-*   the C_ADDMJ text in INITIALIZATION, and set GC_SMD_ACTIVE = 'X'.
-PARAMETERS: r_addmj NO-DISPLAY.
-*SELECTION-SCREEN BEGIN OF LINE.
-*PARAMETERS: r_addmj RADIOBUTTON GROUP rd1.
-*SELECTION-SCREEN COMMENT 3(55) c_addmj.
-*SELECTION-SCREEN END OF LINE.
+*   Hidden for the PDR go-live (18.11.2026), shown again on GAIL request
+*   30.11.2026 (GC_SMD_ACTIVE = 'X'). To hide it again: GC_SMD_ACTIVE = ' '.
+SELECTION-SCREEN BEGIN OF LINE.
+PARAMETERS: r_addmj RADIOBUTTON GROUP rd1.
+SELECTION-SCREEN COMMENT 3(55) c_addmj.
+SELECTION-SCREEN END OF LINE.
 SELECTION-SCREEN SKIP.
 PARAMETERS: r_month1 NO-DISPLAY. "RADIOBUTTON GROUP rd1." SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007907 Date: 12/03/2024
 SELECTION-SCREEN BEGIN OF LINE.
@@ -678,7 +675,7 @@ AT SELECTION-SCREEN OUTPUT.
 
 INITIALIZATION.
 * GAIL 02.11.2026: name as per the discount scheme
-*  c_addmj = 'Strategic Monthly Discount for May''26 and June''26'.  " SMD off (PDR go-live)
+  c_addmj = 'Strategic Monthly Discount for May''26 and June''26'.
 
 ** SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm: 2000001050
   SELECT * FROM yrva_prs_grades INTO TABLE @DATA(lt_yrva_prs_grades).

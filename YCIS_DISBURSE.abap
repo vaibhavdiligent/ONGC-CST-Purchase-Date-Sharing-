@@ -50,11 +50,11 @@ TYPE-POOLS: slis.
 TABLES: ycis_apprvl, ycis_wf_appr.
 
 CONSTANTS: gc_level TYPE ycis_wlevel VALUE '6'.   " this program = Level 6
-* PDR go-live (GAIL 17.11.2026): Strategic Monthly Discount (May/June'26)
-* switched OFF - the option is NOT displayed on the selection screen of
-* T-codes YRVG004 / YRVG004_A / _E / _V / _F / _P and cannot be run.
-* To activate it again set the value to 'X' (no other change needed).
-CONSTANTS  gc_smd_active TYPE c VALUE ' '.
+* Strategic Monthly Discount (May/June'26): switched OFF for the PDR
+* go-live (GAIL 17.11.2026), ACTIVATED again on GAIL request 30.11.2026 -
+* the option is shown on T-codes YRVG004 / YRVG004_A / _E / _V / _F / _P.
+* To switch it off again set the value to ' '.
+CONSTANTS  gc_smd_active TYPE c VALUE 'X'.
 
 TYPES: BEGIN OF ty_out,
          sel         TYPE flag,

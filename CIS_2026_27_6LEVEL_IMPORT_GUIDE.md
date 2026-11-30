@@ -254,3 +254,12 @@ Credit note 5011158219, customer 236956: mail went to kggail@kgpl.biz, the BP ma
 
 * Cause: YCIS_DISBURSE (send_cn_mail) mailed the e-mail IDs of **all partners** of the customer in KNVP for the billing sales area (other customers / vendors in any partner function – a vendor number was even read as a customer number).
 * Fix: only the e-mail ID(s) of the **customer's own address** (KNA1-ADRNR → ADR6, as in the BP master), standard e-mail ID first. No e-mail ID → no mail, message at L6. Program: **YCIS_DISBURSE**.
+
+## Strategic Monthly Discount ACTIVATED (GAIL request 30.11.2026)
+
+* `GC_SMD_ACTIVE = 'X'` in YRVG004_QAIS_EXECUTE_N1, YCIS_APPROVE, YCIS_EXECUTE, YCIS_VET, YCIS_APPRV5, YCIS_DISBURSE.
+* YRVG004 (N1): radio button *Strategic Monthly Discount for May'26 and June'26* is on the selection screen again (NO-DISPLAY removed, text C_ADDMJ set in INITIALIZATION).
+* YRVG004_A / _E / _V / _F / _P: option *Strategic Monthly Discount (May/June'26)* shown again.
+* Data: no new table – the SMD uses the existing CIS masters (YRVA_QAIS_DATA, grade tables YRVA_HDPE_GRADES / YRVA_LLDPE_GRADE / YRVA_OTHER_GRADE / YRVA_OTHER_GRAD1, S922, MVKE) already listed under *Data to maintain in PDR*.
+* Run order: May'26 first – June'26 is blocked for a sales office while a May'26 SMD record of that office is still in L1–L6 (SMD-9).
+* To switch it off again: `GC_SMD_ACTIVE = ' '` in the six programs (N1: also back to `PARAMETERS r_addmj NO-DISPLAY`).
