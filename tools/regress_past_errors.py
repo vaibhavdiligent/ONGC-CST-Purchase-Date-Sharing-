@@ -349,6 +349,8 @@ CASES = [
      [('src/zfi_cimmra_vendor_create.prog.abap', "      IF lv_in_rc = 0 AND lv_ar_rc = 0.\n", "      IF lv_ar_rc = 0.\n")]),
     ('CIMMRA create: "No Records Found" without a reason (QA, 30.11.2026)', 'src/zfi_cimmra_vendor_create.prog.abap', 'cipla/audit_cimmra.py',
      [('src/zfi_cimmra_vendor_create.prog.abap', "      MESSAGE lv_why1 TYPE 'I'.\n", "      MESSAGE 'No Records Found ' TYPE 'I'.\n")]),
+    ('CIMMRA create: exemption reason ZE on every vendor - SAP asks for exemption dates and certificate (QA, 30.11.2026)', 'src/zfi_cimmra_vendor_create.prog.abap', 'cipla/audit_cimmra.py',
+     [('src/zfi_cimmra_vendor_create.prog.abap', "        ls_with_holding_tax-wt_subjct = 'X'.\n", "        ls_with_holding_tax-wt_subjct = 'X'.\n        ls_with_holding_tax-wt_wtexrs = 'ZE'.\n")]),
     # ---- ZMMS_BP_INDUSTRY_UPD (new, 27.11.2026) - the same lessons kept
     ('Industry update: validation leftovers not discarded before posting', 'src/zmms_bp_industry_upd.prog.abap', 'cipla/audit_industry_upd.py',
      [('src/zmms_bp_industry_upd.prog.abap', "    \" (Cipla, HONC 20.11.2026 and ZMMS_BP_MASS_UPLOAD 27.11.2026).\n    discard( ).\n",

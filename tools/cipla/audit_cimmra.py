@@ -103,6 +103,15 @@ if re.search(r"ENDIF\.\s*\n\s*DELETE DATASET gv_file_inc\.", _vc) and 'ELSE.\n  
 if 'MESSAGE lv_why1 TYPE' not in _vc:
     fail.append('ZFI_CIMMRA_VENDOR_CREATE says "No Records Found" without the reason')
 
+# QA 30.11.2026: exemption reason ZE on every vendor with a tax code - SAP
+# asked for the exemption period and certificate, the BP screen did not.
+_wt = re.search(r"IF wa_al11-whttaxcode IS NOT INITIAL AND wa_al11-whttaxtype IS NOT INITIAL\.(.*?)ENDIF\.", _vc, re.S)
+if not _wt or "wt_wtexrs" in code(_wt.group(1)):
+    fail.append('ZFI_CIMMRA_VENDOR_CREATE sets exemption reason ZE for every vendor with a withholding tax code - '
+                'SAP then asks for an exemption period and certificate')
+if not re.search(r"IF lv_exrt > 0\.[\s\S]{0,200}ls_with_holding_tax-wt_wtexrs = 'ZE'\.", _vc):
+    fail.append('ZFI_CIMMRA_VENDOR_CREATE no longer gives a real exemption its reason ZE')
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:

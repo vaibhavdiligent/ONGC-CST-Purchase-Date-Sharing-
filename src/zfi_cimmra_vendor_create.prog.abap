@@ -1077,7 +1077,11 @@ FORM call_rfc_vendor .
 
       IF wa_al11-whttaxcode IS NOT INITIAL AND wa_al11-whttaxtype IS NOT INITIAL.
         ls_with_holding_tax-wt_subjct = 'X'.
-        ls_with_holding_tax-wt_wtexrs = 'ZE'.
+        " The exemption reason ZE went on every vendor with a tax code: with
+        " a reason SAP takes the line for an exemption and wants its validity
+        " period and certificate - which the BP screen, filled by hand with
+        " type and code only, never asked for (QA, 30.11.2026). It goes with
+        " an exemption only, below.
       ENDIF.
 
       ls_with_holding_tax-qsrec = wa_al11-recipienttype.
@@ -1096,6 +1100,7 @@ FORM call_rfc_vendor .
       IF lv_exrt > 0.
         ls_with_holding_tax-wt_exnr = wa_al11-exemptionnumber.
         ls_with_holding_tax-wt_exrt = lv_exrt.
+        ls_with_holding_tax-wt_wtexrs = 'ZE'.
         " S/4HANA conversion 17.11.2026: the offsets took the month from +2(2),
         " which in DD.MM.YYYY is ".0" - read the date whatever its separator.
         IF wa_al11-exemptionfrom IS NOT INITIAL.
