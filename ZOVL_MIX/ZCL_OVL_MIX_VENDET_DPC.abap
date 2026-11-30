@@ -28,6 +28,9 @@ CLASS zcl_ovl_mix_vendet_dpc DEFINITION
     METHODS /iwbep/if_mgw_appl_srv_runtime~changeset_begin REDEFINITION.
     METHODS /iwbep/if_mgw_appl_srv_runtime~changeset_end   REDEFINITION.
 
+  PROTECTED SECTION.
+    METHODS check_subscription_authority REDEFINITION.
+
   PRIVATE SECTION.
     METHODS get_vendor_pans
       IMPORTING io_req        TYPE REF TO /iwbep/if_mgw_req_entityset
@@ -164,6 +167,14 @@ CLASS zcl_ovl_mix_vendet_dpc IMPLEMENTATION.
 
   METHOD /iwbep/if_mgw_appl_srv_runtime~changeset_end.
     COMMIT WORK.
+  ENDMETHOD.
+
+  METHOD check_subscription_authority.
+    " Abstract in /IWBEP/CL_MGW_ABS_DATA - SEGW generates this; no subscriptions used
+    RAISE EXCEPTION TYPE /iwbep/cx_mgw_not_impl_exc
+      EXPORTING
+        textid = /iwbep/cx_mgw_not_impl_exc=>method_not_implemented
+        method = 'CHECK_SUBSCRIPTION_AUTHORITY'.
   ENDMETHOD.
 
 ENDCLASS.

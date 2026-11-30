@@ -37,6 +37,9 @@ CLASS zcl_ovl_mix_invini_dpc DEFINITION
     METHODS /iwbep/if_mgw_appl_srv_runtime~changeset_begin REDEFINITION.
     METHODS /iwbep/if_mgw_appl_srv_runtime~changeset_end   REDEFINITION.
 
+  PROTECTED SECTION.
+    METHODS check_subscription_authority REDEFINITION.
+
   PRIVATE SECTION.
     TYPES: BEGIN OF ty_doc,
              bukrs TYPE bukrs,
@@ -249,7 +252,8 @@ CLASS zcl_ovl_mix_invini_dpc IMPLEMENTATION.
         DATA(lv_bukrs) = COND bukrs( WHEN ls_in-company_code IS INITIAL
                                      THEN zcl_ovl_mix_util=>gc_bukrs
                                      ELSE ls_in-company_code ).
-        DATA(lv_belnr) = CONV belnr_d( ls_in-internal_reference_number(10) ).
+        DATA lv_belnr TYPE belnr_d.
+        lv_belnr = ls_in-internal_reference_number(10).
         DATA(lv_gjahr) = CONV gjahr( ls_in-internal_reference_number+10(4) ).
 
         " Keep LAST_STATUS* (maintained by Invoice Status service)
@@ -292,6 +296,14 @@ CLASS zcl_ovl_mix_invini_dpc IMPLEMENTATION.
 
   METHOD /iwbep/if_mgw_appl_srv_runtime~changeset_end.
     COMMIT WORK.
+  ENDMETHOD.
+
+  METHOD check_subscription_authority.
+    " Abstract in /IWBEP/CL_MGW_ABS_DATA - SEGW generates this; no subscriptions used
+    RAISE EXCEPTION TYPE /iwbep/cx_mgw_not_impl_exc
+      EXPORTING
+        textid = /iwbep/cx_mgw_not_impl_exc=>method_not_implemented
+        method = 'CHECK_SUBSCRIPTION_AUTHORITY'.
   ENDMETHOD.
 
 ENDCLASS.
