@@ -2805,8 +2805,6 @@ FORM additional_mj_discount.
     ENDIF.
   ENDLOOP.
   SORT lt_all BY kunnr ASCENDING yytimestamp DESCENDING.
-* all versions (newest first) kept for the MCQ fallback below
-  DATA(lt_ver) = lt_all.
   DELETE ADJACENT DUPLICATES FROM lt_all COMPARING kunnr.   " current record
   REFRESH lt_elig.
   LOOP AT lt_all INTO ls_all.
@@ -2901,31 +2899,10 @@ FORM additional_mj_discount.
       ENDIF.
       lv_fld = |COMMITED_QTY_M{ lv_mn }|.
       CONDENSE lv_fld NO-GAPS.
-*     GAIL PDR 01.12.2026 (customer 35428, May'26 SMD not shown): an upward
-*     revision of the MCQ (new version from July) carries 0 for the months
-*     before the revision, so the entry month (June) MCQ of the CURRENT
-*     version was 0 and the customer was dropped as 'MCQ 0'. The entry-month
-*     MCQ is now taken from the newest version that has it (here the
-*     original version: June 9 MT); if no version has it, the first month
-*     with an MCQ in the current version is used.
-      LOOP AT lt_ver INTO DATA(ls_ver) WHERE kunnr = ls_elig-kunnr.
-        ASSIGN COMPONENT lv_fld OF STRUCTURE ls_ver TO <lv_cq>.
-        IF sy-subrc = 0 AND <lv_cq> IS NOT INITIAL.
-          lv_mcq = <lv_cq>.
-          EXIT.
-        ENDIF.
-      ENDLOOP.
-    ENDIF.
-    IF lv_mcq IS INITIAL.
-      DO 12 TIMES.
-        lv_fld = |COMMITED_QTY_M{ sy-index }|.
-        CONDENSE lv_fld NO-GAPS.
-        ASSIGN COMPONENT lv_fld OF STRUCTURE ls_elig TO <lv_cq>.
-        IF sy-subrc = 0 AND <lv_cq> IS NOT INITIAL.
-          lv_mcq = <lv_cq>.
-          EXIT.
-        ENDIF.
-      ENDDO.
+      ASSIGN COMPONENT lv_fld OF STRUCTURE ls_elig TO <lv_cq>.
+      IF sy-subrc = 0.
+        lv_mcq = <lv_cq>.
+      ENDIF.
     ENDIF.
     it_data_monthly-commited_qty = lv_mcq.
     IF lv_mcq > 0.

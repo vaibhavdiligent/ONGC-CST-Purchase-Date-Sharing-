@@ -263,8 +263,3 @@ Credit note 5011158219, customer 236956: mail went to kggail@kgpl.biz, the BP ma
 * Data: no new table – the SMD uses the existing CIS masters (YRVA_QAIS_DATA, grade tables YRVA_HDPE_GRADES / YRVA_LLDPE_GRADE / YRVA_OTHER_GRADE / YRVA_OTHER_GRAD1, S922, MVKE) already listed under *Data to maintain in PDR*.
 * Run order: May'26 first – June'26 is blocked for a sales office while a May'26 SMD record of that office is still in L1–L6 (SMD-9).
 * To switch it off again: `GC_SMD_ACTIVE = ' '` in the six programs (N1: also back to `PARAMETERS r_addmj NO-DISPLAY`).
-
-## PDR issue 01.12.2026 – SMD May'26: customer 35428 not shown (MCQ 0 after upward revision)
-
-* Customer 35428: CIS entry 01.06.2026 (eligible). Two versions in YRVA_QAIS_DATA – original (June MCQ 9) and the upward revision of July (current version: June MCQ **0**, July onwards 18). May has no MCQ (before CIS entry), the fallback "MCQ of the entry month" read the **current** version → 0 → line dropped by the rule "MCQ 0 not eligible" (QAR 10.11).
-* Fix (YRVG004_QAIS_EXECUTE_N1, FORM additional_mj_discount): MCQ = run-month MCQ of the current version; else the entry-month MCQ of the **newest version that has it**; else the first month with an MCQ in the current version. Customers without any MCQ are still dropped.
