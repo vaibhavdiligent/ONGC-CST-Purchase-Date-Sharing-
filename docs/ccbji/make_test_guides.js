@@ -1,0 +1,487 @@
+const fs = require('fs');
+const {
+  Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, ShadingType,
+  HeadingLevel, AlignmentType, LevelFormat, BorderStyle, Footer, PageNumber, TableOfContents, PageBreak,
+} = require('docx');
+
+const FONT = 'Arial';
+const W = 9638; // A4 text width with 2 cm margins (DXA)
+const ACCENT = '1F4E79';
+const HEAD_BG = 'D9E2F3';
+const NOTE_BG = 'FFF4CE';
+const OK_BG = 'E2EFDA';
+
+const t = (text, o = {}) => new TextRun({ text, font: FONT, size: 21, ...o });
+const b = (text, o = {}) => t(text, { bold: true, ...o });
+const code = (text) => new TextRun({ text, font: 'Consolas', size: 19, color: '1F3864' });
+
+function runs(spec) {
+  // spec: string or array of string | [text, 'b'|'c'|'i']
+  if (typeof spec === 'string') return [t(spec)];
+  return spec.map((s) => {
+    if (typeof s === 'string') return t(s);
+    const [x, k] = s;
+    if (k === 'b') return b(x);
+    if (k === 'c') return code(x);
+    if (k === 'i') return t(x, { italics: true });
+    return t(x);
+  });
+}
+const P = (spec, o = {}) => new Paragraph({ children: runs(spec), spacing: { after: 120, line: 276 }, ...o });
+const H1 = (x) => new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun({ text: x })] });
+const H2 = (x) => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: x })] });
+const H3 = (x) => new Paragraph({ heading: HeadingLevel.HEADING_3, children: [new TextRun({ text: x })] });
+const BUL = (spec, lvl = 0) => new Paragraph({ numbering: { reference: 'bul', level: lvl }, children: runs(spec), spacing: { after: 60, line: 264 } });
+let numInst = 0;
+function steps(list) {
+  numInst += 1;
+  const ref = 'num';
+  return list.map((s) => new Paragraph({ numbering: { reference: ref, level: 0, instance: numInst }, children: runs(s), spacing: { after: 60, line: 264 } }));
+}
+
+const border = { style: BorderStyle.SINGLE, size: 4, color: 'A6A6A6' };
+const borders = { top: border, bottom: border, left: border, right: border };
+
+function cell(spec, w, o = {}) {
+  const paras = Array.isArray(spec) && spec.length && spec[0] instanceof Paragraph ? spec
+    : [new Paragraph({ children: runs(spec), spacing: { after: 40 } })];
+  return new TableCell({
+    borders, width: { size: w, type: WidthType.DXA },
+    margins: { top: 60, bottom: 60, left: 100, right: 100 },
+    shading: o.fill ? { fill: o.fill, type: ShadingType.CLEAR, color: 'auto' } : undefined,
+    children: paras,
+  });
+}
+function table(widths, header, rows, o = {}) {
+  const sum = widths.reduce((a, c) => a + c, 0);
+  const trs = [];
+  if (header) trs.push(new TableRow({ tableHeader: true, cantSplit: true, children: header.map((h, i) => cell([[h, 'b']], widths[i], { fill: HEAD_BG })) }));
+  rows.forEach((r) => trs.push(new TableRow({ cantSplit: true, children: r.map((c, i) => cell(c, widths[i], o.fill ? { fill: o.fill } : {})) })));
+  return new Table({ width: { size: sum, type: WidthType.DXA }, columnWidths: widths, rows: trs });
+}
+function box(title, lines, fill = NOTE_BG) {
+  const paras = [new Paragraph({ children: [b(title)], spacing: { after: 60 } })]
+    .concat(lines.map((l) => new Paragraph({ children: runs(l), spacing: { after: 60 } })));
+  return new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: [W],
+    rows: [new TableRow({ cantSplit: true, children: [cell(paras, W, { fill })] })] });
+}
+// a small "Excel sheet" picture: first row headings in code font
+function sheet(head, rows) {
+  const n = head.length;
+  const w = Math.floor(W / n);
+  const widths = Array(n).fill(w);
+  widths[n - 1] = W - w * (n - 1);
+  const small = (x, o = {}) => [new Paragraph({ spacing: { after: 20 }, children: [new TextRun({ text: x, size: 16, ...o })] })];
+  const trs = [new TableRow({ cantSplit: true, children: head.map((h, i) => cell(small(h, { font: 'Consolas', color: '1F3864' }), widths[i], { fill: 'EDEDED' })) })];
+  rows.forEach((r) => trs.push(new TableRow({ cantSplit: true, children: r.map((c, i) => cell(small(c, { font: FONT }), widths[i])) })));
+  return new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: widths, rows: trs });
+}
+const gap = () => new Paragraph({ children: [], spacing: { after: 60 } });
+
+const { ImageRun } = require('docx');
+const IMG = __dirname + '/img/';
+function img(file, wpx) {
+  const buf = fs.readFileSync(IMG + file);
+  const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
+  const width = wpx || 600;
+  return new Paragraph({ spacing: { before: 60, after: 120 }, keepNext: true,
+    children: [new ImageRun({ type: 'png', data: buf, transformation: { width, height: Math.round(h * width / w) } })] });
+}
+const cap = (x) => new Paragraph({ spacing: { after: 160 }, children: [t(x, { italics: true, size: 18, color: '595959' })] });
+
+const SIDES = {
+  C: {
+    file: 'CCBJI_Customer_Master_Test_Guide.docx', pre: 'cust',
+    who: 'Customer', whos: 'customers', whol: 'customer', prog: '/CCBJI/RUSDMDR_CUST_BP_MAINT', tcode: '/CCBJI/RUSDMD_CUSBP',
+    num: 'KNA1-KUNNR', gen: 'KNA1', cc: 'KNB1', org: 'Sales organization', area: 'sales area', areaTab: 'KNVV',
+    areaKeys: 'KNVV-VKORG / KNVV-VTWEG / KNVV-SPART', areaKeyCols: ['KNVV-VKORG', 'KNVV-VTWEG', 'KNVV-SPART'], areaVals: ['1000', '10', '00'],
+    roles: 'FLCU00 (FI customer, company code) and FLCU01 (customer, sales area)', disp: 'BP or XD03', bank: 'KNBK',
+    parts: 'General data, Name and address, Telephone/fax/e-mail, Texts (general, company code, sales area), Company code (KNB1), Sales area (KNVV), Tax classification (KNVI), Partner functions (KNVP), Unloading points (KNVA), Bank details (KNBK), Contact persons (KNVK), Dunning data (KNB5), Withholding tax (KNBW)',
+    rep: 'partner functions, tax classifications, unloading points, bank details, contact persons, dunning data and withholding tax types',
+    numText: 'Customer', ktoText: 'account group of the new customers (KNA1-KTOKD, e.g. sold-to, ship-to)',
+    curr: 'KNVV-WAERS',
+  },
+  V: {
+    file: 'CCBJI_Supplier_Master_Test_Guide.docx', pre: 'vend',
+    who: 'Supplier', whos: 'suppliers', whol: 'supplier', prog: '/CCBJI/RUMMMDR_VEND_BP_MAINT', tcode: '/CCBJI/RUMMMD_VENBP',
+    num: 'LFA1-LIFNR', gen: 'LFA1', cc: 'LFB1', org: 'Purchasing organization', area: 'purchasing organisation', areaTab: 'LFM1',
+    areaKeys: 'LFM1-EKORG', areaKeyCols: ['LFM1-EKORG'], areaVals: ['1000'],
+    roles: 'FLVN00 (FI supplier, company code) and FLVN01 (supplier, purchasing organisation)', disp: 'BP or XK03 / MK03', bank: 'LFBK',
+    parts: 'General data, Name and address, Telephone/fax/e-mail, Texts (general, company code, purchasing organisation), Company code (LFB1), Purchasing organisation (LFM1), Partner functions (WYT3), Bank details (LFBK), Contact persons, Dunning data (LFB5), Withholding tax (LFBW)',
+    rep: 'partner functions, bank details, contact persons, dunning data and withholding tax types',
+    numText: 'Supplier', ktoText: 'account group of the new suppliers (LFA1-KTOKK, e.g. domestic, foreign, one-time)',
+    curr: 'LFM1-WAERS',
+  },
+};
+
+function build(side) {
+  const c = SIDES[side];
+  const body = [];
+  const blk = (n) => img(`${c.pre}_b${n}.png`);
+
+  // ---- title
+  body.push(new Paragraph({ spacing: { before: 2400, after: 200 },
+    children: [new TextRun({ text: `${c.who} Master`, font: FONT, size: 48, bold: true, color: ACCENT })] }));
+  body.push(new Paragraph({ spacing: { after: 400 },
+    children: [new TextRun({ text: 'Dynamic Download / Upload (CCBJI) - Functional Test Guide', font: FONT, size: 32, color: ACCENT })] }));
+  body.push(table([3000, W - 3000], null, [
+    [[['Program', 'b']], [[c.prog, 'c']]],
+    [[['Transaction', 'b']], [[c.tcode, 'c'], ' (if created in the system)']],
+    [[['What it maintains', 'b']], `The ${c.whol} master in SAP S/4HANA: the business partner with the ${c.whol} roles ${c.roles}.`],
+    [[['Audience', 'b']], 'Functional consultant / key user testing the program'],
+    [[['Date', 'b']], '01.12.2026'],
+  ]));
+  body.push(new Paragraph({ children: [new PageBreak()] }));
+  body.push(new Paragraph({ children: [b('Contents', { size: 28, color: ACCENT })], spacing: { after: 120 } }));
+  body.push(new TableOfContents('Contents', { hyperlink: true, headingStyleRange: '1-2' }));
+  body.push(P([['If the page numbers are empty: right-click the table of contents and choose "Update Field".', 'i']]));
+  body.push(new Paragraph({ children: [new PageBreak()] }));
+
+  // ---- 1
+  body.push(H1('1. What the program does'));
+  body.push(P(`The program maintains the ${c.whol} master through an Excel file and replaces the separate LSMW objects, which each did one fixed layout. It works in three steps:`));
+  body.push(...steps([
+    [['Download', 'b'], ` - you choose the fields you want and the program writes an Excel file with exactly those columns. With ${c.whos} given it fills one row per ${c.whol} with what SAP has today; without, it writes an empty template.`],
+    [['Edit', 'b'], ` - you change values in Excel, or fill rows for new ${c.whos}.`],
+    [['Upload', 'b'], ` - the program reads the file back. For a change it compares every cell with SAP and sends only what is different. For a creation it creates the business partner with the ${c.whol} roles and all the data of the row.`],
+  ]));
+  body.push(P(`Everything is posted through SAP's standard Business Partner API (CL_MD_BP_MAINTAIN), the same way transaction BP does it - no table is updated directly. Name, address, telephone, e-mail, bank details, tax numbers and the industry go to the business partner; the ${c.whol} data (company code, ${c.area}, partner functions ...) goes to the ${c.whol}. Both stay in step.`));
+  body.push(box('Key points for testing', [
+    [['Test run', 'b'], ' is ticked by default: every check runs, nothing is posted. Always do a test run first.'],
+    [['Every value is checked', 'b'], ' before posting (type, length, check table, allowed values). Errors are shown with the Excel row and column.'],
+    [['One bad record stops nobody else', 'b'], `: each ${c.whol} is posted on its own.`],
+    [['After every save the program reads the record again', 'b'], ' and shows in yellow any value SAP did not take over.'],
+  ]));
+
+  // ---- 2 screen
+  body.push(new Paragraph({ children: [new PageBreak()] }));
+  body.push(H1('2. The selection screen'));
+  body.push(P('The screen has seven blocks. Each is explained below with its own picture.'));
+  body.push(img(`${c.pre}_annot.png`));
+  body.push(cap(`Selection screen of ${c.prog} - the numbers refer to the sections 2.1 to 2.7.`));
+  body.push(table([700, 2600, W - 3300], ['No.', 'Block', 'Used for'], [
+    ['1', 'Create or change', `New ${c.whos} or existing ones`],
+    ['2', 'Download or upload', 'Write the file, or read it back and post it'],
+    ['3', 'New records (create only)', 'Account group and BP grouping of new records'],
+    ['4', 'Fields in the file', 'Which fields the file has; language of long texts'],
+    ['5', `Which ${c.whos} (download)`, 'Which records a download fills the file with'],
+    ['6', 'Upload', 'Test run'],
+    ['7', 'File', 'File name and type'],
+  ]));
+
+  body.push(H2('2.1 Create or change (block 1)'));
+  body.push(blk(1));
+  body.push(table([2600, W - 2600], ['Radio button', 'What it does'], [
+    [[['Create new records', 'b']], `The file holds NEW ${c.whos}. Each row becomes a new business partner with the ${c.whol} roles. Block 3 (Account group) becomes ready for input and the account group is required.`],
+    [[['Change existing records', 'b']], [`The file holds EXISTING ${c.whos}. The number column `, [c.num, 'c'], ' is required; only the cells that differ from SAP are changed. Block 3 is greyed out.']],
+  ]));
+
+  body.push(H2('2.2 Download or upload (block 2)'));
+  body.push(blk(2));
+  body.push(table([2600, W - 2600], ['Radio button', 'What it does'], [
+    [[['Download a file', 'b']], 'Writes the file to your PC. Uses "Choose fields" (block 4) and the record selection (block 5). Nothing in SAP is changed.'],
+    [[['Upload a filled file', 'b']], 'Reads the file and posts it - or only checks it when "Test run" (block 6) is ticked. The columns come from row 1 of the file, so "Choose fields" and block 5 are greyed out.'],
+  ]));
+
+  body.push(H2('2.3 New records - create only (block 3)'));
+  body.push(blk(3));
+  body.push(table([2600, W - 2600], ['Field', 'Meaning'], [
+    [[['Account group', 'b']], `The ${c.ktoText}. F4 shows the account groups of the system. It decides the number range and, through the CVI customising, the BP grouping and the roles of the new business partner. Required for creation.`],
+    [[['BP grouping (optional)', 'b']], 'Only when the business partner needs another grouping than the one assigned to the account group in CVI customising. Normally left empty. F4 available.'],
+  ]));
+
+  body.push(H2('2.4 Fields in the file (block 4)'));
+  body.push(blk(4));
+  body.push(table([2600, W - 2600], ['Field', 'Meaning'], [
+    [[['Choose fields', 'b']], `Opens the list of every field the program can maintain, grouped by part: ${c.parts}. Tick the fields you want and confirm with Enter. The text next to the button shows how many are chosen. The key columns (number, company code, ${c.area} ...) and, for creation, the required fields are added automatically.`],
+    [[['Language of texts', 'b']], 'Language of the long texts that are downloaded and uploaded.'],
+  ]));
+  body.push(P([['Tip: ', 'b'], 'save the screen as a variant (Goto > Variants > Save as Variant). The chosen fields are saved with it, so a regular change can be repeated without choosing the fields again.']));
+
+  body.push(H2(`2.5 Which ${c.whos} - download (block 5)`));
+  body.push(blk(5));
+  body.push(table([2600, W - 2600], ['Field', 'Meaning'], [
+    [[[c.numText, 'b']], `${c.numText} numbers to download.`],
+    [[['Business partner', 'b']], `Alternatively business partner numbers - the program finds their ${c.whol}.`],
+    [[['Company code', 'b']], 'Only these company codes go into the file.'],
+    [[[c.org, 'b']], `Only these ${c.area}s go into the file.`],
+    [[['Records at most', 'b']], 'Upper limit of records in one download (default 1,000).'],
+  ]));
+  body.push(P(`Leave all fields empty to get an empty template with the headings only - used to create new ${c.whos}.`));
+
+  body.push(H2('2.6 Upload (block 6)'));
+  body.push(blk(6));
+  body.push(table([2600, W - 2600], ['Field', 'Meaning'], [
+    [[['Test run (nothing is posted)', 'b']], 'Only for upload (greyed out for download). Ticked: all checks of the program and of SAP run and the result list shows what WOULD change - nothing is saved. Untick it to post.'],
+  ]));
+
+  body.push(H2('2.7 File (block 7)'));
+  body.push(blk(7));
+  body.push(table([2600, W - 2600], ['Field', 'Meaning'], [
+    [[['File', 'b']], 'Path and name of the file on your PC. F4 opens the file dialog. Download creates the file, upload reads it.'],
+    [[['Excel (.xlsx)', 'b']], 'Excel workbook - the data is on the sheet "Data". Recommended.'],
+    [[['Text, tab-separated (.txt)', 'b']], 'Tab-separated text file (in Excel: Save As > Unicode Text). The name must end in .txt.'],
+  ]));
+  body.push(P('If SAP GUI asks whether the program may read or write the file, choose Allow.'));
+
+  // ---- 3 file
+  body.push(H1('3. The file'));
+  body.push(H2('3.1 Layout'));
+  body.push(BUL([['Row 1', 'b'], ' holds the field names as TABLE-FIELD, e.g. ', [`${c.cc}-ZTERM`, 'c'], ' or ', ['ADRC-STREET', 'c'], '. Do not change them; the column order does not matter.']));
+  body.push(BUL([['Row 2 onwards', 'b'], ` hold the data - one row per ${c.whol}, or per company code / ${c.area} / entry of a ${c.whol}.`]));
+  body.push(BUL([['Number column ', 'b'], [c.num, 'c'], `: rows with the same number belong to the same ${c.whol}.`]));
+  body.push(BUL([['Key columns', 'b'], ' tell which part a value belongs to: ', [`${c.cc}-BUKRS`, 'c'], ' (company code), ', [c.areaKeys, 'c'], ` (${c.area}), `, [`${c.bank}-BANKS / BANKL / BANKN`, 'c'], ' (bank account) ... They are added by the program.']));
+  body.push(BUL([['Old LSMW names', 'b'], ' such as ', [`${c.gen}-NAME1`, 'c'], ', ', [`${c.gen}-STRAS`, 'c'], ', ', [`${c.gen}-ORT01`, 'c'], ', ', [`${c.gen}-TELF1`, 'c'], ' are understood too.']));
+  body.push(BUL([['Long texts', 'b'], ' have headings like ', [`TEXT-${c.gen}-0001`, 'c'], ' (text object and text ID); several lines in one cell (Alt+Enter) are kept.']));
+  body.push(H2('3.2 What a cell means'));
+  body.push(table([1800, W - 1800], ['In the cell', 'Meaning'], [
+    [[['a value', 'b']], 'Change: the field gets this value (only sent if it differs from SAP). Create: the field gets this value.'],
+    [[['empty', 'b']], 'Change: the field is CLEARED in SAP if it has a value. Before posting one popup says how many fields would be cleared and asks to confirm. Create: the field stays empty.'],
+    [[['#', 'b']], 'Change: leave this field as it is in SAP.'],
+  ]));
+  body.push(H2('3.3 Repeating entries - the ACTION column'));
+  body.push(P(`Some parts have several entries per ${c.whol}: ${c.rep}. When fields of such a part are chosen, the file has one row per entry and an extra column ACTION:`));
+  body.push(table([1400, W - 1400], ['ACTION', 'Meaning'], [
+    [[['I', 'b']], 'Insert - add the entry (error if it exists).'],
+    [[['U', 'b']], 'Update - change the existing entry.'],
+    [[['D', 'b']], 'Delete - remove the entry.'],
+    [[['empty', 'b']], 'Update if the entry exists, otherwise insert.'],
+  ]));
+  body.push(P([['One repeating part per file', 'b'], ' - for example bank details and partner functions are uploaded in two files. The program says so if the choice mixes them.']));
+  body.push(H2('3.4 What Excel does to values'));
+  body.push(BUL(`Excel drops leading zeros (0008 becomes 8, 01 becomes 1). The program reads such a value as SAP has it when exactly one SAP value matches. To be safe, format key columns as Text in Excel.`));
+  body.push(BUL('Dates: DD.MM.YYYY, DD/MM/YYYY, YYYY-MM-DD, YYYYMMDD or a real Excel date.'));
+
+  // ---- 4 change example
+  const ccF = side === 'C' ? [`${c.cc}-ZTERM`, 'KNVV-KDGRP'] : [`${c.cc}-ZTERM`, 'LFM1-WEBRE'];
+  const ccT = side === 'C' ? ['payment terms of the company code', 'customer group of the sales area'] : ['payment terms of the company code', 'GR-based invoice verification of the purchasing organisation'];
+  const n1 = side === 'C' ? '1000045' : '2000010', n2 = side === 'C' ? '1000046' : '2000011';
+  body.push(H1(`4. Example - change 4 fields of existing ${c.whos}`));
+  body.push(P([['Task: ', 'b'], `for ${c.whos} ${n1} and ${n2} change the search term, the e-mail address, the ${ccT[0]} and the ${ccT[1]}.`]));
+  body.push(H3('Step 1 - download the current data'));
+  body.push(...steps([
+    ['Block 1: ', ['Change existing records', 'b'], '. Block 2: ', ['Download a file', 'b'], '.'],
+    ['Block 4: ', ['Choose fields', 'b'], ', tick ', ['ADRC-SORT1', 'c'], ' (search term), ', ['ADR6-SMTP_ADDR', 'c'], ' (e-mail), ', [ccF[0], 'c'], ' and ', [ccF[1], 'c'], '; confirm. "4 field(s) chosen" is shown.'],
+    [`Block 5: ${c.numText} ${n1} to ${n2}, Company code 1000, ${c.org} 1000.`],
+    ['Block 7: File - F4, e.g. C:\\temp\\change.xlsx. Execute (F8).'],
+  ]));
+  const headC = [c.num, `${c.cc}-BUKRS`, ...c.areaKeyCols, 'ADRC-SORT1', 'ADR6-SMTP_ADDR', ...ccF];
+  const keysV = ['1000', ...c.areaVals];
+  const last = side === 'C' ? ['01', '02'] : ['', 'X'];
+  body.push(P('The file holds the number, the keys and the 4 fields, as SAP has them today:'));
+  body.push(sheet(headC, [
+    [n1, ...keysV, 'ABC TRADING', 'old@abc.jp', 'Z030', last[0]],
+    [n2, ...keysV, 'XYZ LTD', 'info@xyz.jp', 'Z030', last[1]],
+  ]));
+  body.push(H3('Step 2 - change the cells in Excel'));
+  body.push(P('Overwrite only what changes. Put # in a cell to leave the field untouched - an EMPTY cell would clear the field in SAP.'));
+  const newLast = side === 'C' ? ['#', '05'] : ['X', '#'];
+  body.push(sheet(headC, [
+    [n1, ...keysV, 'ABC TRADING TOKYO', 'sales@abc.jp', 'Z060', newLast[0]],
+    [n2, ...keysV, '#', '#', 'Z060', newLast[1]],
+  ]));
+  body.push(H3('Step 3 - test run, then post'));
+  body.push(...steps([
+    ['Block 2: ', ['Upload a filled file', 'b'], '. Block 6: ', ['Test run', 'b'], ' ticked. Block 7: same file. Execute.'],
+    'The result list shows each field to change with its value in SAP and in the file: "Would change (test run)". Cells with # or the same value as SAP do not appear.',
+    'Red lines: correct the cell named (row and field are shown) and repeat the test run.',
+    ['Untick ', ['Test run', 'b'], ' and execute again. Each field shows "Changed" (green), each record "Saved".'],
+    `Check the values in ${c.disp}.`,
+  ]));
+
+  // ---- 5 create
+  body.push(H1(`5. Example - create new ${c.whos}`));
+  body.push(P([['Task: ', 'b'], `create two new ${c.whos} with address, e-mail, company code 1000 and ${c.area} ${keysV.slice(1).join('/')}.`]));
+  body.push(H3('Step 1 - download an empty template'));
+  const crF = side === 'C'
+    ? ['ADRC-STREET', 'ADRC-CITY1', 'ADRC-POST_CODE1', 'ADRC-REGION', 'ADR2-TEL_NUMBER', 'ADR6-SMTP_ADDR', 'KNB1-ZTERM', 'KNVV-KDGRP', 'KNVV-ZTERM']
+    : ['ADRC-STREET', 'ADRC-CITY1', 'ADRC-POST_CODE1', 'ADRC-REGION', 'ADR2-TEL_NUMBER', 'ADR6-SMTP_ADDR', 'LFB1-ZTERM', 'LFB1-ZWELS', 'LFM1-ZTERM', 'LFM1-WEBRE'];
+  const crRuns = ['Block 4: ', ['Choose fields', 'b'], ', tick e.g. '];
+  crF.forEach((f, i) => { crRuns.push([f, 'c']); if (i < crF.length - 1) crRuns.push(', '); });
+  crRuns.push('.');
+  body.push(...steps([
+    ['Block 1: ', ['Create new records', 'b'], '. Block 2: ', ['Download a file', 'b'], '.'],
+    ['Block 3: Account group - F4 and choose the group of the new ', c.whos, '.'],
+    crRuns,
+    'Block 5: leave empty. Block 7: File, e.g. C:\\temp\\create.xlsx. Execute.',
+  ]));
+  body.push(P(`The template has the chosen fields plus what a new ${c.whol} needs, added automatically:`));
+  body.push(BUL([['ADRC-NAME1', 'c'], ' (name), ', ['ADRC-SORT1', 'c'], ' (search term), ', ['ADRC-COUNTRY', 'c'], ', ', ['ADRC-LANGU', 'c'], ' - always.']));
+  body.push(BUL([[`${c.cc}-BUKRS`, 'c'], ' and ', [`${c.cc}-AKONT`, 'c'], ' (reconciliation account) - because a company code field was chosen.']));
+  body.push(BUL([[c.areaKeys, 'c'], ' and ', [c.curr, 'c'], ` (currency) - because a ${c.area} field was chosen.`]));
+  body.push(H3(`Step 2 - one row per new ${c.whol}`));
+  body.push(P([[`Leave the number column ${c.num} empty`, 'b'], ' when the account group takes its numbers from SAP (internal numbering). Fill it only for an account group with external numbering - the business partner then gets the same number.']));
+  body.push(P([['General columns:', 'b']]));
+  body.push(sheet([c.num, 'ADRC-NAME1', 'ADRC-SORT1', 'ADRC-COUNTRY', 'ADRC-LANGU', 'ADRC-CITY1', 'ADR6-SMTP_ADDR'], [
+    ['(empty)', `New ${c.who} One`, 'NEW1', 'JP', 'JA', 'Tokyo', 'one@example.jp'],
+    ['(empty)', `New ${c.who} Two`, 'NEW2', 'JP', 'JA', 'Osaka', 'two@example.jp'],
+  ]));
+  body.push(P([[`... and further right in the same rows, company code and ${c.area}:`, 'b']], { spacing: { before: 120, after: 120 } }));
+  const crHead2 = side === 'C'
+    ? ['KNB1-BUKRS', 'KNB1-AKONT', 'KNB1-ZTERM', 'KNVV-VKORG', 'KNVV-VTWEG', 'KNVV-SPART', 'KNVV-WAERS', 'KNVV-KDGRP']
+    : ['LFB1-BUKRS', 'LFB1-AKONT', 'LFB1-ZTERM', 'LFB1-ZWELS', 'LFM1-EKORG', 'LFM1-WAERS', 'LFM1-ZTERM', 'LFM1-WEBRE'];
+  const crRows2 = side === 'C'
+    ? [['1000', '1311000', 'Z030', '1000', '10', '00', 'JPY', '01'], ['1000', '1311000', 'Z030', '1000', '10', '00', 'JPY', '02']]
+    : [['1000', '2111000', 'Z030', 'T', '1000', 'JPY', 'Z030', 'X'], ['1000', '2111000', 'Z030', 'T', '1000', 'JPY', 'Z030', 'X']];
+  body.push(sheet(crHead2, crRows2));
+  body.push(P([['The codes are examples - use the values of the CCBJI system.', 'i']]));
+  body.push(H3('Step 3 - test run, then post'));
+  body.push(...steps([
+    ['Block 2: ', ['Upload a filled file', 'b'], '. Block 3: the same account group. Block 6: Test run ticked. Execute.'],
+    'Each row shows "Test run OK - nothing was posted", or red lines with the reason.',
+    `Untick Test run and execute. Each new record shows "Created <number> - business partner <BP number>".`,
+    `Check in BP: roles ${c.roles}; address, telephone and e-mail on the BP address; company code and ${c.area}.`,
+  ]));
+  body.push(box(`More than one company code or ${c.area} for a new ${c.whol}`, [
+    `Rows are grouped by number. A new ${c.whol} without a number is one row = one ${c.whol}. With internal numbering, create the ${c.whol} with one company code / ${c.area}, then add the others with "Change existing records" (one row each, the number filled).`,
+  ]));
+
+  // ---- 6 repeating example
+  if (side === 'C') {
+    body.push(H1('6. Example - partner functions'));
+    body.push(P([['Task: ', 'b'], 'give customer 1000045 a second ship-to party in sales area 1000/10/00 and remove an old payer.']));
+    body.push(...steps([
+      ['Change existing records > Download. Choose fields: ', ['KNVP-PARTNER', 'c'], ' (the partner number). The keys ', ['KNVV-VKORG / VTWEG / SPART', 'c'], ', ', ['KNVP-PARVW', 'c'], ' (function), ', ['KNVP-PARZA', 'c'], ' (counter) and ACTION are added. Customer 1000045, Sales organization 1000.'],
+      'The file shows the existing partner functions. Add a row with I for the new ship-to and set D on the payer to remove:',
+    ]));
+    body.push(sheet(['KNA1-KUNNR', 'KNVV-VKORG', 'KNVV-VTWEG', 'KNVV-SPART', 'KNVP-PARVW', 'KNVP-PARZA', 'ACTION', 'KNVP-PARTNER'], [
+      ['1000045', '1000', '10', '00', 'WE', '001', 'I', '1000099'],
+      ['1000045', '1000', '10', '00', 'RG', '001', 'D', '1000050'],
+    ]));
+    body.push(P('Use the partner function codes of the system (the language-dependent ones as shown in SAP, e.g. WE/SH for ship-to, RG/PY for payer). Upload with Test run, then without; the list shows "Entry added" and "Entry deleted".'));
+  } else {
+    body.push(H1('6. Example - withholding tax'));
+    body.push(P([['Task: ', 'b'], 'give supplier 2000010 withholding tax type W1 with code 10 in company code 1000.']));
+    body.push(...steps([
+      ['Change existing records > Download. Choose fields: ', ['LFBW-WT_WITHCD', 'c'], ' (code) and ', ['LFBW-WT_SUBJCT', 'c'], ' (subject to withholding tax). The keys ', ['LFB1-BUKRS', 'c'], ', ', ['LFBW-WITHT', 'c'], ' and ACTION are added. Supplier 2000010, Company code 1000.'],
+      'Add a row with I:',
+    ]));
+    body.push(sheet(['LFA1-LIFNR', 'LFB1-BUKRS', 'LFBW-WITHT', 'ACTION', 'LFBW-WT_WITHCD', 'LFBW-WT_SUBJCT'], [
+      ['2000010', '1000', 'W1', 'I', '10', 'X'],
+    ]));
+    body.push(box('Exemption fields - only with a real exemption', [
+      ['Leave the exemption columns (', ['LFBW-WT_EXNR', 'c'], ', ', ['WT_EXRT', 'c'], ', ', ['WT_WTEXRS', 'c'], ', ', ['WT_EXDF', 'c'], ', ', ['WT_EXDT', 'c'], ') EMPTY when the supplier has no exemption. As soon as an exemption reason, number or rate is given, SAP requires the exemption period and refuses the supplier with "Enter a valid date interval in line EXEMPT". The program checks that the period does not end before it starts.'],
+    ]));
+  }
+
+  // ---- 7 bank
+  const bn = side === 'C' ? '1000045' : '2000010';
+  body.push(H1('7. Example - bank details'));
+  body.push(P([['Task: ', 'b'], `add a new bank account to ${c.whol} ${bn} and delete the old one.`]));
+  body.push(...steps([
+    ['Change existing records > Download. Choose fields: ', [`${c.bank}-KOINH`, 'c'], ' (account holder). The keys ', [`${c.bank}-BANKS / BANKL / BANKN`, 'c'], ` and ACTION are added. ${c.numText} ${bn}.`],
+    'Set D on the old account and add a row with I for the new one:',
+  ]));
+  body.push(sheet([c.num, `${c.bank}-BANKS`, `${c.bank}-BANKL`, `${c.bank}-BANKN`, 'ACTION', `${c.bank}-KOINH`], [
+    [bn, 'JP', '0001123', '1234567', 'D', 'Old Holder'],
+    [bn, 'JP', '0005456', '7654321', 'I', 'New Holder'],
+  ]));
+  body.push(...steps(['Upload with Test run, then without. The list shows "Entry added" and "Entry deleted".', `Check in BP > Payment Transactions and in ${c.disp}.`]));
+  body.push(box('Bank details are kept on the business partner', [
+    `In S/4HANA bank details belong to the business partner; SAP copies them to the ${c.whol}. The program writes them there. A new account is first checked against the bank master: a bank key that does not exist is refused with "Bank key ... does not exist for country ... - create the bank first (FI01)".`,
+  ]));
+
+  // ---- 8 result list
+  body.push(H1('8. Reading the result list'));
+  body.push(table([2000, W - 2000], ['Column', 'Content'], [
+    ['Status', 'Red = error, yellow = warning or not taken over, green = done, blue = information.'],
+    ['Row', 'Excel row.'],
+    ['Number', `${c.numText} number ("new (row n)" for a record still to be created).`],
+    ['Part', `General data, Company code, ${c.org === 'Sales organization' ? 'Sales area' : 'Purchasing organization'}, Bank details ...`],
+    ['Field', 'Column of the file (TABLE-FIELD).'],
+    ['Value in SAP / in file', 'Old and new value.'],
+    ['Message', 'What happened or what is wrong.'],
+  ]));
+  body.push(gap());
+  body.push(table([3400, W - 3400], ['Message', 'Meaning / what to do'], [
+    ['Changed / Created ... / Saved', 'Done, and confirmed: after the save the program read the record again and SAP shows the value.'],
+    ['Would change (test run) / Test run OK', 'Test run - nothing was saved.'],
+    ['No change - the file matches SAP', 'Nothing to do for this record.'],
+    ['NOT taken over - SAP shows "..." after the save', 'Saved, but SAP did not keep this value (a field SAP derives itself, or data parked in the postprocessing desk). Check in BP and transaction MDS_PPO2.'],
+    ['NOT POSTED - this record has the errors listed above', 'The program found errors before posting (red lines with row and field). Nothing was changed. Correct the cells and upload again.'],
+    ['NOT POSTED - SAP refused the record ... ("SAP:" lines)', 'SAP refused the record. Its message is shown with the message number, e.g. [CVI_MAPPING 002], under the column concerned where SAP names the field.'],
+    ['"..." is not allowed for ... - it is not in ...', 'Value not in its check table. Look up the valid value with F4 in SAP.'],
+    ['... has a value, but this row does not say which ... it belongs to', `Fill the key columns (company code, ${c.area}) in that row.`],
+    ['Industry ... is made the business partner\'s standard industry', `Information: SAP derives the ${c.whol}'s industry key from the business partner's standard industry; the program sets it.`],
+  ]));
+
+  // ---- 9 scenarios
+  body.push(H1('9. Test scenarios'));
+  body.push(P('Run each scenario with Test run first, then without.'));
+  const S = [
+    ['T01', 'F4 help', 'Block 1 Create; F4 on Account group and BP grouping; F4 on File.', 'Value lists / file dialog appear.'],
+    ['T02', 'Radio buttons', 'Switch block 1 and block 2.', 'Block 3 only open for Create; Choose fields and block 5 only for Download; Test run only for Upload.'],
+    ['T03', 'Empty template', 'Download, fields chosen, block 5 empty.', 'Headings only; for Create the required columns are added.'],
+    ['T04', 'Download data', `Download 5 ${c.whos} with general, company code and ${c.area} fields.`, `One row per ${c.whol} and company code / ${c.area}, values as in SAP.`],
+    ['T05', 'Change 4 fields', 'Section 4.', `Only the changed fields listed; "Changed" and "Saved"; values visible in ${c.disp}.`],
+    ['T06', '# keeps a field', 'Put # in one cell.', 'Field not listed, not changed.'],
+    ['T07', 'Empty cell clears', 'Empty a filled cell.', 'Popup "n field(s) are empty ..."; Clear them = cleared; Cancel = nothing posted.'],
+    ['T08', `Create ${c.whos}`, 'Section 5.', '"Created <no> - business partner <BP>"; roles, address, telephone, e-mail, company code, ' + c.area + ' in BP.'],
+    ['T09', 'Several new records', 'Create 3 or more in one file.', `All created; no warning "${c.who} ##1 does not match interval of number range" or "Account group: Plausibility check failed".`],
+    ['T10', 'Wrong value', 'A payment term that does not exist.', 'Red line with row and field; "NOT POSTED"; the other records are posted.'],
+    ['T11', 'Leading zeros', `Key or code without its zeros (1 for 01, 8 for 0008).`, 'Accepted as the SAP value.'],
+    ['T12', side === 'C' ? 'Partner functions' : 'Withholding tax', 'Section 6.', 'Entry added / deleted as in the file.'],
+    ['T13', 'Bank details', 'Section 7.', 'Account added / deleted on BP and ' + c.whol + '.'],
+    ['T14', 'Unknown bank key', 'Add an account with a bank key not in the bank master.', 'Red line "Bank key ... does not exist ... (FI01)"; not posted.'],
+    ['T15', 'Industry key', [`Change `, [`${c.gen}-BRSCH`, 'c'], '.'], `Information line about the standard industry; new key in ${c.disp}. If SAP refuses with CVI_MAPPING 002, the industry is not assigned in CVI customising (Assign Industries).`],
+    ['T16', 'Tax number', [`Change `, [`${c.gen}-STCD1`, 'c'], ' (or another tax number).'], 'Shown in BP > Identification > Tax Numbers.'],
+    ['T17', 'Long text', 'Change a text, several lines in one cell.', `All lines in BP / ${c.disp}.`],
+    ['T18', 'Two repeating parts', 'Choose bank and partner function fields together.', 'Message: one repeating part per file.'],
+    ['T19', 'Good and bad records mixed', '10 records, 2 with errors.', '8 posted, 2 "NOT POSTED" with reasons; totals in the list title.'],
+    ['T20', 'Text file', 'Save as Unicode Text (.txt), choose "Text", upload.', 'Same result as .xlsx.'],
+  ];
+  body.push(table([700, 2000, 3300, W - 6000], ['ID', 'Scenario', 'Steps', 'Expected result'], S));
+
+  // ---- 10 prerequisites
+  body.push(H1('10. Prerequisites'));
+  body.push(BUL(`CVI customising: each ${c.whol} account group has a BP grouping and roles assigned (Customer/Vendor Integration > Business Partner Settings). Otherwise creation stops with a message naming the account group.`));
+  body.push(BUL('Bank keys used in the file exist in the bank master (FI01 / FI03).'));
+  body.push(BUL(`Industry keys: CVI customising "Assign Industries" assigns a business partner industry to each industry key used.`));
+  body.push(BUL(`Authorisation to maintain business partners with the ${c.whol} roles in the company codes and organisations used.`));
+  return body;
+}
+
+function makeDoc(side) {
+  const c = SIDES[side];
+  return new Document({
+    creator: 'Diligent Consulting',
+    title: `CCBJI ${c.who} Master - Functional Test Guide`,
+    styles: {
+      default: { document: { run: { font: FONT, size: 21 } } },
+      paragraphStyles: [
+        { id: 'Heading1', name: 'Heading 1', basedOn: 'Normal', next: 'Normal', quickFormat: true,
+          run: { font: FONT, size: 30, bold: true, color: ACCENT },
+          paragraph: { spacing: { before: 360, after: 160 }, keepNext: true, outlineLevel: 0 } },
+        { id: 'Heading2', name: 'Heading 2', basedOn: 'Normal', next: 'Normal', quickFormat: true,
+          run: { font: FONT, size: 25, bold: true, color: ACCENT },
+          paragraph: { spacing: { before: 240, after: 100 }, keepNext: true, outlineLevel: 1 } },
+        { id: 'Heading3', name: 'Heading 3', basedOn: 'Normal', next: 'Normal', quickFormat: true,
+          run: { font: FONT, size: 22, bold: true, color: '404040' },
+          paragraph: { spacing: { before: 200, after: 80 }, keepNext: true, outlineLevel: 2 } },
+      ],
+    },
+    numbering: { config: [
+      { reference: 'bul', levels: [
+        { level: 0, format: LevelFormat.BULLET, text: '\u2022', alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 540, hanging: 270 } } } },
+        { level: 1, format: LevelFormat.BULLET, text: '\u2013', alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 1000, hanging: 270 } } } } ] },
+      { reference: 'num', levels: [
+        { level: 0, format: LevelFormat.DECIMAL, text: '%1.', alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 540, hanging: 340 } } } } ] },
+    ] },
+    sections: [{
+      properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } },
+      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT,
+        children: [t(`CCBJI ${c.who} Master - Test Guide   |   Page `, { size: 16, color: '808080' }),
+          new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 16, color: '808080' })] })] }) },
+      children: build(side),
+    }],
+  });
+}
+
+(async () => {
+  for (const side of ['C', 'V']) {
+    numInst = 0;
+    const buf = await Packer.toBuffer(makeDoc(side));
+    fs.writeFileSync(__dirname + '/' + SIDES[side].file, buf);
+    console.log('written', SIDES[side].file);
+  }
+})();
