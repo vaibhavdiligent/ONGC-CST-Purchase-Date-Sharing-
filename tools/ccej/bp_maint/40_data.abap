@@ -172,6 +172,7 @@ CLASS lcl_db IMPLEMENTATION.
     TYPES: BEGIN OF ty_an,
              num   TYPE string,
              adrnr TYPE ad_addrnum,
+             pers  TYPE ad_persnum,
            END OF ty_an.
     DATA lt_an TYPE STANDARD TABLE OF ty_an WITH EMPTY KEY.
     DATA lt_nr TYPE STANDARD TABLE OF ad_addrnum WITH EMPTY KEY.
@@ -192,6 +193,34 @@ CLASS lcl_db IMPLEMENTATION.
     IF lt_an IS INITIAL.
       RETURN.
     ENDIF.
+    " A partner that is a person keeps its telephone, fax and e-mail under
+    " its person number, an organisation under none. Read under "no person"
+    " only, a person's numbers were not seen: the file's number was added
+    " as a second one - AM 605 - at every upload (Cipla, HONC, 11.2026).
+    TYPES: BEGIN OF ty_pp,
+             num  TYPE @@NUMTYPE@@,
+             pers TYPE ad_persnum,
+           END OF ty_pp.
+    DATA lt_pp TYPE STANDARD TABLE OF ty_pp WITH EMPTY KEY.
+    IF gc_side = 'C'.
+      SELECT l~customer AS num, b~persnumber AS pers
+        FROM cvi_cust_link AS l INNER JOIN but000 AS b ON b~partner_guid = l~partner_guid
+        FOR ALL ENTRIES IN @lt_k
+        WHERE l~customer = @lt_k-table_line AND b~persnumber <> @space
+        INTO CORRESPONDING FIELDS OF TABLE @lt_pp.
+    ELSE.
+      SELECT l~vendor AS num, b~persnumber AS pers
+        FROM cvi_vend_link AS l INNER JOIN but000 AS b ON b~partner_guid = l~partner_guid
+        FOR ALL ENTRIES IN @lt_k
+        WHERE l~vendor = @lt_k-table_line AND b~persnumber <> @space
+        INTO CORRESPONDING FIELDS OF TABLE @lt_pp.
+    ENDIF.
+    LOOP AT lt_an ASSIGNING FIELD-SYMBOL(<ls_anp>).
+      READ TABLE lt_pp INTO DATA(ls_pp) WITH KEY num = CONV @@NUMTYPE@@( <ls_anp>-num ).
+      IF sy-subrc = 0.
+        <ls_anp>-pers = ls_pp-pers.
+      ENDIF.
+    ENDLOOP.
     LOOP AT lt_an INTO DATA(ls_an).
       APPEND ls_an-adrnr TO lt_nr.
     ENDLOOP.
@@ -199,14 +228,17 @@ CLASS lcl_db IMPLEMENTATION.
     SELECT * FROM adrc FOR ALL ENTRIES IN @lt_nr
       WHERE addrnumber = @lt_nr-table_line AND nation = @space
       INTO TABLE @DATA(lt_adrc).
+    " Every entry of the address is read; which person's are the record's
+    " own is decided below (LS_AN-PERS) - the entries of contact persons
+    " hang on the same address number and are never taken.
     SELECT * FROM adr2 FOR ALL ENTRIES IN @lt_nr
-      WHERE addrnumber = @lt_nr-table_line AND persnumber = @space
+      WHERE addrnumber = @lt_nr-table_line
       INTO TABLE @DATA(lt_adr2).
     SELECT * FROM adr3 FOR ALL ENTRIES IN @lt_nr
-      WHERE addrnumber = @lt_nr-table_line AND persnumber = @space
+      WHERE addrnumber = @lt_nr-table_line
       INTO TABLE @DATA(lt_adr3).
     SELECT * FROM adr6 FOR ALL ENTRIES IN @lt_nr
-      WHERE addrnumber = @lt_nr-table_line AND persnumber = @space
+      WHERE addrnumber = @lt_nr-table_line
       INTO TABLE @DATA(lt_adr6).
     " The standard entry first, so the first one found is the one shown.
     SORT lt_adr2 BY addrnumber flgdefault DESCENDING consnumber.
@@ -222,19 +254,21 @@ CLASS lcl_db IMPLEMENTATION.
         EXIT.
       ENDLOOP.
       " Landline: R_3_USER space or 1. Mobile: 2 or 3.
-      LOOP AT lt_adr2 INTO DATA(ls_2) WHERE addrnumber = ls_an-adrnr AND ( r3_user = space OR r3_user = '1' ).
+      LOOP AT lt_adr2 INTO DATA(ls_2) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
+                                        AND ( r3_user = space OR r3_user = '1' ).
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `ADR2` ir_rec = NEW adr2( ls_2 ) ).
         EXIT.
       ENDLOOP.
-      LOOP AT lt_adr2 INTO ls_2 WHERE addrnumber = ls_an-adrnr AND ( r3_user = '2' OR r3_user = '3' ).
+      LOOP AT lt_adr2 INTO ls_2 WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
+                                  AND ( r3_user = '2' OR r3_user = '3' ).
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `MOB` ir_rec = NEW adr2( ls_2 ) ).
         EXIT.
       ENDLOOP.
-      LOOP AT lt_adr3 INTO DATA(ls_3) WHERE addrnumber = ls_an-adrnr.
+      LOOP AT lt_adr3 INTO DATA(ls_3) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers.
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `ADR3` ir_rec = NEW adr3( ls_3 ) ).
         EXIT.
       ENDLOOP.
-      LOOP AT lt_adr6 INTO DATA(ls_6) WHERE addrnumber = ls_an-adrnr.
+      LOOP AT lt_adr6 INTO DATA(ls_6) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers.
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `ADR6` ir_rec = NEW adr6( ls_6 ) ).
         EXIT.
       ENDLOOP.

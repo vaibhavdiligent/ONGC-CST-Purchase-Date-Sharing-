@@ -91,10 +91,87 @@ need('a custom field without a change flag (DATAX) is offered - SAP would ignore
 need('a column for a table field that is not in the API is refused without saying why',
      r"READ TABLE mt_why INTO DATA\(ls_why\) WITH TABLE KEY name = lv_h\.")
 
+# ---- carried over on 01.12.2026: what the last week of Cipla's go-live added
+need('SAP\'s supplier / customer API buffer is not emptied after a record - WY 111 "Supplier ##1 does not match '
+     'interval of number range" and CVI_API 007 on every new record after the first',
+     r"METHOD reset_bp\..*?CALL METHOD \('CMD_EI_API'\)=>\('INITIALIZE'\)\..*?"
+     r"CALL METHOD \('VMD_EI_API'\)=>\('INITIALIZE'\)\..*?ENDMETHOD\.")
+need('the record is not read again after the save - a value SAP dropped or parked (MDS_PPO2) is reported as changed',
+     r"IF lv_posted = abap_true AND p_test = abap_false\.\s*\n\s*lt_bad = verify\( is_obj = ls_o iv_num = lv_saved \)\.")
+need('a value SAP did not take is still logged as "Changed"',
+     r"WHEN lv_posted = abap_false OR lv_nottaken = abap_true THEN 'W'")
+need('an added entry (bank account, partner function ...) that is not there after the save is logged as added',
+     r"lv_entbad = abap_true\s*\n\s*THEN \|Entry NOT added")
+need('the check after the save does not look at the entries the file adds or deletes',
+     r"METHOD verify\..*?LOOP AT is_obj-ent INTO DATA\(ls_e\) WHERE task = gc_ins OR task = gc_del\..*?ENDMETHOD\.")
+need('warnings of the API are swallowed - they are what explains a record that went half way',
+     r"ELSEIF ls_r2-type = 'W'\.\s*\n(?:\s*\".*\n)*\s*sap_msg\(")
+need('CVI_MAPPING 002 ("Industry ... could not be assigned") is shown without what it means',
+     r"WHEN is_ret-id = 'CVI_MAPPING' AND is_ret-number = '002'")
+need('a new bank account is not checked against the bank master before posting',
+     r"IF lv_g = 'BANK' AND lv_task = gc_ins\..*?lcl_cfg=>bank_exists\(")
+need('the industry key is sent on the customer / supplier only - SAP derives it from the partner\'s standard industry',
+     r"ls_ins-data-ind_default\s+= abap_true\.\s*\n\s*ls_ins-datax-ind_default\s+= abap_true\.\s*\n\s*"
+     r"APPEND ls_ins TO es_ext-partner-central_data-industry-industries\.")
+need('the partner\'s old standard industry keeps the flag next to the new one',
+     r"ls_ins-data-ind_default\s+= abap_false\.\s*\n\s*ls_ins-datax-ind_default\s+= abap_true\.")
+need('on a change that switches the standard industry the key is sent as well - CVI assigns the industry twice',
+     r"IF lv_create = abap_true OR ls_itgt-ind_sector IS INITIAL\.\s*\n\s*set_field\( ir_line = lr_cd is_chg = ls_brs \)\.")
+need('industry assignments filed under no industry system are taken',
+     r"IF <lv_t> IS INITIAL OR <lv_s> IS INITIAL OR <lv_b> IS INITIAL\.\s*\n\s*CONTINUE\.")
+need('a company code / sales area / entry that changes nothing is sent as an empty update line',
+     r"IF ls_e-task = gc_upd AND NOT line_exists\( is_obj-chg\[ grp = ls_e-grp key = ls_e-key \] \)\.\s*\n\s*CONTINUE\.")
+need('a code Excel shortened (8 for 0008) is not read as the system has it before it is compared',
+     r"DATA\(lv_nrm\)\s+= lcl_chk=>norm\( is_f = ls_f iv_val = lv_asis \)\.")
+need('a key Excel shortened (1 for 01) is taken as it stands - it names a sales area or bank that does not exist',
+     r"METHOD row_key\..*?ls_kv-val = lcl_chk=>norm\( is_f = ls_kv-fld iv_val = ls_kv-val it_ctx = lt_ctx \)\..*?ENDMETHOD\.")
+need('NORM changes a value that is known as it stands',
+     r"METHOD norm\..*?IF check\( is_f = is_f iv_val = iv_val it_ctx = it_ctx \) IS INITIAL\.\s*\n\s*RETURN\.")
+need('NORM takes a filled-up value although several exist',
+     r"IF lv_hits = 1\.\s*\n\s*rv = lv_hit\.\s*\n\s*ENDIF\.\s*\n\s*ENDMETHOD\.")
+need('an account of the record that differs from the file\'s only by leading zeros is added as a second account',
+     r"IF iv_grp = 'BANK' AND iv_num IS NOT INITIAL AND mo_db IS BOUND")
+need('a person partner\'s telephone / e-mail is not seen (read under "no person" only) - the file\'s number is '
+     'added again at every upload (AM 605)',
+     r"LOOP AT lt_adr6 INTO DATA\(ls_6\) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers\.")
+if re.search(r"FROM adr[236] FOR ALL ENTRIES IN @lt_nr\s*\n\s*WHERE addrnumber = @lt_nr-table_line AND persnumber = @space", SRC):
+    fail.append('telephone / fax / e-mail are read for "no person" only - a person partner\'s are not seen')
+need('eight digits that are no date year-first are refused instead of read day-first (31122026)',
+     r"lv_dmy = \|\{ lv\+4\(4\) \}\{ lv\+2\(2\) \}\{ lv\(2\) \}\|\.")
+need('a withholding tax exemption period that ends before it starts is left to SAP ("Enter a valid date interval '
+     'in line EXEMPT")',
+     r"IF lv_wfrom IS NOT INITIAL AND lv_wto IS NOT INITIAL AND lv_wfrom > lv_wto\.")
+
+need('a code Excel shortened whose check table has a second key (region 1 of JP for 01) is refused',
+     r"DATA\(lv_fix\) = lcl_chk=>norm\( is_f = ls_c-fld iv_val = lv_val it_ctx = lt_ctx \)\.")
+need('a shortened code that is what SAP has already is sent as a change',
+     r"IF <lv_same> = <lv_v>\.\s*\n\s*DELETE cs_obj-chg INDEX lv_cix\.")
+
+# ---- every problem is said where the user can act on it (01.12.2026)
+need('a value that finds no place in SAP\'s interface is dropped in silence - the list still says "Changed"',
+     r"METHOD set_field\..*?IF lr_d IS NOT BOUND\.\s*\n\s*skip\(.*?IF lr_x IS NOT BOUND\.\s*\n\s*skip\(.*?"
+     r"CATCH cx_sy_conversion_error\.\s*\n\s*skip\(.*?ENDMETHOD\.")
+need('a record with a value that cannot be sent is posted without it',
+     r"IF mt_skip IS NOT INITIAL\..*?NOT POSTED.*?CONTINUE\.\s*\n\s*ENDIF\.\s*\n\s*lv_posted = post\(")
+need('a value whose row names no company code / sales area / entry goes nowhere without a word',
+     r"IF lt_kneed IS NOT INITIAL AND lv_key CO '\|' AND lv_rawc IS NOT INITIAL\.\s*\n\s*mo_log->add\(")
+need('a message of SAP is not shown under the file\'s own column and row',
+     r"METHOD sap_msg\..*?LOOP AT is_obj-chg INTO DATA\(ls_c\) WHERE fld-api = lv_api\..*?"
+     r"iv_row = ls_hit-row.*?iv_field = ls_hit-fld-name.*?ENDMETHOD\.")
+need('a message of SAP is shown without its message class and number',
+     r"\| \[\{ is_ret-id \} \{ is_ret-number \}\]\|")
+need('a record with errors is passed over without a line that says it was not posted',
+     r"IF ls_o-err = abap_true\.\s*\n(?:\s*\".*\n)*\s*mo_log->add\([^.]*NOT POSTED")
+need('a record SAP refused has no line that says nothing of it was changed',
+     r"IF lv_posted = abap_false\.\s*\n\s*mo_log->add\([^.]*NOT POSTED - SAP refused")
+need('an unexpected error in one record ends the whole run instead of that record',
+     r"CATCH cx_root INTO DATA\(lx_rec\)\.\s*\n\s*discard\( \)\.")
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:
         print('  -', f)
     sys.exit(1)
-print('clean - the CCBJI programs put bank details, new communication and tax numbers on the business '
-      'partner, discard after validation and check a creation afterwards')
+print('clean - the CCBJI programs put bank details, new communication, tax numbers and the industry on the '
+      'business partner, discard after validation, empty SAP\'s buffers after every record, read every record '
+      'again after the save and read shortened codes as the system has them')

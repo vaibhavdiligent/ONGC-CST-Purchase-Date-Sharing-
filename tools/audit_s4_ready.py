@@ -122,9 +122,11 @@ def main():
 
         # the tables it reads
         tabs = set()
-        for m in re.finditer(r'\bSELECT\b(?:\s+SINGLE)?\s+(?:.+?)\s+FROM\s+([a-z_][a-z_0-9]*)',
+        for m in re.finditer(r'\bSELECT\b(?:\s+SINGLE)?\s+(?:.+?)\s+FROM\s+(\(?[a-z_][a-z_0-9]*)',
                              code, re.I | re.S):
             t = m.group(1).upper()
+            if t.startswith('('):
+                continue          # FROM (variable): the table is named at runtime
             if t in ('WHERE', 'INTO', 'UP', 'ORDER', 'FOR'):
                 continue          # a keyword caught by a multi-line SELECT
             tabs.add(t)

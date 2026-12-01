@@ -259,6 +259,7 @@ CLASS lcl_cat IMPLEMENTATION.
         RETURN.
       ENDIF.
       DATA lo_d TYPE REF TO cl_abap_datadescr.
+      CLEAR lo_d.
       CAST cl_abap_structdescr( lo_t )->get_component_type(
         EXPORTING  p_name                 = lv_p
         RECEIVING  p_descr_ref            = lo_d
@@ -836,6 +837,18 @@ CLASS lcl_chk DEFINITION FINAL.
                 VALUE(iv_val) TYPE string
                 it_ctx        TYPE tt_ctx
       RETURNING VALUE(rv) TYPE string.
+    " A code Excel shortened - 8 for 0008, 1 for 01 - as the system has it.
+    " Excel drops the leading zeros of a cell it takes for a number; taken
+    " as it stood, the value was "not in the check table", or a key found
+    " no company code / sales area and nothing was changed there (Cipla,
+    " customer blocks 11.2026, industry keys 27.11.2026). Only a value that
+    " is NOT in its check table or fixed values, and is when filled up with
+    " leading zeros, is changed; everything else is handed back as it came.
+    CLASS-METHODS norm
+      IMPORTING is_f          TYPE ty_fld
+                VALUE(iv_val) TYPE string
+                it_ctx        TYPE tt_ctx OPTIONAL
+      RETURNING VALUE(rv) TYPE string.
   PRIVATE SECTION.
     TYPES: BEGIN OF ty_fk,
              checktable TYPE tabname,
@@ -870,6 +883,36 @@ ENDCLASS.
 
 
 CLASS lcl_chk IMPLEMENTATION.
+
+  METHOD norm.
+    rv = iv_val.
+    IF is_f-inttype <> 'C' OR is_f-convexit IS NOT INITIAL OR is_f-leng < 2
+       OR iv_val IS INITIAL OR iv_val CN '0123456789' OR strlen( iv_val ) >= is_f-leng
+       OR ( is_f-checktab IS INITIAL AND is_f-valexi = abap_false ).
+      RETURN.
+    ENDIF.
+    IF check( is_f = is_f iv_val = iv_val it_ctx = it_ctx ) IS INITIAL.
+      RETURN.                         " known as it is, or not checkable here
+    ENDIF.
+    " Filled up with zeros, one more at a time up to the field's length: a
+    " code has the field's length (0008), a bank key often less (0001123).
+    " Taken only when exactly one such value exists.
+    DATA lv_w    TYPE i.
+    DATA lv_hits TYPE i.
+    DATA lv_hit  TYPE string.
+    lv_w = strlen( iv_val ) + 1.
+    WHILE lv_w <= is_f-leng.
+      DATA(lv_pad) = |{ iv_val WIDTH = lv_w ALIGN = RIGHT PAD = '0' }|.
+      IF check( is_f = is_f iv_val = lv_pad it_ctx = it_ctx ) IS INITIAL.
+        lv_hits = lv_hits + 1.
+        lv_hit  = lv_pad.
+      ENDIF.
+      lv_w = lv_w + 1.
+    ENDWHILE.
+    IF lv_hits = 1.
+      rv = lv_hit.
+    ENDIF.
+  ENDMETHOD.
 
   METHOD fk.
     READ TABLE mt_fkc INTO DATA(ls_c) WITH TABLE KEY tab = iv_tab fld = iv_fld.
@@ -1080,6 +1123,47 @@ CLASS lcl_cfg DEFINITION FINAL.
       EXPORTING ev_num         TYPE bptaxnum
                 ev_numxl       TYPE bptaxnumxl
       RETURNING VALUE(rv)      TYPE abap_bool.
+    " Whether the bank master has this bank key (BNKA).
+    CLASS-METHODS bank_exists
+      IMPORTING iv_banks      TYPE clike
+                iv_bankl      TYPE clike
+      RETURNING VALUE(rv)     TYPE abap_bool.
+    " ---- industry. In S/4HANA the industry key of a customer / supplier
+    " (KNA1 / LFA1-BRSCH) is not kept on its own: at every save SAP derives
+    " it from the business partner's STANDARD industry through the CVI
+    " customising "Assign Industries" (SAP KBA 3581473).
+    TYPES: BEGIN OF ty_ind,
+             istype     TYPE bu_istype,
+             ind_sector TYPE bu_indsect,
+             isdef      TYPE abap_bool,
+           END OF ty_ind,
+           tt_ind TYPE STANDARD TABLE OF ty_ind WITH EMPTY KEY.
+    " The partner's industries (BUT0IS).
+    CLASS-METHODS bp_inds
+      IMPORTING VALUE(iv_bp) TYPE bu_partner
+      RETURNING VALUE(rt)    TYPE tt_ind.
+    " The partner industries the CVI customising "Assign Industries" ties
+    " to this industry key (TP038M1 and TP038M2, the two directions). ISDEF
+    " marks the one assigned in both. Empty when the system has no such
+    " assignment.
+    CLASS-METHODS inds_for
+      IMPORTING iv_brsch     TYPE clike
+      RETURNING VALUE(rt)    TYPE tt_ind.
+  PRIVATE SECTION.
+    " Rows of a CVI industry assignment table, read by component name so
+    " that a release with other field names is simply "no assignment".
+    TYPES: BEGIN OF ty_map,
+             brsch      TYPE string,
+             istype     TYPE bu_istype,
+             ind_sector TYPE bu_indsect,
+           END OF ty_map,
+           tt_map TYPE STANDARD TABLE OF ty_map WITH EMPTY KEY.
+    CLASS-DATA: mt_m1   TYPE tt_map,
+                mt_m2   TYPE tt_map,
+                mv_mrd  TYPE abap_bool.
+    CLASS-METHODS ind_map
+      IMPORTING iv_tab    TYPE tabname
+      RETURNING VALUE(rt) TYPE tt_map.
 ENDCLASS.
 
 
@@ -1251,6 +1335,78 @@ CLASS lcl_cfg IMPLEMENTATION.
       WHERE partner = @iv_bp AND taxtype = @iv_type
       INTO (@ev_num, @ev_numxl).
     rv = xsdbool( sy-subrc = 0 ).
+  ENDMETHOD.
+
+  METHOD bank_exists.
+    DATA(lv_banks) = CONV banks( to_upper( condense( CONV string( iv_banks ) ) ) ).
+    DATA(lv_bankl) = CONV bankk( to_upper( condense( CONV string( iv_bankl ) ) ) ).
+    SELECT SINGLE @abap_true FROM bnka
+      WHERE banks = @lv_banks AND bankl = @lv_bankl INTO @rv.
+  ENDMETHOD.
+
+  METHOD bp_inds.
+    IF iv_bp IS INITIAL.
+      RETURN.
+    ENDIF.
+    SELECT istype, ind_sector, isdef FROM but0is
+      WHERE partner = @iv_bp ORDER BY istype, ind_sector
+      INTO CORRESPONDING FIELDS OF TABLE @rt.
+  ENDMETHOD.
+
+  METHOD ind_map.
+    DATA lr_tab TYPE REF TO data.
+    FIELD-SYMBOLS: <lt_any> TYPE STANDARD TABLE,
+                   <ls_any> TYPE any,
+                   <lv_b>   TYPE any,
+                   <lv_t>   TYPE any,
+                   <lv_s>   TYPE any.
+    TRY.
+        CREATE DATA lr_tab TYPE STANDARD TABLE OF (iv_tab).
+        ASSIGN lr_tab->* TO <lt_any>.
+        SELECT * FROM (iv_tab) INTO TABLE @<lt_any> UP TO 20000 ROWS.
+      CATCH cx_sy_create_data_error cx_sy_dynamic_osql_error.
+        RETURN.
+    ENDTRY.
+    LOOP AT <lt_any> ASSIGNING <ls_any>.
+      ASSIGN COMPONENT 'BRSCH'      OF STRUCTURE <ls_any> TO <lv_b>.
+      IF sy-subrc <> 0.
+        RETURN.
+      ENDIF.
+      ASSIGN COMPONENT 'ISTYPE'     OF STRUCTURE <ls_any> TO <lv_t>.
+      IF sy-subrc <> 0.
+        RETURN.
+      ENDIF.
+      ASSIGN COMPONENT 'IND_SECTOR' OF STRUCTURE <ls_any> TO <lv_s>.
+      IF sy-subrc <> 0.
+        RETURN.
+      ENDIF.
+      " An industry filed under no industry system is not one a partner
+      " can have (Cipla, TB038A, BP 100154602, 20.11.2026).
+      IF <lv_t> IS INITIAL OR <lv_s> IS INITIAL OR <lv_b> IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      APPEND VALUE #( brsch = condense( CONV string( <lv_b> ) ) istype = <lv_t> ind_sector = <lv_s> ) TO rt.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD inds_for.
+    IF mv_mrd = abap_false.
+      mt_m1  = ind_map( 'TP038M1' ).
+      mt_m2  = ind_map( 'TP038M2' ).
+      mv_mrd = abap_true.
+    ENDIF.
+    DATA(lv_b) = to_upper( condense( CONV string( iv_brsch ) ) ).
+    LOOP AT mt_m1 INTO DATA(ls_m) WHERE brsch = lv_b.
+      APPEND VALUE #( istype = ls_m-istype ind_sector = ls_m-ind_sector
+                      isdef  = xsdbool( line_exists( mt_m2[ brsch = lv_b istype = ls_m-istype
+                                                            ind_sector = ls_m-ind_sector ] ) ) ) TO rt.
+    ENDLOOP.
+    " An industry assigned to the key in the other direction only.
+    LOOP AT mt_m2 INTO ls_m WHERE brsch = lv_b.
+      IF NOT line_exists( rt[ istype = ls_m-istype ind_sector = ls_m-ind_sector ] ).
+        APPEND VALUE #( istype = ls_m-istype ind_sector = ls_m-ind_sector ) TO rt.
+      ENDIF.
+    ENDLOOP.
   ENDMETHOD.
 
 ENDCLASS.

@@ -24,6 +24,24 @@
 *&   written through the Business Partner API (CL_MD_BP_MAINTAIN) - no
 *&   table is updated directly. A test run shows what would change.
 *&
+*& Safeguards - what go-lives of the same kind of upload taught (11.2026)
+*&   - Bank details, a new record's telephone / e-mail and tax numbers go
+*&     on the business partner; sent on the supplier alone SAP drops them.
+*&   - The industry key follows the partner's standard industry (CVI
+*&     "Assign Industries"); the program switches that, not only the key.
+*&   - Validation leftovers and failed records are discarded through
+*&     BAPI_TRANSACTION_ROLLBACK, and SAP's partner, customer and supplier
+*&     buffers are emptied after every record - nothing of one record
+*&     reaches the next.
+*&   - After every save the record is read again: a value or an entry SAP
+*&     did not take is shown in yellow instead of "Changed" (postprocessing
+*&     desk MDS_PPO2, CVI dropping or deriving a field).
+*&   - A new bank account is checked against the bank master first.
+*&   - Codes and keys Excel shortened (8 for 0008, 1 for 01) are read as
+*&     the system has them; an existing bank account that differs only by
+*&     leading zeros is recognised.
+*&   - Warnings of the API are shown, known messages with their cure.
+*&
 *& Clean core positioning (SAP S/4HANA 2025 / ABAP_CLOUD_READINESS)
 *&   Classic ABAP, deliberately: CL_MD_BP_MAINTAIN is not released for
 *&   ABAP Cloud and no released API maintains the customer and supplier
@@ -245,7 +263,8 @@ CLASS lcl_util DEFINITION FINAL.
                 iv_col    TYPE i
       RETURNING VALUE(rv) TYPE string.
 
-    " Accepts DD.MM.YYYY, DD/MM/YYYY, DD-MM-YYYY and YYYYMMDD. Returns
+    " Accepts DD.MM.YYYY, DD/MM/YYYY, DD-MM-YYYY, YYYYMMDD and - when the
+    " eight digits are no date the year-first way - DDMMYYYY. Returns
     " initial for anything it cannot parse - the caller decides whether an
     " unparsable date is an error.
     CLASS-METHODS to_date
@@ -438,6 +457,25 @@ CLASS lcl_util IMPLEMENTATION.
 
     ELSEIF strlen( lv ) = 8 AND lv CO '0123456789'.
       rv = lv.
+      " Eight digits are YYYYMMDD. When that is no calendar date the day
+      " may lead - 31122026 - and is taken so if it gives one. A date read
+      " the wrong way round is worse than a date refused: at Cipla 20112026
+      " was read as the year 2011 (CIMMRA, 28.11.2026).
+      DATA: lv_asis TYPE d,
+            lv_ymd  TYPE d,
+            lv_dmy  TYPE d,
+            lv_rt   TYPE i.
+      lv_asis = lv.
+      lv_rt   = lv_asis - 1.
+      lv_ymd  = lv_rt + 1.
+      IF lv_ymd <> lv_asis.
+        lv_dmy = |{ lv+4(4) }{ lv+2(2) }{ lv(2) }|.
+        lv_rt  = lv_dmy - 1.
+        lv_ymd = lv_rt + 1.
+        IF lv_ymd = lv_dmy AND lv_dmy(4) >= '1900'.
+          rv = lv_dmy.
+        ENDIF.
+      ENDIF.
 
     ELSEIF strlen( lv ) BETWEEN 4 AND 6 AND lv CO '0123456789'.
       " A spreadsheet serial: day 1 is 01.01.1900, and the sheet counts a
@@ -1085,6 +1123,7 @@ CLASS lcl_excel IMPLEMENTATION.
         " alone.
         IF score( it_head = ls_l-cells it_want = it_want ) > 0.
           DATA lv_hc TYPE i.
+          CLEAR lv_hc.
           LOOP AT ls_l-cells INTO DATA(lv_fill).
             lv_hc = sy-tabix.
             IF lv_fill IS INITIAL.
@@ -1369,6 +1408,7 @@ CLASS lcl_cat IMPLEMENTATION.
         RETURN.
       ENDIF.
       DATA lo_d TYPE REF TO cl_abap_datadescr.
+      CLEAR lo_d.
       CAST cl_abap_structdescr( lo_t )->get_component_type(
         EXPORTING  p_name                 = lv_p
         RECEIVING  p_descr_ref            = lo_d
@@ -1946,6 +1986,18 @@ CLASS lcl_chk DEFINITION FINAL.
                 VALUE(iv_val) TYPE string
                 it_ctx        TYPE tt_ctx
       RETURNING VALUE(rv) TYPE string.
+    " A code Excel shortened - 8 for 0008, 1 for 01 - as the system has it.
+    " Excel drops the leading zeros of a cell it takes for a number; taken
+    " as it stood, the value was "not in the check table", or a key found
+    " no company code / sales area and nothing was changed there (Cipla,
+    " customer blocks 11.2026, industry keys 27.11.2026). Only a value that
+    " is NOT in its check table or fixed values, and is when filled up with
+    " leading zeros, is changed; everything else is handed back as it came.
+    CLASS-METHODS norm
+      IMPORTING is_f          TYPE ty_fld
+                VALUE(iv_val) TYPE string
+                it_ctx        TYPE tt_ctx OPTIONAL
+      RETURNING VALUE(rv) TYPE string.
   PRIVATE SECTION.
     TYPES: BEGIN OF ty_fk,
              checktable TYPE tabname,
@@ -1980,6 +2032,36 @@ ENDCLASS.
 
 
 CLASS lcl_chk IMPLEMENTATION.
+
+  METHOD norm.
+    rv = iv_val.
+    IF is_f-inttype <> 'C' OR is_f-convexit IS NOT INITIAL OR is_f-leng < 2
+       OR iv_val IS INITIAL OR iv_val CN '0123456789' OR strlen( iv_val ) >= is_f-leng
+       OR ( is_f-checktab IS INITIAL AND is_f-valexi = abap_false ).
+      RETURN.
+    ENDIF.
+    IF check( is_f = is_f iv_val = iv_val it_ctx = it_ctx ) IS INITIAL.
+      RETURN.                         " known as it is, or not checkable here
+    ENDIF.
+    " Filled up with zeros, one more at a time up to the field's length: a
+    " code has the field's length (0008), a bank key often less (0001123).
+    " Taken only when exactly one such value exists.
+    DATA lv_w    TYPE i.
+    DATA lv_hits TYPE i.
+    DATA lv_hit  TYPE string.
+    lv_w = strlen( iv_val ) + 1.
+    WHILE lv_w <= is_f-leng.
+      DATA(lv_pad) = |{ iv_val WIDTH = lv_w ALIGN = RIGHT PAD = '0' }|.
+      IF check( is_f = is_f iv_val = lv_pad it_ctx = it_ctx ) IS INITIAL.
+        lv_hits = lv_hits + 1.
+        lv_hit  = lv_pad.
+      ENDIF.
+      lv_w = lv_w + 1.
+    ENDWHILE.
+    IF lv_hits = 1.
+      rv = lv_hit.
+    ENDIF.
+  ENDMETHOD.
 
   METHOD fk.
     READ TABLE mt_fkc INTO DATA(ls_c) WITH TABLE KEY tab = iv_tab fld = iv_fld.
@@ -2190,6 +2272,47 @@ CLASS lcl_cfg DEFINITION FINAL.
       EXPORTING ev_num         TYPE bptaxnum
                 ev_numxl       TYPE bptaxnumxl
       RETURNING VALUE(rv)      TYPE abap_bool.
+    " Whether the bank master has this bank key (BNKA).
+    CLASS-METHODS bank_exists
+      IMPORTING iv_banks      TYPE clike
+                iv_bankl      TYPE clike
+      RETURNING VALUE(rv)     TYPE abap_bool.
+    " ---- industry. In S/4HANA the industry key of a customer / supplier
+    " (KNA1 / LFA1-BRSCH) is not kept on its own: at every save SAP derives
+    " it from the business partner's STANDARD industry through the CVI
+    " customising "Assign Industries" (SAP KBA 3581473).
+    TYPES: BEGIN OF ty_ind,
+             istype     TYPE bu_istype,
+             ind_sector TYPE bu_indsect,
+             isdef      TYPE abap_bool,
+           END OF ty_ind,
+           tt_ind TYPE STANDARD TABLE OF ty_ind WITH EMPTY KEY.
+    " The partner's industries (BUT0IS).
+    CLASS-METHODS bp_inds
+      IMPORTING VALUE(iv_bp) TYPE bu_partner
+      RETURNING VALUE(rt)    TYPE tt_ind.
+    " The partner industries the CVI customising "Assign Industries" ties
+    " to this industry key (TP038M1 and TP038M2, the two directions). ISDEF
+    " marks the one assigned in both. Empty when the system has no such
+    " assignment.
+    CLASS-METHODS inds_for
+      IMPORTING iv_brsch     TYPE clike
+      RETURNING VALUE(rt)    TYPE tt_ind.
+  PRIVATE SECTION.
+    " Rows of a CVI industry assignment table, read by component name so
+    " that a release with other field names is simply "no assignment".
+    TYPES: BEGIN OF ty_map,
+             brsch      TYPE string,
+             istype     TYPE bu_istype,
+             ind_sector TYPE bu_indsect,
+           END OF ty_map,
+           tt_map TYPE STANDARD TABLE OF ty_map WITH EMPTY KEY.
+    CLASS-DATA: mt_m1   TYPE tt_map,
+                mt_m2   TYPE tt_map,
+                mv_mrd  TYPE abap_bool.
+    CLASS-METHODS ind_map
+      IMPORTING iv_tab    TYPE tabname
+      RETURNING VALUE(rt) TYPE tt_map.
 ENDCLASS.
 
 
@@ -2361,6 +2484,78 @@ CLASS lcl_cfg IMPLEMENTATION.
       WHERE partner = @iv_bp AND taxtype = @iv_type
       INTO (@ev_num, @ev_numxl).
     rv = xsdbool( sy-subrc = 0 ).
+  ENDMETHOD.
+
+  METHOD bank_exists.
+    DATA(lv_banks) = CONV banks( to_upper( condense( CONV string( iv_banks ) ) ) ).
+    DATA(lv_bankl) = CONV bankk( to_upper( condense( CONV string( iv_bankl ) ) ) ).
+    SELECT SINGLE @abap_true FROM bnka
+      WHERE banks = @lv_banks AND bankl = @lv_bankl INTO @rv.
+  ENDMETHOD.
+
+  METHOD bp_inds.
+    IF iv_bp IS INITIAL.
+      RETURN.
+    ENDIF.
+    SELECT istype, ind_sector, isdef FROM but0is
+      WHERE partner = @iv_bp ORDER BY istype, ind_sector
+      INTO CORRESPONDING FIELDS OF TABLE @rt.
+  ENDMETHOD.
+
+  METHOD ind_map.
+    DATA lr_tab TYPE REF TO data.
+    FIELD-SYMBOLS: <lt_any> TYPE STANDARD TABLE,
+                   <ls_any> TYPE any,
+                   <lv_b>   TYPE any,
+                   <lv_t>   TYPE any,
+                   <lv_s>   TYPE any.
+    TRY.
+        CREATE DATA lr_tab TYPE STANDARD TABLE OF (iv_tab).
+        ASSIGN lr_tab->* TO <lt_any>.
+        SELECT * FROM (iv_tab) INTO TABLE @<lt_any> UP TO 20000 ROWS.
+      CATCH cx_sy_create_data_error cx_sy_dynamic_osql_error.
+        RETURN.
+    ENDTRY.
+    LOOP AT <lt_any> ASSIGNING <ls_any>.
+      ASSIGN COMPONENT 'BRSCH'      OF STRUCTURE <ls_any> TO <lv_b>.
+      IF sy-subrc <> 0.
+        RETURN.
+      ENDIF.
+      ASSIGN COMPONENT 'ISTYPE'     OF STRUCTURE <ls_any> TO <lv_t>.
+      IF sy-subrc <> 0.
+        RETURN.
+      ENDIF.
+      ASSIGN COMPONENT 'IND_SECTOR' OF STRUCTURE <ls_any> TO <lv_s>.
+      IF sy-subrc <> 0.
+        RETURN.
+      ENDIF.
+      " An industry filed under no industry system is not one a partner
+      " can have (Cipla, TB038A, BP 100154602, 20.11.2026).
+      IF <lv_t> IS INITIAL OR <lv_s> IS INITIAL OR <lv_b> IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      APPEND VALUE #( brsch = condense( CONV string( <lv_b> ) ) istype = <lv_t> ind_sector = <lv_s> ) TO rt.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD inds_for.
+    IF mv_mrd = abap_false.
+      mt_m1  = ind_map( 'TP038M1' ).
+      mt_m2  = ind_map( 'TP038M2' ).
+      mv_mrd = abap_true.
+    ENDIF.
+    DATA(lv_b) = to_upper( condense( CONV string( iv_brsch ) ) ).
+    LOOP AT mt_m1 INTO DATA(ls_m) WHERE brsch = lv_b.
+      APPEND VALUE #( istype = ls_m-istype ind_sector = ls_m-ind_sector
+                      isdef  = xsdbool( line_exists( mt_m2[ brsch = lv_b istype = ls_m-istype
+                                                            ind_sector = ls_m-ind_sector ] ) ) ) TO rt.
+    ENDLOOP.
+    " An industry assigned to the key in the other direction only.
+    LOOP AT mt_m2 INTO ls_m WHERE brsch = lv_b.
+      IF NOT line_exists( rt[ istype = ls_m-istype ind_sector = ls_m-ind_sector ] ).
+        APPEND VALUE #( istype = ls_m-istype ind_sector = ls_m-ind_sector ) TO rt.
+      ENDIF.
+    ENDLOOP.
   ENDMETHOD.
 
 ENDCLASS.
@@ -2539,6 +2734,7 @@ CLASS lcl_db IMPLEMENTATION.
     TYPES: BEGIN OF ty_an,
              num   TYPE string,
              adrnr TYPE ad_addrnum,
+             pers  TYPE ad_persnum,
            END OF ty_an.
     DATA lt_an TYPE STANDARD TABLE OF ty_an WITH EMPTY KEY.
     DATA lt_nr TYPE STANDARD TABLE OF ad_addrnum WITH EMPTY KEY.
@@ -2559,6 +2755,34 @@ CLASS lcl_db IMPLEMENTATION.
     IF lt_an IS INITIAL.
       RETURN.
     ENDIF.
+    " A partner that is a person keeps its telephone, fax and e-mail under
+    " its person number, an organisation under none. Read under "no person"
+    " only, a person's numbers were not seen: the file's number was added
+    " as a second one - AM 605 - at every upload (Cipla, HONC, 11.2026).
+    TYPES: BEGIN OF ty_pp,
+             num  TYPE lifnr,
+             pers TYPE ad_persnum,
+           END OF ty_pp.
+    DATA lt_pp TYPE STANDARD TABLE OF ty_pp WITH EMPTY KEY.
+    IF gc_side = 'C'.
+      SELECT l~customer AS num, b~persnumber AS pers
+        FROM cvi_cust_link AS l INNER JOIN but000 AS b ON b~partner_guid = l~partner_guid
+        FOR ALL ENTRIES IN @lt_k
+        WHERE l~customer = @lt_k-table_line AND b~persnumber <> @space
+        INTO CORRESPONDING FIELDS OF TABLE @lt_pp.
+    ELSE.
+      SELECT l~vendor AS num, b~persnumber AS pers
+        FROM cvi_vend_link AS l INNER JOIN but000 AS b ON b~partner_guid = l~partner_guid
+        FOR ALL ENTRIES IN @lt_k
+        WHERE l~vendor = @lt_k-table_line AND b~persnumber <> @space
+        INTO CORRESPONDING FIELDS OF TABLE @lt_pp.
+    ENDIF.
+    LOOP AT lt_an ASSIGNING FIELD-SYMBOL(<ls_anp>).
+      READ TABLE lt_pp INTO DATA(ls_pp) WITH KEY num = CONV lifnr( <ls_anp>-num ).
+      IF sy-subrc = 0.
+        <ls_anp>-pers = ls_pp-pers.
+      ENDIF.
+    ENDLOOP.
     LOOP AT lt_an INTO DATA(ls_an).
       APPEND ls_an-adrnr TO lt_nr.
     ENDLOOP.
@@ -2566,14 +2790,17 @@ CLASS lcl_db IMPLEMENTATION.
     SELECT * FROM adrc FOR ALL ENTRIES IN @lt_nr
       WHERE addrnumber = @lt_nr-table_line AND nation = @space
       INTO TABLE @DATA(lt_adrc).
+    " Every entry of the address is read; which person's are the record's
+    " own is decided below (LS_AN-PERS) - the entries of contact persons
+    " hang on the same address number and are never taken.
     SELECT * FROM adr2 FOR ALL ENTRIES IN @lt_nr
-      WHERE addrnumber = @lt_nr-table_line AND persnumber = @space
+      WHERE addrnumber = @lt_nr-table_line
       INTO TABLE @DATA(lt_adr2).
     SELECT * FROM adr3 FOR ALL ENTRIES IN @lt_nr
-      WHERE addrnumber = @lt_nr-table_line AND persnumber = @space
+      WHERE addrnumber = @lt_nr-table_line
       INTO TABLE @DATA(lt_adr3).
     SELECT * FROM adr6 FOR ALL ENTRIES IN @lt_nr
-      WHERE addrnumber = @lt_nr-table_line AND persnumber = @space
+      WHERE addrnumber = @lt_nr-table_line
       INTO TABLE @DATA(lt_adr6).
     " The standard entry first, so the first one found is the one shown.
     SORT lt_adr2 BY addrnumber flgdefault DESCENDING consnumber.
@@ -2589,19 +2816,21 @@ CLASS lcl_db IMPLEMENTATION.
         EXIT.
       ENDLOOP.
       " Landline: R_3_USER space or 1. Mobile: 2 or 3.
-      LOOP AT lt_adr2 INTO DATA(ls_2) WHERE addrnumber = ls_an-adrnr AND ( r3_user = space OR r3_user = '1' ).
+      LOOP AT lt_adr2 INTO DATA(ls_2) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
+                                        AND ( r3_user = space OR r3_user = '1' ).
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `ADR2` ir_rec = NEW adr2( ls_2 ) ).
         EXIT.
       ENDLOOP.
-      LOOP AT lt_adr2 INTO ls_2 WHERE addrnumber = ls_an-adrnr AND ( r3_user = '2' OR r3_user = '3' ).
+      LOOP AT lt_adr2 INTO ls_2 WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
+                                  AND ( r3_user = '2' OR r3_user = '3' ).
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `MOB` ir_rec = NEW adr2( ls_2 ) ).
         EXIT.
       ENDLOOP.
-      LOOP AT lt_adr3 INTO DATA(ls_3) WHERE addrnumber = ls_an-adrnr.
+      LOOP AT lt_adr3 INTO DATA(ls_3) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers.
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `ADR3` ir_rec = NEW adr3( ls_3 ) ).
         EXIT.
       ENDLOOP.
-      LOOP AT lt_adr6 INTO DATA(ls_6) WHERE addrnumber = ls_an-adrnr.
+      LOOP AT lt_adr6 INTO DATA(ls_6) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers.
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `ADR6` ir_rec = NEW adr6( ls_6 ) ).
         EXIT.
       ENDLOOP.
@@ -3544,6 +3773,21 @@ CLASS lcl_ul DEFINITION FINAL.
     CLASS-DATA mt_bk     TYPE lcl_cfg=>tt_bk.
     CLASS-DATA mv_bknext TYPE i.
     CLASS-DATA mt_bkused TYPE SORTED TABLE OF bu_bkvid WITH UNIQUE KEY table_line.
+    " The parts the file touches - what is read before, and read again
+    " after a save to see what SAP really took.
+    CLASS-DATA mt_grp    TYPE string_table.
+    " Values BUILD could not place in what goes to SAP, with the reason. A
+    " record with one of these is not posted: sent without them it would be
+    " reported as changed with a value missing.
+    CLASS-DATA mt_skip   TYPE STANDARD TABLE OF ty_log WITH EMPTY KEY.
+    " A value or an entry SAP does not show after the save.
+    TYPES: BEGIN OF ty_bad,
+             grp  TYPE ty_grp,
+             key  TYPE string,
+             name TYPE string,
+             now  TYPE string,
+           END OF ty_bad,
+           tt_bad TYPE STANDARD TABLE OF ty_bad WITH EMPTY KEY.
 
     CLASS-METHODS map_cols
       IMPORTING it_head   TYPE tt_cell
@@ -3557,10 +3801,12 @@ CLASS lcl_ul DEFINITION FINAL.
       IMPORTING is_row    TYPE ty_row
                 iv_idx    TYPE i
       RETURNING VALUE(rv) TYPE string.
-    " The key of part IV_GRP in this row, as LCL_DB files it.
+    " The key of part IV_GRP in this row, as LCL_DB files it. With IV_NUM a
+    " bank account Excel shortened is matched to the record's own account.
     CLASS-METHODS row_key
       IMPORTING is_row    TYPE ty_row
                 iv_grp    TYPE ty_grp
+                iv_num    TYPE string OPTIONAL
       RETURNING VALUE(rv) TYPE string.
     CLASS-METHODS gather
       IMPORTING it_rows   TYPE tt_row
@@ -3584,6 +3830,38 @@ CLASS lcl_ul DEFINITION FINAL.
     CLASS-METHODS reset_bp.
     "! Undo what is not committed and refresh the partner's buffers.
     CLASS-METHODS discard.
+    "! What SAP holds after the save, against what the file sent. "Saved"
+    "! is not proof: with postprocessing active SAP saves the partner and
+    "! parks the customer / supplier error (MDS_PPO2), CVI drops what is
+    "! sent in the wrong place, and it derives some fields itself. Every
+    "! one of these was reported as saved at Cipla before it was found -
+    "! bank account not on the supplier, e-mail not on the customer,
+    "! industry key unchanged (production, 11.2026).
+    CLASS-METHODS verify
+      IMPORTING is_obj    TYPE ty_obj
+                iv_num    TYPE string
+      RETURNING VALUE(rt) TYPE tt_bad.
+    "! Two values that are the same but for leading zeros and case.
+    CLASS-METHODS alike
+      IMPORTING iv_a      TYPE any
+                iv_b      TYPE any
+      RETURNING VALUE(rv) TYPE abap_bool.
+    "! What a known SAP message means here and what to do about it.
+    CLASS-METHODS hint
+      IMPORTING is_ret    TYPE bapiret2
+      RETURNING VALUE(rv) TYPE string.
+    "! A value BUILD cannot place: kept for RUN, which then does not post.
+    CLASS-METHODS skip
+      IMPORTING is_chg TYPE ty_chg
+                iv_why TYPE clike.
+    "! One message of SAP in the result list - under the file's own column
+    "! and row where SAP names the field, with its message number and, for
+    "! the ones known, what to do.
+    CLASS-METHODS sap_msg
+      IMPORTING is_obj   TYPE ty_obj
+                iv_obj   TYPE string
+                is_ret   TYPE bapiret2
+                iv_field TYPE clike OPTIONAL.
 
     " ---- generic access to the API structure
     CLASS-METHODS sub
@@ -3739,25 +4017,79 @@ CLASS lcl_ul IMPLEMENTATION.
 
   METHOD row_key.
     DATA(lt_k) = lcl_cat=>key_names( iv_grp ).
-    DATA lv_n TYPE i.
+    " ---- the key cells as SAP writes them
+    TYPES: BEGIN OF ty_kv,
+             fld TYPE ty_fld,
+             val TYPE string,
+           END OF ty_kv.
+    DATA lt_kv  TYPE STANDARD TABLE OF ty_kv WITH EMPTY KEY.
+    DATA lt_ctx TYPE lcl_chk=>tt_ctx.
     LOOP AT lt_k INTO DATA(lv_k).
-      lv_n = lv_n + 1.
       DATA(lv_i) = col_of( lv_k ).
-      DATA lv_v TYPE string.
-      CLEAR lv_v.
+      DATA ls_kv TYPE ty_kv.
+      CLEAR ls_kv.
       IF lv_i > 0.
-        DATA(ls_f) = lcl_cat=>by_name( lv_k ).
+        ls_kv-fld = lcl_cat=>by_name( lv_k ).
         DATA lr_v TYPE REF TO data.
         DATA lv_e TYPE string.
-        lcl_val=>to_int( EXPORTING is_f = ls_f iv_in = cell( is_row = is_row iv_idx = lv_i )
+        lcl_val=>to_int( EXPORTING is_f = ls_kv-fld iv_in = cell( is_row = is_row iv_idx = lv_i )
                          IMPORTING er_val = lr_v ev_err = lv_e ).
         IF lr_v IS BOUND.
           ASSIGN lr_v->* TO FIELD-SYMBOL(<lv>).
-          lv_v = condense( CONV string( <lv> ) ).
+          ls_kv-val = condense( CONV string( <lv> ) ).
+        ENDIF.
+        IF ls_kv-fld-fld IS NOT INITIAL AND NOT line_exists( lt_ctx[ fld = ls_kv-fld-fld ] ).
+          INSERT VALUE #( fld = ls_kv-fld-fld val = ls_kv-val ) INTO TABLE lt_ctx.
         ENDIF.
       ENDIF.
-      rv = COND #( WHEN lv_n = 1 THEN lv_v ELSE |{ rv }\|{ lv_v }| ).
+      APPEND ls_kv TO lt_kv.
     ENDLOOP.
+    " ---- a key Excel shortened: 1 for 01, 123 for bank key 0000123. Taken
+    " as it stood it named a sales area or a bank that does not exist.
+    DATA lv_n TYPE i.
+    LOOP AT lt_kv INTO ls_kv.
+      lv_n = lv_n + 1.
+      IF ls_kv-val IS NOT INITIAL AND ls_kv-fld-name IS NOT INITIAL.
+        ls_kv-val = lcl_chk=>norm( is_f = ls_kv-fld iv_val = ls_kv-val it_ctx = lt_ctx ).
+        " The next key is checked with this one as it now reads: division
+        " 0 of distribution channel 1 is 00 of 01.
+        ASSIGN lt_ctx[ fld = ls_kv-fld-fld ] TO FIELD-SYMBOL(<ls_kctx>).
+        IF sy-subrc = 0.
+          <ls_kctx>-val = ls_kv-val.
+        ENDIF.
+      ENDIF.
+      rv = COND #( WHEN lv_n = 1 THEN ls_kv-val ELSE |{ rv }\|{ ls_kv-val }| ).
+    ENDLOOP.
+    " ---- a bank account of the record that differs from the file's only
+    " by leading zeros is that account - an account number has no check
+    " table to restore them from, and "0123456" read as 123456 was added
+    " as a second account.
+    IF iv_grp = 'BANK' AND iv_num IS NOT INITIAL AND mo_db IS BOUND
+       AND mo_db->rec( iv_grp = 'BANK' iv_num = iv_num iv_key = rv ) IS NOT BOUND.
+      DATA lv_hit TYPE string.
+      DATA lv_hits TYPE i.
+      CLEAR: lv_hit, lv_hits.
+      LOOP AT mo_db->records( iv_grp = 'BANK' iv_num = iv_num ) INTO DATA(ls_br).
+        SPLIT ls_br-key AT `|` INTO DATA(lv_b1) DATA(lv_b2) DATA(lv_b3).
+        SPLIT rv        AT `|` INTO DATA(lv_f1) DATA(lv_f2) DATA(lv_f3).
+        IF alike( iv_a = lv_b1 iv_b = lv_f1 ) = abap_true AND alike( iv_a = lv_b2 iv_b = lv_f2 ) = abap_true
+           AND alike( iv_a = lv_b3 iv_b = lv_f3 ) = abap_true.
+          lv_hit  = ls_br-key.
+          lv_hits = lv_hits + 1.
+        ENDIF.
+      ENDLOOP.
+      IF lv_hits = 1.
+        rv = lv_hit.
+      ENDIF.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD alike.
+    DATA(lv_a) = to_upper( condense( CONV string( iv_a ) ) ).
+    DATA(lv_b) = to_upper( condense( CONV string( iv_b ) ) ).
+    SHIFT lv_a LEFT DELETING LEADING '0'.
+    SHIFT lv_b LEFT DELETING LEADING '0'.
+    rv = xsdbool( lv_a = lv_b ).
   ENDMETHOD.
 
   METHOD gather.
@@ -3842,7 +4174,7 @@ CLASS lcl_ul IMPLEMENTATION.
         IF ls_g-keys IS INITIAL AND ls_g-rep = abap_false.
           CONTINUE.
         ENDIF.
-        DATA(lv_k) = row_key( is_row = ls_r iv_grp = lv_g ).
+        DATA(lv_k) = row_key( is_row = ls_r iv_grp = lv_g iv_num = cs_obj-num ).
         IF lv_k CO '|'.
           " no key in this row for this part
           CONTINUE.
@@ -3850,6 +4182,7 @@ CLASS lcl_ul IMPLEMENTATION.
         DATA(lv_have) = xsdbool( cs_obj-exists = abap_true AND mo_db IS BOUND
                                  AND mo_db->rec( iv_grp = lv_g iv_num = cs_obj-num iv_key = lv_k ) IS BOUND ).
         DATA lv_task TYPE c LENGTH 1.
+        CLEAR lv_task.
         IF ls_g-rep = abap_true.
           lv_task = lv_act.
           IF lv_task = space.
@@ -3868,6 +4201,21 @@ CLASS lcl_ul IMPLEMENTATION.
             cs_obj-err = abap_true.
             CONTINUE.
           ENDIF.
+          " A new bank account needs its bank in the bank master. SAP says
+          " so too, but only for the first one and after everything else was
+          " checked (Cipla, CIMMRA, "Bank SVCB0000186 for country/region IN
+          " does not exist", 30.11.2026) - said here it names row and cure.
+          IF lv_g = 'BANK' AND lv_task = gc_ins.
+            SPLIT lv_k AT `|` INTO DATA(lv_kbs) DATA(lv_kbl) DATA(lv_kbn).
+            IF lv_kbs IS NOT INITIAL AND lv_kbl IS NOT INITIAL
+               AND lcl_cfg=>bank_exists( iv_banks = lv_kbs iv_bankl = lv_kbl ) = abap_false.
+              mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_part = ls_g-text iv_field = lv_k iv_type = 'E'
+                           iv_msg = |Bank key { lv_kbl } does not exist for country { lv_kbs } - create the bank | &&
+                                    |first (FI01), or correct the key; account { lv_kbn } was not added| ).
+              cs_obj-err = abap_true.
+              CONTINUE.
+            ENDIF.
+          ENDIF.
           APPEND VALUE #( grp = lv_g key = lv_k task = lv_task row = ls_r-row ) TO cs_obj-ent.
         ELSEIF NOT line_exists( cs_obj-ent[ grp = lv_g key = lv_k ] ).
           APPEND VALUE #( grp = lv_g key = lv_k row = ls_r-row
@@ -3884,12 +4232,27 @@ CLASS lcl_ul IMPLEMENTATION.
         ENDIF.
         DATA(lv_rg) = lcl_cat=>root_of( ls_f-grp ).
         DATA(lv_key) = COND string( WHEN lcl_cat=>grp( ls_f-grp )-rep = abap_true
-                                    THEN row_key( is_row = ls_r iv_grp = ls_f-grp )
+                                    THEN row_key( is_row = ls_r iv_grp = ls_f-grp iv_num = cs_obj-num )
                                     WHEN lv_rg = 'CENT' THEN ``
                                     ELSE row_key( is_row = ls_r iv_grp = lv_rg ) ).
         " A deleted entry takes no values.
         IF lcl_cat=>grp( ls_f-grp )-rep = abap_true
            AND line_exists( cs_obj-ent[ grp = ls_f-grp key = lv_key task = gc_del ] ).
+          CONTINUE.
+        ENDIF.
+        " A value needs to know where it belongs: a company code field with
+        " no company code in the row, a partner function with no sales area.
+        " Passed on, the value went nowhere and the list said "Changed".
+        DATA(lv_kg) = COND ty_grp( WHEN lcl_cat=>grp( ls_f-grp )-rep = abap_true THEN ls_f-grp ELSE lv_rg ).
+        DATA(lt_kneed) = lcl_cat=>key_names( lv_kg ).
+        DATA(lv_rawc) = condense( lv_raw ).
+        IF lt_kneed IS NOT INITIAL AND lv_key CO '|' AND lv_rawc IS NOT INITIAL.
+          mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_part = lcl_cat=>grp( ls_f-grp )-text
+                       iv_field = ls_f-name iv_new = lv_raw iv_type = 'E'
+                       iv_msg = |{ ls_f-name } has a value, but this row does not say which | &&
+                                |{ to_lower( lcl_cat=>grp( lv_kg )-text ) } it belongs to - fill | &&
+                                |{ concat_lines_of( table = lt_kneed sep = `, ` ) }| ).
+          cs_obj-err = abap_true.
           CONTINUE.
         ENDIF.
 
@@ -3903,6 +4266,16 @@ CLASS lcl_ul IMPLEMENTATION.
           CONTINUE.
         ENDIF.
         ASSIGN lr_new->* TO FIELD-SYMBOL(<lv_new>).
+        " A code Excel shortened (8 for 0008) is read as the system has it,
+        " before it is compared: left short it was "not in the check table",
+        " and filled up later it went to SAP as a change that was none.
+        IF ls_f-inttype = 'C' AND <lv_new> IS NOT INITIAL.
+          DATA(lv_asis) = condense( CONV string( <lv_new> ) ).
+          DATA(lv_nrm)  = lcl_chk=>norm( is_f = ls_f iv_val = lv_asis ).
+          IF lv_nrm <> lv_asis.
+            <lv_new> = lv_nrm.
+          ENDIF.
+        ENDIF.
 
         DATA lr_cur TYPE REF TO data.
         CLEAR lr_cur.
@@ -3933,6 +4306,7 @@ CLASS lcl_ul IMPLEMENTATION.
     " Every value that goes to SAP is checked against its check table and
     " fixed values, with the other fields of the same record as context.
     LOOP AT cs_obj-chg INTO DATA(ls_c) WHERE clear = abap_false.
+      DATA(lv_cix) = sy-tabix.
       DATA lt_ctx TYPE lcl_chk=>tt_ctx.
       CLEAR lt_ctx.
       " the record as it is
@@ -3970,10 +4344,74 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDLOOP.
 
       ASSIGN ls_c-new->* TO FIELD-SYMBOL(<lv_v>).
-      DATA(lv_msg) = lcl_chk=>check( is_f = ls_c-fld iv_val = condense( CONV string( <lv_v> ) ) it_ctx = lt_ctx ).
+      DATA(lv_val) = condense( CONV string( <lv_v> ) ).
+      " A code Excel shortened whose check table has a second key - region
+      " 1 of country JP is 01. Here the rest of the record is known.
+      IF ls_c-fld-inttype = 'C'.
+        DATA(lv_fix) = lcl_chk=>norm( is_f = ls_c-fld iv_val = lv_val it_ctx = lt_ctx ).
+        IF lv_fix <> lv_val.
+          <lv_v> = lv_fix.
+          lv_val = lv_fix.
+          " Read so, it may be what SAP has already: then it is no change.
+          IF mo_db IS BOUND AND cs_obj-exists = abap_true.
+            DATA(lr_same) = mo_db->value( is_f = ls_c-fld iv_num = cs_obj-num iv_key = ls_c-key ).
+            IF lr_same IS BOUND.
+              ASSIGN lr_same->* TO FIELD-SYMBOL(<lv_same>).
+              IF <lv_same> = <lv_v>.
+                DELETE cs_obj-chg INDEX lv_cix.
+                CONTINUE.
+              ENDIF.
+            ENDIF.
+          ENDIF.
+          ls_c-newx = lcl_val=>to_ext( is_f = ls_c-fld iv_val = <lv_v> ).
+          MODIFY cs_obj-chg FROM ls_c INDEX lv_cix TRANSPORTING newx.
+        ENDIF.
+      ENDIF.
+      DATA(lv_msg) = lcl_chk=>check( is_f = ls_c-fld iv_val = lv_val it_ctx = lt_ctx ).
       IF lv_msg IS NOT INITIAL.
         mo_log->add( iv_row = ls_c-row iv_obj = cs_obj-tag iv_field = ls_c-fld-name iv_new = ls_c-newx
                      iv_type = 'E' iv_msg = lv_msg ).
+        cs_obj-err = abap_true.
+      ENDIF.
+    ENDLOOP.
+
+    " ---- withholding tax: an exemption period that ends before it starts.
+    " SAP refuses the whole record for it with "Enter a valid date interval
+    " in line EXEMPT" and no word on which line (Cipla, CIMMRA, 28.11.2026).
+    DATA(lv_wtab) = lcl_cat=>grp( 'WTAX' )-tab.
+    LOOP AT cs_obj-ent INTO DATA(ls_we) WHERE grp = 'WTAX' AND task <> gc_del.
+      DATA: lv_wfrom TYPE d,
+            lv_wto   TYPE d.
+      CLEAR: lv_wfrom, lv_wto.
+      DATA(lt_wn) = VALUE string_table( ( `WT_EXDF` ) ( `WT_EXDT` ) ).
+      LOOP AT lt_wn INTO DATA(lv_wn).
+        DATA lr_wv TYPE REF TO data.
+        CLEAR lr_wv.
+        LOOP AT cs_obj-chg INTO DATA(ls_wc) WHERE grp = 'WTAX' AND key = ls_we-key.
+          IF ls_wc-fld-fld = lv_wn.
+            lr_wv = ls_wc-new.
+          ENDIF.
+        ENDLOOP.
+        IF lr_wv IS NOT BOUND AND mo_db IS BOUND AND cs_obj-exists = abap_true.
+          DATA(ls_wf) = lcl_cat=>by_name( |{ lv_wtab }-{ lv_wn }| ).
+          IF ls_wf-name IS NOT INITIAL.
+            lr_wv = mo_db->value( is_f = ls_wf iv_num = cs_obj-num iv_key = ls_we-key ).
+          ENDIF.
+        ENDIF.
+        IF lr_wv IS BOUND.
+          ASSIGN lr_wv->* TO FIELD-SYMBOL(<lv_wv>).
+          IF lv_wn = `WT_EXDF`.
+            lv_wfrom = <lv_wv>.
+          ELSE.
+            lv_wto = <lv_wv>.
+          ENDIF.
+        ENDIF.
+      ENDLOOP.
+      IF lv_wfrom IS NOT INITIAL AND lv_wto IS NOT INITIAL AND lv_wfrom > lv_wto.
+        mo_log->add( iv_row = ls_we-row iv_obj = cs_obj-tag iv_part = `Withholding tax` iv_field = ls_we-key
+                     iv_type = 'E'
+                     iv_msg = |The exemption period ends before it starts ({ lv_wfrom DATE = ISO } to | &&
+                              |{ lv_wto DATE = ISO }) - SAP refuses the record for it| ).
         cs_obj-err = abap_true.
       ENDIF.
     ENDLOOP.
@@ -4046,8 +4484,18 @@ CLASS lcl_ul IMPLEMENTATION.
 
   METHOD set_field.
     " DATA-<component> takes the value, DATAX-<component> says "change it".
+    " A value that finds no place is said so (SKIP) - returned from here in
+    " silence it was not sent and the list still said "Changed".
     DATA(lr_d) = sub( ir = ir_line iv_path = |DATA-{ is_chg-fld-api }| ).
     IF lr_d IS NOT BOUND.
+      skip( is_chg = is_chg
+            iv_why = |SAP's interface has no place for { is_chg-fld-api } in this part of the record| ).
+      RETURN.
+    ENDIF.
+    DATA(lr_x) = sub( ir = ir_line iv_path = |DATAX-{ is_chg-fld-api }| ).
+    IF lr_x IS NOT BOUND.
+      skip( is_chg = is_chg
+            iv_why = |SAP's interface has no change flag for { is_chg-fld-api } - it would ignore the value| ).
       RETURN.
     ENDIF.
     ASSIGN lr_d->* TO FIELD-SYMBOL(<lv_d>).
@@ -4055,9 +4503,46 @@ CLASS lcl_ul IMPLEMENTATION.
     TRY.
         <lv_d> = <lv_v>.
       CATCH cx_sy_conversion_error.
+        skip( is_chg = is_chg iv_why = |The value does not fit the field { is_chg-fld-api } of SAP's interface| ).
         RETURN.
     ENDTRY.
-    put( ir = ir_line iv_path = |DATAX-{ is_chg-fld-api }| iv_val = abap_true ).
+    ASSIGN lr_x->* TO FIELD-SYMBOL(<lv_x>).
+    <lv_x> = abap_true.
+  ENDMETHOD.
+
+  METHOD skip.
+    APPEND VALUE #( row = is_chg-row part = lcl_cat=>grp( is_chg-grp )-text field = is_chg-fld-name
+                    old = is_chg-oldx new = is_chg-newx type = 'E' msg = iv_why ) TO mt_skip.
+  ENDMETHOD.
+
+  METHOD sap_msg.
+    " The column of the file SAP's field belongs to: the one value of this
+    " record that goes into a field of that name.
+    DATA(lv_api) = to_upper( condense( CONV string( iv_field ) ) ).
+    IF lv_api CS '-'.
+      lv_api = substring_after( val = lv_api sub = `-` occ = -1 ).
+    ENDIF.
+    DATA ls_hit TYPE ty_chg.
+    DATA lv_hits TYPE i.
+    CLEAR: ls_hit, lv_hits.
+    IF lv_api IS NOT INITIAL.
+      LOOP AT is_obj-chg INTO DATA(ls_c) WHERE fld-api = lv_api.
+        IF lv_hits = 0 OR ls_c-fld-name <> ls_hit-fld-name.
+          lv_hits = lv_hits + 1.
+        ENDIF.
+        ls_hit = ls_c.
+      ENDLOOP.
+    ENDIF.
+    DATA(lv_no) = COND string( WHEN is_ret-id IS NOT INITIAL THEN | [{ is_ret-id } { is_ret-number }]| ).
+    DATA(lv_ty) = COND ty_msgty( WHEN is_ret-type = 'W' THEN 'W' ELSE 'E' ).
+    IF lv_hits = 1.
+      mo_log->add( iv_row = ls_hit-row iv_obj = iv_obj iv_part = lcl_cat=>grp( ls_hit-grp )-text
+                   iv_field = ls_hit-fld-name iv_old = ls_hit-oldx iv_new = ls_hit-newx iv_type = lv_ty
+                   iv_msg = |SAP: { is_ret-message }{ lv_no }{ hint( is_ret ) }| ).
+    ELSE.
+      mo_log->add( iv_row = is_obj-row iv_obj = iv_obj iv_field = iv_field iv_type = lv_ty
+                   iv_msg = |SAP: { is_ret-message }{ lv_no }{ hint( is_ret ) }| ).
+    ENDIF.
   ENDMETHOD.
 
   METHOD line_of.
@@ -4128,6 +4613,7 @@ CLASS lcl_ul IMPLEMENTATION.
       DATA(lv_first) = abap_true.
       WHILE lv_first = abap_true OR lv_p IS NOT INITIAL.
         DATA ls_l TYPE tline.
+        CLEAR ls_l.
         ls_l-tdformat = COND #( WHEN lv_first = abap_true THEN '*' ELSE '=' ).
         ls_l-tdline   = lv_p.
         APPEND ls_l TO rt.
@@ -4210,7 +4696,7 @@ CLASS lcl_ul IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD build.
-    CLEAR: es_ext, ev_guid, mt_line, mt_bk, mv_bknext, mt_bkused.
+    CLEAR: es_ext, ev_guid, mt_line, mt_bk, mv_bknext, mt_bkused, mt_skip.
     DATA(lv_create) = xsdbool( is_obj-exists = abap_false ).
     DATA(lv_task) = COND #( WHEN lv_create = abap_true THEN gc_ins ELSE gc_upd ).
     DATA lr_ext TYPE REF TO data.
@@ -4251,6 +4737,14 @@ CLASS lcl_ul IMPLEMENTATION.
         ENDIF.
         CONTINUE.
       ENDIF.
+      " A company code, sales area or entry that exists and changes nothing
+      " is not sent. An update line with nothing in it still made SAP check
+      " that part of the record again - at Cipla unchanged supplier data sent
+      " along was what a change was refused for (HONC, CRS 20.11.2026). What
+      " hangs under it - an entry, a text - places its line when it needs it.
+      IF ls_e-task = gc_upd AND NOT line_exists( is_obj-chg[ grp = ls_e-grp key = ls_e-key ] ).
+        CONTINUE.
+      ENDIF.
       DATA(lr_l) = line_of( ir_obj = lr_obj is_ent = ls_e ).
       " The task of a line created as a parent is the parent's own.
       IF lr_l IS BOUND.
@@ -4275,10 +4769,19 @@ CLASS lcl_ul IMPLEMENTATION.
              chg   TYPE ty_chg,
            END OF ty_tax.
     DATA lt_tax TYPE STANDARD TABLE OF ty_tax WITH EMPTY KEY.
+    DATA ls_brs TYPE ty_chg.
+    DATA lv_brs TYPE abap_bool.
+    CLEAR: ls_brs, lv_brs.
     LOOP AT is_obj-chg INTO DATA(ls_c).
       ASSIGN ls_c-new->* TO FIELD-SYMBOL(<lv_new>).
       CASE ls_c-fld-grp.
         WHEN 'CENT'.
+          " The industry key is decided after the loop (see "industry key").
+          IF ls_c-fld-api = 'BRSCH' AND ls_c-clear = abap_false.
+            ls_brs = ls_c.
+            lv_brs = abap_true.
+            CONTINUE.
+          ENDIF.
           " Tax numbers belong to the business partner, under a category of
           " country and digit (IN3, JP1 ...). Written into KNA1 / LFA1 only,
           " the number does not show in BP and the next BP save can lose it
@@ -4297,6 +4800,7 @@ CLASS lcl_ul IMPLEMENTATION.
         WHEN 'BANK'.
           READ TABLE is_obj-ent INTO DATA(ls_bke) WITH KEY grp = 'BANK' key = ls_c-key.
           IF sy-subrc <> 0.
+            skip( is_chg = ls_c iv_why = 'The row names no bank account (country, bank key, account) this value belongs to' ).
             CONTINUE.
           ENDIF.
           IF ls_c-fld-api = 'BVTYP'.
@@ -4322,6 +4826,8 @@ CLASS lcl_ul IMPLEMENTATION.
             ASSIGN ls_c-new->* TO FIELD-SYMBOL(<lv_bkv>).
             put( ir = lr_bkl iv_path = |DATA-{ lv_bcomp }|  iv_val = <lv_bkv> ).
             put( ir = lr_bkl iv_path = |DATAX-{ lv_bcomp }| iv_val = abap_true ).
+          ELSEIF ls_bke-task <> gc_del.
+            skip( is_chg = ls_c iv_why = 'The bank account of this row could not be placed on the business partner' ).
           ENDIF.
 
         WHEN 'ADDR'.
@@ -4353,6 +4859,7 @@ CLASS lcl_ul IMPLEMENTATION.
 
         WHEN 'TXTC' OR 'TXTB' OR 'TXTS'.
           DATA lr_tt TYPE REF TO data.
+          CLEAR lr_tt.
           IF ls_c-fld-grp = 'TXTC'.
             lr_tt = sub( ir = lr_obj iv_path = `CENTRAL_DATA-TEXT-TEXTS` ).
           ELSE.
@@ -4382,15 +4889,24 @@ CLASS lcl_ul IMPLEMENTATION.
             IF ls_c-clear = abap_false.
               put( ir = lr_tl iv_path = `DATA` iv_val = text_lines( CONV string( <lv_new> ) ) ).
             ENDIF.
+          ELSE.
+            skip( is_chg = ls_c iv_why = 'SAP''s interface has no place for this text here' ).
           ENDIF.
 
         WHEN OTHERS.
           " A company code, a sales area or a repeating entry.
           READ TABLE is_obj-ent INTO DATA(ls_en) WITH KEY grp = ls_c-fld-grp key = ls_c-key.
           IF sy-subrc <> 0.
+            skip( is_chg = ls_c
+                  iv_why = |The row does not say which { to_lower( lcl_cat=>grp( ls_c-fld-grp )-text ) } this value belongs to| ).
             CONTINUE.
           ENDIF.
           DATA(lr_el) = line_of( ir_obj = lr_obj is_ent = ls_en ).
+          IF lr_el IS NOT BOUND.
+            skip( is_chg = ls_c
+                  iv_why = |SAP's interface has no place for { to_lower( lcl_cat=>grp( ls_c-fld-grp )-text ) } here| ).
+            CONTINUE.
+          ENDIF.
           IF ls_c-fld-name = `KNVP-PARTNER`.
             " The partner number has the length its partner type uses:
             " a personnel number has 8 digits, the others 10.
@@ -4407,6 +4923,75 @@ CLASS lcl_ul IMPLEMENTATION.
           ENDIF.
       ENDCASE.
     ENDLOOP.
+
+    " ---- industry key
+    " In S/4HANA KNA1 / LFA1-BRSCH is derived at every save from the business
+    " partner's STANDARD industry (CVI "Assign Industries", SAP KBA 3581473).
+    " A key sent on the customer / supplier alone did not take, or the save
+    " was refused with CVI_MAPPING 002 "Industry ... could not be assigned"
+    " because the partner's old standard industry stayed in the way (Cipla,
+    " HONC and MASS, 11.2026). Where CVI assigns a partner industry to the
+    " key, that industry is made the partner's standard one; SAP then gives
+    " the customer / supplier the key. Without such an assignment the key is
+    " sent as before and the check after the save says whether it took.
+    IF lv_brs = abap_true.
+      ASSIGN ls_brs-new->* TO FIELD-SYMBOL(<lv_brn>).
+      DATA(lt_icand) = lcl_cfg=>inds_for( <lv_brn> ).
+      DATA(lt_ihave) = lcl_cfg=>bp_inds( lv_bp0 ).
+      DATA ls_itgt TYPE lcl_cfg=>ty_ind.
+      CLEAR ls_itgt.
+      " Nothing to do on the partner when its standard industry gives the key.
+      DATA(lv_istd) = abap_false.
+      LOOP AT lt_icand INTO DATA(ls_ic).
+        IF line_exists( lt_ihave[ istype = ls_ic-istype ind_sector = ls_ic-ind_sector isdef = abap_true ] ).
+          lv_istd = abap_true.
+          EXIT.
+        ENDIF.
+      ENDLOOP.
+      IF lv_istd = abap_false.
+        " The industry CVI itself assigns to the key; else the only one.
+        READ TABLE lt_icand INTO ls_itgt WITH KEY isdef = abap_true.
+        IF sy-subrc <> 0 AND lines( lt_icand ) = 1.
+          ls_itgt = lt_icand[ 1 ].
+        ENDIF.
+      ENDIF.
+      IF ls_itgt-ind_sector IS NOT INITIAL.
+        DATA ls_ins TYPE bus_ei_bupa_industrysector.
+        LOOP AT lt_ihave INTO DATA(ls_ih) WHERE istype = ls_itgt-istype AND isdef = abap_true.
+          IF ls_ih-ind_sector = ls_itgt-ind_sector.
+            CONTINUE.
+          ENDIF.
+          " The old standard industry only loses the flag; it stays.
+          CLEAR ls_ins.
+          ls_ins-task                = gc_upd.
+          ls_ins-data_key-keysystem  = ls_ih-istype.
+          ls_ins-data_key-ind_sector = ls_ih-ind_sector.
+          ls_ins-data-ind_default    = abap_false.
+          ls_ins-datax-ind_default   = abap_true.
+          APPEND ls_ins TO es_ext-partner-central_data-industry-industries.
+        ENDLOOP.
+        CLEAR ls_ins.
+        ls_ins-task                = COND #( WHEN line_exists( lt_ihave[ istype     = ls_itgt-istype
+                                                                          ind_sector = ls_itgt-ind_sector ] )
+                                             THEN gc_upd ELSE gc_ins ).
+        ls_ins-data_key-keysystem  = ls_itgt-istype.
+        ls_ins-data_key-ind_sector = ls_itgt-ind_sector.
+        ls_ins-data-ind_default    = abap_true.
+        ls_ins-datax-ind_default   = abap_true.
+        APPEND ls_ins TO es_ext-partner-central_data-industry-industries.
+        mo_log->add( iv_row = ls_brs-row iv_obj = is_obj-num iv_type = 'I' iv_field = ls_brs-fld-name
+                     iv_new = ls_brs-newx
+                     iv_msg = |Industry { ls_itgt-ind_sector } (industry system { ls_itgt-istype }) is made the | &&
+                              |business partner's standard industry - SAP derives the industry key from it| ).
+      ENDIF.
+      " The key itself: on a creation, and wherever the partner's industries
+      " are not touched. On a change that switches the standard industry it
+      " is left out - sent as well, CVI assigned the industry to the partner
+      " a second time (HONC, CRS 19.11.2026).
+      IF lv_create = abap_true OR ls_itgt-ind_sector IS INITIAL.
+        set_field( ir_line = lr_cd is_chg = ls_brs ).
+      ENDIF.
+    ENDIF.
 
     " ---- telephone, mobile, fax, e-mail
     LOOP AT lt_com INTO DATA(ls_cm).
@@ -4713,9 +5298,77 @@ CLASS lcl_ul IMPLEMENTATION.
     " Without this the next record is refused with "Parameter IV_X_SAVE".
     TRY.
         CALL FUNCTION 'BUP_MEMORY_CENTRAL_INIT'.
-      CATCH cx_sy_dyn_call_illegal_func.
-        RETURN.
+      CATCH cx_sy_dyn_call_illegal_func ##NO_HANDLER.
     ENDTRY.
+    " The customer and the supplier API keep a buffer of their own, which
+    " neither BAPI_TRANSACTION_COMMIT nor BAPI_TRANSACTION_ROLLBACK empties.
+    " Left there, every new record after the first was checked against the
+    " one before - WY 111 "Supplier ##1 does not match interval of number
+    " range" and CVI_API 007 "Account group: Plausibility check failed" on
+    " rows 3 and 4 of a file, never on row 2 (Cipla, ZMMS_BP_MASS_UPLOAD,
+    " productive run 27.11.2026). Called by name: a release without the
+    " method skips it.
+    TRY.
+        CALL METHOD ('CMD_EI_API')=>('INITIALIZE').
+      CATCH cx_sy_dyn_call_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        CALL METHOD ('VMD_EI_API')=>('INITIALIZE').
+      CATCH cx_sy_dyn_call_error ##NO_HANDLER.
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD hint.
+    rv = COND #(
+      WHEN is_ret-id = 'CVI_MAPPING' AND is_ret-number = '002'
+      THEN ` - the business partner's standard industry has no industry key assigned in CVI ` &&
+           `"Assign Industries" (direction business partner to customer / supplier), SAP KBA 3581473`
+      WHEN is_ret-id = 'AM' AND is_ret-number = '228'
+      THEN ` - a warning only: the street is saved in full, some forms print 35 characters of it`
+      WHEN is_ret-message CS 'EXEMPT'
+      THEN ` - a withholding tax line with an exemption reason, number or rate needs its exemption ` &&
+           `period (WT_EXDF to WT_EXDT); leave all exemption columns empty where there is none`
+      ELSE `` ).
+  ENDMETHOD.
+
+  METHOD verify.
+    IF iv_num IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(lo_db) = NEW lcl_db( it_num = VALUE #( ( iv_num ) ) it_grp = mt_grp ).
+    LOOP AT is_obj-chg INTO DATA(ls_c).
+      " Long texts come back in lines; the bank details ID may be another
+      " than the file asked for (the next free one). Neither is compared.
+      IF ls_c-fld-inttype = 'g' OR ls_c-grp = 'TXTC' OR ls_c-grp = 'TXTB' OR ls_c-grp = 'TXTS'
+         OR ( ls_c-grp = 'BANK' AND ls_c-fld-api = 'BVTYP' ).
+        CONTINUE.
+      ENDIF.
+      " A value of an entry the file deletes is not looked for.
+      IF line_exists( is_obj-ent[ grp = ls_c-grp key = ls_c-key task = gc_del ] ).
+        CONTINUE.
+      ENDIF.
+      ASSIGN ls_c-new->* TO FIELD-SYMBOL(<lv_new>).
+      DATA(lr_cur) = lo_db->value( is_f = ls_c-fld iv_num = iv_num iv_key = ls_c-key ).
+      DATA(lv_ok)  = abap_false.
+      DATA(lv_now) = ``.
+      IF lr_cur IS BOUND.
+        ASSIGN lr_cur->* TO FIELD-SYMBOL(<lv_cur>).
+        lv_ok  = xsdbool( <lv_cur> = <lv_new> OR alike( iv_a = <lv_cur> iv_b = <lv_new> ) = abap_true ).
+        lv_now = lcl_val=>to_ext( is_f = ls_c-fld iv_val = <lv_cur> ).
+      ELSE.
+        lv_ok = xsdbool( <lv_new> IS INITIAL ).
+      ENDIF.
+      IF lv_ok = abap_false.
+        APPEND VALUE #( grp = ls_c-grp key = ls_c-key name = ls_c-fld-name now = lv_now ) TO rt.
+      ENDIF.
+    ENDLOOP.
+    " Entries added or deleted: are they there, are they gone.
+    LOOP AT is_obj-ent INTO DATA(ls_e) WHERE task = gc_ins OR task = gc_del.
+      DATA(lv_there) = xsdbool( lo_db->rec( iv_grp = ls_e-grp iv_num = iv_num iv_key = ls_e-key ) IS BOUND ).
+      IF ( ls_e-task = gc_ins AND lv_there = abap_false ) OR ( ls_e-task = gc_del AND lv_there = abap_true ).
+        APPEND VALUE #( grp = ls_e-grp key = ls_e-key ) TO rt.
+      ENDIF.
+    ENDLOOP.
   ENDMETHOD.
 
   METHOD post.
@@ -4739,8 +5392,11 @@ CLASS lcl_ul IMPLEMENTATION.
     " job in CX_FSBP_PARTNER_INCONSISTENT (Cipla, HONC, 20.11.2026).
     discard( ).
     LOOP AT lt_map INTO DATA(ls_map) WHERE type CA 'EAX'.
-      mo_log->add( iv_row = is_obj-row iv_obj = lv_obj iv_type = 'E'
-                   iv_field = |{ ls_map-bapistrucname }-{ ls_map-bapifldnm }| iv_msg = ls_map-message ).
+      sap_msg( is_obj   = is_obj
+               iv_obj   = lv_obj
+               is_ret   = VALUE #( type = 'E' id = ls_map-id number = ls_map-number message = ls_map-message )
+               iv_field = COND string( WHEN ls_map-bapifldnm IS NOT INITIAL
+                                       THEN |{ ls_map-bapistrucname }-{ ls_map-bapifldnm }| ) ).
       rv = abap_false.
     ENDLOOP.
     IF rv = abap_false.
@@ -4774,9 +5430,13 @@ CLASS lcl_ul IMPLEMENTATION.
         CLEAR ls_r2.
         MOVE-CORRESPONDING <ls_sub> TO ls_r2.
         IF ls_r2-type CA 'EAX'.
-          mo_log->add( iv_row = is_obj-row iv_obj = lv_obj iv_type = 'E'
-                       iv_field = ls_r2-field iv_msg = ls_r2-message ).
+          ls_r2-type = 'E'.
+          sap_msg( is_obj = is_obj iv_obj = lv_obj is_ret = ls_r2 iv_field = ls_r2-field ).
           rv = abap_false.
+        ELSEIF ls_r2-type = 'W'.
+          " Warnings do not stop the posting, but they are what explains a
+          " record that went half way - they are shown, not swallowed.
+          sap_msg( is_obj = is_obj iv_obj = lv_obj is_ret = ls_r2 iv_field = ls_r2-field ).
         ENDIF.
       ENDLOOP.
     ENDLOOP.
@@ -4795,7 +5455,9 @@ CLASS lcl_ul IMPLEMENTATION.
     reset_bp( ).
     IF ls_cret-type CA 'EAX'.
       mo_log->add( iv_row = is_obj-row iv_obj = lv_obj iv_type = 'E'
-                   iv_msg = |The update did not go through - nothing was saved: { ls_cret-message }| ).
+                   iv_msg = |The update did not go through - nothing was saved: { ls_cret-message } | &&
+                            |{ COND string( WHEN ls_cret-id IS NOT INITIAL THEN |[{ ls_cret-id } { ls_cret-number }] | ) }| &&
+                            |- see the update requests (SM13)| ).
       rv = abap_false.
       RETURN.
     ENDIF.
@@ -4859,21 +5521,24 @@ CLASS lcl_ul IMPLEMENTATION.
     LOOP AT lt_obj INTO DATA(ls_o) WHERE num IS NOT INITIAL.
       APPEND ls_o-num TO lt_num.
     ENDLOOP.
-    IF lt_num IS NOT INITIAL.
-      DATA lt_g TYPE string_table.
-      LOOP AT mt_col INTO DATA(ls_c).
-        IF NOT line_exists( lt_g[ table_line = CONV string( ls_c-fld-grp ) ] ).
-          APPEND CONV string( ls_c-fld-grp ) TO lt_g.
-        ENDIF.
-        DATA(lv_rt) = lcl_cat=>root_of( ls_c-fld-grp ).
-        IF NOT line_exists( lt_g[ table_line = CONV string( lv_rt ) ] ).
-          APPEND CONV string( lv_rt ) TO lt_g.
-        ENDIF.
-      ENDLOOP.
-      " The general data always, to know whether the record exists.
-      IF NOT line_exists( lt_g[ table_line = `CENT` ] ).
-        APPEND `CENT` TO lt_g.
+    " The parts the file touches - also for a creation, whose result is
+    " read back after the save.
+    DATA lt_g TYPE string_table.
+    LOOP AT mt_col INTO DATA(ls_c).
+      IF NOT line_exists( lt_g[ table_line = CONV string( ls_c-fld-grp ) ] ).
+        APPEND CONV string( ls_c-fld-grp ) TO lt_g.
       ENDIF.
+      DATA(lv_rt) = lcl_cat=>root_of( ls_c-fld-grp ).
+      IF NOT line_exists( lt_g[ table_line = CONV string( lv_rt ) ] ).
+        APPEND CONV string( lv_rt ) TO lt_g.
+      ENDIF.
+    ENDLOOP.
+    " The general data always, to know whether the record exists.
+    IF NOT line_exists( lt_g[ table_line = `CENT` ] ).
+      APPEND `CENT` TO lt_g.
+    ENDIF.
+    mt_grp = lt_g.
+    IF lt_num IS NOT INITIAL.
       mo_db = NEW lcl_db( it_num = lt_num it_grp = lt_g ).
     ENDIF.
 
@@ -4907,9 +5572,14 @@ CLASS lcl_ul IMPLEMENTATION.
     DATA lv_ok TYPE i.
     DATA lv_bad TYPE i.
     DATA lv_none TYPE i.
+    DATA lv_part TYPE i.
     LOOP AT lt_obj INTO ls_o.
       DATA(lv_obj) = COND string( WHEN ls_o-num IS NOT INITIAL THEN ls_o-num ELSE |new (row { ls_o-row })| ).
       IF ls_o-err = abap_true.
+        " One line that says what the errors above mean for the record.
+        mo_log->add( iv_row = ls_o-row iv_obj = lv_obj iv_type = 'E'
+                     iv_msg = 'NOT POSTED - this record has the errors listed above. Nothing of it was changed; ' &&
+                              'correct the cells named and upload the record again' ).
         lv_bad = lv_bad + 1.
         CONTINUE.
       ENDIF.
@@ -4922,28 +5592,99 @@ CLASS lcl_ul IMPLEMENTATION.
 
       DATA ls_ext TYPE cvis_ei_extern.
       DATA lv_guid TYPE bu_partner_guid.
-      build( EXPORTING is_obj = ls_o IMPORTING es_ext = ls_ext ev_guid = lv_guid ).
-      DATA(lv_posted) = post( is_ext = ls_ext is_obj = ls_o ).
+      " Nothing of the record before: BUILD clears both as well, but a record
+      " must not depend on that.
+      CLEAR: ls_ext, lv_guid.
+      DATA lt_bad TYPE tt_bad.
+      CLEAR lt_bad.
+      DATA lv_posted TYPE abap_bool.
+      DATA lv_saved  TYPE string.
+      CLEAR: lv_posted, lv_saved.
+      " One record that breaks stops nobody else: whatever goes wrong while
+      " it is built, posted or read again is caught, said, and discarded.
+      TRY.
+          build( EXPORTING is_obj = ls_o IMPORTING es_ext = ls_ext ev_guid = lv_guid ).
+          " A value that found no place in what goes to SAP: the record is
+          " not sent without it.
+          IF mt_skip IS NOT INITIAL.
+            LOOP AT mt_skip INTO DATA(ls_sk).
+              mo_log->add( iv_row = ls_sk-row iv_obj = lv_obj iv_part = ls_sk-part iv_field = ls_sk-field
+                           iv_old = ls_sk-old iv_new = ls_sk-new iv_type = 'E' iv_msg = ls_sk-msg ).
+            ENDLOOP.
+            mo_log->add( iv_row = ls_o-row iv_obj = lv_obj iv_type = 'E'
+                         iv_msg = 'NOT POSTED - the value(s) above cannot be sent to SAP. Nothing of this record was changed' ).
+            lv_bad = lv_bad + 1.
+            CONTINUE.
+          ENDIF.
+          lv_posted = post( is_ext = ls_ext is_obj = ls_o ).
+
+          " ---- what SAP holds now, against what the file sent
+          lv_saved = COND string( WHEN ls_o-exists = abap_true THEN ls_o-num
+                                  WHEN lv_posted = abap_true AND p_test = abap_false
+                                  THEN lcl_cfg=>num_by_guid( lv_guid ) ).
+          IF lv_posted = abap_true AND p_test = abap_false.
+            lt_bad = verify( is_obj = ls_o iv_num = lv_saved ).
+          ENDIF.
+        CATCH cx_root INTO DATA(lx_rec).
+          discard( ).
+          mo_log->add( iv_row = ls_o-row iv_obj = lv_obj iv_type = 'E'
+                       iv_msg = |Unexpected error in this record: { lx_rec->get_text( ) }. | &&
+                                COND string( WHEN lv_posted = abap_true AND p_test = abap_false
+                                             THEN `The record WAS saved - check it in BP`
+                                             ELSE `It was not posted; the other records are not affected` ) ).
+          IF lv_posted = abap_false OR p_test = abap_true.
+            lv_bad = lv_bad + 1.
+            CONTINUE.
+          ENDIF.
+      ENDTRY.
 
       " The fields, with what they were and what they become.
       LOOP AT ls_o-chg INTO DATA(ls_ch).
+        READ TABLE lt_bad INTO DATA(ls_bad) WITH KEY grp = ls_ch-grp key = ls_ch-key name = ls_ch-fld-name.
+        DATA(lv_nottaken) = xsdbool( sy-subrc = 0 ).
         mo_log->add( iv_row = ls_ch-row iv_obj = lv_obj iv_part = lcl_cat=>grp( ls_ch-grp )-text
                      iv_field = ls_ch-fld-name iv_old = ls_ch-oldx iv_new = ls_ch-newx
-                     iv_type = COND #( WHEN lv_posted = abap_false THEN 'W'
+                     iv_type = COND #( WHEN lv_posted = abap_false OR lv_nottaken = abap_true THEN 'W'
                                        WHEN p_test = abap_true    THEN 'I'
                                        ELSE 'S' )
-                     iv_msg = COND string( WHEN lv_posted = abap_false THEN `Not saved - see the error above`
-                                           WHEN p_test = abap_true    THEN `Would change (test run)`
-                                           WHEN ls_ch-clear = abap_true THEN `Cleared`
-                                           ELSE `Changed` ) ).
+                     iv_msg = COND string(
+                       WHEN lv_posted = abap_false THEN `Not saved - see the error above`
+                       WHEN lv_nottaken = abap_true
+                       THEN |NOT taken over - SAP shows "{ ls_bad-now }" after the save. | &&
+                            COND string( WHEN ls_ch-fld-api = 'BRSCH'
+                                         THEN `SAP derives the industry key from the business partner's ` &&
+                                              `standard industry (CVI "Assign Industries")`
+                                         ELSE `Check the record in BP and the postprocessing desk (MDS_PPO2)` )
+                       WHEN p_test = abap_true    THEN `Would change (test run)`
+                       WHEN ls_ch-clear = abap_true THEN `Cleared`
+                       ELSE `Changed` ) ).
       ENDLOOP.
       LOOP AT ls_o-ent INTO DATA(ls_en) WHERE task = gc_del OR ( task = gc_ins AND grp <> 'COMP' AND grp <> 'SALE' AND grp <> 'PURC' ).
+        DATA(lv_entbad) = xsdbool( line_exists( lt_bad[ grp = ls_en-grp key = ls_en-key name = `` ] ) ).
         mo_log->add( iv_row = ls_en-row iv_obj = lv_obj iv_part = lcl_cat=>grp( ls_en-grp )-text
-                     iv_field = ls_en-key iv_type = COND #( WHEN lv_posted = abap_true THEN 'I' ELSE 'W' )
-                     iv_msg = COND string( WHEN ls_en-task = gc_del THEN `Entry deleted` ELSE `Entry added` ) ).
+                     iv_field = ls_en-key
+                     iv_type = COND #( WHEN lv_posted = abap_true AND lv_entbad = abap_false THEN 'I' ELSE 'W' )
+                     iv_msg = COND string(
+                       WHEN lv_entbad = abap_true AND ls_en-task = gc_del
+                       THEN `Entry NOT deleted - SAP still shows it after the save`
+                       WHEN lv_entbad = abap_true
+                       THEN |Entry NOT added - it is not on the { COND string( WHEN gc_side = 'C' THEN `customer`
+                             ELSE `supplier` ) } after the save. Check the record in BP and MDS_PPO2|
+                       WHEN ls_en-task = gc_del THEN `Entry deleted` ELSE `Entry added` ) ).
+      ENDLOOP.
+      " A company code, sales area or purchasing organisation that did not arrive.
+      LOOP AT ls_o-ent INTO ls_en WHERE task = gc_ins AND ( grp = 'COMP' OR grp = 'SALE' OR grp = 'PURC' ).
+        IF line_exists( lt_bad[ grp = ls_en-grp key = ls_en-key name = `` ] ).
+          mo_log->add( iv_row = ls_en-row iv_obj = lv_obj iv_part = lcl_cat=>grp( ls_en-grp )-text
+                       iv_field = ls_en-key iv_type = 'W'
+                       iv_msg = `NOT created - SAP does not show it after the save. Check the record in BP and MDS_PPO2` ).
+        ENDIF.
       ENDLOOP.
 
       IF lv_posted = abap_false.
+        mo_log->add( iv_row = ls_o-row iv_obj = lv_obj iv_type = 'E'
+                     iv_msg = 'NOT POSTED - SAP refused the record for the reason(s) above (lines starting ' &&
+                              '"SAP:"). Nothing of it was changed' ).
         lv_bad = lv_bad + 1.
         CONTINUE.
       ENDIF.
@@ -4951,17 +5692,28 @@ CLASS lcl_ul IMPLEMENTATION.
       IF p_test = abap_true.
         mo_log->add( iv_row = ls_o-row iv_obj = lv_obj iv_type = 'S'
                      iv_msg = 'Test run OK - nothing was posted' ).
-      ELSEIF ls_o-exists = abap_false.
-        DATA(lv_new) = lcl_cfg=>num_by_guid( lv_guid ).
-        mo_log->add( iv_row = ls_o-row iv_obj = lv_new iv_type = 'S'
-                     iv_msg = |Created { lv_new } - business partner { lcl_cfg=>bp_by_guid( lv_guid ) }| ).
       ELSE.
-        mo_log->add( iv_row = ls_o-row iv_obj = lv_obj iv_type = 'S' iv_msg = 'Saved' ).
+        " "Saved" only for what SAP shows; the rest is said, with its count.
+        DATA(lv_nb) = lines( lt_bad ).
+        IF lv_nb > 0.
+          lv_part = lv_part + 1.
+        ENDIF.
+        DATA(lv_rest) = COND string( WHEN lv_nb > 0
+                                     THEN | - but { lv_nb } value(s) or entr(ies) were NOT taken over, see the | &&
+                                          |yellow lines above| ).
+        IF ls_o-exists = abap_false.
+          mo_log->add( iv_row = ls_o-row iv_obj = lv_saved iv_type = COND #( WHEN lv_nb > 0 THEN 'W' ELSE 'S' )
+                       iv_msg = |Created { lv_saved } - business partner { lcl_cfg=>bp_by_guid( lv_guid ) }{ lv_rest }| ).
+        ELSE.
+          mo_log->add( iv_row = ls_o-row iv_obj = lv_obj iv_type = COND #( WHEN lv_nb > 0 THEN 'W' ELSE 'S' )
+                       iv_msg = |Saved{ lv_rest }| ).
+        ENDIF.
       ENDIF.
     ENDLOOP.
 
     mo_log->show( |{ COND string( WHEN p_test = abap_true THEN `TEST RUN - ` ) }| &&
-                  |{ lv_ok } record(s) { COND string( WHEN p_test = abap_true THEN `would be posted` ELSE `posted` ) }, | &&
+                  |{ lv_ok } record(s) { COND string( WHEN p_test = abap_true THEN `would be posted` ELSE `posted` ) }| &&
+                  |{ COND string( WHEN lv_part > 0 THEN | ({ lv_part } of them not completely - see the yellow lines)| ) }, | &&
                   |{ lv_bad } with errors, { lv_none } unchanged| ).
   ENDMETHOD.
 

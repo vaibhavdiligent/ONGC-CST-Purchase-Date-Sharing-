@@ -33,7 +33,8 @@ CLASS lcl_util DEFINITION FINAL.
                 iv_col    TYPE i
       RETURNING VALUE(rv) TYPE string.
 
-    " Accepts DD.MM.YYYY, DD/MM/YYYY, DD-MM-YYYY and YYYYMMDD. Returns
+    " Accepts DD.MM.YYYY, DD/MM/YYYY, DD-MM-YYYY, YYYYMMDD and - when the
+    " eight digits are no date the year-first way - DDMMYYYY. Returns
     " initial for anything it cannot parse - the caller decides whether an
     " unparsable date is an error.
     CLASS-METHODS to_date
@@ -226,6 +227,25 @@ CLASS lcl_util IMPLEMENTATION.
 
     ELSEIF strlen( lv ) = 8 AND lv CO '0123456789'.
       rv = lv.
+      " Eight digits are YYYYMMDD. When that is no calendar date the day
+      " may lead - 31122026 - and is taken so if it gives one. A date read
+      " the wrong way round is worse than a date refused: at Cipla 20112026
+      " was read as the year 2011 (CIMMRA, 28.11.2026).
+      DATA: lv_asis TYPE d,
+            lv_ymd  TYPE d,
+            lv_dmy  TYPE d,
+            lv_rt   TYPE i.
+      lv_asis = lv.
+      lv_rt   = lv_asis - 1.
+      lv_ymd  = lv_rt + 1.
+      IF lv_ymd <> lv_asis.
+        lv_dmy = |{ lv+4(4) }{ lv+2(2) }{ lv(2) }|.
+        lv_rt  = lv_dmy - 1.
+        lv_ymd = lv_rt + 1.
+        IF lv_ymd = lv_dmy AND lv_dmy(4) >= '1900'.
+          rv = lv_dmy.
+        ENDIF.
+      ENDIF.
 
     ELSEIF strlen( lv ) BETWEEN 4 AND 6 AND lv CO '0123456789'.
       " A spreadsheet serial: day 1 is 01.01.1900, and the sheet counts a
@@ -873,6 +893,7 @@ CLASS lcl_excel IMPLEMENTATION.
         " alone.
         IF score( it_head = ls_l-cells it_want = it_want ) > 0.
           DATA lv_hc TYPE i.
+          CLEAR lv_hc.
           LOOP AT ls_l-cells INTO DATA(lv_fill).
             lv_hc = sy-tabix.
             IF lv_fill IS INITIAL.

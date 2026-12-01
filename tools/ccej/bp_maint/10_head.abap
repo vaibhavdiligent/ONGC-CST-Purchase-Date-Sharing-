@@ -24,6 +24,24 @@
 *&   written through the Business Partner API (CL_MD_BP_MAINTAIN) - no
 *&   table is updated directly. A test run shows what would change.
 *&
+*& Safeguards - what go-lives of the same kind of upload taught (11.2026)
+*&   - Bank details, a new record's telephone / e-mail and tax numbers go
+*&     on the business partner; sent on the @@WHAT1@@ alone SAP drops them.
+*&   - The industry key follows the partner's standard industry (CVI
+*&     "Assign Industries"); the program switches that, not only the key.
+*&   - Validation leftovers and failed records are discarded through
+*&     BAPI_TRANSACTION_ROLLBACK, and SAP's partner, customer and supplier
+*&     buffers are emptied after every record - nothing of one record
+*&     reaches the next.
+*&   - After every save the record is read again: a value or an entry SAP
+*&     did not take is shown in yellow instead of "Changed" (postprocessing
+*&     desk MDS_PPO2, CVI dropping or deriving a field).
+*&   - A new bank account is checked against the bank master first.
+*&   - Codes and keys Excel shortened (8 for 0008, 1 for 01) are read as
+*&     the system has them; an existing bank account that differs only by
+*&     leading zeros is recognised.
+*&   - Warnings of the API are shown, known messages with their cure.
+*&
 *& Clean core positioning (SAP S/4HANA 2025 / ABAP_CLOUD_READINESS)
 *&   Classic ABAP, deliberately: CL_MD_BP_MAINTAIN is not released for
 *&   ABAP Cloud and no released API maintains the customer and supplier
