@@ -172,8 +172,11 @@ SELECTION-SCREEN END OF BLOCK b1.
 " The account group decides the number range and which fields a new record
 " needs. Only creation asks for it.
 SELECTION-SCREEN BEGIN OF BLOCK b2 WITH FRAME TITLE TEXT-003.
-PARAMETERS: p_ktogr TYPE @@KTOTYPE@@,
-            p_bpgrp TYPE bu_group.
+" Typed as table fields, not data elements: only a table field brings the
+" value help (F4) of its check table along - typed with the data element the
+" two fields had no F4 (CCBJI test, 01.12.2026).
+PARAMETERS: p_ktogr TYPE @@KTOFLD@@,
+            p_bpgrp TYPE but000-bu_group.
 SELECTION-SCREEN END OF BLOCK b2.
 
 " The fields the user picked. S_FLD is not on the screen but it is part of
@@ -181,7 +184,7 @@ SELECTION-SCREEN END OF BLOCK b2.
 " back.
 SELECTION-SCREEN BEGIN OF BLOCK b3 WITH FRAME TITLE TEXT-004.
 SELECTION-SCREEN PUSHBUTTON /1(24) bt_fld USER-COMMAND fld.
-SELECTION-SCREEN COMMENT 27(50) cm_fld.
+SELECTION-SCREEN COMMENT 27(56) cm_fld.
 SELECT-OPTIONS s_fld FOR gv_fname NO-DISPLAY.
 PARAMETERS p_tlang TYPE spras DEFAULT sy-langu.
 SELECTION-SCREEN END OF BLOCK b3.
