@@ -1,0 +1,43 @@
+----------------------------------------------------------------------------------------------------------------------
+|DEPENDENT_SCHEMA_NAME|DEPENDENT_OBJECT_NAME                                                   |DEPENDENT_OBJECT_TYPE|
+----------------------------------------------------------------------------------------------------------------------
+|PUBLIC               |ZJ_AccountPL.SupportFee::ZJ_SUPPORTFEE_RES_UPDATE                       |SYNONYM              |
+|PUBLIC               |ZJ_AccountPL::ZJ_UPDATE_COPA_CE1JP00_DATA                               |SYNONYM              |
+|CCEJ_VIRTUAL         |ZJ_AccountPL::ZJ_UPDATE_COPA_CE1JP00_DATA                               |PROCEDURE            |
+|SAPBWH               |ZJRTR_CL_SUPP_FEE_ALLOC=>GET_COPA_DATA                                  |PROCEDURE            |
+|SAPBWH               |ZJRTR_CL_SUPP_FEE_ALLOC=>GET_COPA_DATA#stb2#20220510093822              |PROCEDURE            |
+|CCEJ_VIRTUAL         |ZJ_AccountPL.SupportFee::ZJ_SUPPORTFEE_RES_UPDATE                       |PROCEDURE            |
+|SAPBWH               |ZJRTR_CL_UPD_CE1JP00=>UPD_CE1JP00                                       |PROCEDURE            |
+|SAPBWH               |ZJRTR_CL_UPD_CE1JP00=>UPD_CE1JP00#stb2#20220913141546                   |PROCEDURE            |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT                         |VIEW                 |
+|PUBLIC               |ZJ_AccountPL.Alloc_Actual::ZJAPL_HA_SUPP_COPA_AT                        |SYNONYM              |
+|SAPBWH               |0BW:BIA:ZHAASF                                                          |VIEW                 |
+|SAPBWH               |0BW:BIA:ZHAASF.U1                                                       |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/BUDAT/hier/BUDAT        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/KNDNR/hier/KNDNR        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/BUKRS/hier/BUKRS        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/KOKRS/hier/KOKRS        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/KSTAR/hier/KSTAR        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/FISCVARNT/hier/FISCVARNT|VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/ARTNR/hier/ARTNR        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/SPART/hier/SPART        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/PRCTR/hier/PRCTR        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/PERIO/hier/PERIO        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/BELNR/hier/BELNR        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/POSNR/hier/POSNR        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/GJAHR/hier/GJAHR        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/WW220/hier/WW220        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/WW223/hier/WW223        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/BLART/hier/BLART        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/POST_GL/hier/POST_GL    |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/WW233/hier/WW233        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/WW237/hier/WW237        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/MANDT/hier/MANDT        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/PALEDGER/hier/PALEDGER  |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/VRGAR/hier/VRGAR        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/WERKS/hier/WERKS        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/VKORG/hier/VKORG        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/VTWEG/hier/VTWEG        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/WW207/hier/WW207        |VIEW                 |
+|_SYS_BIC             |ZJ_AccountPL.Alloc_Actual/ZJAPL_HA_SUPP_COPA_AT/WW214/hier/WW214        |VIEW                 |
+----------------------------------------------------------------------------------------------------------------------

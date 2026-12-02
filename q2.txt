@@ -1,0 +1,10 @@
+----------------------------------------------------------------------------------------------------------------------------
+|SCHEMA_NAME |TABLE_NAME  |COLUMN_NAME|POSITION|CONSTRAINT_NAME               |IS_PRIMARY_KEY|IS_UNIQUE_KEY|CHECK_CONDITION|
+----------------------------------------------------------------------------------------------------------------------------
+|CCEJ_VIRTUAL|ZJ_SUPP_COPA|MANDT      |      1 |_SYS_TREE_CS_#146089650_#0_#P0|TRUE          |TRUE         |               |
+|CCEJ_VIRTUAL|ZJ_SUPP_COPA|PALEDGER   |      2 |_SYS_TREE_CS_#146089650_#0_#P0|TRUE          |TRUE         |               |
+|CCEJ_VIRTUAL|ZJ_SUPP_COPA|VRGAR      |      3 |_SYS_TREE_CS_#146089650_#0_#P0|TRUE          |TRUE         |               |
+|CCEJ_VIRTUAL|ZJ_SUPP_COPA|PERIO      |      4 |_SYS_TREE_CS_#146089650_#0_#P0|TRUE          |TRUE         |               |
+|CCEJ_VIRTUAL|ZJ_SUPP_COPA|BELNR      |      5 |_SYS_TREE_CS_#146089650_#0_#P0|TRUE          |TRUE         |               |
+|CCEJ_VIRTUAL|ZJ_SUPP_COPA|POSNR      |      6 |_SYS_TREE_CS_#146089650_#0_#P0|TRUE          |TRUE         |               |
+----------------------------------------------------------------------------------------------------------------------------

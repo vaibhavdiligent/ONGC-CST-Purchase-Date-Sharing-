@@ -1,0 +1,37 @@
+--------------------------------------------------------------
+|COLUMN_NAME|POSITION|DATA_TYPE_NAME|LENGTH|SCALE|IS_NULLABLE|
+--------------------------------------------------------------
+|MANDT      |      1 |NVARCHAR      |    3 |   0 |FALSE      |
+|PALEDGER   |      2 |NVARCHAR      |    2 |   0 |FALSE      |
+|VRGAR      |      3 |NVARCHAR      |    1 |   0 |FALSE      |
+|PERIO      |      4 |NVARCHAR      |    7 |   0 |FALSE      |
+|BELNR      |      5 |NVARCHAR      |   10 |   0 |FALSE      |
+|POSNR      |      6 |NVARCHAR      |    6 |   0 |FALSE      |
+|GJAHR      |      7 |NVARCHAR      |    4 |   0 |FALSE      |
+|BUDAT      |      8 |NVARCHAR      |    8 |   0 |FALSE      |
+|KNDNR      |      9 |NVARCHAR      |   10 |   0 |FALSE      |
+|ARTNR      |     10 |NVARCHAR      |   18 |   0 |FALSE      |
+|BUKRS      |     11 |NVARCHAR      |    4 |   0 |FALSE      |
+|KOKRS      |     12 |NVARCHAR      |    4 |   0 |FALSE      |
+|WERKS      |     13 |NVARCHAR      |    4 |   0 |FALSE      |
+|VKORG      |     14 |NVARCHAR      |    4 |   0 |FALSE      |
+|VTWEG      |     15 |NVARCHAR      |    2 |   0 |FALSE      |
+|SPART      |     16 |NVARCHAR      |    2 |   0 |FALSE      |
+|PRCTR      |     17 |NVARCHAR      |   10 |   0 |FALSE      |
+|WW207      |     18 |NVARCHAR      |   10 |   0 |FALSE      |
+|WW214      |     19 |NVARCHAR      |    7 |   0 |FALSE      |
+|WW220      |     20 |NVARCHAR      |    3 |   0 |FALSE      |
+|WW223      |     21 |NVARCHAR      |    3 |   0 |FALSE      |
+|VV557      |     22 |DECIMAL       |   15 |   2 |FALSE      |
+|VV582      |     23 |DECIMAL       |   15 |   2 |FALSE      |
+|VV529      |     24 |DECIMAL       |   15 |   2 |FALSE      |
+|BLART      |     25 |NVARCHAR      |    2 |   0 |FALSE      |
+|EXPENSE_GL |     26 |NVARCHAR      |   10 |   0 |FALSE      |
+|WW233      |     27 |NVARCHAR      |    3 |   0 |TRUE       |
+|WW237      |     28 |NVARCHAR      |    3 |   0 |TRUE       |
+|KSTAR      |     29 |NVARCHAR      |   10 |   0 |TRUE       |
+|POST_GL    |     30 |NVARCHAR      |   10 |   0 |FALSE      |
+|CRDATE     |     31 |DATE          |   10 |   0 |TRUE       |
+|CRTIME     |     32 |TIME          |    8 |   0 |TRUE       |
+|CRNAME     |     33 |NVARCHAR      |   12 |   0 |FALSE      |
+--------------------------------------------------------------
