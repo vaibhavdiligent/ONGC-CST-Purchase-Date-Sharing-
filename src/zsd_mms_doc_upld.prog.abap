@@ -249,6 +249,609 @@ AT SELECTION-SCREEN OUTPUT.
     ENDIF.
   ENDLOOP.
 
+*----------------------------------------------------------------------*
+* LCL_DOC_BP - the doctor as a business partner with the customer role
+*
+* S/4HANA conversion, 02.12.2026 - "customer not getting created" (QA).
+* In ECC this report created the doctors with XD01 / XD02 by batch input.
+* The remediation of 30.06.2026 replaced the batch input with
+* CMD_EI_API=>MAINTAIN_BAPI, which in S/4HANA does not create a customer:
+* a customer is the customer role of a business partner, and only the
+* business partner API (CL_MD_BP_MAINTAIN) creates both. The same is done
+* here for every doctor, with the values the batch input typed:
+*   - business partner: organisation, BP grouping and roles of account
+*     group ZDOD (CVI customising), name 1-4, search terms, title, the
+*     address with mobile number and e-mail;
+*   - customer: account group ZDOD, attribute 1, group key, company code
+*     1000 (sort key 000, payment history), sales area 1000/10/11 (customer
+*     group MD, INR, pricing procedure A, statistics group 1, order
+*     combination, shipping condition 01, delivering plant from the file,
+*     account assignment group 01) and the tax classifications of India in
+*     the order the XD01 screen listed them: 1, 0, 1, 1, 1, 1.
+* The remediation also sent the title text into the title key, all six tax
+* classifications into ONE line without country and category, an empty
+* e-mail line without task, and drew a customer number (GET_NUMBER) on
+* every run whether the customer was created or not.
+*
+* What other uploads taught (Cipla, 11.2026): validation leftovers and a
+* failed record are discarded with BAPI_TRANSACTION_ROLLBACK, the partner,
+* customer and supplier buffers are emptied after every record, the
+* commit's RETURN is read, and a creation is checked afterwards - with
+* postprocessing active SAP saves the partner and parks the customer error
+* in MDS_PPO2.
+*
+* Messages go back in the batch input's format (BDCMSGCOLL), so the log
+* table ZSD_MMS_DOC_LOG and the credit limit update in MESSAGE_LOG work as
+* before: a new customer reports F2 170 with the customer number.
+*----------------------------------------------------------------------*
+CLASS lcl_doc_bp DEFINITION FINAL.
+  PUBLIC SECTION.
+    CLASS-METHODS create
+      IMPORTING is_doc  TYPE ty_file
+      EXPORTING et_mess TYPE tab_bdcmsgcoll.
+    CLASS-METHODS change
+      IMPORTING is_doc  TYPE ty_file2
+      EXPORTING et_mess TYPE tab_bdcmsgcoll.
+  PRIVATE SECTION.
+    CONSTANTS: c_ins    TYPE c LENGTH 1 VALUE 'I',
+               c_upd    TYPE c LENGTH 1 VALUE 'U',
+               c_org    TYPE bu_type    VALUE '2',
+               " A mobile number is a telephone entry with R_3_USER 3.
+               c_mobile TYPE c LENGTH 1 VALUE '3'.
+    TYPES tt_role TYPE STANDARD TABLE OF bu_role WITH EMPTY KEY.
+
+    CLASS-METHODS post
+      IMPORTING is_doc    TYPE ty_file2
+                iv_create TYPE abap_bool
+      EXPORTING et_mess   TYPE tab_bdcmsgcoll.
+    CLASS-METHODS save
+      IMPORTING is_data   TYPE cvis_ei_extern
+      CHANGING  ct_mess   TYPE tab_bdcmsgcoll
+      RETURNING VALUE(rv) TYPE abap_bool.
+    CLASS-METHODS discard.
+    CLASS-METHODS reset_bp.
+    "! A text as message 00 001 (&1&2&3&4), which FORMAT_MESSAGE turns back
+    "! into the text for the log table.
+    CLASS-METHODS err
+      IMPORTING iv_text TYPE clike
+      CHANGING  ct_mess TYPE tab_bdcmsgcoll.
+    CLASS-METHODS ret
+      IMPORTING is_ret  TYPE bapiret2
+      CHANGING  ct_mess TYPE tab_bdcmsgcoll.
+    "! The title key for the file's title text ("DR." -> its key in TSAD3T).
+    CLASS-METHODS title_key
+      IMPORTING iv_text   TYPE clike
+      RETURNING VALUE(rv) TYPE ad_title.
+    "! The tax categories of India in the order XD01 listed them (TSTL).
+    CLASS-METHODS tax_types
+      RETURNING VALUE(rt) TYPE string_table.
+    "! The reconciliation account new doctors get: the one most doctors of
+    "! the company code have, else the program's own constant.
+    CLASS-METHODS recon
+      RETURNING VALUE(rv) TYPE akont.
+    CLASS-DATA: mt_tax  TYPE string_table,
+                mv_taxr TYPE abap_bool,
+                mv_akon TYPE akont.
+ENDCLASS.
+
+
+CLASS lcl_doc_bp IMPLEMENTATION.
+
+  METHOD create.
+    DATA ls_doc TYPE ty_file2.
+    MOVE-CORRESPONDING is_doc TO ls_doc.
+    CLEAR ls_doc-kunnr.
+    post( EXPORTING is_doc = ls_doc iv_create = abap_true IMPORTING et_mess = et_mess ).
+  ENDMETHOD.
+
+  METHOD change.
+    post( EXPORTING is_doc = is_doc iv_create = abap_false IMPORTING et_mess = et_mess ).
+  ENDMETHOD.
+
+  METHOD err.
+    DATA lv_t TYPE c LENGTH 200.
+    lv_t = iv_text.
+    APPEND VALUE bdcmsgcoll( msgtyp = 'E' msgid = '00' msgnr = '001' msgspra = sy-langu
+                             msgv1 = lv_t(50) msgv2 = lv_t+50(50)
+                             msgv3 = lv_t+100(50) msgv4 = lv_t+150(50) ) TO ct_mess.
+  ENDMETHOD.
+
+  METHOD ret.
+    " SAP's messages as they come, but never as S: a success message with a
+    " first variable starts the credit limit update in MESSAGE_LOG.
+    DATA(lv_ty) = COND bdc_mart( WHEN is_ret-type CA 'EAX' THEN 'E' ELSE 'W' ).
+    IF is_ret-id IS NOT INITIAL.
+      APPEND VALUE bdcmsgcoll( msgtyp = lv_ty msgid = is_ret-id msgnr = is_ret-number msgspra = sy-langu
+                               msgv1 = is_ret-message_v1 msgv2 = is_ret-message_v2
+                               msgv3 = is_ret-message_v3 msgv4 = is_ret-message_v4 ) TO ct_mess.
+    ELSE.
+      err( EXPORTING iv_text = is_ret-message CHANGING ct_mess = ct_mess ).
+      ct_mess[ lines( ct_mess ) ]-msgtyp = lv_ty.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD title_key.
+    CLEAR rv.
+    DATA(lv_in) = to_upper( condense( CONV string( iv_text ) ) ).
+    IF lv_in IS INITIAL.
+      RETURN.
+    ENDIF.
+    IF lv_in CO '0123456789'.
+      rv = |{ lv_in ALPHA = IN WIDTH = 4 }|.
+      RETURN.
+    ENDIF.
+    DATA(lv_bare) = lv_in.
+    REPLACE ALL OCCURRENCES OF `.` IN lv_bare WITH ``.
+    SELECT title, title_medi FROM tsad3t WHERE langu = @sy-langu INTO TABLE @DATA(lt_t).
+    LOOP AT lt_t INTO DATA(ls_t).
+      DATA(lv_tm) = to_upper( condense( CONV string( ls_t-title_medi ) ) ).
+      DATA(lv_tb) = lv_tm.
+      REPLACE ALL OCCURRENCES OF `.` IN lv_tb WITH ``.
+      IF lv_tm = lv_in OR lv_tb = lv_bare.
+        rv = ls_t-title.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD tax_types.
+    IF mv_taxr = abap_false.
+      TYPES: BEGIN OF lty_tstl,
+               tatyp TYPE tatyp,
+               lfdnr TYPE lfdnr,
+             END OF lty_tstl.
+      DATA lt_tstl TYPE STANDARD TABLE OF lty_tstl WITH EMPTY KEY.
+      SELECT tatyp, lfdnr FROM tstl WHERE talnd = @co_country
+        ORDER BY lfdnr, tatyp INTO CORRESPONDING FIELDS OF TABLE @lt_tstl.
+      LOOP AT lt_tstl INTO DATA(ls_tstl).
+        APPEND CONV string( ls_tstl-tatyp ) TO mt_tax.
+      ENDLOOP.
+      mv_taxr = abap_true.
+    ENDIF.
+    rt = mt_tax.
+  ENDMETHOD.
+
+  METHOD recon.
+    IF mv_akon IS INITIAL.
+      TYPES: BEGIN OF lty_ak,
+               akont TYPE akont,
+               cnt   TYPE i,
+             END OF lty_ak.
+      DATA lt_ak TYPE STANDARD TABLE OF lty_ak WITH EMPTY KEY.
+      SELECT b~akont, COUNT( * ) AS cnt
+        FROM knb1 AS b INNER JOIN kna1 AS a ON a~kunnr = b~kunnr
+        WHERE a~ktokd = @co_ktokd AND b~bukrs = @co_bukrs AND b~akont <> @space
+        GROUP BY b~akont
+        INTO CORRESPONDING FIELDS OF TABLE @lt_ak.
+      SORT lt_ak BY cnt DESCENDING.
+      mv_akon = COND #( WHEN lt_ak IS NOT INITIAL THEN lt_ak[ 1 ]-akont
+                        ELSE |{ co_recon ALPHA = IN WIDTH = 10 }| ).
+    ENDIF.
+    rv = mv_akon.
+  ENDMETHOD.
+
+  METHOD post.
+    CLEAR et_mess.
+    DATA: ls_data TYPE cvis_ei_extern,
+          lv_guid TYPE bu_partner_guid,
+          lv_bp   TYPE bu_partner,
+          lv_adrn TYPE ad_addrnum.
+    DATA(lv_task) = COND char1( WHEN iv_create = abap_true THEN c_ins ELSE c_upd ).
+
+    " ---- the partner behind the customer --------------------------------
+    IF iv_create = abap_true.
+      TRY.
+          lv_guid = cl_system_uuid=>if_system_uuid_static~create_uuid_x16( ).
+        CATCH cx_uuid_error.
+          err( EXPORTING iv_text = 'No GUID could be generated for the new business partner'
+               CHANGING  ct_mess = et_mess ).
+          RETURN.
+      ENDTRY.
+    ELSE.
+      SELECT SINGLE partner_guid FROM cvi_cust_link WHERE customer = @is_doc-kunnr INTO @lv_guid.
+      IF lv_guid IS INITIAL.
+        err( EXPORTING iv_text = |Customer { is_doc-kunnr ALPHA = OUT } has no business partner (CVI_CUST_LINK)|
+             CHANGING  ct_mess = et_mess ).
+        RETURN.
+      ENDIF.
+      SELECT SINGLE partner FROM but000 WHERE partner_guid = @lv_guid INTO @lv_bp.
+      SELECT SINGLE adrnr FROM kna1 WHERE kunnr = @is_doc-kunnr INTO @lv_adrn.
+    ENDIF.
+    ls_data-partner-header-object_task                  = lv_task.
+    ls_data-partner-header-object_instance-bpartnerguid = lv_guid.
+    ls_data-customer-header-object_task                 = lv_task.
+    IF iv_create = abap_false.
+      ls_data-customer-header-object_instance-kunnr = is_doc-kunnr.
+    ENDIF.
+
+    " ---- customer: general data -----------------------------------------
+    " Only what has a value is sent: an empty value would clear the field.
+    IF iv_create = abap_true.
+      ls_data-customer-central_data-central-data-ktokd  = co_ktokd.
+      ls_data-customer-central_data-central-datax-ktokd = abap_true.
+    ENDIF.
+    IF is_doc-attribute1 IS NOT INITIAL.
+      ls_data-customer-central_data-central-data-katr1  = is_doc-attribute1.
+      ls_data-customer-central_data-central-datax-katr1 = abap_true.
+    ENDIF.
+    IF is_doc-corporate_grp IS NOT INITIAL.
+      ls_data-customer-central_data-central-data-konzs  = is_doc-corporate_grp.
+      ls_data-customer-central_data-central-datax-konzs = abap_true.
+    ENDIF.
+
+    " ---- customer: name and address (CVI keeps the partner in step) -----
+    DATA(lv_title) = title_key( is_doc-title ).
+    DATA ls_post TYPE cvis_ei_1vl.
+    DEFINE mc_post.
+      IF &2 IS NOT INITIAL.
+        ls_post-data-&1  = &2.
+        ls_post-datax-&1 = abap_true.
+      ENDIF.
+    END-OF-DEFINITION.
+    mc_post title      lv_title.
+    mc_post name       is_doc-name1.
+    mc_post name_2     is_doc-name2.
+    mc_post name_3     is_doc-name3.
+    mc_post name_4     is_doc-name4.
+    mc_post sort1      is_doc-search_term1.
+    mc_post sort2      is_doc-search_term2.
+    mc_post street     is_doc-street.
+    mc_post str_suppl1 is_doc-street1.
+    mc_post str_suppl2 is_doc-street2.
+    mc_post str_suppl3 is_doc-street3.
+    mc_post location   is_doc-street4.
+    mc_post postl_cod1 is_doc-post_code.
+    mc_post city       is_doc-city.
+    mc_post country    is_doc-country.
+    mc_post region     is_doc-region.
+    mc_post langu      co_lang.
+    ls_data-customer-central_data-address-task   = lv_task.
+    ls_data-customer-central_data-address-postal = ls_post.
+
+    " Mobile and e-mail of an existing customer: the entry it has is changed
+    " by its number, a new one is added - sent without its number, the same
+    " mobile was added once more at every upload.
+    IF iv_create = abap_false AND lv_adrn IS NOT INITIAL.
+      IF is_doc-mbl IS NOT INITIAL.
+        SELECT consnumber, tel_number FROM adr2
+          WHERE addrnumber = @lv_adrn AND persnumber = @space AND ( r3_user = '2' OR r3_user = '3' )
+          ORDER BY consnumber INTO TABLE @DATA(lt_mob).
+        IF NOT line_exists( lt_mob[ tel_number = is_doc-mbl ] ).
+          DATA ls_cph TYPE cvis_ei_phone_str.
+          CLEAR ls_cph.
+          ls_cph-contact-task           = COND #( WHEN lt_mob IS INITIAL THEN c_ins ELSE c_upd ).
+          ls_cph-contact-data-telephone = is_doc-mbl.
+          ls_cph-contact-datax-telephone = abap_true.
+          ls_cph-contact-data-r_3_user  = c_mobile.
+          ls_cph-contact-datax-r_3_user = abap_true.
+          IF lt_mob IS NOT INITIAL.
+            ls_cph-contact-data-consnumber  = lt_mob[ 1 ]-consnumber.
+            ls_cph-contact-datax-consnumber = abap_true.
+          ENDIF.
+          APPEND ls_cph TO ls_data-customer-central_data-address-communication-phone-phone.
+        ENDIF.
+      ENDIF.
+      IF is_doc-email IS NOT INITIAL.
+        SELECT consnumber, smtp_addr FROM adr6
+          WHERE addrnumber = @lv_adrn AND persnumber = @space
+          ORDER BY flgdefault DESCENDING, consnumber INTO TABLE @DATA(lt_mail).
+        IF NOT line_exists( lt_mail[ smtp_addr = is_doc-email ] ).
+          DATA ls_csm TYPE cvis_ei_smtp_str.
+          CLEAR ls_csm.
+          ls_csm-contact-task        = COND #( WHEN lt_mail IS INITIAL THEN c_ins ELSE c_upd ).
+          ls_csm-contact-data-e_mail  = is_doc-email.
+          ls_csm-contact-datax-e_mail = abap_true.
+          IF lt_mail IS NOT INITIAL.
+            ls_csm-contact-data-consnumber  = lt_mail[ 1 ]-consnumber.
+            ls_csm-contact-datax-consnumber = abap_true.
+          ENDIF.
+          APPEND ls_csm TO ls_data-customer-central_data-address-communication-smtp-smtp.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+
+    " ---- customer: tax classifications of India -------------------------
+    " XD01 listed one line per tax category of the country; the batch input
+    " typed 1, 0, 1, 1, 1, 1 into the lines in that order.
+    DATA(lt_tvals) = VALUE string_table( ( `1` ) ( `0` ) ( `1` ) ( `1` ) ( `1` ) ( `1` ) ).
+    DATA(lt_ttyp)  = tax_types( ).
+    LOOP AT lt_ttyp INTO DATA(lv_tatyp).
+      DATA(lv_tx) = sy-tabix.
+      IF lv_tx > lines( lt_tvals ).
+        EXIT.
+      ENDIF.
+      DATA lv_thave TYPE abap_bool.
+      CLEAR lv_thave.
+      IF iv_create = abap_false.
+        SELECT SINGLE @abap_true FROM knvi
+          WHERE kunnr = @is_doc-kunnr AND aland = @co_country AND tatyp = @lv_tatyp
+          INTO @lv_thave.
+      ENDIF.
+      DATA ls_ti TYPE cmds_ei_tax_ind.
+      CLEAR ls_ti.
+      ls_ti-task           = COND #( WHEN lv_thave = abap_true THEN c_upd ELSE c_ins ).
+      ls_ti-data_key-aland = co_country.
+      ls_ti-data_key-tatyp = lv_tatyp.
+      ls_ti-data-taxkd     = lt_tvals[ lv_tx ].
+      ls_ti-datax-taxkd    = abap_true.
+      APPEND ls_ti TO ls_data-customer-central_data-tax_ind-tax_ind.
+    ENDLOOP.
+
+    " ---- customer: company code 1000 -------------------------------------
+    DATA lv_chave TYPE abap_bool.
+    CLEAR lv_chave.
+    IF iv_create = abap_false.
+      SELECT SINGLE @abap_true FROM knb1 WHERE kunnr = @is_doc-kunnr AND bukrs = @co_bukrs INTO @lv_chave.
+    ENDIF.
+    DATA ls_cc TYPE cmds_ei_company.
+    ls_cc-task           = COND #( WHEN lv_chave = abap_true THEN c_upd ELSE c_ins ).
+    ls_cc-data_key-bukrs = co_bukrs.
+    IF lv_chave = abap_false.
+      " XD01 took the reconciliation account from somewhere the batch input
+      " never typed it; the API needs it for a new company code.
+      ls_cc-data-akont  = recon( ).
+      ls_cc-datax-akont = abap_true.
+    ENDIF.
+    IF is_doc-sort_key IS NOT INITIAL.
+      ls_cc-data-zuawa  = is_doc-sort_key.
+      ls_cc-datax-zuawa = abap_true.
+    ENDIF.
+    ls_cc-data-xzver  = co_x.
+    ls_cc-datax-xzver = abap_true.
+    APPEND ls_cc TO ls_data-customer-company_data-company.
+
+    " ---- customer: sales area 1000/10/11 ---------------------------------
+    DATA lv_shave TYPE abap_bool.
+    CLEAR lv_shave.
+    IF iv_create = abap_false.
+      SELECT SINGLE @abap_true FROM knvv
+        WHERE kunnr = @is_doc-kunnr AND vkorg = @co_vkorg AND vtweg = @co_vtweg AND spart = @co_spart
+        INTO @lv_shave.
+    ENDIF.
+    DATA ls_sa TYPE cmds_ei_sales.
+    ls_sa-task           = COND #( WHEN lv_shave = abap_true THEN c_upd ELSE c_ins ).
+    ls_sa-data_key-vkorg = co_vkorg.
+    ls_sa-data_key-vtweg = co_vtweg.
+    ls_sa-data_key-spart = co_spart.
+    DEFINE mc_sale.
+      IF &2 IS NOT INITIAL.
+        ls_sa-data-&1  = &2.
+        ls_sa-datax-&1 = abap_true.
+      ENDIF.
+    END-OF-DEFINITION.
+    mc_sale kdgrp is_doc-cust_grp.
+    mc_sale waers is_doc-currency.
+    mc_sale kalks is_doc-cust_pric_proc.
+    mc_sale versg is_doc-cust_stats_grp.
+    mc_sale vsbed is_doc-shp_cond.
+    mc_sale vwerk is_doc-dvl_plant.
+    mc_sale ktgrd is_doc-acc_assmt_grp.
+    mc_sale kvgr5 is_doc-cust_grp5.
+    ls_sa-data-kzazu  = co_x.
+    ls_sa-datax-kzazu = abap_true.
+    APPEND ls_sa TO ls_data-customer-sales_data-sales.
+
+    " ---- the business partner --------------------------------------------
+    IF iv_create = abap_true.
+      ls_data-partner-central_data-common-data-bp_control-category = c_org.
+      SELECT SINGLE grouping FROM cvic_cust_to_bp1 WHERE account_group = @co_ktokd
+        INTO @ls_data-partner-central_data-common-data-bp_control-grouping.
+      IF ls_data-partner-central_data-common-data-bp_control-grouping IS INITIAL.
+        err( EXPORTING iv_text = |Account group { co_ktokd } has no BP grouping in CVI customising | &&
+                                 |(SM30 view CVIV_CUST_TO_BP1) - no customer can be created|
+             CHANGING  ct_mess = et_mess ).
+        RETURN.
+      ENDIF.
+      DATA lt_role TYPE tt_role.
+      SELECT role FROM cvic_cust_to_bp2 WHERE account_group = @co_ktokd INTO TABLE @lt_role.
+      IF NOT line_exists( lt_role[ table_line = 'FLCU00' ] ).
+        APPEND 'FLCU00' TO lt_role.
+      ENDIF.
+      IF NOT line_exists( lt_role[ table_line = 'FLCU01' ] ).
+        APPEND 'FLCU01' TO lt_role.
+      ENDIF.
+      LOOP AT lt_role INTO DATA(lv_role).
+        APPEND VALUE bus_ei_bupa_roles( task = c_ins data_key = lv_role )
+          TO ls_data-partner-central_data-role-roles.
+      ENDLOOP.
+    ENDIF.
+    " Name, search terms and title are the partner's own fields: sent on a
+    " creation and a change, so BP shows what the file says. A partner that
+    " is a person has no organisation name; there the customer's stays.
+    DATA(lv_isorg) = abap_true.
+    IF iv_create = abap_false.
+      SELECT SINGLE type FROM but000 WHERE partner = @lv_bp INTO @DATA(lv_bptype).
+      lv_isorg = xsdbool( lv_bptype = c_org ).
+    ENDIF.
+    IF lv_isorg = abap_true.
+      DEFINE mc_org.
+        IF &2 IS NOT INITIAL.
+          ls_data-partner-central_data-common-data-bp_organization-&1  = &2.
+          ls_data-partner-central_data-common-datax-bp_organization-&1 = abap_true.
+        ENDIF.
+      END-OF-DEFINITION.
+      mc_org name1 is_doc-name1.
+      mc_org name2 is_doc-name2.
+      mc_org name3 is_doc-name3.
+      mc_org name4 is_doc-name4.
+    ENDIF.
+    DEFINE mc_cen.
+      IF &2 IS NOT INITIAL.
+        ls_data-partner-central_data-common-data-bp_centraldata-&1  = &2.
+        ls_data-partner-central_data-common-datax-bp_centraldata-&1 = abap_true.
+      ENDIF.
+    END-OF-DEFINITION.
+    mc_cen searchterm1 is_doc-search_term1.
+    mc_cen searchterm2 is_doc-search_term2.
+    mc_cen title_key   lv_title.
+
+    " A new partner needs its address of its own, telephone and e-mail on it:
+    " a new customer takes its address from the business partner, and what
+    " was sent on the customer alone was dropped (Cipla, 26.11.2026).
+    IF iv_create = abap_true.
+      DATA ls_adr TYPE bus_ei_bupa_address.
+      ls_adr-task = c_ins.
+      DEFINE mc_bpa.
+        IF &2 IS NOT INITIAL.
+          ls_adr-data-postal-data-&1  = &2.
+          ls_adr-data-postal-datax-&1 = abap_true.
+        ENDIF.
+      END-OF-DEFINITION.
+      mc_bpa street     is_doc-street.
+      mc_bpa str_suppl1 is_doc-street1.
+      mc_bpa str_suppl2 is_doc-street2.
+      mc_bpa str_suppl3 is_doc-street3.
+      mc_bpa location   is_doc-street4.
+      mc_bpa postl_cod1 is_doc-post_code.
+      mc_bpa city       is_doc-city.
+      mc_bpa country    is_doc-country.
+      mc_bpa region     is_doc-region.
+      mc_bpa langu      co_lang.
+      IF is_doc-mbl IS NOT INITIAL.
+        DATA ls_bph TYPE bus_ei_bupa_telephone.
+        ls_bph-contact-task           = c_ins.
+        ls_bph-contact-data-telephone = is_doc-mbl.
+        ls_bph-contact-data-r_3_user  = c_mobile.
+        ls_bph-contact-data-std_no    = abap_true.
+        APPEND ls_bph TO ls_adr-data-communication-phone-phone.
+      ENDIF.
+      IF is_doc-email IS NOT INITIAL.
+        DATA ls_bpm TYPE bus_ei_bupa_smtp.
+        ls_bpm-contact-task        = c_ins.
+        ls_bpm-contact-data-e_mail = is_doc-email.
+        ls_bpm-contact-data-std_no = abap_true.
+        APPEND ls_bpm TO ls_adr-data-communication-smtp-smtp.
+      ENDIF.
+      APPEND ls_adr TO ls_data-partner-central_data-address-addresses.
+    ENDIF.
+
+    " ---- save --------------------------------------------------------------
+    IF save( EXPORTING is_data = ls_data CHANGING ct_mess = et_mess ) = abap_false.
+      RETURN.
+    ENDIF.
+
+    " ---- a creation: did SAP create the customer as well? -----------------
+    IF iv_create = abap_true.
+      DATA lv_kunnr TYPE kunnr.
+      SELECT SINGLE customer FROM cvi_cust_link WHERE partner_guid = @lv_guid INTO @lv_kunnr.
+      IF lv_kunnr IS INITIAL.
+        SELECT SINGLE partner FROM but000 WHERE partner_guid = @lv_guid INTO @lv_bp.
+        err( EXPORTING iv_text = COND string(
+                         WHEN lv_bp IS INITIAL THEN `Nothing was created - no business partner, no customer`
+                         ELSE |Business partner { lv_bp ALPHA = OUT } was saved, but no customer is linked | &&
+                              |to it - SAP parked the reason in MDS_PPO2| )
+             CHANGING  ct_mess = et_mess ).
+        RETURN.
+      ENDIF.
+      " As XD01 said it: F2 170 "Customer &1 has been created for company
+      " code &2 &3" - MESSAGE_LOG takes the number from it for the credit
+      " limit.
+      APPEND VALUE bdcmsgcoll( msgtyp = 'S' msgid = 'F2' msgnr = '170' msgspra = sy-langu
+                               msgv1 = lv_kunnr msgv2 = co_bukrs msgv3 = co_bukrs ) TO et_mess.
+    ELSE.
+      " As XD02 said it: F2 056 "Changes have been made".
+      APPEND VALUE bdcmsgcoll( msgtyp = 'S' msgid = 'F2' msgnr = '056' msgspra = sy-langu ) TO et_mess.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD save.
+    rv = abap_false.
+    DATA lt_map TYPE mdg_bs_bp_msgmap_t.
+    TRY.
+        cl_md_bp_maintain=>validate_single( EXPORTING i_data        = is_data
+                                            IMPORTING et_return_map = lt_map ).
+      CATCH cx_root INTO DATA(lx1).
+        discard( ).
+        err( EXPORTING iv_text = |Validation failed: { lx1->get_text( ) }| CHANGING ct_mess = ct_mess ).
+        RETURN.
+    ENDTRY.
+    " What the validation left in the buffers goes before the real posting.
+    discard( ).
+    DATA(lv_bad) = abap_false.
+    LOOP AT lt_map INTO DATA(ls_map) WHERE type CA 'EAX'.
+      ret( EXPORTING is_ret = VALUE #( type = ls_map-type id = ls_map-id number = ls_map-number
+                                       message = ls_map-message message_v1 = ls_map-message_v1
+                                       message_v2 = ls_map-message_v2 message_v3 = ls_map-message_v3
+                                       message_v4 = ls_map-message_v4 )
+           CHANGING  ct_mess = ct_mess ).
+      lv_bad = abap_true.
+    ENDLOOP.
+    IF lv_bad = abap_true.
+      RETURN.
+    ENDIF.
+
+    DATA: lt_in  TYPE cvis_ei_extern_t,
+          lt_ret TYPE bapiretm.
+    APPEND is_data TO lt_in.
+    TRY.
+        cl_md_bp_maintain=>maintain( EXPORTING i_data   = lt_in
+                                     IMPORTING e_return = lt_ret ).
+      CATCH cx_root INTO DATA(lx2).
+        discard( ).
+        err( EXPORTING iv_text = |Maintain failed: { lx2->get_text( ) }| CHANGING ct_mess = ct_mess ).
+        RETURN.
+    ENDTRY.
+    FIELD-SYMBOLS <lt_sub> TYPE ANY TABLE.
+    LOOP AT lt_ret ASSIGNING FIELD-SYMBOL(<ls_ret>).
+      ASSIGN COMPONENT 'OBJECT_MSG' OF STRUCTURE <ls_ret> TO <lt_sub>.
+      IF sy-subrc <> 0.
+        CONTINUE.
+      ENDIF.
+      LOOP AT <lt_sub> ASSIGNING FIELD-SYMBOL(<ls_sub>).
+        DATA ls_r2 TYPE bapiret2.
+        CLEAR ls_r2.
+        MOVE-CORRESPONDING <ls_sub> TO ls_r2.
+        IF ls_r2-type CA 'EAX'.
+          ret( EXPORTING is_ret = ls_r2 CHANGING ct_mess = ct_mess ).
+          lv_bad = abap_true.
+        ENDIF.
+      ENDLOOP.
+    ENDLOOP.
+    IF lv_bad = abap_true.
+      discard( ).
+      RETURN.
+    ENDIF.
+
+    DATA ls_cret TYPE bapiret2.
+    CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'
+      EXPORTING wait   = abap_true
+      IMPORTING return = ls_cret.
+    reset_bp( ).
+    IF ls_cret-type CA 'EAX'.
+      err( EXPORTING iv_text = |The update did not go through - nothing was saved: { ls_cret-message }|
+           CHANGING  ct_mess = ct_mess ).
+      RETURN.
+    ENDIF.
+    rv = abap_true.
+  ENDMETHOD.
+
+  METHOD discard.
+    " BAPI_TRANSACTION_ROLLBACK refreshes the buffers the business partner
+    " functions registered; a bare ROLLBACK WORK does not.
+    CALL FUNCTION 'BAPI_TRANSACTION_ROLLBACK'.
+    reset_bp( ).
+  ENDMETHOD.
+
+  METHOD reset_bp.
+    TRY.
+        CALL FUNCTION 'BUP_MEMORY_CENTRAL_INIT'.
+      CATCH cx_sy_dyn_call_illegal_func ##NO_HANDLER.
+    ENDTRY.
+    " The customer API keeps a buffer of its own that neither commit nor
+    " rollback empties - the next record met the one before (Cipla, WY 111 /
+    " CVI_API 007, 27.11.2026).
+    TRY.
+        CALL METHOD ('CMD_EI_API')=>('INITIALIZE').
+      CATCH cx_sy_dyn_call_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        CALL METHOD ('VMD_EI_API')=>('INITIALIZE').
+      CATCH cx_sy_dyn_call_error ##NO_HANDLER.
+    ENDTRY.
+  ENDMETHOD.
+
+ENDCLASS.
+
 *---------------------------------------------------------------------*
 * S T A R T - O F - S E L E C T I O N                                 *
 *---------------------------------------------------------------------*
@@ -361,6 +964,14 @@ FORM read_al11_exec .
             DO.
               READ DATASET lv_file INTO lwa_line.
               IF sy-subrc EQ 0.
+                " An empty line - the last one of a file Excel saved - is no
+                " doctor: passed on, it became a customer without a name.
+                DATA(lv_blank) = lwa_line.
+                REPLACE ALL OCCURRENCES OF cl_abap_char_utilities=>cr_lf(1) IN lv_blank WITH ``.
+                CONDENSE lv_blank NO-GAPS.
+                IF lv_blank CO ',|'.
+                  CONTINUE.
+                ENDIF.
                 IF sy-index > 1.
                   PERFORM convert_al11_wa USING lwa_line CHANGING wa_file.
                   APPEND wa_file TO ta_file.
@@ -480,21 +1091,54 @@ FORM convert_al11_wa  USING    uwa_line
 
 
   lv_data = uwa_line.
+  " S/4HANA, 02.12.2026: the CR of a Windows line end stayed in the last
+  " column.
+  REPLACE ALL OCCURRENCES OF cl_abap_char_utilities=>cr_lf(1) IN lv_data WITH ``.
 
-  REPLACE ALL OCCURRENCES OF '"' IN lv_data WITH space.
-  CONDENSE lv_data.
-
-
-  SPLIT lv_data AT '|'           "CL_ABAP_CHAR_UTILITIES=>HORIZONTAL_TAB
-  INTO lv_val1  lv_val2  lv_val3  lv_val4  lv_val5  lv_val6
-       lv_val7  lv_val8  lv_val9  lv_val10 lv_val11 lv_val12
-       lv_val13 lv_val14 lv_val15 lv_val16 lv_val17 lv_val18
-       lv_val19 lv_val20.
+  " The columns were split at '|' only. The MMS file of 02.12.2026
+  " (SAP_DOCS_02-12-2026.csv) is separated by commas: the whole line went
+  " into the first column, name, title and address stayed empty and no
+  " doctor could be created. The separator is now taken from the line: '|'
+  " where there is one, else the comma - with "..." around a value that
+  " holds a comma itself, as Excel writes it.
+  DATA lt_val TYPE string_table.
+  IF lv_data CA '|'.
+    SPLIT lv_data AT '|' INTO TABLE lt_val.
+  ELSE.
+    DATA(lv_quote) = abap_false.
+    DATA(lv_cell)  = ``.
+    DATA(lv_pos)   = 0.
+    DATA(lv_ln)    = strlen( lv_data ).
+    WHILE lv_pos < lv_ln.
+      DATA(lv_ch) = substring( val = lv_data off = lv_pos len = 1 ).
+      IF lv_ch = '"'.
+        lv_quote = xsdbool( lv_quote = abap_false ).
+      ELSEIF lv_ch = ',' AND lv_quote = abap_false.
+        APPEND lv_cell TO lt_val.
+        CLEAR lv_cell.
+      ELSE.
+        lv_cell = lv_cell && lv_ch.
+      ENDIF.
+      lv_pos = lv_pos + 1.
+    ENDWHILE.
+    APPEND lv_cell TO lt_val.
+  ENDIF.
+  FIELD-SYMBOLS <lv_valn> TYPE any.
+  LOOP AT lt_val INTO DATA(lv_v) TO 20.
+    DATA(lv_vname) = |LV_VAL{ sy-tabix }|.
+    ASSIGN (lv_vname) TO <lv_valn>.
+    IF sy-subrc = 0.
+      REPLACE ALL OCCURRENCES OF '"' IN lv_v WITH ``.
+      <lv_valn> = condense( lv_v ).
+    ENDIF.
+  ENDLOOP.
 
   cwa_file-title         = lv_val2.
 
   CLEAR lv_name.
   CONCATENATE lv_val3 lv_val4 lv_val5 INTO lv_name SEPARATED BY space.
+  " Without a middle name the separators left two blanks: "SPURTHI  K".
+  CONDENSE lv_name.
 
   cwa_file-name1          = lv_name.
   cwa_file-name2          = lv_val12.
@@ -937,223 +1581,12 @@ FORM run_bdc_xd01 .
 *
 *    CALL TRANSACTION 'XD01' USING ta_bdcdata OPTIONS FROM wa_ctu MESSAGES INTO ta_mess. "#EC CI_USAGE_OK[2226131]
 
-" --- Data declarations ---
-DATA ls_IS_MASTER_DATA TYPE CMDS_EI_MAIN.
-DATA ls_ES_MASTER_DATA_CORRECT TYPE CMDS_EI_MAIN.
-DATA ls_ES_MESSAGE_CORRECT TYPE CVIS_MESSAGE.
-DATA ls_ES_MASTER_DATA_DEFECTIVE TYPE CMDS_EI_MAIN.
-DATA ls_ES_MESSAGE_DEFECTIVE TYPE CVIS_MESSAGE.
-DATA ls_company TYPE cmds_ei_company.
-DATA ls_sales TYPE cmds_ei_sales.
-DATA ls_customers TYPE cmds_ei_extern.
-DATA ls_smtp TYPE cvis_ei_smtp_str.
-DATA ls_tax_ind TYPE cmds_ei_tax_ind.
-" Code Remediation changes S4 2025_A Conversion **BEGIN OF CHANGE BY ABAP7 30.11.2026 TSV_TNEW_PAGE_ALLOC_FAILED
-* Bug: structures were never cleared inside the LOOP - every pass sent all
-* previous customers again (n x n) and phone/tax/sales/company tables grew
-* -> 24 GB memory, dump TSV_TNEW_PAGE_ALLOC_FAILED in CMD_EI_API.
-    CLEAR: ls_is_master_data, ls_es_master_data_correct, ls_es_message_correct,
-           ls_es_master_data_defective, ls_es_message_defective,
-           ls_company, ls_sales, ls_customers, ls_smtp, ls_tax_ind.
-" Code Remediation changes S4 2025_A Conversion **END OF CHANGE BY ABAP7 30.11.2026 TSV_TNEW_PAGE_ALLOC_FAILED
-
-" --- Auto-mapped field assignments (via DD03L rollname) ---
-" RF02D-BUKRS -> IS_MASTER_DATA-BUKRS (BUKRS)
-ls_company-data_key-bukrs = co_bukrs.
-" RF02D-VKORG -> IS_MASTER_DATA-VKORG (VKORG)
-ls_sales-data_key-vkorg = co_vkorg.
-" RF02D-VTWEG -> IS_MASTER_DATA-VTWEG (VTWEG)
-ls_sales-data_key-vtweg = co_vtweg.
-" RF02D-SPART -> IS_MASTER_DATA-SPART (SPART)
-ls_sales-data_key-spart = co_spart.
-" RF02D-KTOKD -> IS_MASTER_DATA-KTOKD (KTOKD)
-ls_customers-central_data-central-data-ktokd = co_ktokd.
-ls_customers-central_data-central-datax-ktokd = 'X'.
-" ADDR1_DATA-NAME1 -> IS_MASTER_DATA-NAME (AD_NAME1)
-ls_customers-central_data-address-postal-data-name = wa_xd01-name1.
-ls_customers-central_data-address-postal-datax-name = 'X'.
-" ADDR1_DATA-NAME2 -> IS_MASTER_DATA-NAME_2 (AD_NAME2)
-ls_customers-central_data-address-postal-data-name_2 = wa_xd01-name2.
-ls_customers-central_data-address-postal-datax-name_2 = 'X'.
-" ADDR1_DATA-NAME3 -> IS_MASTER_DATA-NAME_3 (AD_NAME3)
-ls_customers-central_data-address-postal-data-name_3 = wa_xd01-name3.
-ls_customers-central_data-address-postal-datax-name_3 = 'X'.
-" ADDR1_DATA-NAME4 -> IS_MASTER_DATA-NAME_4 (AD_NAME4)
-ls_customers-central_data-address-postal-data-name_4 = wa_xd01-name4.
-ls_customers-central_data-address-postal-datax-name_4 = 'X'.
-" ADDR1_DATA-STR_SUPPL1 -> IS_MASTER_DATA-STR_SUPPL1 (AD_STRSPP1)
-ls_customers-central_data-address-postal-data-str_suppl1 = wa_xd01-street1.
-ls_customers-central_data-address-postal-datax-str_suppl1 = 'X'.
-" ADDR1_DATA-STR_SUPPL2 -> IS_MASTER_DATA-STR_SUPPL2 (AD_STRSPP2)
-ls_customers-central_data-address-postal-data-str_suppl2 = wa_xd01-street2.
-ls_customers-central_data-address-postal-datax-str_suppl2 = 'X'.
-" ADDR1_DATA-STREET -> IS_MASTER_DATA-STREET (AD_STREET)
-ls_customers-central_data-address-postal-data-street = wa_xd01-street.
-ls_customers-central_data-address-postal-datax-street = 'X'.
-" ADDR1_DATA-STR_SUPPL3 -> IS_MASTER_DATA-STR_SUPPL3 (AD_STRSPP3)
-ls_customers-central_data-address-postal-data-str_suppl3 = wa_xd01-street3.
-ls_customers-central_data-address-postal-datax-str_suppl3 = 'X'.
-" ADDR1_DATA-LOCATION -> IS_MASTER_DATA-LOCATION (AD_LCTN)
-ls_customers-central_data-address-postal-data-location = wa_xd01-street4.
-ls_customers-central_data-address-postal-datax-location = 'X'.
-" ADDR1_DATA-POST_CODE1 -> IS_MASTER_DATA-POSTL_COD1 (AD_PSTCD1)
-ls_customers-central_data-address-postal-data-postl_cod1 = wa_xd01-post_code.
-ls_customers-central_data-address-postal-datax-postl_cod1 = 'X'.
-" ADDR1_DATA-CITY1 -> IS_MASTER_DATA-CITY (AD_CITY1)
-ls_customers-central_data-address-postal-data-city = wa_xd01-city.
-ls_customers-central_data-address-postal-datax-city = 'X'.
-" ADDR1_DATA-COUNTRY -> IS_MASTER_DATA-COUNTRY (LAND1)
-ls_customers-central_data-address-postal-data-country = wa_xd01-country.
-ls_customers-central_data-address-postal-datax-country = 'X'.
-" ADDR1_DATA-REGION -> IS_MASTER_DATA-REGION (REGIO)
-ls_customers-central_data-address-postal-data-region = wa_xd01-region.
-ls_customers-central_data-address-postal-datax-region = 'X'.
-" ADDR1_DATA-LANGU -> IS_MASTER_DATA-LANGU (SPRAS)
-ls_customers-central_data-address-postal-data-langu = co_lang.
-ls_customers-central_data-address-postal-datax-langu = 'X'.
-" SZA1_D0100-SMTP_ADDR -> IS_MASTER_DATA-E_MAIL (AD_SMTPADR)
-ls_smtp-contact-data-e_mail = wa_xd01-email.
-ls_smtp-contact-datax-e_mail = 'X'.
-" KNA1-KATR1 -> IS_MASTER_DATA-KATR1 (KATR1)
-ls_customers-central_data-central-data-katr1 = wa_xd01-attribute1.
-ls_customers-central_data-central-datax-katr1 = 'X'.
-" KNA1-KONZS -> IS_MASTER_DATA-KONZS (KONZS)
-ls_customers-central_data-central-data-konzs = wa_xd01-corporate_grp.
-ls_customers-central_data-central-datax-konzs = 'X'.
-" KNB1-ZUAWA -> IS_MASTER_DATA-ZUAWA (DZUAWA)
-ls_company-data-zuawa = wa_xd01-sort_key.
-ls_company-datax-zuawa = 'X'.
-" KNB1-XZVER -> IS_MASTER_DATA-XZVER (XZVER)
-ls_company-data-xzver = co_x.
-ls_company-datax-xzver = 'X'.
-" KNVV-KDGRP -> IS_MASTER_DATA-KDGRP (KDGRP)
-ls_sales-data-kdgrp = wa_xd01-cust_grp.
-ls_sales-datax-kdgrp = 'X'.
-" KNVV-WAERS -> IS_MASTER_DATA-WAERS (WAERS_V02D)
-ls_sales-data-waers = wa_xd01-currency.
-ls_sales-datax-waers = 'X'.
-" KNVV-KALKS -> IS_MASTER_DATA-KALKS (KALKS)
-ls_sales-data-kalks = wa_xd01-cust_pric_proc.
-ls_sales-datax-kalks = 'X'.
-" KNVV-VERSG -> IS_MASTER_DATA-VERSG (STGKU)
-ls_sales-data-versg = wa_xd01-cust_stats_grp.
-ls_sales-datax-versg = 'X'.
-" KNVV-KZAZU -> IS_MASTER_DATA-KZAZU (KZAZU_D)
-ls_sales-data-kzazu = co_x.
-ls_sales-datax-kzazu = 'X'.
-" KNVV-VSBED -> IS_MASTER_DATA-VSBED (VSBED)
-ls_sales-data-vsbed = wa_xd01-shp_cond.
-ls_sales-datax-vsbed = 'X'.
-" KNVV-VWERK -> IS_MASTER_DATA-VWERK (DWERK_EXT)
-ls_sales-data-vwerk = wa_xd01-dvl_plant.
-ls_sales-datax-vwerk = 'X'.
-" KNVV-KTGRD -> IS_MASTER_DATA-KTGRD (KTGRD)
-ls_sales-data-ktgrd = wa_xd01-acc_assmt_grp.
-ls_sales-datax-ktgrd = 'X'.
-" KNVI-TAXKD(01) -> IS_MASTER_DATA-TAXKD (TAKLD)
-ls_tax_ind-data-taxkd = co_tax1.
-ls_tax_ind-datax-taxkd = 'X'.
-" KNVI-TAXKD(02) -> IS_MASTER_DATA-TAXKD (TAKLD)
-ls_tax_ind-data-taxkd = co_tax6.
-ls_tax_ind-datax-taxkd = 'X'.
-" KNVI-TAXKD(03) -> IS_MASTER_DATA-TAXKD (TAKLD)
-ls_tax_ind-data-taxkd = co_tax3.
-ls_tax_ind-datax-taxkd = 'X'.
-" KNVI-TAXKD(04) -> IS_MASTER_DATA-TAXKD (TAKLD)
-ls_tax_ind-data-taxkd = co_tax4.
-ls_tax_ind-datax-taxkd = 'X'.
-" KNVI-TAXKD(05) -> IS_MASTER_DATA-TAXKD (TAKLD)
-ls_tax_ind-data-taxkd = co_tax5.
-ls_tax_ind-datax-taxkd = 'X'.
-" KNVI-TAXKD(06) -> IS_MASTER_DATA-TAXKD (TAKLD)
-ls_tax_ind-data-taxkd = co_tax5.
-ls_tax_ind-datax-taxkd = 'X'.
-"title medi
-ls_customers-central_data-address-postal-data-title  = wa_xd01-title.
-ls_customers-central_data-address-postal-datax-title = 'X'.
-"Sort1
-ls_customers-central_data-address-postal-data-sort1  = wa_xd01-search_term1.
-ls_customers-central_data-address-postal-datax-sort1 = 'X'.
-"Sort 2
-ls_customers-central_data-address-postal-data-sort2  = wa_xd01-search_term2.
-ls_customers-central_data-address-postal-datax-sort2 = 'X'.
-"Mobile Number
-DATA: lt_phone TYPE CVIS_EI_PHONE_T,
-      ls_phone TYPE CVIS_EI_PHONE_STR.
-" Code Remediation changes S4 2025_A Conversion **BEGIN OF CHANGE BY ABAP7 30.11.2026 TSV_TNEW_PAGE_ALLOC_FAILED
-    CLEAR: lt_phone, ls_phone.
-" Code Remediation changes S4 2025_A Conversion **END OF CHANGE BY ABAP7 30.11.2026 TSV_TNEW_PAGE_ALLOC_FAILED
-
-CLEAR ls_phone.
-ls_phone-contact-data-tel_no    = wa_xd01-mbl.
-ls_phone-contact-datax-tel_no   = abap_true.
-ls_phone-contact-data-r_3_user  = '2'.           " '2' = Mobile
-ls_phone-contact-datax-r_3_user = abap_true.
-APPEND ls_phone TO lt_phone.
-
-ls_customers-central_data-address-communication-phone-phone = lt_phone.
-" --- APPEND stubs for internal table components (innermost first) ---
-APPEND ls_tax_ind TO ls_customers-central_data-tax_ind-tax_ind.
-APPEND ls_smtp TO ls_customers-central_data-address-communication-smtp-smtp.
-APPEND ls_sales TO ls_customers-sales_data-sales.
-APPEND ls_company TO ls_customers-company_data-company.
-" Code Remediation changes S4 2025_A Conversion **BEGIN OF CHANGE BY ABAP7 30.11.2026 TSV_TNEW_PAGE_ALLOC_FAILED
-* Create: object task I + next customer number of account group ZDOD
-    ls_customers-header-object_task = 'I'.
-*   GET_NUMBER has no RETURNING parameter -> CALL METHOD with IMPORTING
-    CALL METHOD cmd_ei_api=>get_number
-      EXPORTING
-        iv_ktokd = co_ktokd
-      IMPORTING
-        ev_kunnr = ls_customers-header-object_instance-kunnr.
-" Code Remediation changes S4 2025_A Conversion **END OF CHANGE BY ABAP7 30.11.2026 TSV_TNEW_PAGE_ALLOC_FAILED
-APPEND ls_customers TO ls_is_master_data-customers.
-
-CMD_EI_API=>MAINTAIN_BAPI(
-  EXPORTING
-    IV_TEST_RUN = ' '
-    IV_COLLECT_MESSAGES = ABAP_TRUE
-    IS_MASTER_DATA = ls_IS_MASTER_DATA
-  IMPORTING
-    ES_MASTER_DATA_CORRECT = ls_ES_MASTER_DATA_CORRECT
-    ES_MESSAGE_CORRECT = ls_ES_MESSAGE_CORRECT
-    ES_MASTER_DATA_DEFECTIVE = ls_ES_MASTER_DATA_DEFECTIVE
-    ES_MESSAGE_DEFECTIVE = ls_ES_MESSAGE_DEFECTIVE
-).
-DATA(LT_MSG) = LS_ES_MESSAGE_CORRECT-MESSAGES.
-APPEND LINES OF LS_ES_MESSAGE_DEFECTIVE-MESSAGES TO LT_MSG.
-ta_mess[] = VALUE #( for ls_msg in lt_msg (
-                         msgid = ls_msg-ID
-                         msgtyp = ls_msg-TYPE
-*                         msgnr = ls_msg-LOG_MSG_NO
-                         msgnr = ls_msg-number "ABAP7 30.11.2026 number, not log no.
-                         msgv1 = ls_msg-MESSAGE_V1
-                         msgv2 = ls_msg-MESSAGE_V2
-                         msgv3 = ls_msg-MESSAGE_V3
-                         msgv4 = ls_msg-MESSAGE_V4
-                         ) ).
-" Code Remediation changes S4 2025_A Conversion **BEGIN OF CHANGE BY ABAP7 30.11.2026 TSV_TNEW_PAGE_ALLOC_FAILED
-* Save only if the customer is correct, otherwise roll back the buffer
-    IF ls_es_master_data_defective-customers IS INITIAL.
-      CALL FUNCTION 'BAPI_TRANSACTION_COMMIT' EXPORTING wait = abap_true.
-*     success message like XD01 (msgv1 = customer, msgv3 = company code)
-*     -> FORM message_log creates the credit data from it
-      READ TABLE ls_es_master_data_correct-customers INTO DATA(ls_zz_ok) INDEX 1.
-      IF sy-subrc = 0.
-        CLEAR ta_mess.
-        ta_mess-msgid  = 'F2'.
-        ta_mess-msgtyp = 'S'.
-        ta_mess-msgnr  = '170'.
-        ta_mess-msgv1  = ls_zz_ok-header-object_instance-kunnr.
-        ta_mess-msgv2  = co_bukrs.
-        ta_mess-msgv3  = co_bukrs.
-        APPEND ta_mess.
-      ENDIF.
-    ELSE.
-      CALL FUNCTION 'BAPI_TRANSACTION_ROLLBACK'.
-    ENDIF.
-" Code Remediation changes S4 2025_A Conversion **END OF CHANGE BY ABAP7 30.11.2026 TSV_TNEW_PAGE_ALLOC_FAILED
-" * *End of change by ABAP7 30.06.2026
+" S/4HANA, 02.12.2026: CMD_EI_API=>MAINTAIN_BAPI (remediation of
+" 30.06.2026) does not create a customer in S/4HANA - the business partner
+" API creates the partner and its customer role together (LCL_DOC_BP).
+    REFRESH ta_mess.
+    lcl_doc_bp=>create( EXPORTING is_doc  = wa_xd01
+                        IMPORTING et_mess = ta_mess[] ).
 
     PERFORM message_log USING wa_xd01.
 
@@ -1428,204 +1861,11 @@ FORM run_bdc_xd02.
 *
 *    CALL TRANSACTION 'XD02' USING ta_bdcdata OPTIONS FROM wa_ctu MESSAGES INTO ta_mess. "#EC CI_USAGE_OK[2226131]
 
-" --- Data declarations ---
-DATA ls_IS_MASTER_DATA TYPE CMDS_EI_MAIN.
-DATA ls_ES_MASTER_DATA_CORRECT TYPE CMDS_EI_MAIN.
-DATA ls_ES_MESSAGE_CORRECT TYPE CVIS_MESSAGE.
-DATA ls_ES_MASTER_DATA_DEFECTIVE TYPE CMDS_EI_MAIN.
-DATA ls_ES_MESSAGE_DEFECTIVE TYPE CVIS_MESSAGE.
-DATA ls_company TYPE cmds_ei_company.
-DATA ls_sales TYPE cmds_ei_sales.
-DATA ls_customers TYPE cmds_ei_extern.
-DATA ls_smtp TYPE cvis_ei_smtp_str.
-DATA ls_tax_ind TYPE cmds_ei_tax_ind.
-" Code Remediation changes S4 2025_A Conversion **BEGIN OF CHANGE BY ABAP7 30.11.2026 TSV_TNEW_PAGE_ALLOC_FAILED
-* Bug: structures were never cleared inside the LOOP - every pass sent all
-* previous customers again (n x n) and phone/tax/sales/company tables grew
-* -> 24 GB memory, dump TSV_TNEW_PAGE_ALLOC_FAILED in CMD_EI_API.
-    CLEAR: ls_is_master_data, ls_es_master_data_correct, ls_es_message_correct,
-           ls_es_master_data_defective, ls_es_message_defective,
-           ls_company, ls_sales, ls_customers, ls_smtp, ls_tax_ind.
-" Code Remediation changes S4 2025_A Conversion **END OF CHANGE BY ABAP7 30.11.2026 TSV_TNEW_PAGE_ALLOC_FAILED
-
-" --- Auto-mapped field assignments (via DD03L rollname) ---
-" RF02D-BUKRS -> IS_MASTER_DATA-BUKRS (BUKRS)
-ls_company-data_key-bukrs = co_bukrs.
-" RF02D-VKORG -> IS_MASTER_DATA-VKORG (VKORG)
-ls_sales-data_key-vkorg = co_vkorg.
-" RF02D-VTWEG -> IS_MASTER_DATA-VTWEG (VTWEG)
-ls_sales-data_key-vtweg = co_vtweg.
-" RF02D-SPART -> IS_MASTER_DATA-SPART (SPART)
-ls_sales-data_key-spart = co_spart.
-" ADDR1_DATA-NAME1 -> IS_MASTER_DATA-NAME (AD_NAME1)
-ls_customers-central_data-address-postal-data-name = wa_xd02-name1.
-ls_customers-central_data-address-postal-datax-name = 'X'.
-" ADDR1_DATA-NAME2 -> IS_MASTER_DATA-NAME_2 (AD_NAME2)
-ls_customers-central_data-address-postal-data-name_2 = wa_xd02-name2.
-ls_customers-central_data-address-postal-datax-name_2 = 'X'.
-" ADDR1_DATA-NAME3 -> IS_MASTER_DATA-NAME_3 (AD_NAME3)
-ls_customers-central_data-address-postal-data-name_3 = wa_xd02-name3.
-ls_customers-central_data-address-postal-datax-name_3 = 'X'.
-" ADDR1_DATA-NAME4 -> IS_MASTER_DATA-NAME_4 (AD_NAME4)
-ls_customers-central_data-address-postal-data-name_4 = wa_xd02-name4.
-ls_customers-central_data-address-postal-datax-name_4 = 'X'.
-" ADDR1_DATA-STR_SUPPL1 -> IS_MASTER_DATA-STR_SUPPL1 (AD_STRSPP1)
-ls_customers-central_data-address-postal-data-str_suppl1 = wa_xd02-street1.
-ls_customers-central_data-address-postal-datax-str_suppl1 = 'X'.
-" ADDR1_DATA-STR_SUPPL2 -> IS_MASTER_DATA-STR_SUPPL2 (AD_STRSPP2)
-ls_customers-central_data-address-postal-data-str_suppl2 = wa_xd02-street2.
-ls_customers-central_data-address-postal-datax-str_suppl2 = 'X'.
-" ADDR1_DATA-STREET -> IS_MASTER_DATA-STREET (AD_STREET)
-ls_customers-central_data-address-postal-data-street = wa_xd02-street.
-ls_customers-central_data-address-postal-datax-street = 'X'.
-" ADDR1_DATA-STR_SUPPL3 -> IS_MASTER_DATA-STR_SUPPL3 (AD_STRSPP3)
-ls_customers-central_data-address-postal-data-str_suppl3 = wa_xd02-street3.
-ls_customers-central_data-address-postal-datax-str_suppl3 = 'X'.
-" ADDR1_DATA-LOCATION -> IS_MASTER_DATA-LOCATION (AD_LCTN)
-ls_customers-central_data-address-postal-data-location = wa_xd02-street4.
-ls_customers-central_data-address-postal-datax-location = 'X'.
-" ADDR1_DATA-POST_CODE1 -> IS_MASTER_DATA-POSTL_COD1 (AD_PSTCD1)
-ls_customers-central_data-address-postal-data-postl_cod1 = wa_xd02-post_code.
-ls_customers-central_data-address-postal-datax-postl_cod1 = 'X'.
-" ADDR1_DATA-CITY1 -> IS_MASTER_DATA-CITY (AD_CITY1)
-ls_customers-central_data-address-postal-data-city = wa_xd02-city.
-ls_customers-central_data-address-postal-datax-city = 'X'.
-" ADDR1_DATA-COUNTRY -> IS_MASTER_DATA-COUNTRY (LAND1)
-ls_customers-central_data-address-postal-data-country = wa_xd02-country.
-ls_customers-central_data-address-postal-datax-country = 'X'.
-" ADDR1_DATA-REGION -> IS_MASTER_DATA-REGION (REGIO)
-ls_customers-central_data-address-postal-data-region = wa_xd02-region.
-ls_customers-central_data-address-postal-datax-region = 'X'.
-" ADDR1_DATA-LANGU -> IS_MASTER_DATA-LANGU (SPRAS)
-ls_customers-central_data-address-postal-data-langu = co_lang.
-ls_customers-central_data-address-postal-datax-langu = 'X'.
-" SZA1_D0100-SMTP_ADDR -> IS_MASTER_DATA-E_MAIL (AD_SMTPADR)
-ls_smtp-contact-data-e_mail = wa_xd02-email.
-ls_smtp-contact-datax-e_mail = 'X'.
-" KNA1-KONZS -> IS_MASTER_DATA-KONZS (KONZS)
-ls_customers-central_data-central-data-konzs = wa_xd02-corporate_grp.
-ls_customers-central_data-central-datax-konzs = 'X'.
-" KNA1-KATR1 -> IS_MASTER_DATA-KATR1 (KATR1)
-ls_customers-central_data-central-data-katr1 = wa_xd02-attribute1.
-ls_customers-central_data-central-datax-katr1 = 'X'.
-" KNB1-ZUAWA -> IS_MASTER_DATA-ZUAWA (DZUAWA)
-ls_company-data-zuawa = wa_xd02-sort_key.
-ls_company-datax-zuawa = 'X'.
-" KNB1-XZVER -> IS_MASTER_DATA-XZVER (XZVER)
-ls_company-data-xzver = co_x.
-ls_company-datax-xzver = 'X'.
-" KNVV-KDGRP -> IS_MASTER_DATA-KDGRP (KDGRP)
-ls_sales-data-kdgrp = wa_xd02-cust_grp.
-ls_sales-datax-kdgrp = 'X'.
-" KNVV-WAERS -> IS_MASTER_DATA-WAERS (WAERS_V02D)
-ls_sales-data-waers = wa_xd02-currency.
-ls_sales-datax-waers = 'X'.
-" KNVV-KALKS -> IS_MASTER_DATA-KALKS (KALKS)
-ls_sales-data-kalks = wa_xd02-cust_pric_proc.
-ls_sales-datax-kalks = 'X'.
-" KNVV-VERSG -> IS_MASTER_DATA-VERSG (STGKU)
-ls_sales-data-versg = wa_xd02-cust_stats_grp.
-ls_sales-datax-versg = 'X'.
-" KNVV-KZAZU -> IS_MASTER_DATA-KZAZU (KZAZU_D)
-ls_sales-data-kzazu = co_x.
-ls_sales-datax-kzazu = 'X'.
-" KNVV-VSBED -> IS_MASTER_DATA-VSBED (VSBED)
-ls_sales-data-vsbed = wa_xd02-shp_cond.
-ls_sales-datax-vsbed = 'X'.
-" KNVV-VWERK -> IS_MASTER_DATA-VWERK (DWERK_EXT)
-ls_sales-data-vwerk = wa_xd02-dvl_plant.
-ls_sales-datax-vwerk = 'X'.
-" KNVV-KTGRD -> IS_MASTER_DATA-KTGRD (KTGRD)
-ls_sales-data-ktgrd = wa_xd02-acc_assmt_grp.
-ls_sales-datax-ktgrd = 'X'.
-" KNVI-TAXKD(01) -> IS_MASTER_DATA-TAXKD (TAKLD)
-ls_tax_ind-data-taxkd = co_tax1.
-ls_tax_ind-datax-taxkd = 'X'.
-" KNVI-TAXKD(02) -> IS_MASTER_DATA-TAXKD (TAKLD)
-ls_tax_ind-data-taxkd = co_tax6.
-ls_tax_ind-datax-taxkd = 'X'.
-" KNVI-TAXKD(03) -> IS_MASTER_DATA-TAXKD (TAKLD)
-ls_tax_ind-data-taxkd = co_tax3.
-ls_tax_ind-datax-taxkd = 'X'.
-" KNVI-TAXKD(04) -> IS_MASTER_DATA-TAXKD (TAKLD)
-ls_tax_ind-data-taxkd = co_tax4.
-ls_tax_ind-datax-taxkd = 'X'.
-" KNVI-TAXKD(05) -> IS_MASTER_DATA-TAXKD (TAKLD)
-ls_tax_ind-data-taxkd = co_tax5.
-ls_tax_ind-datax-taxkd = 'X'.
-" KNVI-TAXKD(06) -> IS_MASTER_DATA-TAXKD (TAKLD)
-ls_tax_ind-data-taxkd = co_tax5.
-ls_tax_ind-datax-taxkd = 'X'.
-" KNVV-KVGR5 -> IS_MASTER_DATA-KVGR5 (KVGR5)
-ls_sales-data-kvgr5 = wa_xd02-cust_grp5.
-ls_sales-datax-kvgr5 = 'X'.
-"Kunnr
-ls_customers-header-object_instance-kunnr = wa_xd02-kunnr.
-ls_customers-header-object_task           = 'U'.
-"Title Medi
-ls_customers-central_data-address-postal-data-title  = wa_xd02-title.
-ls_customers-central_data-address-postal-datax-title = abap_true.
-"Sort1
-ls_customers-central_data-address-postal-data-sort1  = wa_xd02-search_term1.
-ls_customers-central_data-address-postal-datax-sort1 = abap_true.
-"Sort 2
-ls_customers-central_data-address-postal-data-sort2  = wa_xd02-search_term2.
-ls_customers-central_data-address-postal-datax-sort2 = abap_true.
-"Mobile Number
-DATA: lt_phone TYPE CVIS_EI_PHONE_T,
-      ls_phone TYPE CVIS_EI_PHONE_STR.
-" Code Remediation changes S4 2025_A Conversion **BEGIN OF CHANGE BY ABAP7 30.11.2026 TSV_TNEW_PAGE_ALLOC_FAILED
-    CLEAR: lt_phone, ls_phone.
-" Code Remediation changes S4 2025_A Conversion **END OF CHANGE BY ABAP7 30.11.2026 TSV_TNEW_PAGE_ALLOC_FAILED
-
-CLEAR ls_phone.
-ls_phone-contact-data-tel_no    = wa_xd02-mbl.
-ls_phone-contact-datax-tel_no   = abap_true.
-ls_phone-contact-data-r_3_user  = '2'.          " '2' = Mobile
-ls_phone-contact-datax-r_3_user = abap_true.
-APPEND ls_phone TO lt_phone.
-
-ls_customers-central_data-address-communication-phone-phone = lt_phone.
-" --- APPEND stubs for internal table components (innermost first) ---
-APPEND ls_tax_ind TO ls_customers-central_data-tax_ind-tax_ind.
-APPEND ls_smtp TO ls_customers-central_data-address-communication-smtp-smtp.
-APPEND ls_sales TO ls_customers-sales_data-sales.
-APPEND ls_company TO ls_customers-company_data-company.
-APPEND ls_customers TO ls_is_master_data-customers.
-
-
-CMD_EI_API=>MAINTAIN_BAPI(
-  EXPORTING
-    IV_TEST_RUN =  ' '" TODO: fill value
-    IV_COLLECT_MESSAGES = abap_true" TODO: fill value
-    IS_MASTER_DATA = ls_IS_MASTER_DATA
-  IMPORTING
-    ES_MASTER_DATA_CORRECT = ls_ES_MASTER_DATA_CORRECT
-    ES_MESSAGE_CORRECT = ls_ES_MESSAGE_CORRECT
-    ES_MASTER_DATA_DEFECTIVE = ls_ES_MASTER_DATA_DEFECTIVE
-    ES_MESSAGE_DEFECTIVE = ls_ES_MESSAGE_DEFECTIVE
-).
-DATA(LT_MSG) = LS_ES_MESSAGE_CORRECT-MESSAGES.
-APPEND LINES OF LS_ES_MESSAGE_DEFECTIVE-MESSAGES TO LT_MSG.
-ta_mess[] = VALUE #( for ls_msg in lt_msg (
-                         msgid = ls_msg-ID
-                         msgtyp = ls_msg-TYPE
-*                         msgnr = ls_msg-LOG_MSG_NO
-                         msgnr = ls_msg-number "ABAP7 30.11.2026 number, not log no.
-                         msgv1 = ls_msg-MESSAGE_V1
-                         msgv2 = ls_msg-MESSAGE_V2
-                         msgv3 = ls_msg-MESSAGE_V3
-                         msgv4 = ls_msg-MESSAGE_V4
-                         ) ).
-" Code Remediation changes S4 2025_A Conversion **BEGIN OF CHANGE BY ABAP7 30.11.2026 TSV_TNEW_PAGE_ALLOC_FAILED
-* Save only if the customer is correct, otherwise roll back the buffer
-    IF ls_es_master_data_defective-customers IS INITIAL.
-      CALL FUNCTION 'BAPI_TRANSACTION_COMMIT' EXPORTING wait = abap_true.
-    ELSE.
-      CALL FUNCTION 'BAPI_TRANSACTION_ROLLBACK'.
-    ENDIF.
-" Code Remediation changes S4 2025_A Conversion **END OF CHANGE BY ABAP7 30.11.2026 TSV_TNEW_PAGE_ALLOC_FAILED
-" * *End of change by ABAP7 30.06.2026
+" S/4HANA, 02.12.2026: the change goes through the business partner API
+" as well (LCL_DOC_BP), so BP and customer stay in step.
+    REFRESH ta_mess.
+    lcl_doc_bp=>change( EXPORTING is_doc  = wa_xd02
+                        IMPORTING et_mess = ta_mess[] ).
 
     PERFORM message_log_xd02 USING wa_xd02.
 
