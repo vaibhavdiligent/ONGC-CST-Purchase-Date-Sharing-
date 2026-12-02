@@ -1,0 +1,16 @@
+target="SKOST" source="SKOST"/>         <mapping xsi:type="Calculation:AttributeMapping" target="ZJ_WW237" source="ZJ_WW237"/>
+
+<mapping xsi:type="Calculation:AttributeMapping" target="WW237" source="WW237"/>         <mapping xsi:type="Calculation:At
+
+tion:AttributeMapping" target="VTWEG" source="VTWEG"/>         <mapping xsi:type="Calculation:AttributeMapping" target="VKORG" s
+
+
+
+buteMapping" target="ZKZKUNNR" source="ZKZKUNNR"/>         <mapping xsi:type="Calculation:AttributeMapping" target="ZJ_KMVKBU" s
+
+
+
+<viewAttribute id="PALEDGER"/>         <viewAttribute id="VRGAR"/>         <viewAttribute id="PERIO"/>         <viewAttribu
+
+
+ttribute="false">         <descriptions defaultDescription="WW207"/>         <keyMapping columnObjectName="JN_PRCTR_02" columnNa
