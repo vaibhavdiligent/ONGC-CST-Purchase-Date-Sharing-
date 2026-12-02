@@ -52,9 +52,30 @@ Delete-per-period+company (VRGAR='N') then UPSERT into ZJ_SUPP_COPA with
 VV557/100, VV582/100, VV529/100 (×100 storage scaling removed at boundary).
 Precedent for S/4 re-run handling: COPA side was replace-per-period.
 
-## Still outstanding from BW (optional, decreasing priority)
-1. CF_001 + CF_TYPE_F_001 view XMLs (4 chunks each)
-2. DATA_F_001 / DATA_001 / DATA_BA_001 XMLs (13–14 chunks each, or HANA Studio
-   Developer-Mode export of the package in one action)
-Their consumption pattern and output columns are already fully known from the
-procedures; the XMLs would only confirm internal node details.
+## Views completed on 02.12.2026
+
+* `VIEW_ZJ_SUPPORT_FEE_CF_001_reassembled.xml` and
+  `VIEW_ZJ_SUPPORT_FEE_CF_TYPE_F_001_reassembled.xml` — complete view XML,
+  reassembled from 100-character row exports (whitespace normalised, line breaks
+  lost; content complete, both end with `</Calculation:scenario>`).
+
+### CF_001 (record types 4,6,7,8,9,B via /BIC/PZJSFVRGAR)
+* CA_COPA_VF_SUM = VV518+VV520+VV572+VV529+VV573+VV575+VV576+VV577+VV578+VV583+VV584+VV608+VV622; rows with sum 0 excluded.
+* Output PRCTR = PRCTR_New_Final = if VRGAR in (4,5,6,7,8,9) then SKOST else original PRCTR.
+  PRCTR_New / PRCTR_New_Pre (KAM tables, /CCC/T_PROFCTRPH, CF_PRCTR_02) are calculated but never output.
+* WW237 = MARA ZJ_WW237 if filled, else WW233. WW223 = MARA /CCEJ/MARA_FIXED_VAL01 when ARTNR filled, else WW223.
+* WW235 = WW235 if filled, else /CCEJ/TEJACC by WW214. KMVKBU = /CCEJ/TZKTSD0004-ZKZSMWERKS by WW207.
+
+### CF_TYPE_F_001 (billing)
+* Filter VRGAR = 'F', GJAHR, PERDE.
+* CA_COPA_VF_SUM = VV574 + (VV578 when VKAUS <> 'Y38') + VV579 + VV580 + VV608; rows with sum 0 excluded.
+* Same derivations and same PRCTR output as CF_001.
+
+### Reconciliation S/4 2025/010, company 7827 (billing)
+VV574 = GL 0894252201; VV579 = 0894451205; VV578 = 0894451202 + 0897106201 (+ 0710301351 not in map);
+VV578 with Y38 = 0810109001 (not in map); VV608 = 0893205237 (+ 0885101336, 0835201346 not in map).
+All 188,916 billing documents post to exactly one in-scope account.
+
+## Not extracted (not needed)
+DATA_001 / DATA_BA_001 / DATA_F_001 view XMLs beyond the first chunks. Their FI-to-COPA
+joins are replaced in S/4 by the ACDOCA line-type rule (TSD section 5.2).
