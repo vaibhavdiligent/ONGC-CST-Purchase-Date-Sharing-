@@ -251,7 +251,10 @@ CLASS lcl_cimmra_bp IMPLEMENTATION.
 
   METHOD to_date.
     CLEAR rv.
-    DATA(lv) = condense( CONV string( iv_in ) ).
+    DATA(lv) = CONV string( iv_in ).
+    " Only digits and separators: a CR of a Windows line end, a tab or a
+    " blank around the date made it unreadable (CIMMRA QA, 28.11.2026).
+    REPLACE ALL OCCURRENCES OF PCRE '[^0-9./\-]' IN lv WITH ``.
     IF lv IS INITIAL.
       RETURN.
     ENDIF.
@@ -1162,6 +1165,28 @@ CLASS lcl_cimmra_bp IMPLEMENTATION.
             SELECT SINGLE @abap_true FROM lfbw
               WHERE lifnr = @lv_lifnr AND bukrs = @lv_bukrs AND witht = @lv_witht
               INTO @lv_whave.
+          ENDIF.
+          " An exemption period needs both dates, the end not before the start.
+          " Without this check SAP refused the whole supplier with "Enter a
+          " valid date interval in line EXEMPT" and no word on the values
+          " (CIMMRA QA, 28.11.2026: the end date had not been read).
+          DATA(lv_exdf) = comp( is_any = <ls_wt> iv_comp = 'WT_EXDF' ).
+          DATA(lv_exdt) = comp( is_any = <ls_wt> iv_comp = 'WT_EXDT' ).
+          IF lv_exdf CO '0 '.
+            CLEAR lv_exdf.
+          ENDIF.
+          IF lv_exdt CO '0 '.
+            CLEAR lv_exdt.
+          ENDIF.
+          IF ( lv_exdf IS INITIAL AND lv_exdt IS NOT INITIAL )
+          OR ( lv_exdf IS NOT INITIAL AND lv_exdt IS INITIAL )
+          OR ( lv_exdf IS NOT INITIAL AND lv_exdt IS NOT INITIAL AND lv_exdf > lv_exdt ).
+            add( EXPORTING iv_text = |Withholding tax type { lv_witht }: the exemption period | &&
+                                     |"{ lv_exdf }" to "{ lv_exdt }" (YYYYMMDD) is not valid - both | &&
+                                     |dates are needed and the end may not be before the start. Check | &&
+                                     |ExemptionFrom / ExemptionTo in the file (DD.MM.YYYY or DD-MM-YYYY)|
+                 CHANGING  ct      = et_error ).
+            RETURN.
           ENDIF.
           DATA ls_wtx TYPE vmds_ei_wtax_type.
           CLEAR ls_wtx.

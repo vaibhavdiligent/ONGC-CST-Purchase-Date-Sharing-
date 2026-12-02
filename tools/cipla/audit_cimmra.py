@@ -62,13 +62,26 @@ for what, pat in (
     if not re.search(pat, inc, re.I):
         fail.append(f'ZFI_CIMMRA_BP no longer {what}')
 
-# QA 28.11.2026, file CIM_VEND_CRT06112026QA1199: CIMMRA's placeholder for
-# "no exemption" (1111111111, rate 0, 11-11-1900 to 12-11-1900) was sent and
-# the vendor refused - "Enter a valid date interval in line EXEMPT".
+# QA 28.11.2026 / 02.12.2026, file CIM_VEND_CRT06112026QA1199: "Enter a valid
+# date interval in line EXEMPT" - the CR of the Windows line end stayed in the
+# last column (ExemptionTo), the end date was not read, the period had a start
+# and no end. The exemption number and period must reach the supplier (BP
+# 100170902 takes 1111111111 / 11.11.1900 - 12.11.1900 typed by hand).
 _vc = open(os.path.join(ROOT, 'src/zfi_cimmra_vendor_create.prog.abap'), encoding='utf-8').read()
-if not re.search(r"IF lv_exrt > 0\.\s*\n\s*ls_with_holding_tax-wt_exnr = wa_al11-exemptionnumber\.", _vc):
-    fail.append('ZFI_CIMMRA_VENDOR_CREATE sends a withholding tax exemption without a rate - CIMMRA\'s '
-                'placeholder 11-11-1900 to 12-11-1900 is refused: "Enter a valid date interval in line EXEMPT"')
+_vcc = code(_vc)
+if not re.search(r"ls_with_holding_tax-wt_exnr = condense\( CONV string\( wa_al11-exemptionnumber \) \)\.\s*\n"
+                 r"\s*ls_with_holding_tax-wt_exrt = lv_exrt\.\s*\n", _vcc):
+    fail.append('ZFI_CIMMRA_VENDOR_CREATE does not send the exemption number and rate whatever the rate - '
+                'the file\'s exemption number and period do not reach the supplier')
+if not re.search(r"REPLACE ALL OCCURRENCES OF cl_abap_char_utilities=>cr_lf\(1\) IN wa_tab-rec WITH ``\.", _vcc):
+    fail.append('ZFI_CIMMRA_VENDOR_CREATE keeps the CR of a Windows line end - the last column (ExemptionTo) '
+                'is not read: "Enter a valid date interval in line EXEMPT"')
+if "REPLACE ALL OCCURRENCES OF PCRE '[^0-9./\\-]' IN lv WITH ``." not in inc:
+    fail.append('ZFI_CIMMRA_BP TO_DATE does not drop what is not a digit or a separator - a date with a CR or '
+                'blank around it comes back empty')
+if not re.search(r"IF \( lv_exdf IS INITIAL AND lv_exdt IS NOT INITIAL \)\s*\n\s*OR \( lv_exdf IS NOT INITIAL AND lv_exdt IS INITIAL \)", inc):
+    fail.append('ZFI_CIMMRA_BP sends an exemption period with one date or the end before the start - SAP refuses '
+                'the supplier with "Enter a valid date interval in line EXEMPT" and no word on the values')
 # TO_DATE read "20112026" (20.11.2026) as the year 2011: every day from the
 # 19th to the 29th without separators.
 if 'plausible( lv_from_dmy ) = abap_true THEN lv_from_dmy' not in inc:
@@ -109,7 +122,7 @@ _wt = re.search(r"IF wa_al11-whttaxcode IS NOT INITIAL AND wa_al11-whttaxtype IS
 if not _wt or "wt_wtexrs" in code(_wt.group(1)):
     fail.append('ZFI_CIMMRA_VENDOR_CREATE sets exemption reason ZE for every vendor with a withholding tax code - '
                 'SAP then asks for an exemption period and certificate')
-if not re.search(r"IF lv_exrt > 0\.[\s\S]{0,200}ls_with_holding_tax-wt_wtexrs = 'ZE'\.", _vc):
+if not re.search(r"IF lv_exrt > 0\.\s*\n\s*ls_with_holding_tax-wt_wtexrs = 'ZE'\.", _vcc):
     fail.append('ZFI_CIMMRA_VENDOR_CREATE no longer gives a real exemption its reason ZE')
 
 if fail:

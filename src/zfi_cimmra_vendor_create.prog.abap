@@ -1085,11 +1085,15 @@ FORM call_rfc_vendor .
       ENDIF.
 
       ls_with_holding_tax-qsrec = wa_al11-recipienttype.
-      " An exemption is sent only when the file gives a rate. For a vendor
-      " without one CIMMRA fills the columns with a placeholder - number
-      " 1111111111, rate 0, 11-11-1900 to 12-11-1900 - and S/4HANA refused
-      " the whole vendor: "Enter a valid date interval in line EXEMPT"
-      " (QA, file CIM_VEND_CRT06112026QA1199, id 1199, 28.11.2026).
+      " Exemption number, rate and period go to the supplier whenever the file
+      " gives them - as BP shows them when typed by hand (QA, BP 100170902,
+      " 02.12.2026: 1111111111, 11.11.1900 to 12.11.1900 accepted in BP).
+      " The "Enter a valid date interval in line EXEMPT" of 28.11.2026 was not
+      " the 1900 dates: the file has Windows line ends, the CR stayed in the
+      " last column (ExemptionTo), the date could not be read and the period
+      " went to SAP with a start and no end. FETCH_DATA_AL11 removes the CR
+      " since 30.11.2026, and a period whose dates cannot be read is refused
+      " in ZFI_CIMMRA_BP with the values named.
       DATA lv_exrt TYPE wt_exrt.
       CLEAR lv_exrt.
       TRY.
@@ -1097,18 +1101,21 @@ FORM call_rfc_vendor .
         CATCH cx_sy_conversion_error.
           CLEAR lv_exrt.
       ENDTRY.
+      ls_with_holding_tax-wt_exnr = condense( CONV string( wa_al11-exemptionnumber ) ).
+      ls_with_holding_tax-wt_exrt = lv_exrt.
+      " S/4HANA conversion 17.11.2026: the offsets took the month from +2(2),
+      " which in DD.MM.YYYY is ".0" - read the date whatever its separator.
+      IF wa_al11-exemptionfrom IS NOT INITIAL.
+        ls_with_holding_tax-wt_exdf = lcl_cimmra_bp=>to_date( wa_al11-exemptionfrom ).
+      ENDIF.
+      IF wa_al11-exemptionto IS NOT INITIAL.
+        ls_with_holding_tax-wt_exdt = lcl_cimmra_bp=>to_date( wa_al11-exemptionto ).
+      ENDIF.
+      " The reason ZE only with an exemption rate: with a reason SAP takes the
+      " line for an exemption that needs its certificate - the BP screen,
+      " filled by hand, leaves the reason empty (QA, 30.11.2026).
       IF lv_exrt > 0.
-        ls_with_holding_tax-wt_exnr = wa_al11-exemptionnumber.
-        ls_with_holding_tax-wt_exrt = lv_exrt.
         ls_with_holding_tax-wt_wtexrs = 'ZE'.
-        " S/4HANA conversion 17.11.2026: the offsets took the month from +2(2),
-        " which in DD.MM.YYYY is ".0" - read the date whatever its separator.
-        IF wa_al11-exemptionfrom IS NOT INITIAL.
-          ls_with_holding_tax-wt_exdf = lcl_cimmra_bp=>to_date( wa_al11-exemptionfrom ).
-        ENDIF.
-        IF wa_al11-exemptionto IS NOT INITIAL.
-          ls_with_holding_tax-wt_exdt = lcl_cimmra_bp=>to_date( wa_al11-exemptionto ).
-        ENDIF.
       ENDIF.
 
       APPEND ls_with_holding_tax TO lt_with_holding_tax .
