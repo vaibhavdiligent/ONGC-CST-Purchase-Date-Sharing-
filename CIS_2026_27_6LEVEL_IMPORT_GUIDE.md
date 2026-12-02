@@ -263,3 +263,25 @@ Credit note 5011158219, customer 236956: mail went to kggail@kgpl.biz, the BP ma
 * Data: no new table – the SMD uses the existing CIS masters (YRVA_QAIS_DATA, grade tables YRVA_HDPE_GRADES / YRVA_LLDPE_GRADE / YRVA_OTHER_GRADE / YRVA_OTHER_GRAD1, S922, MVKE) already listed under *Data to maintain in PDR*.
 * Run order: May'26 first – June'26 is blocked for a sales office while a May'26 SMD record of that office is still in L1–L6 (SMD-9).
 * To switch it off again: `GC_SMD_ACTIVE = ' '` in the six programs (N1: also back to `PARAMETERS r_addmj NO-DISPLAY`).
+
+## Additional CIS Linked Post Sale Discount (PE09) – new option (GAIL 02.12.2026)
+
+PMG circular GAIL/PMG/PSD/2026-27/X,Y/Nov-2026/PE/Amend (25.11.2026), BIS inputs 01.12.2026.
+
+| Rule | Implementation |
+|---|---|
+| New option | YRVG004: radio button **Additional CIS Linked Discount (PE09)** (`R_CISL`, switch `GC_CISL_ACTIVE`). YRVG004_A / _E / _V / _F / _P: option **Additional CIS Linked Discount** (`P_CISL`, scheme type **N**, switch `GC_CISL_ACTIVE`). |
+| Calculation basis | The month is calculated **exactly like the monthly CIS** (same validations, lifting incl. returns, group lifting / group MCQ, normal MCQ, MCQ %, shortfall and customer waiver) – then FORM `cis_linked_discount` applies the slabs. One calendar month per run. |
+| Rates | Condition **PE09**, VK11, sales org 5000, **scale on % of MCQ** (75 → X, 90 → Y, 100 → Z), valid in the run month (A350; else any PE09 record of sales org 5000). Negative amounts are taken as positive. No PE09 → message, empty list. |
+| Slab | Highest PE09 scale reached by MCQ % (unrounded); below the first scale → no discount. |
+| Shortfall waiver availed (`S/F Waiver`) | Rate of the first scale (X) irrespective of MCQ % |
+| Customer waiver availed (`<Mon> Waiver`) | No discount |
+| Discount qty | Customer's own A / B / OG lifting = individual lifting – non-discount grades (YCIS_NODISC_GRD, channel 60); slab rate on the full qty |
+| Output L1 | Monthly columns + **Slab (% of MCQ)**, **A/B/OG Qty (Discount)**, **Slab Rate (Rs./MT)**, **Total Amount (Rs.)** |
+| Execute | Only ticked rows; staged as scheme **N**, condition **PE09**; Sales Order column **VERIFIED**; rows already with L2–L6 hidden; customers with a PE09 order for the month excluded |
+| Reference | `ADDL CIS XYZ <MON><YY>`, e.g. **ADDL CIS XYZ NOV26** (rebate order, credit note, Approval Note) |
+| L2–L6 | Same columns as monthly + A/B/OG Qty (Discount), Slab Rate (Rs./MT), Total Amount (Rs.) |
+| YRVG052 | Scheme name *Addl. CIS Linked Discount* |
+
+Programs: YRVG004_QAIS_EXECUTE_N1 (SE38 copy-paste), YCIS_APPROVE, YCIS_EXECUTE, YCIS_VET, YCIS_APPRV5, YCIS_DISBURSE, YCIS_REBATE_REPORT (abapGit). No DDIC change.
+Data: PE09 condition records (VK11) with the final rates in QAR / PDR; YCIS_NODISC_GRD (PS / GS / Powder / Polyfines MPGs); YCIS_SHORTFALL for the month.

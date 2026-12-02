@@ -234,6 +234,11 @@ DATA: BEGIN OF it_data_monthly OCCURS 0 ,
         oth_qty      TYPE p DECIMALS 3,
         oth_rate     TYPE p DECIMALS 2,
         cis_month    TYPE char15,        " CIS entry month (MoU begin), e.g. JUNE 2026
+*       Additional CIS Linked Discount (GAIL 02.12.2026): PE09 slab reached,
+*       its rate and the A / B / OG quantity the rate is paid on
+        cl_slab      TYPE p DECIMALS 2,
+        cl_rate      TYPE p DECIMALS 2,
+        cl_qty       TYPE p DECIMALS 3,
       END OF it_data_monthly,
 *SOC by Kunal/Priyanka on 11/12/2018 for MQAIS Extend Group Change
       wa_data_monthly   LIKE LINE OF it_data_monthly,
@@ -346,7 +351,8 @@ CONSTANTS: co_zmis TYPE yy_reb_cond VALUE 'ZMIS',
            co_zp21 TYPE yy_reb_cond VALUE 'ZP21', " SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
 ***EOC by Abhinav/Archna/Vishal on Charm  4000006149, TR DVRK9A112V
 ** SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
-           co_pe31 TYPE yy_reb_cond VALUE 'PE31'.
+           co_pe31 TYPE yy_reb_cond VALUE 'PE31',
+           co_pe09 TYPE yy_reb_cond VALUE 'PE09'.  " Addl. CIS Linked Discount (GAIL 02.12.2026)
 ** EOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
 **eOC by ujjjwal/priyanka on charm 4000002906 on 10-10-2020 to create new additional MQAIS link discount
 DATA: lv_flag1 TYPE c,
@@ -421,6 +427,11 @@ TABLES: ycis_apprvl, ycis_wf_appr.
 * the option is shown on T-codes YRVG004 / YRVG004_A / _E / _V / _F / _P.
 * To switch it off again set the value to ' '.
 CONSTANTS gc_smd_active TYPE c VALUE 'X'.
+* GAIL 02.12.2026: Additional CIS Linked Post Sale Discount (PMG circular
+* GAIL/PMG/PSD/2026-27/X,Y/Nov-2026/PE/Amend) - radio button R_CISL, slab
+* rate from condition PE09 (VK11). ' ' = option hidden and cannot be run.
+CONSTANTS gc_cisl_active TYPE c VALUE 'X'.
+DATA gv_cisl TYPE c.            " X = R_CISL run (calculated as monthly CIS)
 DATA: gv_maker_mode TYPE char1 VALUE 'X'.   " X = save for approval (maker)
 DATA: gt_stg_office TYPE STANDARD TABLE OF vkbur.  " offices staged (for L2 mail)
 DATA: gv_stg_dup TYPE i.   " rows found ALREADY with L2/L3 on Execute (GAIL 06.08.2026)
@@ -540,6 +551,11 @@ SELECTION-SCREEN BEGIN OF LINE.
 PARAMETERS: r_addmj RADIOBUTTON GROUP rd1.
 SELECTION-SCREEN COMMENT 3(55) c_addmj.
 SELECTION-SCREEN END OF LINE.
+*   GAIL 02.12.2026: Additional CIS Linked Post Sale Discount (PE09 slabs)
+SELECTION-SCREEN BEGIN OF LINE.
+PARAMETERS: r_cisl RADIOBUTTON GROUP rd1.
+SELECTION-SCREEN COMMENT 3(55) c_cisl.
+SELECTION-SCREEN END OF LINE.
 SELECTION-SCREEN SKIP.
 PARAMETERS: r_month1 NO-DISPLAY. "RADIOBUTTON GROUP rd1." SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007907 Date: 12/03/2024
 SELECTION-SCREEN BEGIN OF LINE.
@@ -594,6 +610,16 @@ PARAMETERS: c_chk TYPE flag NO-DISPLAY DEFAULT ' '.  "CHARM #4000000388
 SELECTION-SCREEN : END OF BLOCK b1.
 
 AT SELECTION-SCREEN OUTPUT.
+* Additional CIS Linked Discount option inactive (see GC_CISL_ACTIVE)
+  IF gc_cisl_active IS INITIAL.
+    LOOP AT SCREEN.
+      IF screen-name = 'R_CISL' OR screen-name = 'C_CISL'.
+        screen-active    = '0'.
+        screen-invisible = '1'.
+        MODIFY SCREEN.
+      ENDIF.
+    ENDLOOP.
+  ENDIF.
 * Strategic Monthly Discount option inactive (see GC_SMD_ACTIVE)
   IF gc_smd_active IS INITIAL.
     LOOP AT SCREEN.
@@ -676,6 +702,7 @@ AT SELECTION-SCREEN OUTPUT.
 INITIALIZATION.
 * GAIL 02.11.2026: name as per the discount scheme
   c_addmj = 'Strategic Monthly Discount for May''26 and June''26'.
+  c_cisl  = 'Additional CIS Linked Discount (PE09)'.
 
 ** SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm: 2000001050
   SELECT * FROM yrva_prs_grades INTO TABLE @DATA(lt_yrva_prs_grades).
@@ -1002,7 +1029,7 @@ FORM validation .
 
 ******SOC by Abhinav/Archna/Vishal on Charm  4000006149, TR DVRK9A112V
 *    ELSEIF R_MONTH = 'X' OR R_MONTH1 EQ 'X' OR R_RPD EQ 'X' OR R_RHD EQ 'X' OR R_RLLD EQ 'X' OR C_MAINT EQ 'X'. " SOC Commenetd by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
-    ELSEIF r_month = 'X' OR r_month1 EQ 'X' OR r_rpd EQ 'X' OR r_rhd EQ 'X' OR r_rlld EQ 'X' OR c_maint EQ 'X' OR c_maint1 EQ 'X' OR r_addmj = 'X'. " SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
+    ELSEIF r_month = 'X' OR r_month1 EQ 'X' OR r_rpd EQ 'X' OR r_rhd EQ 'X' OR r_rlld EQ 'X' OR c_maint EQ 'X' OR c_maint1 EQ 'X' OR r_addmj = 'X' OR r_cisl = 'X'. " SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
 ***EOC by Abhinav/Archna/Vishal on Charm  4000006149, TR DVRK9A112V
 
 
@@ -1361,7 +1388,17 @@ FORM get_data.
   CONCATENATE 'AND' 'yy_per_end' 'GE' 'LV_SPTAG-HIGH' INTO wa_where_tab SEPARATED BY space.
   TRANSLATE wa_where_tab TO UPPER CASE.
   APPEND wa_where_tab TO it_where_tab1.
-  IF r_month EQ 'X'.
+* GAIL 02.12.2026: Additional CIS Linked Discount - orders already created
+* for PE09 (not the monthly ZMIS orders) exclude a customer
+  IF gv_cisl EQ 'X'.
+    CONCATENATE 'AND' 'REB_COND' 'EQ' 'CO_PE09' INTO wa_where_tab SEPARATED BY space.
+    TRANSLATE wa_where_tab TO UPPER CASE.
+    APPEND wa_where_tab TO it_where_tab.
+
+    CONCATENATE 'AND' 'REB_COND' 'EQ' 'CO_ZQIS' INTO wa_where_tab SEPARATED BY space.
+    TRANSLATE wa_where_tab TO UPPER CASE.
+    APPEND wa_where_tab TO it_where_tab1.
+  ELSEIF r_month EQ 'X'.
     CONCATENATE 'AND' 'REB_COND' 'EQ' 'CO_ZMIS' INTO wa_where_tab SEPARATED BY space.
     TRANSLATE wa_where_tab TO UPPER CASE.
     APPEND wa_where_tab TO it_where_tab.
@@ -2586,7 +2623,7 @@ FORM get_cust_name .
 *******SOC by Abhinav/Archna/Vishal on Charm  4000006149, TR DVRK9A112V
 *  ELSEIF r_month = 'X' OR r_month1 EQ 'X' OR r_rpd EQ 'X' OR r_rhd EQ 'X' OR r_rlld EQ 'X'.
 *  ELSEIF R_MONTH = 'X' OR R_MONTH1 EQ 'X' OR R_RPD EQ 'X' OR R_RHD EQ 'X' OR R_RLLD EQ 'X' OR C_MAINT EQ 'X'. " SOC Commented by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
-  ELSEIF r_month = 'X' OR r_month1 EQ 'X' OR r_rpd EQ 'X' OR r_rhd EQ 'X' OR r_rlld EQ 'X' OR c_maint EQ 'X' OR c_maint1 EQ 'X' OR r_addmj = 'X'. " SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
+  ELSEIF r_month = 'X' OR r_month1 EQ 'X' OR r_rpd EQ 'X' OR r_rhd EQ 'X' OR r_rlld EQ 'X' OR c_maint EQ 'X' OR c_maint1 EQ 'X' OR r_addmj = 'X' OR r_cisl = 'X'. " SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
 *******EOC by Abhinav/Archna/Vishal on Charm  4000006149, TR DVRK9A112V
 
 *  ELSEIF r_month = 'X' OR r_month1 EQ 'X' OR r_rpd EQ 'X'.
@@ -2964,6 +3001,160 @@ FORM additional_mj_discount.
 * members carry the group MCQ (above), so they are not affected.
   DELETE it_data_monthly WHERE commited_qty IS INITIAL.
 ENDFORM.                    " ADDITIONAL_MJ_DISCOUNT
+
+*&---------------------------------------------------------------------*
+*&      Form  cis_linked_discount   (GAIL 02.12.2026 - radio R_CISL)
+*&---------------------------------------------------------------------*
+*  Additional CIS Linked Post Sale Discount, GAIL PE grades (PMG circular
+*  GAIL/PMG/PSD/2026-27/X,Y/Nov-2026/PE/Amend dated 25.11.2026; GAIL BIS
+*  inputs 01.12.2026).
+*  The run month has already been calculated exactly like the monthly CIS
+*  (r_month): individual / group lifting of all CIS grades incl. PS / GS /
+*  Powder / Polyfines (clubbing for the % slab), normal MCQ, MCQ % on group
+*  lifting / group MCQ, shortfall waiver ('S/F Waiver') and customer
+*  waiver ('<Mon> Waiver'). On that result:
+*    - customer waiver availed in the month          -> no discount
+*    - shortfall waiver availed ('S/F Waiver')        -> rate of the FIRST
+*      PE09 slab (X) irrespective of the MCQ %
+*    - otherwise the rate of the highest PE09 slab reached by the MCQ %
+*      (75 % -> X, 90 % -> Y, 100 % -> Z); below the first slab -> none
+*    - discount qty = the customer's own A / B / OG lifting = individual
+*      lifting minus non-discount grades (YCIS_NODISC_GRD, channel 60);
+*      the slab rate is paid on the full A / B / OG qty.
+*  Rates: condition type PE09 in VK11, sales org 5000, scale on % of MCQ,
+*  valid in the run month (A350; else any PE09 record of sales org 5000).
+*  Rows are submitted as scheme 'N' / condition PE09 (stage_all_rebates).
+*&---------------------------------------------------------------------*
+FORM cis_linked_discount.
+  TYPES: BEGIN OF ty_slab,
+           perc TYPE p LENGTH 9 DECIMALS 3,
+           rate TYPE p LENGTH 11 DECIMALS 2,
+         END OF ty_slab,
+         BEGIN OF ty_rec,
+           knumh TYPE knumh,
+           datab TYPE kodatab,
+         END OF ty_rec,
+         BEGIN OF ty_konm,
+           knumh TYPE knumh,
+           kstbm TYPE kstbm,
+           kbetr TYPE kbetr,
+         END OF ty_konm.
+  DATA: lt_slab  TYPE STANDARD TABLE OF ty_slab,
+        ls_slab  TYPE ty_slab,
+        lt_rec   TYPE STANDARD TABLE OF ty_rec,
+        ls_rec   TYPE ty_rec,
+        lt_konm  TYPE STANDARD TABLE OF ty_konm,
+        ls_konm  TYPE ty_konm,
+        lv_xrate TYPE p LENGTH 11 DECIMALS 2,
+        lv_xperc TYPE p LENGTH 9 DECIMALS 3,
+        lv_rate  TYPE p LENGTH 11 DECIMALS 2,
+        lv_slab  TYPE p LENGTH 9 DECIMALS 3,
+        lv_perc  TYPE p LENGTH 16 DECIMALS 6,
+        lv_nod   TYPE p LENGTH 13 DECIMALS 3,
+        lv_qty   TYPE p LENGTH 13 DECIMALS 3,
+        lv_mon   TYPE char3,
+        lv_ref   TYPE char40,
+        lv_yy    TYPE char2,
+        lv_idx   TYPE sy-tabix.
+
+* ---- PE09 slab rates valid in the run month (latest record)
+  SELECT knumh datab FROM a350 INTO TABLE lt_rec
+    WHERE kappl = 'V'
+      AND kschl = 'PE09'
+      AND vkorg = '5000'
+      AND kfrst = ''
+      AND datab LE s_sptag-high
+      AND datbi GE s_sptag-low.
+  IF lt_rec IS INITIAL.
+*   PE09 maintained under another key: any PE09 record of sales org 5000
+    SELECT knumh datab FROM konh INTO TABLE lt_rec
+      WHERE kappl = 'V'
+        AND kschl = 'PE09'
+        AND datab LE s_sptag-high
+        AND datbi GE s_sptag-low
+        AND vakey LIKE '5000%'.
+  ENDIF.
+  SORT lt_rec BY datab DESCENDING.
+  READ TABLE lt_rec INTO ls_rec INDEX 1.
+  IF sy-subrc = 0.
+    SELECT knumh kstbm kbetr FROM konm INTO TABLE lt_konm
+      WHERE knumh = ls_rec-knumh.
+  ENDIF.
+  LOOP AT lt_konm INTO ls_konm.
+    ls_slab-perc = ls_konm-kstbm.
+    ls_slab-rate = abs( ls_konm-kbetr ).      " maintained as negative amount
+    APPEND ls_slab TO lt_slab.
+  ENDLOOP.
+  IF lt_slab IS INITIAL.
+    REFRESH it_data_monthly.
+    MESSAGE 'No PE09 slab rates (VK11, sales org 5000) valid for the selected month' TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+  ENDIF.
+  SORT lt_slab BY perc ASCENDING.
+  READ TABLE lt_slab INTO ls_slab INDEX 1.     " first slab = X
+  lv_xperc = ls_slab-perc.
+  lv_xrate = ls_slab-rate.
+  SORT lt_slab BY perc DESCENDING.
+
+* ---- reference on the rebate order / credit note, e.g. ADDL CIS XYZ NOV26
+  CASE s_sptag-low+4(2).
+    WHEN '01'. lv_mon = 'JAN'.  WHEN '02'. lv_mon = 'FEB'.  WHEN '03'. lv_mon = 'MAR'.
+    WHEN '04'. lv_mon = 'APR'.  WHEN '05'. lv_mon = 'MAY'.  WHEN '06'. lv_mon = 'JUN'.
+    WHEN '07'. lv_mon = 'JUL'.  WHEN '08'. lv_mon = 'AUG'.  WHEN '09'. lv_mon = 'SEP'.
+    WHEN '10'. lv_mon = 'OCT'.  WHEN '11'. lv_mon = 'NOV'.  WHEN '12'. lv_mon = 'DEC'.
+  ENDCASE.
+  lv_yy  = s_sptag-low+2(2).
+  lv_ref = |ADDL CIS XYZ { lv_mon }{ lv_yy }|.
+
+* ---- discount per customer line of the monthly calculation
+  LOOP AT it_data_monthly.
+    lv_idx = sy-tabix.
+    CLEAR: lv_rate, lv_slab, lv_perc, lv_nod, lv_qty.
+    IF it_data_monthly-sale_order = 'S/F Waiver'.
+*     shortfall waiver availed -> X only, irrespective of the MCQ %
+      lv_rate = lv_xrate.
+      lv_slab = lv_xperc.
+    ELSEIF it_data_monthly-sale_order CS 'Waiver'.
+*     customer monthly waiver availed in the month -> no discount
+      DELETE it_data_monthly INDEX lv_idx.
+      CONTINUE.
+    ELSE.
+*     MCQ % as in the monthly CIS (group lifting / MCQ), not rounded
+      IF it_data_monthly-commited_qty > 0.
+        lv_perc = it_data_monthly-grp_lift_qty / it_data_monthly-commited_qty * 100.
+      ENDIF.
+      LOOP AT lt_slab INTO ls_slab WHERE perc LE lv_perc.
+        lv_rate = ls_slab-rate.
+        lv_slab = ls_slab-perc.
+        EXIT.                                  " highest slab reached
+      ENDLOOP.
+    ENDIF.
+    IF lv_rate IS INITIAL.
+      DELETE it_data_monthly INDEX lv_idx.     " below the first slab
+      CONTINUE.
+    ENDIF.
+*   A / B / OG qty = own lifting minus non-discount grades / channel 60
+    LOOP AT it_s922 INTO wa_s922 WHERE pkunag = it_data_monthly-kunnr
+                                   AND sptag  IN s_sptag.
+      IF wa_s922-vtweg = '60' OR wa_s922-kondm IN r_nodisc.
+        lv_nod = lv_nod + wa_s922-ummenge.
+      ENDIF.
+    ENDLOOP.
+    lv_qty = it_data_monthly-ind_lift_qty - lv_nod.
+    IF lv_qty LE 0.
+      DELETE it_data_monthly INDEX lv_idx.     " no A / B / OG lifting
+      CONTINUE.
+    ENDIF.
+    it_data_monthly-cl_slab      = lv_slab.
+    it_data_monthly-cl_rate      = lv_rate.
+    it_data_monthly-cl_qty       = lv_qty.
+    it_data_monthly-ind_elgl_qty = lv_qty.
+    it_data_monthly-tot_elgl_qty = lv_qty.
+    it_data_monthly-value        = lv_qty * lv_rate.
+    it_data_monthly-remarks      = lv_ref.
+    MODIFY it_data_monthly INDEX lv_idx.
+  ENDLOOP.
+ENDFORM.                    " CIS_LINKED_DISCOUNT
 
 *&---------------------------------------------------------------------*
 *&      Form  mat_family   (material without its grade suffix)
@@ -11528,7 +11719,7 @@ FORM create_field_catalog .
 ***SOC by Abhinav/Archna/Vishal on Charm  4000006149, TR DVRK9A112V
 *  ELSEIF r_month = 'X' OR r_month1 EQ 'X' OR r_rpd EQ 'X' OR r_rhd EQ 'X' OR r_rlld EQ 'X'.
 *  ELSEIF R_MONTH = 'X' OR R_MONTH1 EQ 'X' OR R_RPD EQ 'X' OR R_RHD EQ 'X' OR R_RLLD EQ 'X' OR C_MAINT EQ 'X'." SOC Commented by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
-  ELSEIF r_month = 'X' OR r_month1 EQ 'X' OR r_rpd EQ 'X' OR r_rhd EQ 'X' OR r_rlld EQ 'X' OR c_maint EQ 'X' OR c_maint1 EQ 'X' OR r_addmj = 'X'." SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
+  ELSEIF r_month = 'X' OR r_month1 EQ 'X' OR r_rpd EQ 'X' OR r_rhd EQ 'X' OR r_rlld EQ 'X' OR c_maint EQ 'X' OR c_maint1 EQ 'X' OR r_addmj = 'X' OR r_cisl = 'X'." SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
 ***EOC by Abhinav/Archna/Vishal on Charm  4000006149, TR DVRK9A112V
 
 *  ELSEIF r_month = 'X' OR r_month1 EQ 'X' OR r_rpd EQ 'X' .
@@ -11826,6 +12017,44 @@ FORM create_field_catalog .
     APPEND gt_fieldcat.
     CLEAR gt_fieldcat.
     w_sr = w_sr  + 1  .
+* GAIL 02.12.2026: Additional CIS Linked Discount - PE09 slab, A/B/OG qty, rate
+  ELSEIF r_cisl = 'X'.
+    gt_fieldcat-fieldname = 'CL_SLAB'.
+    gt_fieldcat-outputlen    =  12.
+    gt_fieldcat-just         =  'R' .
+    gt_fieldcat-col_pos      =  w_sr.
+    gt_fieldcat-seltext_s    = 'Slab (% MCQ)'.
+    gt_fieldcat-seltext_m    = 'Slab (% of MCQ)'.
+    gt_fieldcat-seltext_l    = 'Slab (% of MCQ)'.
+    gt_fieldcat-ddictxt      = 'L'.
+    gt_fieldcat-do_sum       = space.
+    APPEND gt_fieldcat.
+    CLEAR gt_fieldcat.
+    w_sr = w_sr  + 1  .
+    gt_fieldcat-fieldname = 'CL_QTY'.
+    gt_fieldcat-outputlen    =  15.
+    gt_fieldcat-just         =  'R' .
+    gt_fieldcat-col_pos      =  w_sr.
+    gt_fieldcat-seltext_s    = 'A/B/OG Qty'.
+    gt_fieldcat-seltext_m    = 'A/B/OG Qty (Discount)'.
+    gt_fieldcat-seltext_l    = 'A/B/OG Qty (Discount)'.
+    gt_fieldcat-ddictxt      = 'L'.
+    gt_fieldcat-do_sum       = 'X'.
+    APPEND gt_fieldcat.
+    CLEAR gt_fieldcat.
+    w_sr = w_sr  + 1  .
+    gt_fieldcat-fieldname = 'CL_RATE'.
+    gt_fieldcat-outputlen    =  15.
+    gt_fieldcat-just         =  'R' .
+    gt_fieldcat-col_pos      =  w_sr.
+    gt_fieldcat-seltext_s    = 'Rate (Rs./MT)'.
+    gt_fieldcat-seltext_m    = 'Slab Rate (Rs./MT)'.
+    gt_fieldcat-seltext_l    = 'Slab Rate (Rs./MT)'.
+    gt_fieldcat-ddictxt      = 'L'.
+    gt_fieldcat-do_sum       = space.
+    APPEND gt_fieldcat.
+    CLEAR gt_fieldcat.
+    w_sr = w_sr  + 1  .
   ENDIF.
   gt_fieldcat-fieldname = 'VALUE'.
 
@@ -11865,6 +12094,10 @@ FORM create_field_catalog .
     gt_fieldcat-seltext_m  = lv_addmj_hdr.
     gt_fieldcat-seltext_l  = lv_addmj_hdr.
     gt_fieldcat-reptext_ddic = lv_addmj_hdr.
+  ELSEIF r_cisl = 'X'.                 " GAIL 02.12.2026
+    gt_fieldcat-seltext_m  = 'Total Amount (Rs.)'.
+    gt_fieldcat-seltext_l  = 'Total Amount (Rs.)'.
+    gt_fieldcat-reptext_ddic = 'Total Amount (Rs.)'.
   ELSEIF r_rpd = 'X'.
     gt_fieldcat-seltext_m  = 'RPD.Monthly Discount'.
 **EOC by ujjjwal/priyanka on charm 4000002906 on 10-10-2020 to create new additional MQAIS link discount
@@ -12233,6 +12466,18 @@ FORM on_selection USING r_ucomm LIKE sy-ucomm
             AND vkbur = it_data_monthly-vkbur
           AND reb_cond = 'ZSTR'.
         ENDIF.
+*   GAIL 02.12.2026: Additional CIS Linked Discount - ticked rows only
+      ELSEIF r_cisl = 'X'.
+        DELETE it_data_monthly WHERE check <> 'X' .
+        IF it_data_monthly[] IS NOT INITIAL.
+          SELECT * FROM yrva_rebate INTO TABLE it_yrva_rebate
+            FOR ALL ENTRIES IN it_data_monthly
+            WHERE kunnr = it_data_monthly-kunnr
+            AND yy_per_start = s_sptag-low
+            AND yy_per_end = s_sptag-high
+            AND vkbur = it_data_monthly-vkbur
+          AND reb_cond = 'PE09'.
+        ENDIF.
       ENDIF.
 *     CIS 2026-27: orders returned to L1 by L4/L5/L6 can be re-executed
       PERFORM drop_returned_rebates.
@@ -12292,7 +12537,7 @@ FORM on_selection USING r_ucomm LIKE sy-ucomm
 
 *****SOC by Abhinav/Archna/Vishal on Charm  4000006149, TR DVRK9A112V
 *      ELSEIF R_MONTH = 'X' OR  R_MONTH1 = 'X' OR R_RHD = 'X' OR R_RLLD = 'X'  OR C_MAINT EQ 'X'." SOC Commented by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
-      ELSEIF r_month = 'X' OR  r_month1 = 'X' OR r_rhd = 'X' OR r_rlld = 'X'  OR c_maint EQ 'X' OR c_maint1 EQ 'X'." SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
+      ELSEIF r_month = 'X' OR  r_month1 = 'X' OR r_rhd = 'X' OR r_rlld = 'X'  OR c_maint EQ 'X' OR c_maint1 EQ 'X' OR r_cisl = 'X'." SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
 *      ELSEIF r_month = 'X' OR  r_month1 = 'X' OR r_rhd = 'X' OR r_rlld = 'X' .
 *****EOC by Abhinav/Archna/Vishal on Charm  4000006149, TR DVRK9A112V
 
@@ -12323,7 +12568,7 @@ FORM on_selection USING r_ucomm LIKE sy-ucomm
         ENDLOOP.
 *****SOC by Abhinav/Archna/Vishal on Charm  4000006149, TR DVRK9A112V
 *      ELSEIF R_MONTH = 'X' OR  R_MONTH1 = 'X' OR R_RHD = 'X' OR R_RLLD = 'X'  OR C_MAINT EQ 'X'." SOC Commented by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
-      ELSEIF r_month = 'X' OR  r_month1 = 'X' OR r_rhd = 'X' OR r_rlld = 'X'  OR c_maint EQ 'X' OR c_maint1 EQ 'X'." SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
+      ELSEIF r_month = 'X' OR  r_month1 = 'X' OR r_rhd = 'X' OR r_rlld = 'X'  OR c_maint EQ 'X' OR c_maint1 EQ 'X' OR r_cisl = 'X'." SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
 *      ELSEIF r_month = 'X' OR  r_month1 = 'X' OR r_rhd = 'X' OR r_rlld = 'X' .
 *****EOC by Abhinav/Archna/Vishal on Charm  4000006149, TR DVRK9A112V
 *      ELSEIF r_month = 'X' OR  r_month1 = 'X' OR r_rhd = 'X' OR r_rlld = 'X' .
@@ -12984,6 +13229,8 @@ FORM stage_all_rebates.
     DATA: lv_sstype TYPE char1, lv_srcond TYPE char4.
     IF r_addmj = 'X'.
       lv_sstype = 'T'. lv_srcond = 'ZSTR'.
+    ELSEIF r_cisl = 'X'.                 " Addl. CIS Linked Discount (GAIL 02.12.2026)
+      lv_sstype = 'N'. lv_srcond = 'PE09'.
     ELSE.
       lv_sstype = 'M'. lv_srcond = 'ZMIS'.
     ENDIF.
@@ -13005,7 +13252,7 @@ FORM stage_all_rebates.
 *     GAIL QAR 10.11.2026: Strategic Monthly Discount - the sales order is
 *     created at L3; on the L1 screen the Sales Order column shows VERIFIED
 *     for every row L1 has verified and submitted to L2.
-      IF r_addmj = 'X'.
+      IF r_addmj = 'X' OR r_cisl = 'X'.
         it_data_monthly-sale_order = 'VERIFIED'.
         MODIFY it_data_monthly.
       ENDIF.
@@ -13027,7 +13274,7 @@ FORM stage_all_rebates.
 *   hide_forwarded re-reads YCIS_APPRVL (now Pending-L2) and removes them from
 *   the display tables; the ALV refresh set by the caller shows the reduced
 *   list. (GAIL 31.07.2026)
-    IF r_addmj IS INITIAL.               " SMD: rows stay with 'VERIFIED'
+    IF r_addmj IS INITIAL AND r_cisl IS INITIAL.   " SMD / CIS linked: rows stay 'VERIFIED'
       PERFORM hide_forwarded.
     ENDIF.
     IF gv_stg_dup > 0.
@@ -13038,7 +13285,7 @@ FORM stage_all_rebates.
   ELSEIF gv_stg_dup > 0.
 *   every selected row was already forwarded earlier - no re-staging, no
 *   duplicate e-mail; just tell L1 clearly.
-    IF r_addmj IS INITIAL.               " SMD: rows stay with 'VERIFIED'
+    IF r_addmj IS INITIAL AND r_cisl IS INITIAL.   " SMD / CIS linked: rows stay 'VERIFIED'
       PERFORM hide_forwarded.
     ENDIF.
     MESSAGE |All { gv_stg_dup } selected record(s) are already with L2/L3 - already forwarded, no e-mail re-sent| TYPE 'I'.
@@ -13081,6 +13328,8 @@ FORM hide_forwarded.
   DATA lv_mstype TYPE ycis_apprvl-scheme_type.
   IF r_addmj = 'X'.
     lv_mstype = 'T'.
+  ELSEIF r_cisl = 'X'.
+    lv_mstype = 'N'.               " Addl. CIS Linked Discount
   ELSE.
     lv_mstype = 'M'.
   ENDIF.
@@ -13540,6 +13789,9 @@ FORM display_list .
   IF r_addmj = 'X'.
     i_layout-window_titlebar = 'Strategic Monthly Discount May''26 & June''26'.
   ENDIF.
+  IF r_cisl = 'X'.
+    i_layout-window_titlebar = 'Additional CIS Linked Post Sale Discount (PE09)'.
+  ENDIF.
   IF r_quater = 'X' .
     CALL FUNCTION 'REUSE_ALV_LIST_DISPLAY'
       EXPORTING
@@ -13602,7 +13854,7 @@ FORM display_list .
 ***EOC by Adarsh/Archana on Charm 4000006427, TR: DVRK9A12BV
 ***SOC by Abhinav/Archna/Vishal on Charm  4000006149, TR DVRK9A112V
 *  ELSEIF R_MONTH = 'X' OR R_MONTH1 EQ 'X' OR R_RPD EQ 'X' OR R_RHD EQ 'X' OR R_RLLD EQ 'X'  OR C_MAINT EQ 'X'." SOC Commented by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
-  ELSEIF r_month = 'X' OR r_month1 EQ 'X' OR r_rpd EQ 'X' OR r_rhd EQ 'X' OR r_rlld EQ 'X'  OR c_maint EQ 'X' OR c_maint1 EQ 'X' OR r_addmj = 'X'." SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
+  ELSEIF r_month = 'X' OR r_month1 EQ 'X' OR r_rpd EQ 'X' OR r_rhd EQ 'X' OR r_rlld EQ 'X'  OR c_maint EQ 'X' OR c_maint1 EQ 'X' OR r_addmj = 'X' OR r_cisl = 'X'." SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
 *  ELSEIF r_month = 'X' OR r_month1 EQ 'X' OR r_rpd EQ 'X' OR r_rhd EQ 'X' OR r_rlld EQ 'X'.
 ***EOC by Abhinav/Archna/Vishal on Charm  4000006149, TR DVRK9A112V
 
@@ -15646,6 +15898,9 @@ AT SELECTION-SCREEN.
   IF r_addmj = 'X' AND gc_smd_active IS INITIAL.
     MESSAGE 'Strategic Monthly Discount (May''26 / June''26) is not active' TYPE 'E'.
   ENDIF.
+  IF r_cisl = 'X' AND gc_cisl_active IS INITIAL.
+    MESSAGE 'Additional CIS Linked Discount is not active' TYPE 'E'.
+  ENDIF.
   IF r_addmj = 'X' AND sy-ucomm = 'ONLI'.
     DATA lv_smd_to TYPE d.
     lv_smd_to = s_sptag-high.
@@ -15688,6 +15943,16 @@ START-OF-SELECTION.
     ENDIF.
   ENDLOOP.
   SET PF-STATUS 'STANDARD'.
+* GAIL 02.12.2026: Additional CIS Linked Discount - the month is calculated
+* exactly like the monthly CIS (same validations, lifting, group lifting,
+* MCQ %, shortfall / customer waiver); FORM cis_linked_discount then applies
+* the PE09 slab rates. The option is switched back before the display.
+  CLEAR gv_cisl.
+  IF r_cisl = 'X'.
+    gv_cisl = 'X'.
+    r_month = 'X'.
+    CLEAR r_cisl.
+  ENDIF.
 *Screen level validations.
   PERFORM validation.
 *fetch respective data records.
@@ -15748,6 +16013,11 @@ START-OF-SELECTION.
   ENDIF.
 *Calculate the discount for respective customers.
   PERFORM calculate_discount.
+  IF gv_cisl = 'X'.
+    PERFORM cis_linked_discount.
+    CLEAR r_month.
+    r_cisl = 'X'.
+  ENDIF.
 *Fetch the customer names.
   PERFORM get_cust_name.
 

@@ -28,6 +28,9 @@ CONSTANTS: gc_level TYPE ycis_wlevel VALUE '4'.   " this program = Level 4
 * the option is shown on T-codes YRVG004 / YRVG004_A / _E / _V / _F / _P.
 * To switch it off again set the value to ' '.
 CONSTANTS  gc_smd_active TYPE c VALUE 'X'.
+* GAIL 02.12.2026: Additional CIS Linked Discount (scheme 'N', condition
+* PE09 - slab rate on % of MCQ, maintained in VK11). ' ' = option hidden.
+CONSTANTS  gc_cisl_active TYPE c VALUE 'X'.
 
 TYPES: BEGIN OF ty_out,
          sel         TYPE flag,
@@ -57,6 +60,8 @@ TYPES: BEGIN OF ty_out,
          raf_rate    TYPE p LENGTH 9 DECIMALS 2,      " Raffia rate (Rs./MT)
          oth_qty     TYPE p LENGTH 13 DECIMALS 3,     " other grades qty
          oth_rate    TYPE p LENGTH 9 DECIMALS 2,      " other rate (Rs./MT)
+*        Additional CIS Linked Discount (scheme N): slab rate = value / qty
+         cl_rate     TYPE p LENGTH 9 DECIMALS 2,      " slab rate (Rs./MT)
          order_no    TYPE ycis_apprvl-order_no,
          purch_no    TYPE ycis_apprvl-purch_no,
          l1_user     TYPE ycis_apprvl-l1_user,
@@ -108,6 +113,11 @@ SELECTION-SCREEN BEGIN OF LINE.
 PARAMETERS p_smd  RADIOBUTTON GROUP g1.
 SELECTION-SCREEN COMMENT 3(45) c_smd.
 SELECTION-SCREEN END OF LINE.
+*   GAIL 02.12.2026: Additional CIS Linked Discount (scheme type 'N')
+SELECTION-SCREEN BEGIN OF LINE.
+PARAMETERS p_cisl RADIOBUTTON GROUP g1.
+SELECTION-SCREEN COMMENT 3(45) c_cisl.
+SELECTION-SCREEN END OF LINE.
 SELECTION-SCREEN END OF BLOCK b1.
 *   CIS UAT 14.10.2026 pt.3: Unexecuted = pending at this level (action
 *   possible); Executed = already processed at this level (display only).
@@ -126,6 +136,7 @@ INITIALIZATION.
   c_mon  = 'Monthly'.
   c_year = 'Yearly (Annual)'.
   c_smd  = 'Strategic Monthly Discount (May/June''26)'.
+  c_cisl = 'Additional CIS Linked Discount'.
   c_unex = 'Unexecuted (pending at L4)'.
   c_exec = 'Executed (already processed at L4)'.
   t_b1   = 'Selection Criteria'.
@@ -140,6 +151,15 @@ INITIALIZATION.
 *--------------------------------------------------------------------*
 * Strategic Monthly Discount option inactive (see GC_SMD_ACTIVE)
 AT SELECTION-SCREEN OUTPUT.
+  IF gc_cisl_active IS INITIAL.
+    LOOP AT SCREEN.
+      IF screen-name = 'P_CISL' OR screen-name = 'C_CISL'.
+        screen-active    = '0'.
+        screen-invisible = '1'.
+        MODIFY SCREEN.
+      ENDIF.
+    ENDLOOP.
+  ENDIF.
   IF gc_smd_active IS INITIAL.
     LOOP AT SCREEN.
       IF screen-name = 'P_SMD' OR screen-name = 'C_SMD'.   " button + its text
@@ -153,6 +173,9 @@ AT SELECTION-SCREEN OUTPUT.
 AT SELECTION-SCREEN.
   IF p_smd = 'X' AND gc_smd_active IS INITIAL.
     MESSAGE 'Strategic Monthly Discount (May''26 / June''26) is not active' TYPE 'E'.
+  ENDIF.
+  IF p_cisl = 'X' AND gc_cisl_active IS INITIAL.
+    MESSAGE 'Additional CIS Linked Discount is not active' TYPE 'E'.
   ENDIF.
 
 *--------------------------------------------------------------------*
@@ -229,6 +252,8 @@ FORM build_stype_range.
     gs_stype-low = 'C'. APPEND gs_stype TO gr_stype.
   ELSEIF p_smd = 'X'.
     gs_stype-low = 'T'. APPEND gs_stype TO gr_stype.   " Strategic Monthly Discount
+  ELSEIF p_cisl = 'X'.
+    gs_stype-low = 'N'. APPEND gs_stype TO gr_stype.   " Additional CIS Linked Discount
   ELSE.
     gs_stype-low = 'M'. APPEND gs_stype TO gr_stype.   " monthly CIS only
   ENDIF.
@@ -255,6 +280,7 @@ FORM scheme_text USING p_code TYPE any CHANGING p_txt TYPE char20.
     WHEN 'A'. p_txt = 'Annual'.
     WHEN 'C'. p_txt = 'Annual Consistency'.
     WHEN 'T'. p_txt = 'Strategic Monthly'.
+    WHEN 'N'. p_txt = 'CIS Linked (Addl.)'.
     WHEN OTHERS. p_txt = p_code.
   ENDCASE.
 ENDFORM.
@@ -297,13 +323,21 @@ FORM build_fieldcat.
   add_fc 'LFT_QTY'     'Group Lifted Qty'      ''.
   add_fc 'IND_LFT_QTY' 'Individual Lifted Qty' ''.
   add_fc 'MCQ_PERC'    'MCQ %'           ''.
-  add_fc 'ELIG_QTY'    'Eligible Qty'    ''.
+  IF p_cisl = 'X'.
+    add_fc 'ELIG_QTY'    'A/B/OG Qty (Discount)' ''.
+  ELSE.
+    add_fc 'ELIG_QTY'    'Eligible Qty'  ''.
+  ENDIF.
   IF p_smd = 'X'.
 *   Strategic Monthly Discount - Raffia / Other bifurcation (as L1)
     add_fc 'RAF_QTY'     'Raffia Grades Qty'     ''.
     add_fc 'RAF_RATE'    'Raffia Rate (Rs./MT)'  ''.
     add_fc 'OTH_QTY'     'Other Grades Qty'      ''.
     add_fc 'OTH_RATE'    'Other Rate (Rs./MT)'   ''.
+    add_fc 'REBATE_VAL'  'Total Amount (Rs.)'    ''.
+  ELSEIF p_cisl = 'X'.
+*   Additional CIS Linked Discount: slab rate (PE09) and total
+    add_fc 'CL_RATE'     'Slab Rate (Rs./MT)'    ''.
     add_fc 'REBATE_VAL'  'Total Amount (Rs.)'    ''.
   ELSE.
     add_fc 'REBATE_VAL'  'Rebate Value'    ''.
@@ -355,7 +389,7 @@ FORM num_format.
         ls_fc-decimals_out = '3'.
         ls_fc-outputlen    = 15.
         ls_fc-just         = 'R'.
-      WHEN 'MCQ_PERC' OR 'RAF_RATE' OR 'OTH_RATE'.
+      WHEN 'MCQ_PERC' OR 'RAF_RATE' OR 'OTH_RATE' OR 'CL_RATE'.
         ls_fc-inttype      = 'P'.
         ls_fc-datatype     = 'DEC'.
         ls_fc-decimals_out = '2'.
@@ -750,6 +784,10 @@ FORM fill_extra USING    ps_appr TYPE ycis_apprvl
       ps_out-raf_qty = ps_appr-elig_qty.
     ENDIF.
     ps_out-oth_qty  = ps_appr-elig_qty - ps_out-raf_qty.
+  ENDIF.
+* GAIL 02.12.2026: Additional CIS Linked Discount - slab rate (PE09)
+  IF ps_appr-scheme_type = 'N' AND ps_appr-elig_qty > 0.
+    ps_out-cl_rate = ps_appr-rebate_val / ps_appr-elig_qty.
   ENDIF.
   PERFORM wf_text USING ps_appr CHANGING ps_out-wf_txt.
 ENDFORM.

@@ -957,6 +957,7 @@ FORM scheme_name USING    ps_appr TYPE ycis_apprvl
     WHEN 'A'. lv_txt = 'Annual CIS'.
     WHEN 'C'. lv_txt = 'Annual Consistency CIS'.
     WHEN 'T'. lv_txt = 'Strategic Monthly Discount'.
+    WHEN 'N'. lv_txt = 'Addl. CIS Linked Discount'.   " GAIL 02.12.2026 (PE09)
     WHEN 'U'. lv_txt = 'Upliftment Rebate (PSD)'.
     WHEN OTHERS. lv_txt = ps_appr-scheme_type.
   ENDCASE.
