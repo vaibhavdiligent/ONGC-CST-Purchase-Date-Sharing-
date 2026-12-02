@@ -3022,7 +3022,7 @@ ENDFORM.                    " ADDITIONAL_MJ_DISCOUNT
 *      lifting minus non-discount grades (YCIS_NODISC_GRD, channel 60);
 *      the slab rate is paid on the full A / B / OG qty.
 *  Rates: condition type PE09 in VK11, sales org 5000, scale on % of MCQ,
-*  valid in the run month (A350; else any PE09 record of sales org 5000).
+*  valid in the run month (A350; else the PE09 record from KONH).
 *  Rows are submitted as scheme 'N' / condition PE09 (stage_all_rebates).
 *&---------------------------------------------------------------------*
 FORM cis_linked_discount.
@@ -3066,13 +3066,16 @@ FORM cis_linked_discount.
       AND datab LE s_sptag-high
       AND datbi GE s_sptag-low.
   IF lt_rec IS INITIAL.
-*   PE09 maintained under another key: any PE09 record of sales org 5000
+*   PE09 maintained under another key (not A350): take the PE09 condition
+*   record valid in the month from the condition header. S/4HANA: the
+*   variable key VAKEY no longer exists in KONH (SAP KBA 2706489), so only
+*   application, condition type and validity are used - PE09 is the GAIL PE
+*   (sales org 5000) CIS linked discount.
     SELECT knumh datab FROM konh INTO TABLE lt_rec
       WHERE kappl = 'V'
         AND kschl = 'PE09'
         AND datab LE s_sptag-high
-        AND datbi GE s_sptag-low
-        AND vakey LIKE '5000%'.
+        AND datbi GE s_sptag-low.
   ENDIF.
   SORT lt_rec BY datab DESCENDING.
   READ TABLE lt_rec INTO ls_rec INDEX 1.

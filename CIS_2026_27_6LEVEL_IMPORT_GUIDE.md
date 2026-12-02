@@ -272,7 +272,7 @@ PMG circular GAIL/PMG/PSD/2026-27/X,Y/Nov-2026/PE/Amend (25.11.2026), BIS inputs
 |---|---|
 | New option | YRVG004: radio button **Additional CIS Linked Discount (PE09)** (`R_CISL`, switch `GC_CISL_ACTIVE`). YRVG004_A / _E / _V / _F / _P: option **Additional CIS Linked Discount** (`P_CISL`, scheme type **N**, switch `GC_CISL_ACTIVE`). |
 | Calculation basis | The month is calculated **exactly like the monthly CIS** (same validations, lifting incl. returns, group lifting / group MCQ, normal MCQ, MCQ %, shortfall and customer waiver) – then FORM `cis_linked_discount` applies the slabs. One calendar month per run. |
-| Rates | Condition **PE09**, VK11, sales org 5000, **scale on % of MCQ** (75 → X, 90 → Y, 100 → Z), valid in the run month (A350; else any PE09 record of sales org 5000). Negative amounts are taken as positive. No PE09 → message, empty list. |
+| Rates | Condition **PE09**, VK11, sales org 5000, **scale on % of MCQ** (75 → X, 90 → Y, 100 → Z), valid in the run month (A350; else the PE09 record in KONH – no VAKEY in S/4HANA). Negative amounts are taken as positive. No PE09 → message, empty list. |
 | Slab | Highest PE09 scale reached by MCQ % (unrounded); below the first scale → no discount. |
 | Shortfall waiver availed (`S/F Waiver`) | Rate of the first scale (X) irrespective of MCQ % |
 | Customer waiver availed (`<Mon> Waiver`) | No discount |
