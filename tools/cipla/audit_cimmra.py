@@ -125,6 +125,19 @@ if not _wt or "wt_wtexrs" in code(_wt.group(1)):
 if not re.search(r"IF lv_exrt > 0\.\s*\n\s*ls_with_holding_tax-wt_wtexrs = 'ZE'\.", _vcc):
     fail.append('ZFI_CIMMRA_VENDOR_CREATE no longer gives a real exemption its reason ZE')
 
+# 02.12.2026: every supplier field the file sends is read back after the save -
+# COPY drops a field the API has no place for without a word (PAN, MSME
+# status, GST class are not in every release's supplier API structure).
+for what, pat in (
+        ('LFA1 general data', r"differ\( EXPORTING is_src  = is_central-data\s*\n\s*is_sap  = ls_lfa1"),
+        ('PAN / GST class / MSME', r"differ\( EXPORTING is_src  = is_cin\s*\n\s*is_sap  = ls_lfa1"),
+        ('LFB1 company code data', r"differ\( EXPORTING is_src = <ls_cdat> is_sap = ls_lfb1"),
+        ('LFBW withholding tax', r"differ\( EXPORTING is_src = <ls_wtc> is_sap = ls_lfbw"),
+        ('LFM1 purchasing data', r"differ\( EXPORTING is_src = <ls_pdat> is_sap = ls_lfm1"),
+        ('a response line for what SAP did not take', r"IF lt_diff IS NOT INITIAL\.\s*\n\s*add\( EXPORTING iv_type = 'W'")):
+    if not re.search(pat, inc):
+        fail.append(f'ZFI_CIMMRA_BP does not read back {what} after the save - a field SAP dropped is reported as created')
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:

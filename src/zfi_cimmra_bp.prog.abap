@@ -202,6 +202,18 @@ CLASS lcl_cimmra_bp DEFINITION FINAL.
 
     "! The headers of a change of an existing vendor: the partner by its
     "! GUID (CVI_VEND_LINK), the supplier by its number.
+    "! The fields of IS_SRC that hold a value and differ from the same-named
+    "! fields of IS_SAP (a record read after the save), as "TAB-FIELD file /
+    "! SAP" texts. IV_ONLY / IV_SKIP as for COPY. Leading zeros, case and
+    "! the notation of a number do not count as a difference.
+    CLASS-METHODS differ
+      IMPORTING is_src  TYPE any
+                is_sap  TYPE any
+                iv_tab  TYPE clike
+                iv_only TYPE string OPTIONAL
+                iv_skip TYPE string OPTIONAL
+      CHANGING  ct_diff TYPE string_table.
+
     CLASS-METHODS change_head
       IMPORTING iv_lifnr  TYPE lifnr
       EXPORTING ev_bp     TYPE bu_partner
@@ -393,6 +405,56 @@ CLASS lcl_cimmra_bp IMPLEMENTATION.
       ENDIF.
       set( EXPORTING iv_comp = ls_c-name iv_value = <lv_v>
            CHANGING  cs_data = cs_data cs_datax = cs_datax ).
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD differ.
+    DATA lo_sd TYPE REF TO cl_abap_structdescr.
+    TRY.
+        lo_sd ?= cl_abap_typedescr=>describe_by_data( is_src ).
+      CATCH cx_sy_move_cast_error.
+        RETURN.
+    ENDTRY.
+    DATA(lv_only) = |,{ to_upper( iv_only ) },|.
+    DATA(lv_skip) = |,{ to_upper( iv_skip ) },|.
+    LOOP AT lo_sd->components INTO DATA(ls_c).
+      IF ls_c-type_kind = cl_abap_typedescr=>typekind_struct1
+      OR ls_c-type_kind = cl_abap_typedescr=>typekind_struct2
+      OR ls_c-type_kind = cl_abap_typedescr=>typekind_table.
+        CONTINUE.
+      ENDIF.
+      DATA(lv_key) = |,{ ls_c-name },|.
+      IF ( iv_only IS NOT INITIAL AND lv_only NS lv_key )
+      OR ( iv_skip IS NOT INITIAL AND lv_skip CS lv_key ).
+        CONTINUE.
+      ENDIF.
+      DATA(lv_f) = to_upper( condense( comp( is_any = is_src iv_comp = ls_c-name ) ) ).
+      IF lv_f IS INITIAL OR lv_f CO '0., '.
+        CONTINUE.                               " nothing sent
+      ENDIF.
+      ASSIGN COMPONENT ls_c-name OF STRUCTURE is_sap TO FIELD-SYMBOL(<lv_sap>).
+      IF sy-subrc <> 0.
+        CONTINUE.                               " not a field of that table
+      ENDIF.
+      DATA(lv_s) = to_upper( condense( CONV string( <lv_sap> ) ) ).
+      IF lv_s = lv_f.
+        CONTINUE.
+      ENDIF.
+      " 0050 = 50, 1.00 = 1
+      DATA(lv_f0) = lv_f.
+      DATA(lv_s0) = lv_s.
+      SHIFT lv_f0 LEFT DELETING LEADING '0'.
+      SHIFT lv_s0 LEFT DELETING LEADING '0'.
+      IF lv_f0 = lv_s0.
+        CONTINUE.
+      ENDIF.
+      TRY.
+          IF CONV decfloat34( lv_f ) = CONV decfloat34( lv_s ).
+            CONTINUE.
+          ENDIF.
+        CATCH cx_sy_conversion_error ##NO_HANDLER.
+      ENDTRY.
+      APPEND |{ iv_tab }-{ ls_c-name } file "{ lv_f }" / SAP "{ lv_s }"| TO ct_diff.
     ENDLOOP.
   ENDMETHOD.
 
@@ -1268,6 +1330,66 @@ CLASS lcl_cimmra_bp IMPLEMENTATION.
              CHANGING  ct      = et_error ).
       ENDIF.
     ENDLOOP.
+
+    " ---- the supplier's fields, read back -------------------------------
+    " A field the API has no place for is dropped without a word - COPY
+    " finds no component and moves on. PAN, MSME status and GST class are
+    " such candidates: they are LFA1 fields of the Indian localisation, not
+    " part of the standard supplier API structure in every release. And
+    " CVI derives some fields itself (the industry key from the partner's
+    " industry). What the file sent is compared with what the supplier now
+    " holds; a difference goes into the response file instead of being
+    " hidden behind "created" (02.12.2026).
+    DATA lt_diff TYPE string_table.
+    DATA ls_lfa1 TYPE lfa1.
+    SELECT SINGLE * FROM lfa1 WHERE lifnr = @lv_new INTO @ls_lfa1.
+    differ( EXPORTING is_src  = is_central-data
+                      is_sap  = ls_lfa1
+                      iv_tab  = 'LFA1'
+                      iv_skip = COND string( WHEN iv_change = abap_true THEN `KTOKK` ELSE `` )
+            CHANGING  ct_diff = lt_diff ).
+    differ( EXPORTING is_src  = is_cin
+                      is_sap  = ls_lfa1
+                      iv_tab  = 'LFA1'
+                      iv_only = `J_1IPANNO,VEN_CLASS,J_1ISSIST`
+            CHANGING  ct_diff = lt_diff ).
+    IF lv_bukrs IS NOT INITIAL.
+      DATA ls_lfb1 TYPE lfb1.
+      SELECT SINGLE * FROM lfb1 WHERE lifnr = @lv_new AND bukrs = @lv_bukrs INTO @ls_lfb1.
+      ASSIGN COMPONENT 'DATA' OF STRUCTURE is_company TO FIELD-SYMBOL(<ls_cdat>).
+      IF sy-subrc = 0.
+        differ( EXPORTING is_src = <ls_cdat> is_sap = ls_lfb1 iv_tab = 'LFB1' CHANGING ct_diff = lt_diff ).
+      ENDIF.
+      IF it_wtax IS SUPPLIED.
+        LOOP AT it_wtax ASSIGNING FIELD-SYMBOL(<ls_wtc>).
+          DATA(lv_wtc) = to_upper( comp( is_any = <ls_wtc> iv_comp = 'WITHT' ) ).
+          IF lv_wtc IS INITIAL.
+            CONTINUE.
+          ENDIF.
+          DATA ls_lfbw TYPE lfbw.
+          CLEAR ls_lfbw.
+          SELECT SINGLE * FROM lfbw
+            WHERE lifnr = @lv_new AND bukrs = @lv_bukrs AND witht = @lv_wtc INTO @ls_lfbw.
+          differ( EXPORTING is_src = <ls_wtc> is_sap = ls_lfbw iv_tab = |LFBW({ lv_wtc })|
+                            iv_skip = `WITHT`
+                  CHANGING  ct_diff = lt_diff ).
+        ENDLOOP.
+      ENDIF.
+    ENDIF.
+    IF lv_ekorg IS NOT INITIAL.
+      DATA ls_lfm1 TYPE lfm1.
+      SELECT SINGLE * FROM lfm1 WHERE lifnr = @lv_new AND ekorg = @lv_ekorg INTO @ls_lfm1.
+      ASSIGN COMPONENT 'DATA' OF STRUCTURE is_purch TO FIELD-SYMBOL(<ls_pdat>).
+      IF sy-subrc = 0.
+        differ( EXPORTING is_src = <ls_pdat> is_sap = ls_lfm1 iv_tab = 'LFM1' CHANGING ct_diff = lt_diff ).
+      ENDIF.
+    ENDIF.
+    IF lt_diff IS NOT INITIAL.
+      add( EXPORTING iv_type = 'W'
+                     iv_text = |Vendor { lv_new ALPHA = OUT } was saved, but not as the file says: | &&
+                               |{ concat_lines_of( table = lt_diff sep = `; ` ) }|
+           CHANGING  ct      = et_error ).
+    ENDIF.
 
     " ---- TAN exemptions (J_1ITAN_EXEM_SAVE, as in ECC) -------------------
     IF it_tan IS SUPPLIED AND lv_bukrs IS NOT INITIAL.
