@@ -535,8 +535,9 @@ CLASS lcl_doc_bp IMPLEMENTATION.
     TYPES: BEGIN OF lty_txt,
              id  TYPE tdid,
              val TYPE string,
-           END OF lty_txt.
-    DATA(lt_txt) = VALUE STANDARD TABLE OF lty_txt WITH EMPTY KEY(
+           END OF lty_txt,
+           lty_txt_t TYPE STANDARD TABLE OF lty_txt WITH EMPTY KEY.
+    DATA(lt_txt) = VALUE lty_txt_t(
       ( id = 'Z002' val = condense( CONV string( is_doc-profit_centre ) ) )
       ( id = 'Z003' val = condense( CONV string( is_doc-cost_centre ) ) )
       ( id = 'Z004' val = condense( CONV string( is_doc-position_id ) ) )
@@ -1813,8 +1814,12 @@ FORM run_bdc_xd01 .
     READ TABLE ta_mess INTO DATA(ls_crt) WITH KEY msgid = 'F2' msgnr = '170' msgtyp = 'S'.
     IF sy-subrc = 0 AND ls_crt-msgv1 IS NOT INITIAL.
       DATA ls_lic TYPE zsd_license_chk.
-      CLEAR ls_lic.
-      ls_lic-kunnr = |{ ls_crt-msgv1 ALPHA = IN WIDTH = 10 }|.
+      DATA lv_lic_kunnr TYPE kunnr.
+      CLEAR: ls_lic, lv_lic_kunnr.
+      lv_lic_kunnr = |{ ls_crt-msgv1 ALPHA = IN WIDTH = 10 }|.
+      " A row already there keeps its other columns: only plant and date change.
+      SELECT SINGLE * FROM zsd_license_chk WHERE kunnr = @lv_lic_kunnr INTO @ls_lic.
+      ls_lic-kunnr = lv_lic_kunnr.
       ls_lic-werks = wa_xd01-act_plant.
       IF strlen( wa_xd01-appoint_date ) = 10.
         ls_lic-appoint_dt = |{ wa_xd01-appoint_date+6(4) }{ wa_xd01-appoint_date+3(2) }{ wa_xd01-appoint_date(2) }|.

@@ -389,6 +389,8 @@ CASES = [
      [('src/zsd_mms_succ_fact_upld.prog.abap', '    DATA(lv_title) = title_key( is_doc-title ).\n', '    DATA(lv_title) = CONV ad_title( is_doc-title ).\n')]),
     ('MMS employees: SAP customer buffer not emptied after an employee', 'src/zsd_mms_succ_fact_upld.prog.abap', 'cipla/audit_mms_doc.py',
      [('src/zsd_mms_succ_fact_upld.prog.abap', "        CALL METHOD ('CMD_EI_API')=>('INITIALIZE').\n", '')]),
+    ('MMS employees: "Field VALUE is unknown" - table type written after VALUE (QA, 02.12.2026)', 'src/zsd_mms_succ_fact_upld.prog.abap', 'audit_release_syntax.py',
+     [('src/zsd_mms_succ_fact_upld.prog.abap', '           lty_txt_t TYPE STANDARD TABLE OF lty_txt WITH EMPTY KEY.\n    DATA(lt_txt) = VALUE lty_txt_t(\n', '           .\n    DATA(lt_txt) = VALUE STANDARD TABLE OF lty_txt WITH EMPTY KEY(\n')]),
     # ---- ZMMS_BP_INDUSTRY_UPD (new, 27.11.2026) - the same lessons kept
     ('Industry update: validation leftovers not discarded before posting', 'src/zmms_bp_industry_upd.prog.abap', 'cipla/audit_industry_upd.py',
      [('src/zmms_bp_industry_upd.prog.abap', "    \" (Cipla, HONC 20.11.2026 and ZMMS_BP_MASS_UPLOAD 27.11.2026).\n    discard( ).\n",

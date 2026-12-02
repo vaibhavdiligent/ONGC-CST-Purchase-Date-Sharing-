@@ -13,6 +13,13 @@ All three were reported by the editor on /CCBJI/RUSDMDR_CUST_BP_MAINT:
   3. "Unknown column name CHECKTABLE" - a SELECT on DD05S. The dictionary
      tables change with the release; foreign keys are read with DDIF_FK_GET.
 
+And reported by the editor on ZSD_MMS_SUCC_FACT_UPLD (QA, 02.12.2026):
+
+  4. 'Field "VALUE" is unknown' - a table type written out after a
+     constructor operator: VALUE STANDARD TABLE OF ty WITH EMPTY KEY( ... ).
+     The operator takes a type name or #; the table type is declared with
+     TYPES first.
+
     python3 tools/audit_release_syntax.py
 """
 import glob, os, re, sys
@@ -110,10 +117,18 @@ for path in FILES:
         fail.append(f'{name}:{no}: SELECT on DD05S - its columns differ by release '
                     f'("Unknown column name CHECKTABLE"); use DDIF_FK_GET')
 
+    # ---- 4. table type written out after a constructor operator ---------
+    for m in re.finditer(r'\b(VALUE|NEW|CONV|CORRESPONDING|REDUCE|FILTER|COND|SWITCH|EXACT|CAST|REF)'
+                         r'\s+(STANDARD|SORTED|HASHED|ANY|INDEX|TABLE|RANGE|LINE|REF)\b', src, re.I):
+        no = src[:m.start()].count('\n') + 1
+        fail.append(f'{name}:{no}: {m.group(1).upper()} {m.group(2).upper()} ... - the operator takes '
+                    f'a type name or #, not a table type ("Field VALUE is unknown"); declare the '
+                    f'type with TYPES first')
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:
         print('  -', f)
     sys.exit(1)
 print(f'clean - {len(FILES)} programs: no built-in function before IS, no one-column inline '
-      f'table used as its field, no SELECT on DD05S')
+      f'table used as its field, no SELECT on DD05S, no table type after a constructor operator')
