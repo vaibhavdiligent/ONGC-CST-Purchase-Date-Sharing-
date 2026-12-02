@@ -1,0 +1,154 @@
+--------------------------------------------------------------------------------------------------------------
+|    POS|TXT                                                                                                 |
+--------------------------------------------------------------------------------------------------------------
+|15,001 |target="SKOST" source="SKOST"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ZJ_ |
+|15,101 |WW237" source="ZJ_WW237"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW233" s |
+|15,201 |ource="WW233"/>        <mapping xsi:type="Calculation:AttributeMapping" target="RPOSN" source="RPOS |
+|15,301 |N"/>        <mapping xsi:type="Calculation:AttributeMapping" target="PRCTR_Orig" source="PRCTR_Orig |
+|15,401 |"/>        <mapping xsi:type="Calculation:AttributeMapping" target="CA_COPA_VF_SUM" source="CA_COPA |
+|15,501 |_VF_SUM"/>        <mapping xsi:type="Calculation:AttributeMapping" target="KUNWE" source="KUNWE"/>  |
+|15,601 |      </input>      <input node="#PN_Record_Type">        <mapping xsi:type="Calculation:Attribute  |
+|15,701 |Mapping" target="VRGAR" source="_BIC_ZJSFVRGAR"/>      </input>      <joinAttribute name="VRGAR"/>  |
+|15,801 |    </calculationView>    <calculationView xsi:type="Calculation:JoinView" id="JN_MARA" joinOrder=  |
+|15,901 |"OUTSIDE_IN" joinType="leftOuter">      <descriptions/>      <viewAttributes>        <viewAttribu   |
+|16,001 |te id="ZJ_WW223"/>        <viewAttribute id="PALEDGER"/>        <viewAttribute id="VRGAR"/>         |
+|16,101 |  <viewAttribute id="PERIO"/>        <viewAttribute id="RBELN"/>        <viewAttribute id="KSTAR"/  |
+|16,201 |>        <viewAttribute id="BUKRS"/>        <viewAttribute id="GJAHR"/>        <viewAttribute id=   |
+|16,301 |"WW207"/>        <viewAttribute id="ARTNR"/>        <viewAttribute id="BELNR"/>        <viewAttri   |
+|16,401 |bute id="PERDE"/>        <viewAttribute id="KNDNR"/>        <viewAttribute id="KOKRS"/>        <v   |
+|16,501 |iewAttribute id="WERKS"/>        <viewAttribute id="VKORG"/>        <viewAttribute id="VTWEG"/>     |
+|16,601 |      <viewAttribute id="SPART"/>        <viewAttribute id="WW214"/>        <viewAttribute id="WW2  |
+|16,701 |20"/>        <viewAttribute id="WW223"/>        <viewAttribute id="WW235"/>        <viewAttribute   |
+|16,801 | id="SKOST"/>        <viewAttribute id="ZJ_WW237"/>        <viewAttribute id="WW233"/>        <vi   |
+|16,901 |ewAttribute id="RPOSN"/>        <viewAttribute id="PRCTR_Orig"/>        <viewAttribute id="CA_COPA  |
+|17,001 |_VF_SUM"/>        <viewAttribute id="KUNWE"/>      </viewAttributes>      <calculatedViewAttribut   |
+|17,101 |es>        <calculatedViewAttribute datatype="NVARCHAR" id="WW237_New" length="3" expressionLanguag |
+|17,201 |e="COLUMN_ENGINE">          <formula>if(&quot;ZJ_WW237&quot;= '' or isNull(&quot;ZJ_WW237&quot;),&q |
+|17,301 |uot;WW233&quot;,&quot;ZJ_WW237&quot;)</formula>        </calculatedViewAttribute>        <calculat  |
+|17,401 |edViewAttribute datatype="NVARCHAR" id="WW223_New" length="3" expressionLanguage="COLUMN_ENGINE">   |
+|17,501 |        <formula>if(isNull(&quot;ARTNR&quot;) or &quot;ARTNR&quot; = '' ,&quot;WW223&quot;,&quot;ZJ_|
+|17,601 |WW223&quot;)</formula>        </calculatedViewAttribute>      </calculatedViewAttributes>      <i   |
+|17,701 |nput node="#Join_2">        <mapping xsi:type="Calculation:AttributeMapping" target="PALEDGER" sour |
+|17,801 |ce="PALEDGER"/>        <mapping xsi:type="Calculation:AttributeMapping" target="VRGAR" source="VRGA |
+|17,901 |R"/>        <mapping xsi:type="Calculation:AttributeMapping" target="PERIO" source="PERIO"/>        |
+|18,001 |  <mapping xsi:type="Calculation:AttributeMapping" target="RBELN" source="RBELN"/>        <mapping  |
+|18,101 |xsi:type="Calculation:AttributeMapping" target="KSTAR" source="KSTAR"/>        <mapping xsi:type="C |
+|18,201 |alculation:AttributeMapping" target="BUKRS" source="BUKRS"/>        <mapping xsi:type="Calculation: |
+|18,301 |AttributeMapping" target="GJAHR" source="GJAHR"/>        <mapping xsi:type="Calculation:AttributeMa |
+|18,401 |pping" target="WW207" source="WW207"/>        <mapping xsi:type="Calculation:AttributeMapping" targ |
+|18,501 |et="ARTNR" source="ARTNR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="BELNR"  |
+|18,601 |source="BELNR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="PERDE" source="PER |
+|18,701 |DE"/>        <mapping xsi:type="Calculation:AttributeMapping" target="KNDNR" source="KNDNR"/>       |
+|18,801 |   <mapping xsi:type="Calculation:AttributeMapping" target="KOKRS" source="KOKRS"/>        <mapping |
+|18,901 | xsi:type="Calculation:AttributeMapping" target="WERKS" source="WERKS"/>        <mapping xsi:type=" |
+|19,001 |Calculation:AttributeMapping" target="VKORG" source="VKORG"/>        <mapping xsi:type="Calculation |
+|19,101 |:AttributeMapping" target="VTWEG" source="VTWEG"/>        <mapping xsi:type="Calculation:AttributeM |
+|19,201 |apping" target="SPART" source="SPART"/>        <mapping xsi:type="Calculation:AttributeMapping" tar |
+|19,301 |get="WW214" source="WW214"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW220" |
+|19,401 | source="WW220"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW223" source="WW |
+|19,501 |223"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW235" source="WW235"/>      |
+|19,601 |    <mapping xsi:type="Calculation:AttributeMapping" target="SKOST" source="SKOST"/>        <mappin |
+|19,701 |g xsi:type="Calculation:AttributeMapping" target="ZJ_WW237" source="ZJ_WW237"/>        <mapping xsi |
+|19,801 |:type="Calculation:AttributeMapping" target="WW233" source="WW233"/>        <mapping xsi:type="Calc |
+|19,901 |ulation:AttributeMapping" target="RPOSN" source="RPOSN"/>        <mapping xsi:type="Calculation:Att |
+|20,001 |ributeMapping" target="PRCTR_Orig" source="PRCTR_Orig"/>        <mapping xsi:type="Calculation:Attr |
+|20,101 |ibuteMapping" target="CA_COPA_VF_SUM" source="CA_COPA_VF_SUM"/>        <mapping xsi:type="Calculati |
+|20,201 |on:AttributeMapping" target="KUNWE" source="KUNWE"/>      </input>      <input node="#PN_MARA">     |
+|20,301 |      <mapping xsi:type="Calculation:AttributeMapping" target="ZJ_WW223" source="ZJ_WW223"/>        |
+|20,401 | <mapping xsi:type="Calculation:AttributeMapping" target="ARTNR" source="MATNR"/>      </input>     |
+|20,501 |   <joinAttribute name="ARTNR"/>    </calculationView>    <calculationView xsi:type="Calculation:P  |
+|20,601 |rojectionView" id="Projection_1">      <descriptions/>      <viewAttributes>        <viewAttribut   |
+|20,701 |e id="ZKZKUNNR"/>        <viewAttribute id="ZJ_KMVKBU"/>      </viewAttributes>      <calculatedV   |
+|20,801 |iewAttributes/>      <input node="#/CCEJ/TZKTSD0004">        <mapping xsi:type="Calculation:Attrib  |
+|20,901 |uteMapping" target="ZKZKUNNR" source="ZKZKUNNR"/>        <mapping xsi:type="Calculation:AttributeMa |
+|21,001 |pping" target="ZJ_KMVKBU" source="ZKZSMWERKS"/>      </input>    </calculationView>    <calculati   |
+|21,101 |onView xsi:type="Calculation:JoinView" id="Join_1" joinOrder="OUTSIDE_IN" joinType="leftOuter">     |
+|21,201 |  <descriptions/>      <viewAttributes>        <viewAttribute id="PALEDGER"/>        <viewAttribu   |
+|21,301 |te id="VRGAR"/>        <viewAttribute id="PERIO"/>        <viewAttribute id="RBELN"/>        <vie   |
+|21,401 |wAttribute id="KSTAR"/>        <viewAttribute id="BUKRS"/>        <viewAttribute id="GJAHR"/>       |
+|21,501 |    <viewAttribute id="WW207"/>        <viewAttribute id="ARTNR"/>        <viewAttribute id="BELNR  |
+|21,601 |"/>        <viewAttribute id="PERDE"/>        <viewAttribute id="KNDNR"/>        <viewAttribute i   |
+|21,701 |d="KOKRS"/>        <viewAttribute id="WERKS"/>        <viewAttribute id="VKORG"/>        <viewAtt   |
+|21,801 |ribute id="VTWEG"/>        <viewAttribute id="SPART"/>        <viewAttribute id="WW214"/>           |
+|21,901 |<viewAttribute id="WW220"/>        <viewAttribute id="ZJ_KMVKBU"/>        <viewAttribute id="WW235  |
+|22,001 |"/>        <viewAttribute id="SKOST"/>        <viewAttribute id="WW233"/>        <viewAttribute i   |
+|22,101 |d="WW237"/>        <viewAttribute id="RPOSN"/>        <viewAttribute id="PRCTR_Orig"/>        <vi   |
+|22,201 |ewAttribute id="CA_COPA_VF_SUM"/>        <viewAttribute id="KUNWE"/>        <viewAttribute id="WW2  |
+|22,301 |23"/>      </viewAttributes>      <calculatedViewAttributes/>      <input node="#JN_MARA">          |
+|22,401 |  <mapping xsi:type="Calculation:AttributeMapping" target="PALEDGER" source="PALEDGER"/>        <ma |
+|22,501 |pping xsi:type="Calculation:AttributeMapping" target="VRGAR" source="VRGAR"/>        <mapping xsi:t |
+|22,601 |ype="Calculation:AttributeMapping" target="PERIO" source="PERIO"/>        <mapping xsi:type="Calcul |
+|22,701 |ation:AttributeMapping" target="RBELN" source="RBELN"/>        <mapping xsi:type="Calculation:Attri |
+|22,801 |buteMapping" target="KSTAR" source="KSTAR"/>        <mapping xsi:type="Calculation:AttributeMapping |
+|22,901 |" target="BUKRS" source="BUKRS"/>        <mapping xsi:type="Calculation:AttributeMapping" target="G |
+|23,001 |JAHR" source="GJAHR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW207" sourc |
+|23,101 |e="WW207"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ARTNR" source="ARTNR"/> |
+|23,201 |        <mapping xsi:type="Calculation:AttributeMapping" target="BELNR" source="BELNR"/>        <m  |
+|23,301 |apping xsi:type="Calculation:AttributeMapping" target="PERDE" source="PERDE"/>        <mapping xsi: |
+|23,401 |type="Calculation:AttributeMapping" target="KNDNR" source="KNDNR"/>        <mapping xsi:type="Calcu |
+|23,501 |lation:AttributeMapping" target="KOKRS" source="KOKRS"/>        <mapping xsi:type="Calculation:Attr |
+|23,601 |ibuteMapping" target="WERKS" source="WERKS"/>        <mapping xsi:type="Calculation:AttributeMappin |
+|23,701 |g" target="VKORG" source="VKORG"/>        <mapping xsi:type="Calculation:AttributeMapping" target=" |
+|23,801 |VTWEG" source="VTWEG"/>        <mapping xsi:type="Calculation:AttributeMapping" target="SPART" sour |
+|23,901 |ce="SPART"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW214" source="WW214"/ |
+|24,001 |>        <mapping xsi:type="Calculation:AttributeMapping" target="WW220" source="WW220"/>        <  |
+|24,101 |mapping xsi:type="Calculation:AttributeMapping" target="WW235" source="WW235"/>        <mapping xsi |
+|24,201 |:type="Calculation:AttributeMapping" target="SKOST" source="SKOST"/>        <mapping xsi:type="Calc |
+|24,301 |ulation:AttributeMapping" target="WW233" source="WW233"/>        <mapping xsi:type="Calculation:Att |
+|24,401 |ributeMapping" target="WW237" source="WW237_New"/>        <mapping xsi:type="Calculation:AttributeM |
+|24,501 |apping" target="RPOSN" source="RPOSN"/>        <mapping xsi:type="Calculation:AttributeMapping" tar |
+|24,601 |get="PRCTR_Orig" source="PRCTR_Orig"/>        <mapping xsi:type="Calculation:AttributeMapping" targ |
+|24,701 |et="CA_COPA_VF_SUM" source="CA_COPA_VF_SUM"/>        <mapping xsi:type="Calculation:AttributeMappin |
+|24,801 |g" target="KUNWE" source="KUNWE"/>        <mapping xsi:type="Calculation:AttributeMapping" target=" |
+|24,901 |WW223" source="WW223_New"/>      </input>      <input node="#Projection_1">        <mapping xsi:t   |
+|25,001 |ype="Calculation:AttributeMapping" target="ZJ_KMVKBU" source="ZJ_KMVKBU"/>        <mapping xsi:type |
+|25,101 |="Calculation:AttributeMapping" target="WW207" source="ZKZKUNNR"/>      </input>      <joinAttribu  |
+|25,201 |te name="WW207"/>    </calculationView>    <calculationView xsi:type="Calculation:ProjectionView"   |
+|25,301 |id="PN_KAM_ORG">      <descriptions/>      <viewAttributes>        <viewAttribute id="KAMREPCD"/>   |
+|25,401 |        <viewAttribute id="KAMORGL4CD"/>      </viewAttributes>      <calculatedViewAttributes/>    |
+|25,501 |      <input node="#/CCEJ/TKAMREP">        <mapping xsi:type="Calculation:AttributeMapping" target= |
+|25,601 |"KAMREPCD" source="KAMREPCD"/>        <mapping xsi:type="Calculation:AttributeMapping" target="KAMO |
+|25,701 |RGL4CD" source="KAMORGL4CD"/>      </input>    </calculationView>    <calculationView xsi:type="C   |
+|25,801 |alculation:ProjectionView" id="PN_WW235">      <descriptions/>      <viewAttributes>        <view   |
+|25,901 |Attribute id="ZJ_WW214"/>        <viewAttribute id="ZJ_WW235"/>      </viewAttributes>      <calc   |
+|26,001 |ulatedViewAttributes/>      <input node="#/CCEJ/TEJACC">        <mapping xsi:type="Calculation:Att  |
+|26,101 |ributeMapping" target="ZJ_WW214" source="ZKZBOTACCT"/>        <mapping xsi:type="Calculation:Attrib |
+|26,201 |uteMapping" target="ZJ_WW235" source="KAMREPCD"/>      </input>    </calculationView>    <calcula   |
+|26,301 |tionView xsi:type="Calculation:JoinView" id="JN_WW235" joinOrder="OUTSIDE_IN" joinType="leftOuter"> |
+|26,401 |      <descriptions/>      <viewAttributes>        <viewAttribute id="WW220"/>        <viewAttrib   |
+|26,501 |ute id="WW214"/>        <viewAttribute id="SPART"/>        <viewAttribute id="VTWEG"/>        <vi   |
+|26,601 |ewAttribute id="VKORG"/>        <viewAttribute id="WERKS"/>        <viewAttribute id="KOKRS"/>      |
+|26,701 |     <viewAttribute id="KNDNR"/>        <viewAttribute id="PERDE"/>        <viewAttribute id="BELN  |
+|26,801 |R"/>        <viewAttribute id="ARTNR"/>        <viewAttribute id="WW207"/>        <viewAttribute    |
+|26,901 |id="GJAHR"/>        <viewAttribute id="BUKRS"/>        <viewAttribute id="KSTAR"/>        <viewAt   |
+|27,001 |tribute id="RBELN"/>        <viewAttribute id="PERIO"/>        <viewAttribute id="VRGAR"/>          |
+|27,101 | <viewAttribute id="PALEDGER"/>        <viewAttribute id="KMVKBU"/>        <viewAttribute id="WW23  |
+|27,201 |5"/>        <viewAttribute id="SKOST"/>        <viewAttribute id="ZJ_WW235"/>        <viewAttribu   |
+|27,301 |te id="WW233"/>        <viewAttribute id="WW237"/>        <viewAttribute id="RPOSN"/>        <vie   |
+|27,401 |wAttribute id="PRCTR_Orig"/>        <viewAttribute id="CA_COPA_VF_SUM"/>        <viewAttribute id=  |
+|27,501 |"KUNWE"/>        <viewAttribute id="WW223"/>      </viewAttributes>      <calculatedViewAttribute   |
+|27,601 |s>        <calculatedViewAttribute datatype="NVARCHAR" id="WW235_New" length="8" expressionLanguage |
+|27,701 |="COLUMN_ENGINE">          <formula>if(&quot;WW235&quot; = '' or isNull(&quot;WW235&quot;),&quot;ZJ |
+|27,801 |_WW235&quot;,&quot;WW235&quot;)</formula>        </calculatedViewAttribute>      </calculatedViewA  |
+|27,901 |ttributes>      <input node="#Join_1">        <mapping xsi:type="Calculation:AttributeMapping" tar  |
+|28,001 |get="WW220" source="WW220"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW214" |
+|28,101 | source="WW214"/>        <mapping xsi:type="Calculation:AttributeMapping" target="SPART" source="SP |
+|28,201 |ART"/>        <mapping xsi:type="Calculation:AttributeMapping" target="VTWEG" source="VTWEG"/>      |
+|28,301 |    <mapping xsi:type="Calculation:AttributeMapping" target="VKORG" source="VKORG"/>        <mappin |
+|28,401 |g xsi:type="Calculation:AttributeMapping" target="WERKS" source="WERKS"/>        <mapping xsi:type= |
+|28,501 |"Calculation:AttributeMapping" target="KOKRS" source="KOKRS"/>        <mapping xsi:type="Calculatio |
+|28,601 |n:AttributeMapping" target="KNDNR" source="KNDNR"/>        <mapping xsi:type="Calculation:Attribute |
+|28,701 |Mapping" target="PERDE" source="PERDE"/>        <mapping xsi:type="Calculation:AttributeMapping" ta |
+|28,801 |rget="BELNR" source="BELNR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ARTNR |
+|28,901 |" source="ARTNR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW207" source="W |
+|29,001 |W207"/>        <mapping xsi:type="Calculation:AttributeMapping" target="GJAHR" source="GJAHR"/>     |
+|29,101 |     <mapping xsi:type="Calculation:AttributeMapping" target="BUKRS" source="BUKRS"/>        <mappi |
+|29,201 |ng xsi:type="Calculation:AttributeMapping" target="KSTAR" source="KSTAR"/>        <mapping xsi:type |
+|29,301 |="Calculation:AttributeMapping" target="RBELN" source="RBELN"/>        <mapping xsi:type="Calculati |
+|29,401 |on:AttributeMapping" target="PERIO" source="PERIO"/>        <mapping xsi:type="Calculation:Attribut |
+|29,501 |eMapping" target="VRGAR" source="VRGAR"/>        <mapping xsi:type="Calculation:AttributeMapping" t |
+|29,601 |arget="PALEDGER" source="PALEDGER"/>        <mapping xsi:type="Calculation:AttributeMapping" target |
+|29,701 |="KMVKBU" source="ZJ_KMVKBU"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW23 |
+|29,801 |5" source="WW235"/>        <mapping xsi:type="Calculation:AttributeMapping" target="SKOST" source=" |
+|29,901 |SKOST"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW233" source="WW233"/>    |
+--------------------------------------------------------------------------------------------------------------

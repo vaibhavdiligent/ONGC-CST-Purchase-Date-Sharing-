@@ -1,0 +1,154 @@
+-------------------------------------------------------------------------------------------------------------
+|    POS|TXT                                                                                                |
+-------------------------------------------------------------------------------------------------------------
+|45,001 |ttribute="false">        <descriptions defaultDescription="WW207"/>        <keyMapping columnObjec |
+|45,101 |tName="JN_PRCTR_02" columnName="WW207"/>      </attribute>      <attribute id="GJAHR" order="13" a |
+|45,201 |ttributeHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="|
+|45,301 |GJAHR"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="GJAHR"/>      </attribute>  |
+|45,401 |      <attribute id="BUKRS" order="14" attributeHierarchyActive="false" displayAttribute="false">  |
+|45,501 |      <descriptions defaultDescription="BUKRS"/>        <keyMapping columnObjectName="JN_PRCTR_02" |
+|45,601 |columnName="BUKRS"/>      </attribute>      <attribute id="KSTAR" order="15" attributeHierarchyAct |
+|45,701 |ive="false" displayAttribute="false">        <descriptions defaultDescription="KSTAR"/>        <ke |
+|45,801 |yMapping columnObjectName="JN_PRCTR_02" columnName="KSTAR"/>      </attribute>      <attribute id= |
+|45,901 |"RBELN" order="16" attributeHierarchyActive="false" displayAttribute="false">        <descriptions |
+|46,001 |defaultDescription="RBELN"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="RBELN"/>|
+|46,101 |      </attribute>      <attribute id="RPOSN" order="17" semanticType="empty" attributeHierarchyAc |
+|46,201 |tive="false" displayAttribute="false">        <descriptions defaultDescription="Item number from re|
+|46,301 |ference document (CO-PA)"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="RPOSN"/> |
+|46,401 |      </attribute>      <attribute id="PERIO" order="18" attributeHierarchyActive="false" displayAt|
+|46,501 |tribute="false">        <descriptions defaultDescription="PERIO"/>        <keyMapping columnObject |
+|46,601 |Name="JN_PRCTR_02" columnName="PERIO"/>      </attribute>      <attribute id="VRGAR" order="19" at |
+|46,701 |tributeHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="V|
+|46,801 |RGAR"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="VRGAR"/>      </attribute>   |
+|46,901 |     <attribute id="PALEDGER" order="20" attributeHierarchyActive="false" displayAttribute="false">|
+|47,001 |        <descriptions defaultDescription="PALEDGER"/>        <keyMapping columnObjectName="JN_PRCTR|
+|47,101 |_02" columnName="PALEDGER"/>      </attribute>      <attribute id="KMVKBU" order="21" attributeHie |
+|47,201 |rarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="Revenue Man|
+|47,301 |agement Plant Code"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="KMVKBU"/>      |
+|47,401 | </attribute>      <attribute id="WW235" order="22" attributeHierarchyActive="false" displayAttribu|
+|47,501 |te="false">        <descriptions defaultDescription="WW235"/>        <keyMapping columnObjectName= |
+|47,601 |"JN_PRCTR_02" columnName="WW235"/>      </attribute>      <attribute id="WW233" order="23" attribu |
+|47,701 |teHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="DDIS B|
+|47,801 |rand Code"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="WW233"/>      </attribu |
+|47,901 |te>      <attribute id="WW237" order="24" attributeHierarchyActive="false" displayAttribute="false"|
+|48,001 |>        <descriptions defaultDescription="WW237"/>        <keyMapping columnObjectName="JN_PRCTR_ |
+|48,101 |02" columnName="WW237"/>      </attribute>      <attribute id="PRCTR" order="25" attributeHierarch |
+|48,201 |yActive="false" displayAttribute="false">        <descriptions defaultDescription="PRCTR"/>        |
+|48,301 | <keyMapping columnObjectName="JN_PRCTR_02" columnName="PRCTR_New_Final"/>      </attribute>       |
+|48,401 |<attribute id="KUNWE" order="26" attributeHierarchyActive="false" displayAttribute="false">        |
+|48,501 |<descriptions defaultDescription="Ship-to party"/>        <keyMapping columnObjectName="JN_PRCTR_02|
+|48,601 |" columnName="KUNWE"/>      </attribute>      <attribute id="WW223" order="27" attributeHierarchyA |
+|48,701 |ctive="false" displayAttribute="false">        <descriptions defaultDescription="WW223"/>        < |
+|48,801 |keyMapping columnObjectName="JN_PRCTR_02" columnName="WW223"/>      </attribute>    </attributes>  |
+|48,901 |    <calculatedAttributes/>    <privateDataFoundation>      <tableProxies/>      <joins/>      <   |
+|49,001 |layout>        <shapes/>      </layout>    </privateDataFoundation>    <baseMeasures>      <mea    |
+|49,101 |sure id="CA_COPA_VF_SUM" order="28" aggregationType="sum" measureType="simple">        <description|
+|49,201 |s/>        <measureMapping columnObjectName="JN_PRCTR_02" columnName="CA_COPA_VF_SUM"/>      </mea |
+|49,301 |sure>    </baseMeasures>    <calculatedMeasures/>    <restrictedMeasures/>    <localDimensions/>   |
+|49,401 |  </logicalModel>  <layout>    <shapes>      <shape expanded="true" modelObjectName="Output" mod   |
+|49,501 |elObjectNameSpace="MeasureGroup">        <upperLeftCorner x="551" y="87"/>        <rectangleSize h |
+|49,601 |eight="0" width="0"/>      </shape>      <shape expanded="true" modelObjectName="PN_CE1JP00" model |
+|49,701 |ObjectNameSpace="CalculationView">        <upperLeftCorner x="22" y="741"/>        <rectangleSize  |
+|49,801 |height="64" width="210"/>      </shape>      <shape expanded="true" modelObjectName="PN_MARA" mode |
+|49,901 |lObjectNameSpace="CalculationView">        <upperLeftCorner x="246" y="741"/>        <rectangleSiz |
+|50,001 |e height="64" width="151"/>      </shape>      <shape expanded="true" modelObjectName="JN_MARA" mo |
+|50,101 |delObjectNameSpace="CalculationView">        <upperLeftCorner x="154" y="645"/>        <rectangleS |
+|50,201 |ize height="-1" width="-1"/>      </shape>      <shape expanded="true" modelObjectName="Projection |
+|50,301 |_1" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="308" y="645"/>        <rect |
+|50,401 |angleSize height="99" width="231"/>      </shape>      <shape expanded="true" modelObjectName="Joi |
+|50,501 |n_1" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="252" y="549"/>        <rec |
+|50,601 |tangleSize height="0" width="0"/>      </shape>      <shape expanded="true" modelObjectName="PN_KA |
+|50,701 |M_ORG" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="529" y="453"/>        <r |
+|50,801 |ectangleSize height="64" width="211"/>      </shape>      <shape expanded="true" modelObjectName=" |
+|50,901 |PN_WW235" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="406" y="549"/>        |
+|51,001 | <rectangleSize height="64" width="205"/>      </shape>      <shape expanded="true" modelObjectNam |
+|51,101 |e="JN_WW235" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="310" y="453"/>     |
+|51,201 |    <rectangleSize height="82" width="205"/>      </shape>      <shape expanded="true" modelObject |
+|51,301 |Name="JN_KAM_ORG" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="436" y="357"/>|
+|51,401 |        <rectangleSize height="82" width="168"/>      </shape>      <shape expanded="true" modelO  |
+|51,501 |bjectName="PN_CV_PRCTR" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="92" y="3|
+|51,601 |57"/>        <rectangleSize height="64" width="330"/>      </shape>      <shape expanded="true" m  |
+|51,701 |odelObjectName="JN_CV_PRCTR" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="422|
+|51,801 |" y="261"/>        <rectangleSize height="82" width="197"/>      </shape>      <shape expanded="t  |
+|51,901 |rue" modelObjectName="PN_PRCTR_02" modelObjectNameSpace="CalculationView">        <upperLeftCorner |
+|52,001 |x="618" y="357"/>        <rectangleSize height="64" width="253"/>      </shape>      <shape expan  |
+|52,101 |ded="true" modelObjectName="Rank_PRCTR_02" modelObjectNameSpace="CalculationView">        <upperLef|
+|52,201 |tCorner x="633" y="261"/>        <rectangleSize height="64" width="180"/>      </shape>      <sha  |
+|52,301 |pe expanded="true" modelObjectName="JN_PRCTR_02" modelObjectNameSpace="CalculationView">        <up|
+|52,401 |perLeftCorner x="551" y="165"/>        <rectangleSize height="0" width="0"/>      </shape>    </s  |
+|52,501 |hapes>  </layout></Calculation:scenario>                                                           |
+|52,601 |                                                                                                   |
+|52,701 |                                                                                                   |
+|52,801 |                                                                                                   |
+|52,901 |                                                                                                   |
+|53,001 |                                                                                                   |
+|53,101 |                                                                                                   |
+|53,201 |                                                                                                   |
+|53,301 |                                                                                                   |
+|53,401 |                                                                                                   |
+|53,501 |                                                                                                   |
+|53,601 |                                                                                                   |
+|53,701 |                                                                                                   |
+|53,801 |                                                                                                   |
+|53,901 |                                                                                                   |
+|54,001 |                                                                                                   |
+|54,101 |                                                                                                   |
+|54,201 |                                                                                                   |
+|54,301 |                                                                                                   |
+|54,401 |                                                                                                   |
+|54,501 |                                                                                                   |
+|54,601 |                                                                                                   |
+|54,701 |                                                                                                   |
+|54,801 |                                                                                                   |
+|54,901 |                                                                                                   |
+|55,001 |                                                                                                   |
+|55,101 |                                                                                                   |
+|55,201 |                                                                                                   |
+|55,301 |                                                                                                   |
+|55,401 |                                                                                                   |
+|55,501 |                                                                                                   |
+|55,601 |                                                                                                   |
+|55,701 |                                                                                                   |
+|55,801 |                                                                                                   |
+|55,901 |                                                                                                   |
+|56,001 |                                                                                                   |
+|56,101 |                                                                                                   |
+|56,201 |                                                                                                   |
+|56,301 |                                                                                                   |
+|56,401 |                                                                                                   |
+|56,501 |                                                                                                   |
+|56,601 |                                                                                                   |
+|56,701 |                                                                                                   |
+|56,801 |                                                                                                   |
+|56,901 |                                                                                                   |
+|57,001 |                                                                                                   |
+|57,101 |                                                                                                   |
+|57,201 |                                                                                                   |
+|57,301 |                                                                                                   |
+|57,401 |                                                                                                   |
+|57,501 |                                                                                                   |
+|57,601 |                                                                                                   |
+|57,701 |                                                                                                   |
+|57,801 |                                                                                                   |
+|57,901 |                                                                                                   |
+|58,001 |                                                                                                   |
+|58,101 |                                                                                                   |
+|58,201 |                                                                                                   |
+|58,301 |                                                                                                   |
+|58,401 |                                                                                                   |
+|58,501 |                                                                                                   |
+|58,601 |                                                                                                   |
+|58,701 |                                                                                                   |
+|58,801 |                                                                                                   |
+|58,901 |                                                                                                   |
+|59,001 |                                                                                                   |
+|59,101 |                                                                                                   |
+|59,201 |                                                                                                   |
+|59,301 |                                                                                                   |
+|59,401 |                                                                                                   |
+|59,501 |                                                                                                   |
+|59,601 |                                                                                                   |
+|59,701 |                                                                                                   |
+|59,801 |                                                                                                   |
+|59,901 |                                                                                                   |
+-------------------------------------------------------------------------------------------------------------

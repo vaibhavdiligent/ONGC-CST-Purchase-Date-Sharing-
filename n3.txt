@@ -1,0 +1,154 @@
+-------------------------------------------------------------------------------------------------------------
+|    POS|TXT                                                                                                |
+-------------------------------------------------------------------------------------------------------------
+|45,001 |tion:AttributeMapping" target="VTWEG" source="VTWEG"/>        <mapping xsi:type="Calculation:Attrib|
+|45,101 |uteMapping" target="VKORG" source="VKORG"/>        <mapping xsi:type="Calculation:AttributeMapping"|
+|45,201 | target="WERKS" source="WERKS"/>        <mapping xsi:type="Calculation:AttributeMapping" target="KO|
+|45,301 |KRS" source="KOKRS"/>        <mapping xsi:type="Calculation:AttributeMapping" target="KNDNR" source|
+|45,401 |="KNDNR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="PERDE" source="PERDE"/> |
+|45,501 |        <mapping xsi:type="Calculation:AttributeMapping" target="BELNR" source="BELNR"/>        <ma|
+|45,601 |pping xsi:type="Calculation:AttributeMapping" target="ARTNR" source="ARTNR"/>        <mapping xsi:t|
+|45,701 |ype="Calculation:AttributeMapping" target="WW207" source="WW207"/>        <mapping xsi:type="Calcul|
+|45,801 |ation:AttributeMapping" target="GJAHR" source="GJAHR"/>        <mapping xsi:type="Calculation:Attri|
+|45,901 |buteMapping" target="BUKRS" source="BUKRS"/>        <mapping xsi:type="Calculation:AttributeMapping|
+|46,001 |" target="KSTAR" source="KSTAR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="R|
+|46,101 |BELN" source="RBELN"/>        <mapping xsi:type="Calculation:AttributeMapping" target="PERIO" sourc|
+|46,201 |e="PERIO"/>        <mapping xsi:type="Calculation:AttributeMapping" target="VRGAR" source="VRGAR"/>|
+|46,301 |        <mapping xsi:type="Calculation:AttributeMapping" target="PALEDGER" source="PALEDGER"/>     |
+|46,401 |    <mapping xsi:type="Calculation:AttributeMapping" target="KMVKBU" source="KMVKBU"/>        <mapp|
+|46,501 |ing xsi:type="Calculation:AttributeMapping" target="ZJ_CV_PRCTR" source="ZJ_CV_PRCTR"/>        <map|
+|46,601 |ping xsi:type="Calculation:AttributeMapping" target="SKOST" source="SKOST"/>        <mapping xsi:ty|
+|46,701 |pe="Calculation:AttributeMapping" target="WW235" source="WW235"/>        <mapping xsi:type="Calcula|
+|46,801 |tion:AttributeMapping" target="WW233" source="WW233"/>        <mapping xsi:type="Calculation:Attrib|
+|46,901 |uteMapping" target="WW237" source="WW237"/>        <mapping xsi:type="Calculation:AttributeMapping"|
+|47,001 | target="RPOSN" source="RPOSN"/>        <mapping xsi:type="Calculation:AttributeMapping" target="PR|
+|47,101 |CTR_Orig" source="PRCTR_Orig"/>        <mapping xsi:type="Calculation:AttributeMapping" target="CA_|
+|47,201 |COPA_VF_SUM" source="CA_COPA_VF_SUM"/>        <mapping xsi:type="Calculation:AttributeMapping" targ|
+|47,301 |et="KUNWE" source="KUNWE"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW223" |
+|47,401 |source="WW223"/>      </input>      <input node="#Rank_PRCTR_02">        <mapping xsi:type="Calcu  |
+|47,501 |lation:AttributeMapping" target="ZJ_PRCTR" source="ZJ_PRCTR"/>        <mapping xsi:type="Calculatio|
+|47,601 |n:AttributeMapping" target="BUKRS" source="BUKRS"/>        <mapping xsi:type="Calculation:Attribute|
+|47,701 |Mapping" target="VKORG" source="VKORG"/>        <mapping xsi:type="Calculation:AttributeMapping" ta|
+|47,801 |rget="KMVKBU" source="VKBUR"/>      </input>      <joinAttribute name="BUKRS"/>      <joinAttribu  |
+|47,901 |te name="VKORG"/>      <joinAttribute name="KMVKBU"/>    </calculationView>  </calculationViews>   |
+|48,001 |  <logicalModel id="JN_PRCTR_02">    <descriptions/>    <attributes>      <attribute id="WW220" o  |
+|48,101 |rder="1" attributeHierarchyActive="false" displayAttribute="false">        <descriptions defaultDes|
+|48,201 |cription="RPP Channel"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="WW220"/>    |
+|48,301 |   </attribute>      <attribute id="WW214" order="2" attributeHierarchyActive="false" displayAttrib|
+|48,401 |ute="false">        <descriptions defaultDescription="Bottlers account code"/>        <keyMapping  |
+|48,501 |columnObjectName="JN_PRCTR_02" columnName="WW214"/>      </attribute>      <attribute id="SPART" o |
+|48,601 |rder="3" attributeHierarchyActive="false" displayAttribute="false">        <descriptions defaultDes|
+|48,701 |cription="Division"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="SPART"/>       |
+|48,801 |</attribute>      <attribute id="VTWEG" order="4" attributeHierarchyActive="false" displayAttribute|
+|48,901 |="false">        <descriptions defaultDescription="Distribution Channel"/>        <keyMapping colu |
+|49,001 |mnObjectName="JN_PRCTR_02" columnName="VTWEG"/>      </attribute>      <attribute id="VKORG" order |
+|49,101 |="5" attributeHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescrip|
+|49,201 |tion="Sales Organization"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="VKORG"/> |
+|49,301 |      </attribute>      <attribute id="WERKS" order="6" attributeHierarchyActive="false" displayAtt|
+|49,401 |ribute="false">        <descriptions defaultDescription="Plant"/>        <keyMapping columnObjectN |
+|49,501 |ame="JN_PRCTR_02" columnName="WERKS"/>      </attribute>      <attribute id="KOKRS" order="7" attr |
+|49,601 |ibuteHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="Con|
+|49,701 |trolling Area"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="KOKRS"/>      </att |
+|49,801 |ribute>      <attribute id="KNDNR" order="8" attributeHierarchyActive="false" displayAttribute="fal|
+|49,901 |se">        <descriptions defaultDescription="Customer"/>        <keyMapping columnObjectName="JN_ |
+|50,001 |PRCTR_02" columnName="KNDNR"/>      </attribute>      <attribute id="PERDE" order="9" attributeHie |
+|50,101 |rarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="Period"/>  |
+|50,201 |       <keyMapping columnObjectName="JN_PRCTR_02" columnName="PERDE"/>      </attribute>      <att |
+|50,301 |ribute id="BELNR" order="10" attributeHierarchyActive="false" displayAttribute="false">        <des|
+|50,401 |criptions defaultDescription="Document number of line item in Profitability Analysis"/>        <key|
+|50,501 |Mapping columnObjectName="JN_PRCTR_02" columnName="BELNR"/>      </attribute>      <attribute id=" |
+|50,601 |ARTNR" order="11" attributeHierarchyActive="false" displayAttribute="false">        <descriptions d|
+|50,701 |efaultDescription="ARTNR"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="ARTNR"/> |
+|50,801 |      </attribute>      <attribute id="WW207" order="12" attributeHierarchyActive="false" displayAt|
+|50,901 |tribute="false">        <descriptions defaultDescription="WW207"/>        <keyMapping columnObject |
+|51,001 |Name="JN_PRCTR_02" columnName="WW207"/>      </attribute>      <attribute id="GJAHR" order="13" at |
+|51,101 |tributeHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="G|
+|51,201 |JAHR"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="GJAHR"/>      </attribute>   |
+|51,301 |     <attribute id="BUKRS" order="14" attributeHierarchyActive="false" displayAttribute="false">   |
+|51,401 |     <descriptions defaultDescription="BUKRS"/>        <keyMapping columnObjectName="JN_PRCTR_02" c|
+|51,501 |olumnName="BUKRS"/>      </attribute>      <attribute id="KSTAR" order="15" attributeHierarchyActi |
+|51,601 |ve="false" displayAttribute="false">        <descriptions defaultDescription="KSTAR"/>        <key |
+|51,701 |Mapping columnObjectName="JN_PRCTR_02" columnName="KSTAR"/>      </attribute>      <attribute id=" |
+|51,801 |RBELN" order="16" attributeHierarchyActive="false" displayAttribute="false">        <descriptions d|
+|51,901 |efaultDescription="RBELN"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="RBELN"/> |
+|52,001 |      </attribute>      <attribute id="RPOSN" order="17" semanticType="empty" attributeHierarchyAct|
+|52,101 |ive="false" displayAttribute="false">        <descriptions defaultDescription="Item number from ref|
+|52,201 |erence document (CO-PA)"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="RPOSN"/>  |
+|52,301 |     </attribute>      <attribute id="PERIO" order="18" attributeHierarchyActive="false" displayAtt|
+|52,401 |ribute="false">        <descriptions defaultDescription="PERIO"/>        <keyMapping columnObjectN |
+|52,501 |ame="JN_PRCTR_02" columnName="PERIO"/>      </attribute>      <attribute id="VRGAR" order="19" att |
+|52,601 |ributeHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="VR|
+|52,701 |GAR"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="VRGAR"/>      </attribute>    |
+|52,801 |    <attribute id="PALEDGER" order="20" attributeHierarchyActive="false" displayAttribute="false"> |
+|52,901 |       <descriptions defaultDescription="PALEDGER"/>        <keyMapping columnObjectName="JN_PRCTR_|
+|53,001 |02" columnName="PALEDGER"/>      </attribute>      <attribute id="KMVKBU" order="21" attributeHier |
+|53,101 |archyActive="false" displayAttribute="false">        <descriptions defaultDescription="Revenue Mana|
+|53,201 |gement Plant Code"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="KMVKBU"/>       |
+|53,301 |</attribute>      <attribute id="WW235" order="22" attributeHierarchyActive="false" displayAttribut|
+|53,401 |e="false">        <descriptions defaultDescription="WW235"/>        <keyMapping columnObjectName=" |
+|53,501 |JN_PRCTR_02" columnName="WW235"/>      </attribute>      <attribute id="WW233" order="23" attribut |
+|53,601 |eHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="DDIS Br|
+|53,701 |and Code"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="WW233"/>      </attribut |
+|53,801 |e>      <attribute id="WW237" order="24" attributeHierarchyActive="false" displayAttribute="false">|
+|53,901 |        <descriptions defaultDescription="WW237"/>        <keyMapping columnObjectName="JN_PRCTR_0 |
+|54,001 |2" columnName="WW237"/>      </attribute>      <attribute id="PRCTR" order="25" attributeHierarchy |
+|54,101 |Active="false" displayAttribute="false">        <descriptions defaultDescription="PRCTR"/>         |
+|54,201 |<keyMapping columnObjectName="JN_PRCTR_02" columnName="PRCTR_New_Final"/>      </attribute>      < |
+|54,301 |attribute id="KUNWE" order="26" attributeHierarchyActive="false" displayAttribute="false">        <|
+|54,401 |descriptions defaultDescription="Ship-to party"/>        <keyMapping columnObjectName="JN_PRCTR_02"|
+|54,501 | columnName="KUNWE"/>      </attribute>      <attribute id="WW223" order="27" attributeHierarchyAc |
+|54,601 |tive="false" displayAttribute="false">        <descriptions defaultDescription="WW223"/>        <k |
+|54,701 |eyMapping columnObjectName="JN_PRCTR_02" columnName="WW223"/>      </attribute>    </attributes>   |
+|54,801 |   <calculatedAttributes/>    <privateDataFoundation>      <tableProxies/>      <joins/>      <l   |
+|54,901 |ayout>        <shapes/>      </layout>    </privateDataFoundation>    <baseMeasures>      <meas    |
+|55,001 |ure id="CA_COPA_VF_SUM" hidden="false" order="28" aggregationType="sum" measureType="simple">      |
+|55,101 |  <descriptions/>        <measureMapping columnObjectName="JN_PRCTR_02" columnName="CA_COPA_VF_SUM"|
+|55,201 |/>      </measure>    </baseMeasures>    <calculatedMeasures/>    <restrictedMeasures/>    <loc    |
+|55,301 |alDimensions/>  </logicalModel>  <layout>    <shapes>      <shape expanded="true" modelObjectNam   |
+|55,401 |e="Output" modelObjectNameSpace="MeasureGroup">        <upperLeftCorner x="499" y="87"/>        <r |
+|55,501 |ectangleSize height="0" width="0"/>      </shape>      <shape expanded="true" modelObjectName="PN_ |
+|55,601 |CE1JP00" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="33" y="837"/>        < |
+|55,701 |rectangleSize height="64" width="210"/>      </shape>      <shape expanded="true" modelObjectName= |
+|55,801 |"PN_MARA" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="22" y="741"/>         |
+|55,901 |<rectangleSize height="64" width="151"/>      </shape>      <shape expanded="true" modelObjectName |
+|56,001 |="PN_Record_Type" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="257" y="837"/>|
+|56,101 |        <rectangleSize height="95" width="241"/>      </shape>      <shape expanded="true" modelO  |
+|56,201 |bjectName="Join_2" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="187" y="741"/|
+|56,301 |>        <rectangleSize height="0" width="0"/>      </shape>      <shape expanded="true" modelObj  |
+|56,401 |ectName="JN_MARA" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="105" y="645"/>|
+|56,501 |        <rectangleSize height="-1" width="-1"/>      </shape>      <shape expanded="true" modelOb  |
+|56,601 |jectName="Projection_1" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="259" y="|
+|56,701 |645"/>        <rectangleSize height="99" width="231"/>      </shape>      <shape expanded="true"   |
+|56,801 |modelObjectName="Join_1" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="201" y=|
+|56,901 |"549"/>        <rectangleSize height="0" width="0"/>      </shape>      <shape expanded="true" mo  |
+|57,001 |delObjectName="PN_KAM_ORG" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="477" |
+|57,101 |y="453"/>        <rectangleSize height="64" width="211"/>      </shape>      <shape expanded="tru  |
+|57,201 |e" modelObjectName="PN_WW235" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="35|
+|57,301 |5" y="549"/>        <rectangleSize height="64" width="205"/>      </shape>      <shape expanded="  |
+|57,401 |true" modelObjectName="JN_WW235" modelObjectNameSpace="CalculationView">        <upperLeftCorner x=|
+|57,501 |"258" y="453"/>        <rectangleSize height="82" width="205"/>      </shape>      <shape expande  |
+|57,601 |d="true" modelObjectName="JN_KAM_ORG" modelObjectNameSpace="CalculationView">        <upperLeftCorn|
+|57,701 |er x="384" y="357"/>        <rectangleSize height="82" width="168"/>      </shape>      <shape ex  |
+|57,801 |panded="true" modelObjectName="PN_CV_PRCTR" modelObjectNameSpace="CalculationView">        <upperLe|
+|57,901 |ftCorner x="40" y="357"/>        <rectangleSize height="64" width="330"/>      </shape>      <sha  |
+|58,001 |pe expanded="true" modelObjectName="JN_CV_PRCTR" modelObjectNameSpace="CalculationView">        <up|
+|58,101 |perLeftCorner x="370" y="261"/>        <rectangleSize height="82" width="197"/>      </shape>      |
+|58,201 |  <shape expanded="true" modelObjectName="PN_PRCTR_02" modelObjectNameSpace="CalculationView">     |
+|58,301 |   <upperLeftCorner x="566" y="357"/>        <rectangleSize height="64" width="253"/>      </shape |
+|58,401 |>      <shape expanded="true" modelObjectName="Rank_PRCTR_02" modelObjectNameSpace="CalculationView|
+|58,501 |">        <upperLeftCorner x="581" y="261"/>        <rectangleSize height="64" width="180"/>       |
+|58,601 | </shape>      <shape expanded="true" modelObjectName="JN_PRCTR_02" modelObjectNameSpace="Calculati|
+|58,701 |onView">        <upperLeftCorner x="499" y="165"/>        <rectangleSize height="0" width="0"/>    |
+|58,801 |    </shape>    </shapes>  </layout></Calculation:scenario>                                        |
+|58,901 |                                                                                                   |
+|59,001 |                                                                                                   |
+|59,101 |                                                                                                   |
+|59,201 |                                                                                                   |
+|59,301 |                                                                                                   |
+|59,401 |                                                                                                   |
+|59,501 |                                                                                                   |
+|59,601 |                                                                                                   |
+|59,701 |                                                                                                   |
+|59,801 |                                                                                                   |
+|59,901 |                                                                                                   |
+-------------------------------------------------------------------------------------------------------------
