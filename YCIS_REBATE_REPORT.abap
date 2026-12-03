@@ -950,14 +950,14 @@ ENDFORM.
 *&---------------------------------------------------------------------*
 FORM scheme_name USING    ps_appr TYPE ycis_apprvl
                  CHANGING p_out   TYPE any.
-  DATA: lv_txt TYPE char25, lv_f TYPE char10, lv_t TYPE char10.
+  DATA: lv_txt TYPE char30, lv_f TYPE char10, lv_t TYPE char10.
   CASE ps_appr-scheme_type.
     WHEN 'M'. lv_txt = 'Monthly CIS'.
     WHEN 'Q'. lv_txt = 'Quarterly CIS'.
     WHEN 'A'. lv_txt = 'Annual CIS'.
     WHEN 'C'. lv_txt = 'Annual Consistency CIS'.
     WHEN 'T'. lv_txt = 'Strategic Monthly Discount'.
-    WHEN 'N'. lv_txt = 'Addl. CIS Linked Discount'.   " GAIL 02.12.2026 (PE09)
+    WHEN 'N'. lv_txt = 'Additional CIS Linked Discount'.   " GAIL 03.12.2026 (PE09)
     WHEN 'U'. lv_txt = 'Upliftment Rebate (PSD)'.
     WHEN OTHERS. lv_txt = ps_appr-scheme_type.
   ENDCASE.

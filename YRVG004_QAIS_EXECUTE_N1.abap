@@ -218,7 +218,7 @@ DATA: BEGIN OF it_data_monthly OCCURS 0 ,
         ind_elgl_qty TYPE p DECIMALS 3,
         tot_elgl_qty TYPE p DECIMALS 3,
 *        REMARKS(30)," SOC Commented by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222 date: 12/10/2023
-        remarks(40), " SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222 date: 12/10/2023
+        remarks(50), " 40 -> 50: 'Additional CIS Linked Discount for Nov''26' (GAIL 03.12.2026)
         value        TYPE kbetr,
         sale_order(15),   " order no OR L1 status: S/F Waiver / Month Waiver / Grp O.K.
         check(1),
@@ -702,7 +702,7 @@ AT SELECTION-SCREEN OUTPUT.
 INITIALIZATION.
 * GAIL 02.11.2026: name as per the discount scheme
   c_addmj = 'Strategic Monthly Discount for May''26 and June''26'.
-  c_cisl  = 'Additional CIS Linked Discount (PE09)'.
+  c_cisl  = 'Additional CIS Linked Discount for Nov''26'.   " GAIL 03.12.2026
 
 ** SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm: 2000001050
   SELECT * FROM yrva_prs_grades INTO TABLE @DATA(lt_yrva_prs_grades).
@@ -3053,7 +3053,7 @@ FORM cis_linked_discount.
         lv_nod   TYPE p LENGTH 13 DECIMALS 3,
         lv_qty   TYPE p LENGTH 13 DECIMALS 3,
         lv_mon   TYPE char3,
-        lv_ref   TYPE char40,
+        lv_ref   TYPE char50,
         lv_yy    TYPE char2,
         lv_idx   TYPE sy-tabix.
 
@@ -3099,15 +3099,18 @@ FORM cis_linked_discount.
   lv_xrate = ls_slab-rate.
   SORT lt_slab BY perc DESCENDING.
 
-* ---- reference on the rebate order / credit note, e.g. ADDL CIS XYZ NOV26
+* ---- discount description (GAIL 03.12.2026), e.g.
+*      'Additional CIS Linked Discount for Nov'26' - shown on the L1 output;
+*      the rebate order reference (35 characters) gets 'Addl ...' (see
+*      stage_all_rebates)
   CASE s_sptag-low+4(2).
-    WHEN '01'. lv_mon = 'JAN'.  WHEN '02'. lv_mon = 'FEB'.  WHEN '03'. lv_mon = 'MAR'.
-    WHEN '04'. lv_mon = 'APR'.  WHEN '05'. lv_mon = 'MAY'.  WHEN '06'. lv_mon = 'JUN'.
-    WHEN '07'. lv_mon = 'JUL'.  WHEN '08'. lv_mon = 'AUG'.  WHEN '09'. lv_mon = 'SEP'.
-    WHEN '10'. lv_mon = 'OCT'.  WHEN '11'. lv_mon = 'NOV'.  WHEN '12'. lv_mon = 'DEC'.
+    WHEN '01'. lv_mon = 'Jan'.  WHEN '02'. lv_mon = 'Feb'.  WHEN '03'. lv_mon = 'Mar'.
+    WHEN '04'. lv_mon = 'Apr'.  WHEN '05'. lv_mon = 'May'.  WHEN '06'. lv_mon = 'Jun'.
+    WHEN '07'. lv_mon = 'Jul'.  WHEN '08'. lv_mon = 'Aug'.  WHEN '09'. lv_mon = 'Sep'.
+    WHEN '10'. lv_mon = 'Oct'.  WHEN '11'. lv_mon = 'Nov'.  WHEN '12'. lv_mon = 'Dec'.
   ENDCASE.
   lv_yy  = s_sptag-low+2(2).
-  lv_ref = |ADDL CIS XYZ { lv_mon }{ lv_yy }|.
+  lv_ref = |Additional CIS Linked Discount for { lv_mon }'{ lv_yy }|.
 
 * ---- discount per customer line of the monthly calculation
   LOOP AT it_data_monthly.
@@ -11748,6 +11751,10 @@ FORM create_field_catalog .
     gt_fieldcat-col_pos      =  w_sr.
     gt_fieldcat-seltext_s    = 'MCQ Qty'.
     gt_fieldcat-seltext_m    = 'MCQ / Commited Qty'.
+    IF r_cisl = 'X'.                     " GAIL 03.12.2026: only 'MCQ'
+      gt_fieldcat-seltext_s  = 'MCQ'.
+      gt_fieldcat-seltext_m  = 'MCQ'.
+    ENDIF.
     gt_fieldcat-ddictxt      = 'M'.
     gt_fieldcat-do_sum       = space.
     APPEND gt_fieldcat.
@@ -11793,7 +11800,8 @@ FORM create_field_catalog .
 *    IF R_MONTH = 'X' OR R_MONTH1 EQ 'X' OR R_RPD EQ 'X' OR R_RHD EQ 'X' OR R_RLLD EQ 'X' OR C_MAINT EQ 'X'." SOC Commented by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222
 * CIS UAT 14.10.2026 pt.1/2: seasonal indicator + monthly waivers
 * (not for the Strategic / Additional May-June discount - GAIL 26.10.2026)
-    IF r_addmj IS INITIAL.
+* (not for the Additional CIS Linked Discount either - GAIL 03.12.2026)
+    IF r_addmj IS INITIAL AND r_cisl IS INITIAL.
       " P/R/S Indicator column removed (GAIL UAT 29.10.2026)
       gt_fieldcat-fieldname = 'P_SC_IND'.
       gt_fieldcat-outputlen    =  10.
@@ -12136,6 +12144,9 @@ FORM create_field_catalog .
   gt_fieldcat-fieldname = 'REMARKS'.
 *  GT_FIELDCAT-OUTPUTLEN    =  30. " SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222 date: 12/10/2023
   gt_fieldcat-outputlen    =  40.  " SOC by Chilukuri Tripura Reddy/Archna/Vishal Charm : 4000007222 date: 12/10/2023
+  IF r_cisl = 'X'.
+    gt_fieldcat-outputlen  =  45.       " Additional CIS Linked Discount for Nov'26
+  ENDIF.
   gt_fieldcat-just         =  'L' .
   gt_fieldcat-col_pos      =  w_sr.
   gt_fieldcat-seltext_s    = 'REMARKS'.
@@ -13237,6 +13248,7 @@ FORM stage_all_rebates.
     ELSE.
       lv_sstype = 'M'. lv_srcond = 'ZMIS'.
     ENDIF.
+    DATA lv_srem TYPE char50.
     LOOP AT it_data_monthly.
       PERFORM l1_row_may_flow USING it_data_monthly-kunnr it_data_monthly-kvgr2
               it_data_monthly-value it_data_monthly-ind_lift_qty it_data_monthly-grp_lift_qty
@@ -13245,9 +13257,15 @@ FORM stage_all_rebates.
         lv_skip = lv_skip + 1.
         CONTINUE.
       ENDIF.
+*     GAIL 03.12.2026: the order reference (PO no., 35 characters) of the
+*     Additional CIS Linked Discount: 'Addl CIS Linked Discount for Nov'26'
+      lv_srem = it_data_monthly-remarks.
+      IF r_cisl = 'X'.
+        REPLACE FIRST OCCURRENCE OF 'Additional ' IN lv_srem WITH 'Addl '.
+      ENDIF.
       PERFORM stage_one USING lv_sstype it_data_monthly-kunnr it_data_monthly-name1
               it_data_monthly-kvgr2 it_data_monthly-vkbur it_data_monthly-value
-              it_data_monthly-tot_elgl_qty it_data_monthly-remarks
+              it_data_monthly-tot_elgl_qty lv_srem
               it_data_monthly-grp_lift_qty lv_srcond it_data_monthly-commited_qty
               it_data_monthly-ind_lift_qty
               it_data_monthly-sale_order.
@@ -13793,7 +13811,12 @@ FORM display_list .
     i_layout-window_titlebar = 'Strategic Monthly Discount May''26 & June''26'.
   ENDIF.
   IF r_cisl = 'X'.
-    i_layout-window_titlebar = 'Additional CIS Linked Post Sale Discount (PE09)'.
+    READ TABLE it_data_monthly INDEX 1.
+    IF sy-subrc = 0 AND it_data_monthly-remarks IS NOT INITIAL.
+      i_layout-window_titlebar = it_data_monthly-remarks.   " e.g. Additional CIS Linked Discount for Nov'26
+    ELSE.
+      i_layout-window_titlebar = 'Additional CIS Linked Discount for Nov''26'.
+    ENDIF.
   ENDIF.
   IF r_quater = 'X' .
     CALL FUNCTION 'REUSE_ALV_LIST_DISPLAY'

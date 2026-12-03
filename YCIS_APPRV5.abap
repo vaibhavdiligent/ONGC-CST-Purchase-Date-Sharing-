@@ -143,7 +143,7 @@ INITIALIZATION.
   c_mon  = 'Monthly'.
   c_year = 'Yearly (Annual)'.
   c_smd  = 'Strategic Monthly Discount (May/June''26)'.
-  c_cisl = 'Additional CIS Linked Discount'.
+  c_cisl = 'Additional CIS Linked Discount for Nov''26'.   " GAIL 03.12.2026
   c_unex = 'Unexecuted (pending at L5)'.
   c_exec = 'Executed (already processed at L5)'.
   t_b1   = 'Selection Criteria'.
@@ -319,14 +319,21 @@ FORM build_fieldcat.
 * GAIL QAR 13.11.2026: Seasonal / Waiver columns not for the Strategic
 * Monthly Discount; it shows the CIS entry date instead (as L1)
   IF p_smd IS INITIAL.
-    add_fc 'SC_IND'      'Seasonal Indicator' ''.
-    add_fc 'WAIVER_1'    'Waiver Month 1'     ''.
-    add_fc 'WAIVER_2'    'Waiver Month 2'     ''.
+*   GAIL 03.12.2026: not for the Additional CIS Linked Discount
+    IF p_cisl IS INITIAL.
+      add_fc 'SC_IND'      'Seasonal Indicator' ''.
+      add_fc 'WAIVER_1'    'Waiver Month 1'     ''.
+      add_fc 'WAIVER_2'    'Waiver Month 2'     ''.
+    ENDIF.
     add_fc 'WV_STAT'     'Waiver Status'   ''.
   ELSE.
     add_fc 'CIS_DATE'    'CIS Entry Date'  ''.
   ENDIF.
-  add_fc 'MCQ_QTY'     'Committed Qty'   ''.
+  IF p_cisl = 'X'.                      " GAIL 03.12.2026: only 'MCQ'
+    add_fc 'MCQ_QTY'     'MCQ'           ''.
+  ELSE.
+    add_fc 'MCQ_QTY'     'Committed Qty'   ''.
+  ENDIF.
   add_fc 'LFT_QTY'     'Group Lifted Qty'      ''.
   add_fc 'IND_LFT_QTY' 'Individual Lifted Qty' ''.
   add_fc 'MCQ_PERC'    'MCQ %'           ''.

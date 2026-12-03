@@ -285,3 +285,10 @@ PMG circular GAIL/PMG/PSD/2026-27/X,Y/Nov-2026/PE/Amend (25.11.2026), BIS inputs
 
 Programs: YRVG004_QAIS_EXECUTE_N1 (SE38 copy-paste), YCIS_APPROVE, YCIS_EXECUTE, YCIS_VET, YCIS_APPRV5, YCIS_DISBURSE, YCIS_REBATE_REPORT (abapGit). No DDIC change.
 Data: PE09 condition records (VK11) with the final rates in QAR / PDR; YCIS_NODISC_GRD (PS / GS / Powder / Polyfines MPGs); YCIS_SHORTFALL for the month.
+
+### Changes requested by GAIL BIS 03.12.2026 (Additional CIS Linked Discount)
+| # | Request | Change | Programs |
+|---|---|---|---|
+| 1 | Name in input and output: *Additional CIS Linked Discount for Nov'26* | Radio button / option text on YRVG004 and YRVG004_A/_E/_V/_F/_P; L1 output: window title and Remarks (description) column = *Additional CIS Linked Discount for <Mon>'<YY>*. The rebate order reference (PO number, 35 characters) = *Addl CIS Linked Discount for Nov'26* (shown as Reference No at L2–L6, on the order and credit note). YRVG052: *Additional CIS Linked Discount*. | N1, L2–L6, YRVG052 |
+| 2 | Output: only "MCQ" (not "MCQ / Committed Qty") | Column heading **MCQ** for this option | N1, L2–L6 |
+| 3 | Output: remove Seasonal Indicator, Waiver Month 1, Waiver Month 2 | Columns not shown for this option (Waiver Status / S/F Waiver kept) | N1, L2–L6 |
