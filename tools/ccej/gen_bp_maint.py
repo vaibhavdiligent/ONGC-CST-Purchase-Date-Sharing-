@@ -8,7 +8,7 @@ below; everything else is the same code, which branches on GC_SIDE where the
 two masters differ. Edit the parts, never the generated programs - the
 audits compare them with what this script produces.
 """
-import glob, os, sys
+import glob, json, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PARTS = sorted(glob.glob(os.path.join(ROOT, 'tools', 'ccej', 'bp_maint', '*.abap')))
@@ -34,8 +34,22 @@ SIDES = {
 }
 
 
+def lsmw(side):
+    """The LSMW column names of one side, as ABAP lines (tools/ccej/lsmw_names.json)."""
+    d = json.load(open(os.path.join(ROOT, 'tools', 'ccej', 'lsmw_names.json'), encoding='utf-8'))[side]
+    q = lambda s: '`' + s.replace('`', '``') + '`'
+    ind = '      '
+    alias = [f'{ind}( alias = {q(a)} name = {q(n)} )' for a, n in d['alias'].items()]
+    note = []
+    for n, c in d['note'].items():
+        code, _, tgt = c.partition(':')
+        note.append(f'{ind}( name = {q(n)} code = {q(code)} tgt = {q(tgt)} )')
+    skip = [f'{ind}( {q(n)} )' for n in d['skip']]
+    return dict(LSMWALIAS='\n'.join(alias), LSMWNOTE='\n'.join(note), LSMWSKIP='\n'.join(skip))
+
+
 def source(side):
-    v = SIDES[side]
+    v = dict(SIDES[side], **lsmw(side))
     out = '\n'.join(open(p, encoding='utf-8').read().rstrip('\n') + '\n' for p in PARTS)
     for k, val in v.items():
         out = out.replace('@@' + k + '@@', val)

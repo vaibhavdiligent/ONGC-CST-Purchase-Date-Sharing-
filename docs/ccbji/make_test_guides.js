@@ -318,6 +318,12 @@ function build(side) {
     'Row 1 must hold the field names as TABLE-FIELD. On upload the program lists, in one go, every column it does not know and every column the file lacks, each with its description, and one line that sums them up: "This file cannot be used to create new records as it is - n column(s) are missing: ...". Add those columns, or copy your data into a downloaded file.',
     [`An empty cell in a required column is named with its row: "`, ['ADRC-NAME1', 'c'], ` is empty - a new ${c.whol} needs it", "`, [`${c.cc}-AKONT`, 'c'], ' is empty - company code ... needs its reconciliation account".'],
   ]));
+  body.push(box('Files in the layout of the old LSMW objects', [
+    `A file whose row 1 holds the LSMW field names (${side === 'C' ? 'KUNNR, NAME1, ORT01, ZTERM_B' : 'LIFNR, NAME1, ZTERM, BANKL_01'} ...) is read with the meaning the LSMW object gave each name. The result list says so for every column read that way ("is read as ... - its meaning in the LSMW files").`,
+    'A name two tables have (ZTERM, EIKTO, BEGRU) is decided by the key columns of the file: with a company code and no ' + (side === 'C' ? 'sales area' : 'purchasing organisation') + ' it is the company code\'s field. Where two fit, the program asks for TABLE-FIELD.',
+    'Not read, each with its reason in the list: several entries side by side in one row (GPARN_01 ... _04, KTONR1 / KTONR2 - one row per entry with ACTION instead), long texts (name the column TEXT-<table>-<text ID>), ORTEC LEO fields and IS-JP invoice summary data. Screen-control columns of the recordings (account group, "use address management") are ignored.',
+    'The workbook CCBJI_LSMW_File_Compatibility.xlsx lists every LSMW object with its verdict. Before the first upload: save an .xls as .xlsx, and put # in cells that must stay unchanged - an empty cell clears the field in a change.',
+  ]));
   body.push(H3(`Step 2 - one row per new ${c.whol}`));
   body.push(P([[`Leave the number column ${c.num} empty`, 'b'], ' when the account group takes its numbers from SAP (internal numbering). Fill it only for an account group with external numbering - the business partner then gets the same number.']));
   body.push(P([['General columns:', 'b']]));
@@ -490,6 +496,7 @@ function build(side) {
     ['T28', 'Required cell empty', `Create with an empty name, and with a company code but no reconciliation account.`, 'Red lines naming row and column; "NOT POSTED"; other records posted.'],
     ['T29', 'New company code in a change', [`Change > Upload a row with a company code the ${c.whol} does not have, without `, [`${c.cc}-AKONT`, 'c'], '.'], 'Red line "Company code ... is new ... needs its reconciliation account".'],
     ['T30', 'Change without a choice', 'Change > Download without choosing a field.', 'Message "Choose the fields for the file first".'],
+    ['T31', 'Old LSMW file', 'Change > Upload a file in the layout of an LSMW object (row 1 = LSMW field names), Test run.', 'Columns read with their LSMW meaning (information lines); a column that cannot be read is named with the reason.'],
   ];
   body.push(table([700, 2000, 3300, W - 6000], ['ID', 'Scenario', 'Steps', 'Expected result'], S));
 

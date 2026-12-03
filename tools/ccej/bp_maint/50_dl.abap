@@ -129,9 +129,19 @@ CLASS lcl_sel IMPLEMENTATION.
     CLEAR: et_fld, ev_action, ev_err.
     DATA(lt_all) = lcl_cat=>all( ).
     DATA lt_pick TYPE tt_fld.
+    DATA lv_rerr TYPE string.
     LOOP AT it_names INTO DATA(lv_n).
       READ TABLE lt_all INTO DATA(ls_f) WITH KEY name = lv_n.
-      IF sy-subrc = 0.
+      IF sy-subrc <> 0.
+        " A name a saved variant kept from an earlier version (KNA1-ORT02,
+        " which is ADRC-CITY2 now): the field it stands for today.
+        CLEAR lv_rerr.
+        lcl_cat=>resolve( EXPORTING iv_head = lv_n IMPORTING es_fld = ls_f ev_err = lv_rerr ).
+        IF lv_rerr IS NOT INITIAL OR ls_f-name IS INITIAL.
+          CONTINUE.
+        ENDIF.
+      ENDIF.
+      IF NOT line_exists( lt_pick[ name = ls_f-name ] ).
         APPEND ls_f TO lt_pick.
       ENDIF.
     ENDLOOP.

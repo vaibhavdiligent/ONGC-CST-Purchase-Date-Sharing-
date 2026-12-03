@@ -228,6 +228,13 @@ CLASS lcl_ul IMPLEMENTATION.
   METHOD map_cols.
     rv = abap_true.
     CLEAR: mt_col, mv_act.
+    TYPES: BEGIN OF ty_pend,
+             idx  TYPE i,
+             head TYPE string,
+             alt  TYPE string_table,
+             err  TYPE string,
+           END OF ty_pend.
+    DATA lt_pend TYPE STANDARD TABLE OF ty_pend WITH EMPTY KEY.
     LOOP AT it_head INTO DATA(lv_h).
       DATA(lv_i) = sy-tabix.
       DATA(lv_hc) = condense( lv_h ).
@@ -251,11 +258,32 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
       DATA ls_f TYPE ty_fld.
       DATA lv_err TYPE string.
-      lcl_cat=>resolve( EXPORTING iv_head = lv_hc IMPORTING es_fld = ls_f ev_err = lv_err ).
+      DATA lv_note TYPE string.
+      DATA lv_skip TYPE abap_bool.
+      DATA lt_alt TYPE string_table.
+      CLEAR: ls_f, lv_err, lv_note, lv_skip, lt_alt.
+      lcl_cat=>resolve( EXPORTING iv_head = lv_hc
+                        IMPORTING es_fld = ls_f ev_err = lv_err ev_note = lv_note ev_skip = lv_skip
+                                  et_alt = lt_alt ).
+      " A field name two tables have (ZTERM of the company code and of the
+      " sales area): decided below, when every other column is known.
+      IF lt_alt IS NOT INITIAL.
+        APPEND VALUE #( idx = lv_i head = lv_hc alt = lt_alt err = lv_err ) TO lt_pend.
+        CONTINUE.
+      ENDIF.
+      IF lv_skip = abap_true.
+        mo_log->add( iv_field = lv_hc iv_type = 'I'
+                     iv_msg = |Column { lcl_util=>col_letter( lv_i ) } "{ lv_hc }" was a screen-control column of the | &&
+                              |LSMW recording and carried no data into SAP - ignored| ).
+        CONTINUE.
+      ENDIF.
       IF lv_err IS NOT INITIAL.
         mo_log->add( iv_field = lv_hc iv_type = 'E' iv_msg = lv_err ).
         rv = abap_false.
         CONTINUE.
+      ENDIF.
+      IF lv_note IS NOT INITIAL.
+        mo_log->add( iv_field = lv_hc iv_type = 'I' iv_msg = lv_note ).
       ENDIF.
       IF line_exists( mt_col[ fld-name = ls_f-name ] ).
         mo_log->add( iv_field = lv_hc iv_type = 'E'
@@ -266,6 +294,59 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
       APPEND VALUE #( idx = lv_i fld = ls_f ) TO mt_col.
     ENDLOOP.
+
+    " ---- a field name two tables have. The old LSMW files name a column
+    " ZTERM whether it is the company code's or the purchasing
+    " organisation's; which it is shows in the file's key columns. Taken is
+    " the one field whose part has all its keys in the file - a field of
+    " the general data only when no keyed part fits. Two that fit: the
+    " column has to be named TABLE-FIELD, as before.
+    LOOP AT lt_pend INTO DATA(ls_p).
+      DATA lt_keyed TYPE string_table.
+      DATA lt_plain TYPE string_table.
+      CLEAR: lt_keyed, lt_plain.
+      LOOP AT ls_p-alt INTO DATA(lv_alt).
+        DATA(ls_af) = lcl_cat=>by_name( lv_alt ).
+        DATA(lv_kg) = COND ty_grp( WHEN lcl_cat=>grp( ls_af-grp )-rep = abap_true THEN ls_af-grp
+                                   ELSE lcl_cat=>root_of( ls_af-grp ) ).
+        DATA(lt_kn) = lcl_cat=>key_names( lv_kg ).
+        IF lt_kn IS INITIAL.
+          APPEND lv_alt TO lt_plain.
+          CONTINUE.
+        ENDIF.
+        DATA(lv_all) = abap_true.
+        LOOP AT lt_kn INTO DATA(lv_kn).
+          IF col_of( lv_kn ) = 0.
+            lv_all = abap_false.
+            EXIT.
+          ENDIF.
+        ENDLOOP.
+        IF lv_all = abap_true.
+          APPEND lv_alt TO lt_keyed.
+        ENDIF.
+      ENDLOOP.
+      DATA(lv_take) = COND string( WHEN lines( lt_keyed ) = 1 THEN lt_keyed[ 1 ]
+                                   WHEN lt_keyed IS INITIAL AND lines( lt_plain ) = 1 THEN lt_plain[ 1 ] ).
+      IF lv_take IS INITIAL.
+        mo_log->add( iv_field = ls_p-head iv_type = 'E' iv_msg = ls_p-err ).
+        rv = abap_false.
+        CONTINUE.
+      ENDIF.
+      IF col_of( lv_take ) > 0.
+        mo_log->add( iv_field = ls_p-head iv_type = 'E'
+                     iv_msg = |{ lv_take } is in the file twice - columns { lcl_util=>col_letter( col_of( lv_take ) ) } | &&
+                              |and { lcl_util=>col_letter( ls_p-idx ) }| ).
+        rv = abap_false.
+        CONTINUE.
+      ENDIF.
+      DATA(ls_tf) = lcl_cat=>by_name( lv_take ).
+      APPEND VALUE #( idx = ls_p-idx fld = ls_tf ) TO mt_col.
+      mo_log->add( iv_field = ls_p-head iv_type = 'I'
+                   iv_msg = |Column { lcl_util=>col_letter( ls_p-idx ) } "{ ls_p-head }" is read as { lv_take } | &&
+                            |({ ls_tf-text }) - the one of { concat_lines_of( table = ls_p-alt sep = `, ` ) } | &&
+                            |the key columns of this file fit. Name the column TABLE-FIELD if another is meant| ).
+    ENDLOOP.
+    SORT mt_col BY idx.
   ENDMETHOD.
 
   METHOD check_cols.

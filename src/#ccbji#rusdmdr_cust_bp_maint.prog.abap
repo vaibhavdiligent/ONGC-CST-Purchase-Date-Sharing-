@@ -25,6 +25,10 @@
 *&   can be downloaded without choosing anything - it then holds exactly
 *&   that minimum. A file of the user's own making is told every column it
 *&   lacks and every heading the program does not know, in one list.
+*&   A file in the layout of an old LSMW object - row 1 holding the LSMW
+*&   field names - is read with the meaning that object gave each name
+*&   (generated from the LSMW field catalogue); what cannot be read is
+*&   refused with its reason.
 *&
 *&   Fields of the business partner that the customer tables do not have
 *&   are part of the same file: its general data (BUT000 - legal form,
@@ -1186,10 +1190,17 @@ CLASS lcl_cat DEFINITION FINAL.
       RETURNING VALUE(rs) TYPE ty_fld.
     " A heading from a file: TABLE-FIELD, a field name alone where it is
     " unique, or one of the names the LSMW files used.
+    "   EV_NOTE  the heading was read through its meaning in the LSMW files
+    "   EV_SKIP  an LSMW screen-control column - no data, to be ignored
+    "   ET_ALT   with EV_ERR: the fields a name stands for in several tables
+    "            - the caller may know which one the file means
     CLASS-METHODS resolve
       IMPORTING iv_head TYPE string
       EXPORTING es_fld  TYPE ty_fld
-                ev_err  TYPE string.
+                ev_err  TYPE string
+                ev_note TYPE string
+                ev_skip TYPE abap_bool
+                et_alt  TYPE string_table.
     " The number column: KNA1-KUNNR or LFA1-LIFNR.
     CLASS-METHODS num_name RETURNING VALUE(rv) TYPE string.
     " The headings that identify an entry of a group: its parent's keys
@@ -1220,6 +1231,22 @@ CLASS lcl_cat DEFINITION FINAL.
              text TYPE string,
            END OF ty_why.
     CLASS-DATA mt_why TYPE HASHED TABLE OF ty_why WITH UNIQUE KEY name.
+    " The column names of CCEJ's LSMW objects (generated, see ADD_ALIAS):
+    " the ones with a field here, the ones this program cannot take with
+    " the reason, and the screen-control columns that carried no data.
+    CLASS-DATA mt_lsmw TYPE SORTED TABLE OF ty_alias WITH UNIQUE KEY alias.
+    TYPES: BEGIN OF ty_lnote,
+             name TYPE string,
+             code TYPE string,
+             tgt  TYPE string,
+           END OF ty_lnote,
+           tt_lnote TYPE STANDARD TABLE OF ty_lnote WITH EMPTY KEY.
+    CLASS-DATA mt_lnote TYPE HASHED TABLE OF ty_lnote WITH UNIQUE KEY name.
+    CLASS-DATA mt_lskip TYPE SORTED TABLE OF string WITH UNIQUE KEY table_line.
+    CLASS-METHODS lsmw_text
+      IMPORTING is_n      TYPE ty_lnote
+                iv_head   TYPE string
+      RETURNING VALUE(rv) TYPE string.
 
     CLASS-METHODS build.
     CLASS-METHODS add_table IMPORTING is_g TYPE ty_gdef.
@@ -1519,6 +1546,12 @@ CLASS lcl_cat IMPLEMENTATION.
       INSERT lv_cx INTO TABLE lt_apix.
     ENDLOOP.
 
+    " ---- the general data's name and address fields (see below)
+    DATA(lt_adrf) = VALUE string_table( ( `NAME1` ) ( `NAME2` ) ( `NAME3` ) ( `NAME4` ) ( `SORTL` )
+                                        ( `STRAS` ) ( `ORT01` ) ( `ORT02` ) ( `PSTLZ` ) ( `PSTL2` )
+                                        ( `PFACH` ) ( `REGIO` ) ( `LAND1` ) ( `SPRAS` ) ( `LZONE` )
+                                        ( `TELF1` ) ( `TELFX` ) ( `ANRED` ) ).
+
     " ---- keys: the number on the general data, the group's own keys here
     DATA lt_key TYPE SORTED TABLE OF fieldname WITH UNIQUE KEY table_line.
     IF is_g-keys IS NOT INITIAL.
@@ -1547,6 +1580,15 @@ CLASS lcl_cat IMPLEMENTATION.
       IF ls_d-keyflag = abap_true.
         " A key the API does not take as data (the vendor partner
         " function's plant, for instance) stays out of the data fields.
+        CONTINUE.
+      ENDIF.
+      " The name and address of a customer / supplier are its business
+      " partner's address in S/4HANA; CVI writes KNA1 / LFA1 from it. Two of
+      " these fields (district ORT02, transport zone LZONE) are still in the
+      " API's central data - offered there, a value went past the address
+      " that decides. Their columns are read as the address fields (see
+      " ADD_ALIAS: KNA1-ORT02 is ADRC-CITY2).
+      IF is_g-grp = 'CENT' AND line_exists( lt_adrf[ table_line = ls_d-fieldname ] ).
         CONTINUE.
       ENDIF.
       IF NOT line_exists( lt_api[ table_line = CONV string( ls_d-fieldname ) ] ).
@@ -1730,6 +1772,227 @@ CLASS lcl_cat IMPLEMENTATION.
         INSERT ls_a INTO TABLE mt_alias.
       ENDIF.
     ENDLOOP.
+
+    " ---- the column names of CCEJ's LSMW objects. Generated from the LSMW
+    " field catalogue (docs/ccej/CCEJ_Dynamic_Upload_Field_Catalogue.xlsx,
+    " tools/ccej/gen_lsmw_names.py): every name with one meaning on this side
+    " in all the LSMW objects that use it. RESOLVE takes them only for a name
+    " that is no field and no unique field name of this program - a file
+    " that worked before is read as before.
+    DATA lt_l TYPE tt_alias.
+    lt_l = VALUE #(
+      ( alias = `/CCC/GEVANUMBER` name = `KNA1-/CCC/GEVANUMBER` )
+      ( alias = `/CCC/KENNZEINCH` name = `KNA1-/CCC/KENNZEINCH` )
+      ( alias = `/CCC/RN_TP` name = `KNA1-/CCC/RN_TP` )
+      ( alias = `/CCC/STARTCUST` name = `KNA1-/CCC/STARTCUST` )
+      ( alias = `/CCC/TRILLIUMNUMBER` name = `KNA1-/CCC/TRILLIUMNUMBER` )
+      ( alias = `/SCL/SUPR` name = `KNA1-/SCL/SUPR` )
+      ( alias = `ABLAD_01` name = `KNVA-ABLAD` )
+      ( alias = `AKONT` name = `KNB1-AKONT` )
+      ( alias = `ALTKN` name = `KNB1-ALTKN` )
+      ( alias = `ANRED` name = `ADRC-TITLE` )
+      ( alias = `BANKL` name = `KNBK-BANKL` )
+      ( alias = `BANKN` name = `KNBK-BANKN` )
+      ( alias = `BANKS` name = `KNBK-BANKS` )
+      ( alias = `BBE_IND` name = `KNVV-/CCEJ/BBE_IND` )
+      ( alias = `BKONT` name = `KNBK-BKONT` )
+      ( alias = `BKREF` name = `KNBK-BKREF` )
+      ( alias = `BOKRE` name = `KNVV-BOKRE` )
+      ( alias = `BVTYP` name = `KNBK-BVTYP` )
+      ( alias = `CITY1` name = `ADRC-CITY1` )
+      ( alias = `COUNTRY` name = `ADRC-COUNTRY` )
+      ( alias = `DIAB1` name = `KNVA-DIAB1` )
+      ( alias = `DIAB2` name = `KNVA-DIAB2` )
+      ( alias = `DIBI1` name = `KNVA-DIBI1` )
+      ( alias = `DIBI2` name = `KNVA-DIBI2` )
+      ( alias = `DOAB1` name = `KNVA-DOAB1` )
+      ( alias = `DOAB2` name = `KNVA-DOAB2` )
+      ( alias = `DOBI1` name = `KNVA-DOBI1` )
+      ( alias = `DOBI2` name = `KNVA-DOBI2` )
+      ( alias = `DTAWS` name = `KNA1-DTAWS` )
+      ( alias = `END1` name = `KNA1-/CCC/SEASON_END1` )
+      ( alias = `FIXED_VALUE2` name = `KNA1-/CCEJ/KNA1_FIXED_VALUE2` )
+      ( alias = `FRAB1` name = `KNVA-FRAB1` )
+      ( alias = `FRAB2` name = `KNVA-FRAB2` )
+      ( alias = `FRBI1` name = `KNVA-FRBI1` )
+      ( alias = `FRBI2` name = `KNVA-FRBI2` )
+      ( alias = `GDNNUMBER` name = `KNA1-/CCC/GDNNUMBER` )
+      ( alias = `GKP_MEP` name = `KNA1-/CCC/GKP_MEP` )
+      ( alias = `HBKID` name = `KNB1-HBKID` )
+      ( alias = `KNFAK_01` name = `KNVA-KNFAK` )
+      ( alias = `KNRZB` name = `KNB1-KNRZB` )
+      ( alias = `KOINH` name = `KNBK-KOINH` )
+      ( alias = `KTGRD` name = `KNVV-KTGRD` )
+      ( alias = `KVGR4` name = `KNVV-KVGR4` )
+      ( alias = `LAND1` name = `ADRC-COUNTRY` )
+      ( alias = `LANGU` name = `ADRC-LANGU` )
+      ( alias = `LOCATION` name = `ADRC-LOCATION` )
+      ( alias = `MIAB1` name = `KNVA-MIAB1` )
+      ( alias = `MIAB2` name = `KNVA-MIAB2` )
+      ( alias = `MIBI1` name = `KNVA-MIBI1` )
+      ( alias = `MIBI2` name = `KNVA-MIBI2` )
+      ( alias = `MOAB1` name = `KNVA-MOAB1` )
+      ( alias = `MOAB2` name = `KNVA-MOAB2` )
+      ( alias = `MOBI1` name = `KNVA-MOBI1` )
+      ( alias = `MOBI2` name = `KNVA-MOBI2` )
+      ( alias = `NAME1` name = `ADRC-NAME1` )
+      ( alias = `NAME1_01` name = `KNVK-NAME1` )
+      ( alias = `NAME2` name = `ADRC-NAME2` )
+      ( alias = `NAME3` name = `ADRC-NAME3` )
+      ( alias = `NAMEV_01` name = `KNVK-NAMEV` )
+      ( alias = `ORT01` name = `ADRC-CITY1` )
+      ( alias = `ORT02` name = `ADRC-CITY2` )
+      ( alias = `PARVW` name = `KNVP-PARVW` )
+      ( alias = `PAYER` name = `KNB1-KNRZB` )
+      ( alias = `PLTYP` name = `KNVV-PLTYP` )
+      ( alias = `POST_CODE1` name = `ADRC-POST_CODE1` )
+      ( alias = `PSTLZ` name = `ADRC-POST_CODE1` )
+      ( alias = `REGIO` name = `ADRC-REGION` )
+      ( alias = `REGION` name = `ADRC-REGION` )
+      ( alias = `REMIT` name = `KNB1-REMIT` )
+      ( alias = `RPP` name = `KNA1-/CCEJ/KNA1_FIXED_VALUE1` )
+      ( alias = `SAAB1` name = `KNVA-SAAB1` )
+      ( alias = `SAAB2` name = `KNVA-SAAB2` )
+      ( alias = `SABI1` name = `KNVA-SABI1` )
+      ( alias = `SABI2` name = `KNVA-SABI2` )
+      ( alias = `SEASON_END1` name = `KNA1-/CCC/SEASON_END1` )
+      ( alias = `SEASON_START1` name = `KNA1-/CCC/SEASON_START1` )
+      ( alias = `SMTP_ADDR` name = `ADR6-SMTP_ADDR` )
+      ( alias = `SOAB1` name = `KNVA-SOAB1` )
+      ( alias = `SOAB2` name = `KNVA-SOAB2` )
+      ( alias = `SOBI1` name = `KNVA-SOBI1` )
+      ( alias = `SOBI2` name = `KNVA-SOBI2` )
+      ( alias = `SORT1` name = `ADRC-SORT1` )
+      ( alias = `SORTL` name = `ADRC-SORT1` )
+      ( alias = `SPRAS` name = `ADRC-LANGU` )
+      ( alias = `SREGL` name = `KNB1-SREGL` )
+      ( alias = `START1` name = `KNA1-/CCC/SEASON_START1` )
+      ( alias = `STRAS` name = `ADRC-STREET` )
+      ( alias = `STREET` name = `ADRC-STREET` )
+      ( alias = `STR_SUPPL2` name = `ADRC-STR_SUPPL2` )
+      ( alias = `TAXKD` name = `KNVI-TAXKD` )
+      ( alias = `TELF1` name = `ADR2-TEL_NUMBER` )
+      ( alias = `TELFX` name = `ADR3-FAX_NUMBER` )
+      ( alias = `TITLE` name = `ADRC-TITLE` )
+      ( alias = `VKBUR` name = `KNVV-VKBUR` )
+      ( alias = `VRSDG` name = `KNB1-VRSDG` )
+      ( alias = `VWERK` name = `KNVV-VWERK` )
+      ( alias = `WANID` name = `KNVA-WANID` )
+      ( alias = `XZVER` name = `KNB1-XZVER` )
+      ( alias = `ZKZBLCREKBN` name = `KNVV-/CCEJ/KNVV_ZKZBLCREKBN` )
+      ( alias = `ZKZBLGWERKS` name = `KNVV-/CCEJ/KNVV_ZKZBLGWERKS` )
+      ( alias = `ZKZBLLOPRCD` name = `KNVV-/CCEJ/KNVV_ZKZBLLOPRCD` )
+      ( alias = `ZKZDTSHKBN` name = `KNVV-/CCEJ/KNVV_ZKZDTSHKBN` )
+      ( alias = `ZKZEXPDLKBN` name = `KNVV-/CCEJ/KNVV_ZKZEXPDLKBN` )
+      ( alias = `ZKZNEGWERKS` name = `KNVV-/CCEJ/KNVV_ZKZNEGWERKS` )
+      ( alias = `ZTERM` name = `KNB1-ZTERM` )
+      ( alias = `ZUAWA` name = `KNB1-ZUAWA` )
+      ( alias = `ZWELS` name = `KNB1-ZWELS` ) ).
+    LOOP AT lt_l INTO DATA(ls_l).
+      IF line_exists( mt_alias[ alias = ls_l-alias ] ).
+        CONTINUE.
+      ENDIF.
+      IF line_exists( mt_fld[ name = ls_l-name ] ).
+        INSERT ls_l INTO TABLE mt_lsmw.
+      ELSE.
+        " A field this program does not offer: said with the reason.
+        INSERT VALUE #( name = ls_l-alias code = `NOFLD` tgt = ls_l-name ) INTO TABLE mt_lnote.
+      ENDIF.
+    ENDLOOP.
+    " The LSMW names this program cannot take, and why (codes: see LSMW_TEXT).
+    DATA(lt_n) = VALUE tt_lnote(
+      ( name = `/LOT/CU_EINHE` code = `LEO` tgt = `` )
+      ( name = `/LOT/CU_FBDWE` code = `LEO` tgt = `` )
+      ( name = `/LOT/CU_FEDWE` code = `LEO` tgt = `` )
+      ( name = `/LOT/LRTYP_01` code = `LEO` tgt = `` )
+      ( name = `/LOT/LRTYP_02` code = `LEO` tgt = `` )
+      ( name = `/LOT/LRTYP_03` code = `LEO` tgt = `` )
+      ( name = `/LOT/LRTYP_04` code = `LEO` tgt = `` )
+      ( name = `/LOT/LRTYP_05` code = `LEO` tgt = `` )
+      ( name = `/LOT/LRTYP_06` code = `LEO` tgt = `` )
+      ( name = `/LOT/LRTYP_07` code = `LEO` tgt = `` )
+      ( name = `/LOT/SC_DIPRDR` code = `LEO` tgt = `` )
+      ( name = `BUKRS` code = `LEO` tgt = `` )
+      ( name = `DEP_ID_01` code = `LEO` tgt = `` )
+      ( name = `DRVR_REFID` code = `LEO` tgt = `` )
+      ( name = `DUR_LOAD_01` code = `LEO` tgt = `` )
+      ( name = `DUR_UNLOAD_01` code = `LEO` tgt = `` )
+      ( name = `EDDATE` code = `LEO` tgt = `` )
+      ( name = `INVSUMPAYER` code = `ISJP` tgt = `` )
+      ( name = `INVSUMROLE` code = `ISJP` tgt = `` )
+      ( name = `KNVV_LOT_CU_SPEC_LC` code = `LEO` tgt = `` )
+      ( name = `KNVV_LOT_PR_LDPROFID` code = `LEO` tgt = `` )
+      ( name = `KNVV_LOT_SC_COMBINE` code = `LEO` tgt = `` )
+      ( name = `KNVV_LOT_SC_SLOTS` code = `LEO` tgt = `` )
+      ( name = `KTONR1` code = `MULTI` tgt = `KNVP-PARTNER` )
+      ( name = `KTONR2` code = `MULTI` tgt = `KNVP-PARTNER` )
+      ( name = `KUNNR` code = `LEO` tgt = `` )
+      ( name = `LATITUDE` code = `LEO` tgt = `` )
+      ( name = `LONGITUDE` code = `LEO` tgt = `` )
+      ( name = `LOT_CU_KNVV_FZG_LOTLRTYP8` code = `LEO` tgt = `` )
+      ( name = `LOT_CU_KNVV_FZG_LOTLRTYP9` code = `LEO` tgt = `` )
+      ( name = `LOT_CU_KNVV_ST_UOM` code = `LEO` tgt = `` )
+      ( name = `LOT_SC_SLOTTIME` code = `LEO` tgt = `` )
+      ( name = `LTEXT_11` code = `TEXT` tgt = `` )
+      ( name = `LTEXT_12` code = `TEXT` tgt = `` )
+      ( name = `LTEXT_14` code = `TEXT` tgt = `` )
+      ( name = `MINRNR` code = `ISJP` tgt = `` )
+      ( name = `NODAYS` code = `LEO` tgt = `` )
+      ( name = `OVTDUR` code = `LEO` tgt = `` )
+      ( name = `OVTEND` code = `LEO` tgt = `` )
+      ( name = `OVTSTART` code = `LEO` tgt = `` )
+      ( name = `PERNR` code = `LEO` tgt = `` )
+      ( name = `SPART` code = `LEO` tgt = `` )
+      ( name = `STDATE` code = `LEO` tgt = `` )
+      ( name = `TPLST_01` code = `LEO` tgt = `` )
+      ( name = `TXLINE_01` code = `TEXT` tgt = `` )
+      ( name = `TXLINE_02` code = `TEXT` tgt = `` )
+      ( name = `VBREN_01` code = `OPEN` tgt = `` )
+      ( name = `VIRTACCTNR` code = `ISJP` tgt = `` )
+      ( name = `VKORG` code = `LEO` tgt = `` )
+      ( name = `VTWEG` code = `LEO` tgt = `` )
+      ( name = `WKTDUR` code = `LEO` tgt = `` )
+      ( name = `WKTEND` code = `LEO` tgt = `` )
+      ( name = `WKTSTART` code = `LEO` tgt = `` ) ).
+    LOOP AT lt_n INTO DATA(ls_n).
+      INSERT ls_n INTO TABLE mt_lnote.
+    ENDLOOP.
+    " Screen-control and dummy columns of the LSMW recordings.
+    DATA(lt_s) = VALUE string_table(
+      ( `ALAND` )
+      ( `KTOKD` )
+      ( `TATYP` ) ).
+    LOOP AT lt_s INTO DATA(lv_sk).
+      INSERT lv_sk INTO TABLE mt_lskip.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD lsmw_text.
+    rv = SWITCH #( is_n-code
+      WHEN `LEO`
+      THEN |Column "{ iv_head }" is an ORTEC LEO field of the LSMW files - LEO is no longer in use and | &&
+           |this program does not maintain it. Remove the column|
+      WHEN `ISJP`
+      THEN |Column "{ iv_head }" is IS-JP invoice summary data in the LSMW files - it is not part of SAP's | &&
+           |business partner interface. This program cannot do what that LSMW object did: do not upload its | &&
+           |file here|
+      WHEN `TEXT`
+      THEN |Column "{ iv_head }" is a long text in the LSMW files, whose text ID the LSMW recording does not | &&
+           |show - name the column TEXT-<table>-<text ID> (e.g. TEXT-KNVV-Z001); "Choose fields" lists the texts|
+      WHEN `MULTI`
+      THEN |Column "{ iv_head }" is one of several { is_n-tgt } columns of the LSMW file - several entries in | &&
+           |one row. This program takes one entry per row: put each entry in a row of its own, with ACTION. | &&
+           |Download a file with these fields to see the layout|
+      WHEN `TWO`
+      THEN |Column "{ iv_head }" means { is_n-tgt } in the LSMW files, depending on the LSMW object - name | &&
+           |the column as the one meant|
+      WHEN `NOFLD`
+      THEN |Column "{ iv_head }" is { is_n-tgt } in the LSMW files, which this program does not maintain| &&
+           |{ COND string( WHEN line_exists( mt_why[ name = is_n-tgt ] ) THEN | - { mt_why[ name = is_n-tgt ]-text }| ) }. | &&
+           |Remove the column|
+      ELSE
+      |Column "{ iv_head }" of the LSMW files has no known SAP field (no recording) - remove it, or name | &&
+      |the field as TABLE-FIELD| ).
   ENDMETHOD.
 
   METHOD is_bp.
@@ -1948,7 +2211,7 @@ CLASS lcl_cat IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD build.
-    CLEAR: mt_fld, mt_alias, mt_why.
+    CLEAR: mt_fld, mt_alias, mt_why, mt_lsmw, mt_lnote, mt_lskip.
     LOOP AT groups( ) INTO DATA(ls_g).
       CASE ls_g-grp.
         WHEN 'ADDR'.
@@ -1973,7 +2236,7 @@ CLASS lcl_cat IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD resolve.
-    CLEAR: es_fld, ev_err.
+    CLEAR: es_fld, ev_err, ev_note, ev_skip, et_alt.
     IF mt_fld IS INITIAL.
       build( ).
     ENDIF.
@@ -2005,17 +2268,30 @@ CLASS lcl_cat IMPLEMENTATION.
         lv_n = lv_n + 1.
         es_fld = ls_f.
         lv_alt = COND #( WHEN lv_alt IS INITIAL THEN ls_f-name ELSE |{ lv_alt }, { ls_f-name }| ).
+        APPEND ls_f-name TO et_alt.
       ENDLOOP.
       IF lv_n = 0.
         LOOP AT mt_fld INTO ls_f WHERE fld = lv_h.
           lv_n = lv_n + 1.
           es_fld = ls_f.
           lv_alt = COND #( WHEN lv_alt IS INITIAL THEN ls_f-name ELSE |{ lv_alt }, { ls_f-name }| ).
+          APPEND ls_f-name TO et_alt.
         ENDLOOP.
       ENDIF.
       IF lv_n = 1.
+        CLEAR et_alt.
         RETURN.
-      ELSEIF lv_n > 1.
+      ENDIF.
+      " Not one field of this program: the name's meaning in the LSMW files
+      " (NAME1 is the address's name there, not the contact person's).
+      READ TABLE mt_lsmw INTO DATA(ls_lm) WITH TABLE KEY alias = lv_h.
+      IF sy-subrc = 0.
+        READ TABLE mt_fld INTO es_fld WITH KEY name = ls_lm-name.
+        ev_note = |Column "{ iv_head }" is read as { es_fld-name } ({ es_fld-text }) - its meaning in the LSMW files|.
+        CLEAR et_alt.
+        RETURN.
+      ENDIF.
+      IF lv_n > 1.
         CLEAR es_fld.
         ev_err = |Column "{ iv_head }" is in more than one table - name it as one of: { lv_alt }|.
         RETURN.
@@ -2025,6 +2301,17 @@ CLASS lcl_cat IMPLEMENTATION.
     READ TABLE mt_why INTO DATA(ls_why) WITH TABLE KEY name = lv_h.
     IF sy-subrc = 0.
       ev_err = ls_why-text.
+      RETURN.
+    ENDIF.
+    " A column of the LSMW files this program cannot take: say why.
+    READ TABLE mt_lnote INTO DATA(ls_ln) WITH TABLE KEY name = lv_h.
+    IF sy-subrc = 0.
+      ev_err = lsmw_text( is_n = ls_ln iv_head = iv_head ).
+      RETURN.
+    ENDIF.
+    " A screen-control column of an LSMW recording: it carried no data.
+    IF line_exists( mt_lskip[ table_line = lv_h ] ).
+      ev_skip = abap_true.
       RETURN.
     ENDIF.
     ev_err = |Column "{ iv_head }" is not a field this program knows - name a column TABLE-FIELD, as a file | &&
@@ -3734,9 +4021,19 @@ CLASS lcl_sel IMPLEMENTATION.
     CLEAR: et_fld, ev_action, ev_err.
     DATA(lt_all) = lcl_cat=>all( ).
     DATA lt_pick TYPE tt_fld.
+    DATA lv_rerr TYPE string.
     LOOP AT it_names INTO DATA(lv_n).
       READ TABLE lt_all INTO DATA(ls_f) WITH KEY name = lv_n.
-      IF sy-subrc = 0.
+      IF sy-subrc <> 0.
+        " A name a saved variant kept from an earlier version (KNA1-ORT02,
+        " which is ADRC-CITY2 now): the field it stands for today.
+        CLEAR lv_rerr.
+        lcl_cat=>resolve( EXPORTING iv_head = lv_n IMPORTING es_fld = ls_f ev_err = lv_rerr ).
+        IF lv_rerr IS NOT INITIAL OR ls_f-name IS INITIAL.
+          CONTINUE.
+        ENDIF.
+      ENDIF.
+      IF NOT line_exists( lt_pick[ name = ls_f-name ] ).
         APPEND ls_f TO lt_pick.
       ENDIF.
     ENDLOOP.
@@ -4330,6 +4627,13 @@ CLASS lcl_ul IMPLEMENTATION.
   METHOD map_cols.
     rv = abap_true.
     CLEAR: mt_col, mv_act.
+    TYPES: BEGIN OF ty_pend,
+             idx  TYPE i,
+             head TYPE string,
+             alt  TYPE string_table,
+             err  TYPE string,
+           END OF ty_pend.
+    DATA lt_pend TYPE STANDARD TABLE OF ty_pend WITH EMPTY KEY.
     LOOP AT it_head INTO DATA(lv_h).
       DATA(lv_i) = sy-tabix.
       DATA(lv_hc) = condense( lv_h ).
@@ -4353,11 +4657,32 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
       DATA ls_f TYPE ty_fld.
       DATA lv_err TYPE string.
-      lcl_cat=>resolve( EXPORTING iv_head = lv_hc IMPORTING es_fld = ls_f ev_err = lv_err ).
+      DATA lv_note TYPE string.
+      DATA lv_skip TYPE abap_bool.
+      DATA lt_alt TYPE string_table.
+      CLEAR: ls_f, lv_err, lv_note, lv_skip, lt_alt.
+      lcl_cat=>resolve( EXPORTING iv_head = lv_hc
+                        IMPORTING es_fld = ls_f ev_err = lv_err ev_note = lv_note ev_skip = lv_skip
+                                  et_alt = lt_alt ).
+      " A field name two tables have (ZTERM of the company code and of the
+      " sales area): decided below, when every other column is known.
+      IF lt_alt IS NOT INITIAL.
+        APPEND VALUE #( idx = lv_i head = lv_hc alt = lt_alt err = lv_err ) TO lt_pend.
+        CONTINUE.
+      ENDIF.
+      IF lv_skip = abap_true.
+        mo_log->add( iv_field = lv_hc iv_type = 'I'
+                     iv_msg = |Column { lcl_util=>col_letter( lv_i ) } "{ lv_hc }" was a screen-control column of the | &&
+                              |LSMW recording and carried no data into SAP - ignored| ).
+        CONTINUE.
+      ENDIF.
       IF lv_err IS NOT INITIAL.
         mo_log->add( iv_field = lv_hc iv_type = 'E' iv_msg = lv_err ).
         rv = abap_false.
         CONTINUE.
+      ENDIF.
+      IF lv_note IS NOT INITIAL.
+        mo_log->add( iv_field = lv_hc iv_type = 'I' iv_msg = lv_note ).
       ENDIF.
       IF line_exists( mt_col[ fld-name = ls_f-name ] ).
         mo_log->add( iv_field = lv_hc iv_type = 'E'
@@ -4368,6 +4693,59 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
       APPEND VALUE #( idx = lv_i fld = ls_f ) TO mt_col.
     ENDLOOP.
+
+    " ---- a field name two tables have. The old LSMW files name a column
+    " ZTERM whether it is the company code's or the purchasing
+    " organisation's; which it is shows in the file's key columns. Taken is
+    " the one field whose part has all its keys in the file - a field of
+    " the general data only when no keyed part fits. Two that fit: the
+    " column has to be named TABLE-FIELD, as before.
+    LOOP AT lt_pend INTO DATA(ls_p).
+      DATA lt_keyed TYPE string_table.
+      DATA lt_plain TYPE string_table.
+      CLEAR: lt_keyed, lt_plain.
+      LOOP AT ls_p-alt INTO DATA(lv_alt).
+        DATA(ls_af) = lcl_cat=>by_name( lv_alt ).
+        DATA(lv_kg) = COND ty_grp( WHEN lcl_cat=>grp( ls_af-grp )-rep = abap_true THEN ls_af-grp
+                                   ELSE lcl_cat=>root_of( ls_af-grp ) ).
+        DATA(lt_kn) = lcl_cat=>key_names( lv_kg ).
+        IF lt_kn IS INITIAL.
+          APPEND lv_alt TO lt_plain.
+          CONTINUE.
+        ENDIF.
+        DATA(lv_all) = abap_true.
+        LOOP AT lt_kn INTO DATA(lv_kn).
+          IF col_of( lv_kn ) = 0.
+            lv_all = abap_false.
+            EXIT.
+          ENDIF.
+        ENDLOOP.
+        IF lv_all = abap_true.
+          APPEND lv_alt TO lt_keyed.
+        ENDIF.
+      ENDLOOP.
+      DATA(lv_take) = COND string( WHEN lines( lt_keyed ) = 1 THEN lt_keyed[ 1 ]
+                                   WHEN lt_keyed IS INITIAL AND lines( lt_plain ) = 1 THEN lt_plain[ 1 ] ).
+      IF lv_take IS INITIAL.
+        mo_log->add( iv_field = ls_p-head iv_type = 'E' iv_msg = ls_p-err ).
+        rv = abap_false.
+        CONTINUE.
+      ENDIF.
+      IF col_of( lv_take ) > 0.
+        mo_log->add( iv_field = ls_p-head iv_type = 'E'
+                     iv_msg = |{ lv_take } is in the file twice - columns { lcl_util=>col_letter( col_of( lv_take ) ) } | &&
+                              |and { lcl_util=>col_letter( ls_p-idx ) }| ).
+        rv = abap_false.
+        CONTINUE.
+      ENDIF.
+      DATA(ls_tf) = lcl_cat=>by_name( lv_take ).
+      APPEND VALUE #( idx = ls_p-idx fld = ls_tf ) TO mt_col.
+      mo_log->add( iv_field = ls_p-head iv_type = 'I'
+                   iv_msg = |Column { lcl_util=>col_letter( ls_p-idx ) } "{ ls_p-head }" is read as { lv_take } | &&
+                            |({ ls_tf-text }) - the one of { concat_lines_of( table = ls_p-alt sep = `, ` ) } | &&
+                            |the key columns of this file fit. Name the column TABLE-FIELD if another is meant| ).
+    ENDLOOP.
+    SORT mt_col BY idx.
   ENDMETHOD.
 
   METHOD check_cols.

@@ -25,6 +25,10 @@
 *&   can be downloaded without choosing anything - it then holds exactly
 *&   that minimum. A file of the user's own making is told every column it
 *&   lacks and every heading the program does not know, in one list.
+*&   A file in the layout of an old LSMW object - row 1 holding the LSMW
+*&   field names - is read with the meaning that object gave each name
+*&   (generated from the LSMW field catalogue); what cannot be read is
+*&   refused with its reason.
 *&
 *&   Fields of the business partner that the @@WHAT1@@ tables do not have
 *&   are part of the same file: its general data (BUT000 - legal form,

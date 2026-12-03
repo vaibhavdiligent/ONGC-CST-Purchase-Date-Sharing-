@@ -17,10 +17,17 @@ CLASS lcl_cat DEFINITION FINAL.
       RETURNING VALUE(rs) TYPE ty_fld.
     " A heading from a file: TABLE-FIELD, a field name alone where it is
     " unique, or one of the names the LSMW files used.
+    "   EV_NOTE  the heading was read through its meaning in the LSMW files
+    "   EV_SKIP  an LSMW screen-control column - no data, to be ignored
+    "   ET_ALT   with EV_ERR: the fields a name stands for in several tables
+    "            - the caller may know which one the file means
     CLASS-METHODS resolve
       IMPORTING iv_head TYPE string
       EXPORTING es_fld  TYPE ty_fld
-                ev_err  TYPE string.
+                ev_err  TYPE string
+                ev_note TYPE string
+                ev_skip TYPE abap_bool
+                et_alt  TYPE string_table.
     " The number column: KNA1-KUNNR or LFA1-LIFNR.
     CLASS-METHODS num_name RETURNING VALUE(rv) TYPE string.
     " The headings that identify an entry of a group: its parent's keys
@@ -51,6 +58,22 @@ CLASS lcl_cat DEFINITION FINAL.
              text TYPE string,
            END OF ty_why.
     CLASS-DATA mt_why TYPE HASHED TABLE OF ty_why WITH UNIQUE KEY name.
+    " The column names of CCEJ's LSMW objects (generated, see ADD_ALIAS):
+    " the ones with a field here, the ones this program cannot take with
+    " the reason, and the screen-control columns that carried no data.
+    CLASS-DATA mt_lsmw TYPE SORTED TABLE OF ty_alias WITH UNIQUE KEY alias.
+    TYPES: BEGIN OF ty_lnote,
+             name TYPE string,
+             code TYPE string,
+             tgt  TYPE string,
+           END OF ty_lnote,
+           tt_lnote TYPE STANDARD TABLE OF ty_lnote WITH EMPTY KEY.
+    CLASS-DATA mt_lnote TYPE HASHED TABLE OF ty_lnote WITH UNIQUE KEY name.
+    CLASS-DATA mt_lskip TYPE SORTED TABLE OF string WITH UNIQUE KEY table_line.
+    CLASS-METHODS lsmw_text
+      IMPORTING is_n      TYPE ty_lnote
+                iv_head   TYPE string
+      RETURNING VALUE(rv) TYPE string.
 
     CLASS-METHODS build.
     CLASS-METHODS add_table IMPORTING is_g TYPE ty_gdef.
@@ -350,6 +373,12 @@ CLASS lcl_cat IMPLEMENTATION.
       INSERT lv_cx INTO TABLE lt_apix.
     ENDLOOP.
 
+    " ---- the general data's name and address fields (see below)
+    DATA(lt_adrf) = VALUE string_table( ( `NAME1` ) ( `NAME2` ) ( `NAME3` ) ( `NAME4` ) ( `SORTL` )
+                                        ( `STRAS` ) ( `ORT01` ) ( `ORT02` ) ( `PSTLZ` ) ( `PSTL2` )
+                                        ( `PFACH` ) ( `REGIO` ) ( `LAND1` ) ( `SPRAS` ) ( `LZONE` )
+                                        ( `TELF1` ) ( `TELFX` ) ( `ANRED` ) ).
+
     " ---- keys: the number on the general data, the group's own keys here
     DATA lt_key TYPE SORTED TABLE OF fieldname WITH UNIQUE KEY table_line.
     IF is_g-keys IS NOT INITIAL.
@@ -378,6 +407,15 @@ CLASS lcl_cat IMPLEMENTATION.
       IF ls_d-keyflag = abap_true.
         " A key the API does not take as data (the vendor partner
         " function's plant, for instance) stays out of the data fields.
+        CONTINUE.
+      ENDIF.
+      " The name and address of a customer / supplier are its business
+      " partner's address in S/4HANA; CVI writes KNA1 / LFA1 from it. Two of
+      " these fields (district ORT02, transport zone LZONE) are still in the
+      " API's central data - offered there, a value went past the address
+      " that decides. Their columns are read as the address fields (see
+      " ADD_ALIAS: KNA1-ORT02 is ADRC-CITY2).
+      IF is_g-grp = 'CENT' AND line_exists( lt_adrf[ table_line = ls_d-fieldname ] ).
         CONTINUE.
       ENDIF.
       IF NOT line_exists( lt_api[ table_line = CONV string( ls_d-fieldname ) ] ).
@@ -561,6 +599,67 @@ CLASS lcl_cat IMPLEMENTATION.
         INSERT ls_a INTO TABLE mt_alias.
       ENDIF.
     ENDLOOP.
+
+    " ---- the column names of CCEJ's LSMW objects. Generated from the LSMW
+    " field catalogue (docs/ccej/CCEJ_Dynamic_Upload_Field_Catalogue.xlsx,
+    " tools/ccej/gen_lsmw_names.py): every name with one meaning on this side
+    " in all the LSMW objects that use it. RESOLVE takes them only for a name
+    " that is no field and no unique field name of this program - a file
+    " that worked before is read as before.
+    DATA lt_l TYPE tt_alias.
+    lt_l = VALUE #(
+@@LSMWALIAS@@ ).
+    LOOP AT lt_l INTO DATA(ls_l).
+      IF line_exists( mt_alias[ alias = ls_l-alias ] ).
+        CONTINUE.
+      ENDIF.
+      IF line_exists( mt_fld[ name = ls_l-name ] ).
+        INSERT ls_l INTO TABLE mt_lsmw.
+      ELSE.
+        " A field this program does not offer: said with the reason.
+        INSERT VALUE #( name = ls_l-alias code = `NOFLD` tgt = ls_l-name ) INTO TABLE mt_lnote.
+      ENDIF.
+    ENDLOOP.
+    " The LSMW names this program cannot take, and why (codes: see LSMW_TEXT).
+    DATA(lt_n) = VALUE tt_lnote(
+@@LSMWNOTE@@ ).
+    LOOP AT lt_n INTO DATA(ls_n).
+      INSERT ls_n INTO TABLE mt_lnote.
+    ENDLOOP.
+    " Screen-control and dummy columns of the LSMW recordings.
+    DATA(lt_s) = VALUE string_table(
+@@LSMWSKIP@@ ).
+    LOOP AT lt_s INTO DATA(lv_sk).
+      INSERT lv_sk INTO TABLE mt_lskip.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD lsmw_text.
+    rv = SWITCH #( is_n-code
+      WHEN `LEO`
+      THEN |Column "{ iv_head }" is an ORTEC LEO field of the LSMW files - LEO is no longer in use and | &&
+           |this program does not maintain it. Remove the column|
+      WHEN `ISJP`
+      THEN |Column "{ iv_head }" is IS-JP invoice summary data in the LSMW files - it is not part of SAP's | &&
+           |business partner interface. This program cannot do what that LSMW object did: do not upload its | &&
+           |file here|
+      WHEN `TEXT`
+      THEN |Column "{ iv_head }" is a long text in the LSMW files, whose text ID the LSMW recording does not | &&
+           |show - name the column TEXT-<table>-<text ID> (e.g. TEXT-KNVV-Z001); "Choose fields" lists the texts|
+      WHEN `MULTI`
+      THEN |Column "{ iv_head }" is one of several { is_n-tgt } columns of the LSMW file - several entries in | &&
+           |one row. This program takes one entry per row: put each entry in a row of its own, with ACTION. | &&
+           |Download a file with these fields to see the layout|
+      WHEN `TWO`
+      THEN |Column "{ iv_head }" means { is_n-tgt } in the LSMW files, depending on the LSMW object - name | &&
+           |the column as the one meant|
+      WHEN `NOFLD`
+      THEN |Column "{ iv_head }" is { is_n-tgt } in the LSMW files, which this program does not maintain| &&
+           |{ COND string( WHEN line_exists( mt_why[ name = is_n-tgt ] ) THEN | - { mt_why[ name = is_n-tgt ]-text }| ) }. | &&
+           |Remove the column|
+      ELSE
+      |Column "{ iv_head }" of the LSMW files has no known SAP field (no recording) - remove it, or name | &&
+      |the field as TABLE-FIELD| ).
   ENDMETHOD.
 
   METHOD is_bp.
@@ -779,7 +878,7 @@ CLASS lcl_cat IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD build.
-    CLEAR: mt_fld, mt_alias, mt_why.
+    CLEAR: mt_fld, mt_alias, mt_why, mt_lsmw, mt_lnote, mt_lskip.
     LOOP AT groups( ) INTO DATA(ls_g).
       CASE ls_g-grp.
         WHEN 'ADDR'.
@@ -804,7 +903,7 @@ CLASS lcl_cat IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD resolve.
-    CLEAR: es_fld, ev_err.
+    CLEAR: es_fld, ev_err, ev_note, ev_skip, et_alt.
     IF mt_fld IS INITIAL.
       build( ).
     ENDIF.
@@ -836,17 +935,30 @@ CLASS lcl_cat IMPLEMENTATION.
         lv_n = lv_n + 1.
         es_fld = ls_f.
         lv_alt = COND #( WHEN lv_alt IS INITIAL THEN ls_f-name ELSE |{ lv_alt }, { ls_f-name }| ).
+        APPEND ls_f-name TO et_alt.
       ENDLOOP.
       IF lv_n = 0.
         LOOP AT mt_fld INTO ls_f WHERE fld = lv_h.
           lv_n = lv_n + 1.
           es_fld = ls_f.
           lv_alt = COND #( WHEN lv_alt IS INITIAL THEN ls_f-name ELSE |{ lv_alt }, { ls_f-name }| ).
+          APPEND ls_f-name TO et_alt.
         ENDLOOP.
       ENDIF.
       IF lv_n = 1.
+        CLEAR et_alt.
         RETURN.
-      ELSEIF lv_n > 1.
+      ENDIF.
+      " Not one field of this program: the name's meaning in the LSMW files
+      " (NAME1 is the address's name there, not the contact person's).
+      READ TABLE mt_lsmw INTO DATA(ls_lm) WITH TABLE KEY alias = lv_h.
+      IF sy-subrc = 0.
+        READ TABLE mt_fld INTO es_fld WITH KEY name = ls_lm-name.
+        ev_note = |Column "{ iv_head }" is read as { es_fld-name } ({ es_fld-text }) - its meaning in the LSMW files|.
+        CLEAR et_alt.
+        RETURN.
+      ENDIF.
+      IF lv_n > 1.
         CLEAR es_fld.
         ev_err = |Column "{ iv_head }" is in more than one table - name it as one of: { lv_alt }|.
         RETURN.
@@ -856,6 +968,17 @@ CLASS lcl_cat IMPLEMENTATION.
     READ TABLE mt_why INTO DATA(ls_why) WITH TABLE KEY name = lv_h.
     IF sy-subrc = 0.
       ev_err = ls_why-text.
+      RETURN.
+    ENDIF.
+    " A column of the LSMW files this program cannot take: say why.
+    READ TABLE mt_lnote INTO DATA(ls_ln) WITH TABLE KEY name = lv_h.
+    IF sy-subrc = 0.
+      ev_err = lsmw_text( is_n = ls_ln iv_head = iv_head ).
+      RETURN.
+    ENDIF.
+    " A screen-control column of an LSMW recording: it carried no data.
+    IF line_exists( mt_lskip[ table_line = lv_h ] ).
+      ev_skip = abap_true.
       RETURN.
     ENDIF.
     ev_err = |Column "{ iv_head }" is not a field this program knows - name a column TABLE-FIELD, as a file | &&
