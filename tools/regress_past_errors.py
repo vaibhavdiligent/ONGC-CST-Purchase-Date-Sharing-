@@ -405,6 +405,8 @@ CASES = [
      [('src/zsd_mms_resigned_cust_upd.prog.abap', '    IF lv_now <> iv_aufsd.\n', '    IF 1 = 2.\n')]),
     ('MMS resigned employees: file deleted although not archived', 'src/zsd_mms_resigned_cust_upd.prog.abap', 'cipla/audit_mms_resigned.py',
      [('src/zsd_mms_resigned_cust_upd.prog.abap', '  IF sy-subrc = 0.\n    DELETE DATASET u_file.\n  ENDIF.\n', '  DELETE DATASET u_file.\n')]),
+    ('MMS employees: "Text ID Z005 is not valid for object KNA1" - remediation guessed the text IDs (QA, 03.12.2026)', 'src/zsd_mms_succ_fact_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_succ_fact_upld.prog.abap', "      ( id = text_id( '15' ) val = condense( CONV string( is_doc-bhq ) ) ) ).\n", "      ( id = 'Z005' val = condense( CONV string( is_doc-bhq ) ) ) ).\n")]),
     # ---- ZMMS_BP_INDUSTRY_UPD (new, 27.11.2026) - the same lessons kept
     ('Industry update: validation leftovers not discarded before posting', 'src/zmms_bp_industry_upd.prog.abap', 'cipla/audit_industry_upd.py',
      [('src/zmms_bp_industry_upd.prog.abap', "    \" (Cipla, HONC 20.11.2026 and ZMMS_BP_MASS_UPLOAD 27.11.2026).\n    discard( ).\n",

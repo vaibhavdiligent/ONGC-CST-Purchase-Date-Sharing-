@@ -306,7 +306,7 @@ AT SELECTION-SCREEN OUTPUT.
 *     address with mobile number and e-mail;
 *   - customer: account group ZDOF, attribute 1 (from the field / non-
 *     field text), group key (manager), the central texts profit centre,
-*     cost centre, position ID and BHQ (Z002-Z005, lines 2-5 of the XD01
+*     cost centre, position ID and BHQ (text IDs 12-15, lines 2-5 of the XD01
 *     text screen), company code 1000 (sort key 000, payment history), sales
 *     area 1000/10/11 (customer group MF, INR, pricing procedure A,
 *     statistics group 1, order combination, shipping condition 01,
@@ -374,6 +374,11 @@ CLASS lcl_doc_bp DEFINITION FINAL.
     CLASS-METHODS title_key
       IMPORTING iv_text   TYPE clike
       RETURNING VALUE(rv) TYPE ad_title.
+    "! A text ID of the customer's central texts as the system has it (TTXID,
+    "! object KNA1): '12' as it is, or filled up with zeros ('0012').
+    CLASS-METHODS text_id
+      IMPORTING iv_id     TYPE clike
+      RETURNING VALUE(rv) TYPE tdid.
     "! The tax categories of India in the order XD01 listed them (TSTL).
     CLASS-METHODS tax_types
       RETURNING VALUE(rt) TYPE string_table.
@@ -444,6 +449,18 @@ CLASS lcl_doc_bp IMPLEMENTATION.
         RETURN.
       ENDIF.
     ENDLOOP.
+  ENDMETHOD.
+
+  METHOD text_id.
+    DATA(lv_as) = CONV tdid( iv_id ).
+    DATA(lv_nn) = CONV tdid( |{ condense( CONV string( iv_id ) ) WIDTH = 4 ALIGN = RIGHT PAD = '0' }| ).
+    SELECT SINGLE tdid FROM ttxid
+      WHERE tdobject = 'KNA1' AND ( tdid = @lv_as OR tdid = @lv_nn )
+      INTO @rv.
+    IF rv IS INITIAL.
+      " Not in the system: sent as it is, and SAP's message names it.
+      rv = lv_as.
+    ENDIF.
   ENDMETHOD.
 
   METHOD tax_types.
@@ -532,16 +549,21 @@ CLASS lcl_doc_bp IMPLEMENTATION.
     ENDIF.
 
     " ---- customer: central texts, lines 2-5 of the XD01 text screen ------
+    " The text IDs of those lines for account group ZDOF are 12 Profit_centre,
+    " 13 Cost_centre, 14 Position_id, 15 Bhq (BP, customer 1040006269, QA
+    " 03.12.2026). The remediation's Z002-Z005 do not exist - "Text ID Z005
+    " is not valid for object KNA1" refused every employee. The ID is taken
+    " as the system has it (TTXID): 12 or 0012.
     TYPES: BEGIN OF lty_txt,
              id  TYPE tdid,
              val TYPE string,
            END OF lty_txt,
            lty_txt_t TYPE STANDARD TABLE OF lty_txt WITH EMPTY KEY.
     DATA(lt_txt) = VALUE lty_txt_t(
-      ( id = 'Z002' val = condense( CONV string( is_doc-profit_centre ) ) )
-      ( id = 'Z003' val = condense( CONV string( is_doc-cost_centre ) ) )
-      ( id = 'Z004' val = condense( CONV string( is_doc-position_id ) ) )
-      ( id = 'Z005' val = condense( CONV string( is_doc-bhq ) ) ) ).
+      ( id = text_id( '12' ) val = condense( CONV string( is_doc-profit_centre ) ) )
+      ( id = text_id( '13' ) val = condense( CONV string( is_doc-cost_centre ) ) )
+      ( id = text_id( '14' ) val = condense( CONV string( is_doc-position_id ) ) )
+      ( id = text_id( '15' ) val = condense( CONV string( is_doc-bhq ) ) ) ).
     LOOP AT lt_txt INTO DATA(ls_txt) WHERE val IS NOT INITIAL.
       DATA lv_txhave TYPE abap_bool.
       CLEAR lv_txhave.

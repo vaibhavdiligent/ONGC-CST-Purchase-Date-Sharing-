@@ -17,6 +17,11 @@ else:
     need('the central texts (profit centre, cost centre, position, BHQ) are not sent',
          r"APPEND ls_ctx TO ls_data-customer-central_data-text-texts\.")
     need('an existing text is inserted again instead of changed', r"tdobject = 'KNA1' AND tdname = @lv_tdname")
+    need('the central texts go with text IDs that do not exist (Z002-Z005; QA 03.12.2026: 12-15)',
+         r"\( id = text_id\( '12' \) val = .*?profit_centre.*?\( id = text_id\( '13' \) val = .*?cost_centre.*?"
+         r"\( id = text_id\( '14' \) val = .*?position_id.*?\( id = text_id\( '15' \) val = .*?bhq")
+    if re.search(r"id = 'Z00[2-5]'", SRC):
+        fail.append(f'{PROG}: a central text goes with text ID Z002-Z005 - "Text ID Z005 is not valid for object KNA1"')
     if re.search(r'central_data-central-data-werks', SRC, re.I):
         fail.append(f'{PROG}: the licence plant is written into KNA1-WERKS, the customer\'s own plant')
     need('the appointment date goes into ZSD_LICENSE_CHK as DD.MM.YYYY instead of a date',
