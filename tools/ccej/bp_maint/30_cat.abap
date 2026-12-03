@@ -858,7 +858,8 @@ CLASS lcl_cat IMPLEMENTATION.
       ev_err = ls_why-text.
       RETURN.
     ENDIF.
-    ev_err = |Column "{ iv_head }" is not a field this program knows|.
+    ev_err = |Column "{ iv_head }" is not a field this program knows - name a column TABLE-FIELD, as a file | &&
+             |written by "Download a file" does (e.g. { num_name( ) })|.
   ENDMETHOD.
 
 ENDCLASS.

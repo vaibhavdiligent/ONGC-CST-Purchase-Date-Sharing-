@@ -84,7 +84,10 @@ CLASS lcl_ul DEFINITION FINAL.
       IMPORTING it_head   TYPE tt_cell
                 it_rows   TYPE tt_row
       RETURNING VALUE(rv) TYPE abap_bool.
-    CLASS-METHODS check_cols RETURNING VALUE(rv) TYPE abap_bool.
+    " IV_KNOWN: every heading of the file was matched to a field.
+    CLASS-METHODS check_cols
+      IMPORTING iv_known  TYPE abap_bool DEFAULT abap_true
+      RETURNING VALUE(rv) TYPE abap_bool.
     CLASS-METHODS col_of
       IMPORTING iv_name   TYPE string
       RETURNING VALUE(rv) TYPE i.
@@ -107,6 +110,10 @@ CLASS lcl_ul DEFINITION FINAL.
       IMPORTING is_chg TYPE ty_chg
       CHANGING  cs_obj TYPE ty_obj.
     CLASS-METHODS validate CHANGING cs_obj TYPE ty_obj.
+    "! What a new record, or a company code new to a record, cannot be
+    "! saved without - said here with row and column, before SAP refuses
+    "! the record for it.
+    CLASS-METHODS need_values CHANGING cs_obj TYPE ty_obj.
     CLASS-METHODS confirm_clears
       IMPORTING it_obj    TYPE tt_obj
       RETURNING VALUE(rv) TYPE abap_bool.
@@ -264,9 +271,12 @@ CLASS lcl_ul IMPLEMENTATION.
   METHOD check_cols.
     rv = abap_true.
     DATA(lv_num) = lcl_cat=>num_name( ).
+    " Every column the file lacks, for the one line that sums them up.
+    DATA lt_miss TYPE string_table.
     IF p_chg = abap_true AND col_of( lv_num ) = 0.
       mo_log->add( iv_field = lv_num iv_type = 'E'
                    iv_msg = |A change needs the number column { lv_num }| ).
+      APPEND lv_num TO lt_miss.
       rv = abap_false.
     ENDIF.
 
@@ -309,11 +319,28 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
       IF col_of( ls_f-name ) = 0.
         mo_log->add( iv_field = ls_f-name iv_type = 'E'
-                     iv_msg = |Column { ls_f-name } is missing - { COND string( WHEN ls_f-key = abap_true
+                     iv_msg = |Column { ls_f-name } ({ ls_f-text }) is missing - { COND string( WHEN ls_f-key = abap_true
                                 THEN `it identifies the record` ELSE `a new record needs it` ) }| ).
+        APPEND ls_f-name TO lt_miss.
         rv = abap_false.
       ENDIF.
     ENDLOOP.
+    " A file of the user's own making: one line that says what it lacks
+    " and where a file with everything comes from.
+    IF lt_miss IS NOT INITIAL.
+      mo_log->add( iv_type = 'E'
+                   iv_msg = |This file cannot be used to { COND string( WHEN p_crt = abap_true THEN `create new records`
+                            ELSE `change records` ) } as it is - { lines( lt_miss ) } column(s) are missing: | &&
+                            |{ concat_lines_of( table = lt_miss sep = `, ` ) }. Add them to row 1 of the file, or take a | &&
+                            |file written by "Download a file" - it has them| ).
+    ENDIF.
+    " A change with key columns only has nothing to change. Not said while
+    " a heading is unknown: that column may be the one to change.
+    IF p_chg = abap_true AND lt_names IS INITIAL AND rv = abap_true AND iv_known = abap_true.
+      mo_log->add( iv_type = 'E'
+                   iv_msg = 'The file has key columns only - add the columns of the fields to change' ).
+      rv = abap_false.
+    ENDIF.
     IF mv_rep IS INITIAL AND mv_act > 0.
       mo_log->add( iv_field = gc_action iv_type = 'W'
                    iv_msg = 'The ACTION column is only used with a repeating part - it is ignored' ).
@@ -774,6 +801,41 @@ CLASS lcl_ul IMPLEMENTATION.
                               |{ lv_wto DATE = ISO }) - SAP refuses the record for it| ).
         cs_obj-err = abap_true.
       ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD need_values.
+    DATA(lv_what) = COND string( WHEN gc_side = 'C' THEN `customer` ELSE `supplier` ).
+    " ---- a new record: its name and its country. A column the file does
+    " not have at all is said by CHECK_COLS; here it is the empty cell.
+    IF cs_obj-exists = abap_false AND p_crt = abap_true.
+      DATA(lt_gen) = VALUE string_table( ( `ADRC-NAME1` ) ( `ADRC-COUNTRY` ) ).
+      LOOP AT lt_gen INTO DATA(lv_gen).
+        IF col_of( lv_gen ) = 0 OR line_exists( cs_obj-chg[ fld-name = lv_gen ] ).
+          CONTINUE.
+        ENDIF.
+        mo_log->add( iv_row = cs_obj-row iv_obj = cs_obj-tag iv_part = lcl_cat=>grp( 'ADDR' )-text
+                     iv_field = lv_gen iv_type = 'E'
+                     iv_msg = |{ lv_gen } is empty - a new { lv_what } needs it| ).
+        cs_obj-err = abap_true.
+      ENDLOOP.
+    ENDIF.
+    " ---- a company code the record does not have yet (new record or
+    " not): its reconciliation account.
+    DATA(lv_ak) = COND string( WHEN gc_side = 'C' THEN `KNB1-AKONT` ELSE `LFB1-AKONT` ).
+    LOOP AT cs_obj-ent INTO DATA(ls_e) WHERE grp = 'COMP' AND task = gc_ins.
+      IF line_exists( cs_obj-chg[ grp = 'COMP' key = ls_e-key fld-name = lv_ak ] ).
+        CONTINUE.
+      ENDIF.
+      mo_log->add( iv_row = ls_e-row iv_obj = cs_obj-tag iv_part = lcl_cat=>grp( 'COMP' )-text
+                   iv_field = lv_ak iv_type = 'E'
+                   iv_msg = COND string(
+                     WHEN cs_obj-exists = abap_true
+                     THEN |Company code { ls_e-key } is new for this { lv_what } - to add it the row needs its | &&
+                          |reconciliation account ({ lv_ak }). If the company code is a typing error, correct it|
+                     ELSE |{ lv_ak } is empty - company code { ls_e-key } of a new { lv_what } needs its | &&
+                          |reconciliation account| ) ).
+      cs_obj-err = abap_true.
     ENDLOOP.
   ENDMETHOD.
 
@@ -1959,8 +2021,14 @@ CLASS lcl_ul IMPLEMENTATION.
     ENDIF.
 
     " ---- 1. headings
-    IF map_cols( it_head = lt_head it_rows = lt_rows ) = abap_false OR check_cols( ) = abap_false.
-      mo_log->show( 'The file cannot be read - nothing was posted' ).
+    " Both checks, always: a file of the user's own making is told every
+    " column the program does not know AND every column it lacks in one go.
+    DATA(lv_cols) = map_cols( it_head = lt_head it_rows = lt_rows ).
+    IF check_cols( lv_cols ) = abap_false.
+      lv_cols = abap_false.
+    ENDIF.
+    IF lv_cols = abap_false.
+      mo_log->show( 'The file cannot be used as it is - nothing was posted. See what is missing or unknown below' ).
       RETURN.
     ENDIF.
 
@@ -2008,6 +2076,7 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
       compare( CHANGING cs_obj = <ls_o> ).
       validate( CHANGING cs_obj = <ls_o> ).
+      need_values( CHANGING cs_obj = <ls_o> ).
     ENDLOOP.
 
     " ---- 3. one question for the cells that clear a field

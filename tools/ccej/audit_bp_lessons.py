@@ -198,6 +198,28 @@ need('a file with roles or identification numbers only is read as a file without
 need('the partner\'s name under its BUT000 name (NAME_ORG1) is not led to the name column',
      r"alias = `BUT000-NAME_ORG1` name = `ADRC-NAME1`")
 
+# ---- the minimum a file needs, and saying what a file lacks (03.12.2026)
+need('a creation download insists on a choice of fields - it has to give the minimum file without one',
+     r"IF p_down = abap_true AND p_chg = abap_true AND s_fld\[\] IS INITIAL\.")
+need('the minimum creation file has no company code / reconciliation account or no sales area / purchasing currency',
+     r"METHOD minimum\..*?`KNB1-AKONT` ELSE `LFB1-AKONT`.*?`KNVV-WAERS` ELSE `LFM1-WAERS`.*?ENDMETHOD\.")
+need('the download is built from the bare choice - a creation without one gets an empty file',
+     r"lcl_sel=>complete\( EXPORTING it_names  = lcl_sel=>names\( \)")
+need('a new record needs name, search term, country and language - they are not added to the file',
+     r"IF iv_create = abap_true\.\s*\n\s*APPEND LINES OF VALUE string_table\( \( `ADRC-NAME1` \) \( `ADRC-SORT1` \)\s*\n\s*"
+     r"\( `ADRC-COUNTRY` \) \( `ADRC-LANGU` \) \) TO lt_need\.")
+need('unknown and missing columns of a file are told in two rounds (the second check is skipped after the first)',
+     r"DATA\(lv_cols\) = map_cols\( it_head = lt_head it_rows = lt_rows \)\.\s*\n\s*IF check_cols\( lv_cols \) = abap_false\.")
+need('a file that lacks columns is not told so in one line with all of them',
+     r"IF lt_miss IS NOT INITIAL\.\s*\n\s*mo_log->add\(.*?column\(s\) are missing")
+need('an empty name or country of a new record is left to SAP',
+     r"METHOD need_values\..*?\( `ADRC-NAME1` \) \( `ADRC-COUNTRY` \).*?is empty - a new.*?ENDMETHOD\.")
+need('a company code new to a record goes to SAP without its reconciliation account',
+     r"LOOP AT cs_obj-ent INTO DATA\(ls_e\) WHERE grp = 'COMP' AND task = gc_ins\.\s*\n\s*"
+     r"IF line_exists\( cs_obj-chg\[ grp = 'COMP' key = ls_e-key fld-name = lv_ak \] \)\.")
+need('the required values of a record are not checked before posting',
+     r"validate\( CHANGING cs_obj = <ls_o> \)\.\s*\n\s*need_values\( CHANGING cs_obj = <ls_o> \)\.")
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:

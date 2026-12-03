@@ -8,6 +8,15 @@ CLASS lcl_sel DEFINITION FINAL.
   PUBLIC SECTION.
     CLASS-METHODS choose.
     CLASS-METHODS chosen RETURNING VALUE(rt) TYPE string_table.
+    " What a creation file holds when the user chose nothing: next to the
+    " general data every new record needs (see COMPLETE), one company code
+    " with its reconciliation account and one sales area / purchasing
+    " organisation with its currency. A part left empty in a row is not
+    " created.
+    CLASS-METHODS minimum RETURNING VALUE(rt) TYPE string_table.
+    " The fields the file is built from: the user's choice - for a creation
+    " without one, the minimum.
+    CLASS-METHODS names RETURNING VALUE(rt) TYPE string_table.
     " The complete list of columns, in file order: the number, the keys,
     " ACTION where a repeating part is chosen, then the data fields.
     " EV_ERR when the choice cannot go into one file.
@@ -34,6 +43,18 @@ CLASS lcl_sel IMPLEMENTATION.
     LOOP AT s_fld INTO DATA(ls_s) WHERE sign = 'I' AND option = 'EQ'.
       APPEND condense( CONV string( ls_s-low ) ) TO rt.
     ENDLOOP.
+  ENDMETHOD.
+
+  METHOD minimum.
+    rt = VALUE #( ( COND string( WHEN gc_side = 'C' THEN `KNB1-AKONT` ELSE `LFB1-AKONT` ) )
+                  ( COND string( WHEN gc_side = 'C' THEN `KNVV-WAERS` ELSE `LFM1-WAERS` ) ) ).
+  ENDMETHOD.
+
+  METHOD names.
+    rt = chosen( ).
+    IF rt IS INITIAL AND p_crt = abap_true.
+      rt = minimum( ).
+    ENDIF.
   ENDMETHOD.
 
   METHOD choose.
@@ -301,7 +322,7 @@ CLASS lcl_dl IMPLEMENTATION.
     DATA lt_fld TYPE tt_fld.
     DATA lv_act TYPE abap_bool.
     DATA lv_err TYPE string.
-    lcl_sel=>complete( EXPORTING it_names  = lcl_sel=>chosen( )
+    lcl_sel=>complete( EXPORTING it_names  = lcl_sel=>names( )
                                  iv_create = p_crt
                        IMPORTING et_fld    = lt_fld
                                  ev_action = lv_act
@@ -453,10 +474,22 @@ CLASS lcl_dl IMPLEMENTATION.
         MESSAGE lv_xt TYPE 'S' DISPLAY LIKE 'E'.
         RETURN.
     ENDTRY.
+    " How many columns the program added to the user's choice: the number,
+    " the keys, ACTION and what a new record needs.
+    DATA(lt_own) = lcl_sel=>chosen( ).
+    DATA(lv_auto) = 0.
+    LOOP AT lt_head INTO DATA(lv_hd).
+      IF NOT line_exists( lt_own[ table_line = lv_hd ] ).
+        lv_auto = lv_auto + 1.
+      ENDIF.
+    ENDLOOP.
+    DATA(lv_added) = COND string( WHEN lv_auto > 0
+                                  THEN | ({ lv_auto } added automatically: keys{ COND string( WHEN p_crt = abap_true
+                                         THEN ` and the fields a new record needs` ) })| ).
     IF lt_rows IS INITIAL.
-      MESSAGE |Template with { lines( lt_head ) } columns written to { p_file }| TYPE 'S'.
+      MESSAGE |Template with { lines( lt_head ) } columns{ lv_added } written to { p_file }| TYPE 'S'.
     ELSE.
-      MESSAGE |{ lines( lt_rows ) } rows written to { p_file }| TYPE 'S'.
+      MESSAGE |{ lines( lt_rows ) } rows, { lines( lt_head ) } columns{ lv_added } written to { p_file }| TYPE 'S'.
     ENDIF.
   ENDMETHOD.
 

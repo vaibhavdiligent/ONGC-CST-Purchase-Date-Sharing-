@@ -19,6 +19,13 @@
 *&             that differ are sent. Create: a business partner is created
 *&             with the supplier role and the data in its rows.
 *&
+*&   What a file needs is added by the program: the number and the keys of
+*&   every part chosen, ACTION for a repeating part and, for a creation,
+*&   the fields a new supplier cannot be saved without. A creation file
+*&   can be downloaded without choosing anything - it then holds exactly
+*&   that minimum. A file of the user's own making is told every column it
+*&   lacks and every heading the program does not know, in one list.
+*&
 *&   Fields of the business partner that the supplier tables do not have
 *&   are part of the same file: its general data (BUT000 - legal form,
 *&   partner type, authorization group, the data of a person ...), its
@@ -2020,7 +2027,8 @@ CLASS lcl_cat IMPLEMENTATION.
       ev_err = ls_why-text.
       RETURN.
     ENDIF.
-    ev_err = |Column "{ iv_head }" is not a field this program knows|.
+    ev_err = |Column "{ iv_head }" is not a field this program knows - name a column TABLE-FIELD, as a file | &&
+             |written by "Download a file" does (e.g. { num_name( ) })|.
   ENDMETHOD.
 
 ENDCLASS.
@@ -3605,6 +3613,15 @@ CLASS lcl_sel DEFINITION FINAL.
   PUBLIC SECTION.
     CLASS-METHODS choose.
     CLASS-METHODS chosen RETURNING VALUE(rt) TYPE string_table.
+    " What a creation file holds when the user chose nothing: next to the
+    " general data every new record needs (see COMPLETE), one company code
+    " with its reconciliation account and one sales area / purchasing
+    " organisation with its currency. A part left empty in a row is not
+    " created.
+    CLASS-METHODS minimum RETURNING VALUE(rt) TYPE string_table.
+    " The fields the file is built from: the user's choice - for a creation
+    " without one, the minimum.
+    CLASS-METHODS names RETURNING VALUE(rt) TYPE string_table.
     " The complete list of columns, in file order: the number, the keys,
     " ACTION where a repeating part is chosen, then the data fields.
     " EV_ERR when the choice cannot go into one file.
@@ -3631,6 +3648,18 @@ CLASS lcl_sel IMPLEMENTATION.
     LOOP AT s_fld INTO DATA(ls_s) WHERE sign = 'I' AND option = 'EQ'.
       APPEND condense( CONV string( ls_s-low ) ) TO rt.
     ENDLOOP.
+  ENDMETHOD.
+
+  METHOD minimum.
+    rt = VALUE #( ( COND string( WHEN gc_side = 'C' THEN `KNB1-AKONT` ELSE `LFB1-AKONT` ) )
+                  ( COND string( WHEN gc_side = 'C' THEN `KNVV-WAERS` ELSE `LFM1-WAERS` ) ) ).
+  ENDMETHOD.
+
+  METHOD names.
+    rt = chosen( ).
+    IF rt IS INITIAL AND p_crt = abap_true.
+      rt = minimum( ).
+    ENDIF.
   ENDMETHOD.
 
   METHOD choose.
@@ -3898,7 +3927,7 @@ CLASS lcl_dl IMPLEMENTATION.
     DATA lt_fld TYPE tt_fld.
     DATA lv_act TYPE abap_bool.
     DATA lv_err TYPE string.
-    lcl_sel=>complete( EXPORTING it_names  = lcl_sel=>chosen( )
+    lcl_sel=>complete( EXPORTING it_names  = lcl_sel=>names( )
                                  iv_create = p_crt
                        IMPORTING et_fld    = lt_fld
                                  ev_action = lv_act
@@ -4050,10 +4079,22 @@ CLASS lcl_dl IMPLEMENTATION.
         MESSAGE lv_xt TYPE 'S' DISPLAY LIKE 'E'.
         RETURN.
     ENDTRY.
+    " How many columns the program added to the user's choice: the number,
+    " the keys, ACTION and what a new record needs.
+    DATA(lt_own) = lcl_sel=>chosen( ).
+    DATA(lv_auto) = 0.
+    LOOP AT lt_head INTO DATA(lv_hd).
+      IF NOT line_exists( lt_own[ table_line = lv_hd ] ).
+        lv_auto = lv_auto + 1.
+      ENDIF.
+    ENDLOOP.
+    DATA(lv_added) = COND string( WHEN lv_auto > 0
+                                  THEN | ({ lv_auto } added automatically: keys{ COND string( WHEN p_crt = abap_true
+                                         THEN ` and the fields a new record needs` ) })| ).
     IF lt_rows IS INITIAL.
-      MESSAGE |Template with { lines( lt_head ) } columns written to { p_file }| TYPE 'S'.
+      MESSAGE |Template with { lines( lt_head ) } columns{ lv_added } written to { p_file }| TYPE 'S'.
     ELSE.
-      MESSAGE |{ lines( lt_rows ) } rows written to { p_file }| TYPE 'S'.
+      MESSAGE |{ lines( lt_rows ) } rows, { lines( lt_head ) } columns{ lv_added } written to { p_file }| TYPE 'S'.
     ENDIF.
   ENDMETHOD.
 
@@ -4145,7 +4186,10 @@ CLASS lcl_ul DEFINITION FINAL.
       IMPORTING it_head   TYPE tt_cell
                 it_rows   TYPE tt_row
       RETURNING VALUE(rv) TYPE abap_bool.
-    CLASS-METHODS check_cols RETURNING VALUE(rv) TYPE abap_bool.
+    " IV_KNOWN: every heading of the file was matched to a field.
+    CLASS-METHODS check_cols
+      IMPORTING iv_known  TYPE abap_bool DEFAULT abap_true
+      RETURNING VALUE(rv) TYPE abap_bool.
     CLASS-METHODS col_of
       IMPORTING iv_name   TYPE string
       RETURNING VALUE(rv) TYPE i.
@@ -4168,6 +4212,10 @@ CLASS lcl_ul DEFINITION FINAL.
       IMPORTING is_chg TYPE ty_chg
       CHANGING  cs_obj TYPE ty_obj.
     CLASS-METHODS validate CHANGING cs_obj TYPE ty_obj.
+    "! What a new record, or a company code new to a record, cannot be
+    "! saved without - said here with row and column, before SAP refuses
+    "! the record for it.
+    CLASS-METHODS need_values CHANGING cs_obj TYPE ty_obj.
     CLASS-METHODS confirm_clears
       IMPORTING it_obj    TYPE tt_obj
       RETURNING VALUE(rv) TYPE abap_bool.
@@ -4325,9 +4373,12 @@ CLASS lcl_ul IMPLEMENTATION.
   METHOD check_cols.
     rv = abap_true.
     DATA(lv_num) = lcl_cat=>num_name( ).
+    " Every column the file lacks, for the one line that sums them up.
+    DATA lt_miss TYPE string_table.
     IF p_chg = abap_true AND col_of( lv_num ) = 0.
       mo_log->add( iv_field = lv_num iv_type = 'E'
                    iv_msg = |A change needs the number column { lv_num }| ).
+      APPEND lv_num TO lt_miss.
       rv = abap_false.
     ENDIF.
 
@@ -4370,11 +4421,28 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
       IF col_of( ls_f-name ) = 0.
         mo_log->add( iv_field = ls_f-name iv_type = 'E'
-                     iv_msg = |Column { ls_f-name } is missing - { COND string( WHEN ls_f-key = abap_true
+                     iv_msg = |Column { ls_f-name } ({ ls_f-text }) is missing - { COND string( WHEN ls_f-key = abap_true
                                 THEN `it identifies the record` ELSE `a new record needs it` ) }| ).
+        APPEND ls_f-name TO lt_miss.
         rv = abap_false.
       ENDIF.
     ENDLOOP.
+    " A file of the user's own making: one line that says what it lacks
+    " and where a file with everything comes from.
+    IF lt_miss IS NOT INITIAL.
+      mo_log->add( iv_type = 'E'
+                   iv_msg = |This file cannot be used to { COND string( WHEN p_crt = abap_true THEN `create new records`
+                            ELSE `change records` ) } as it is - { lines( lt_miss ) } column(s) are missing: | &&
+                            |{ concat_lines_of( table = lt_miss sep = `, ` ) }. Add them to row 1 of the file, or take a | &&
+                            |file written by "Download a file" - it has them| ).
+    ENDIF.
+    " A change with key columns only has nothing to change. Not said while
+    " a heading is unknown: that column may be the one to change.
+    IF p_chg = abap_true AND lt_names IS INITIAL AND rv = abap_true AND iv_known = abap_true.
+      mo_log->add( iv_type = 'E'
+                   iv_msg = 'The file has key columns only - add the columns of the fields to change' ).
+      rv = abap_false.
+    ENDIF.
     IF mv_rep IS INITIAL AND mv_act > 0.
       mo_log->add( iv_field = gc_action iv_type = 'W'
                    iv_msg = 'The ACTION column is only used with a repeating part - it is ignored' ).
@@ -4835,6 +4903,41 @@ CLASS lcl_ul IMPLEMENTATION.
                               |{ lv_wto DATE = ISO }) - SAP refuses the record for it| ).
         cs_obj-err = abap_true.
       ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD need_values.
+    DATA(lv_what) = COND string( WHEN gc_side = 'C' THEN `customer` ELSE `supplier` ).
+    " ---- a new record: its name and its country. A column the file does
+    " not have at all is said by CHECK_COLS; here it is the empty cell.
+    IF cs_obj-exists = abap_false AND p_crt = abap_true.
+      DATA(lt_gen) = VALUE string_table( ( `ADRC-NAME1` ) ( `ADRC-COUNTRY` ) ).
+      LOOP AT lt_gen INTO DATA(lv_gen).
+        IF col_of( lv_gen ) = 0 OR line_exists( cs_obj-chg[ fld-name = lv_gen ] ).
+          CONTINUE.
+        ENDIF.
+        mo_log->add( iv_row = cs_obj-row iv_obj = cs_obj-tag iv_part = lcl_cat=>grp( 'ADDR' )-text
+                     iv_field = lv_gen iv_type = 'E'
+                     iv_msg = |{ lv_gen } is empty - a new { lv_what } needs it| ).
+        cs_obj-err = abap_true.
+      ENDLOOP.
+    ENDIF.
+    " ---- a company code the record does not have yet (new record or
+    " not): its reconciliation account.
+    DATA(lv_ak) = COND string( WHEN gc_side = 'C' THEN `KNB1-AKONT` ELSE `LFB1-AKONT` ).
+    LOOP AT cs_obj-ent INTO DATA(ls_e) WHERE grp = 'COMP' AND task = gc_ins.
+      IF line_exists( cs_obj-chg[ grp = 'COMP' key = ls_e-key fld-name = lv_ak ] ).
+        CONTINUE.
+      ENDIF.
+      mo_log->add( iv_row = ls_e-row iv_obj = cs_obj-tag iv_part = lcl_cat=>grp( 'COMP' )-text
+                   iv_field = lv_ak iv_type = 'E'
+                   iv_msg = COND string(
+                     WHEN cs_obj-exists = abap_true
+                     THEN |Company code { ls_e-key } is new for this { lv_what } - to add it the row needs its | &&
+                          |reconciliation account ({ lv_ak }). If the company code is a typing error, correct it|
+                     ELSE |{ lv_ak } is empty - company code { ls_e-key } of a new { lv_what } needs its | &&
+                          |reconciliation account| ) ).
+      cs_obj-err = abap_true.
     ENDLOOP.
   ENDMETHOD.
 
@@ -6020,8 +6123,14 @@ CLASS lcl_ul IMPLEMENTATION.
     ENDIF.
 
     " ---- 1. headings
-    IF map_cols( it_head = lt_head it_rows = lt_rows ) = abap_false OR check_cols( ) = abap_false.
-      mo_log->show( 'The file cannot be read - nothing was posted' ).
+    " Both checks, always: a file of the user's own making is told every
+    " column the program does not know AND every column it lacks in one go.
+    DATA(lv_cols) = map_cols( it_head = lt_head it_rows = lt_rows ).
+    IF check_cols( lv_cols ) = abap_false.
+      lv_cols = abap_false.
+    ENDIF.
+    IF lv_cols = abap_false.
+      mo_log->show( 'The file cannot be used as it is - nothing was posted. See what is missing or unknown below' ).
       RETURN.
     ENDIF.
 
@@ -6069,6 +6178,7 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
       compare( CHANGING cs_obj = <ls_o> ).
       validate( CHANGING cs_obj = <ls_o> ).
+      need_values( CHANGING cs_obj = <ls_o> ).
     ENDLOOP.
 
     " ---- 3. one question for the cells that clear a field
@@ -6248,7 +6358,12 @@ CLASS lcl_app IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD output.
-    cm_fld = |{ lines( s_fld ) } field(s) chosen - the keys are added automatically|.
+    " 56 characters at most (see the COMMENT on the screen).
+    cm_fld = COND #( WHEN p_crt = abap_false
+                     THEN |{ lines( s_fld ) } field(s) chosen - the keys are added automatically|
+                     WHEN s_fld[] IS INITIAL
+                     THEN `None chosen - the file gets what a new record needs`
+                     ELSE |{ lines( s_fld ) } chosen - keys and required fields are added| ).
     LOOP AT SCREEN.
       " Account group and grouping: creation only.
       IF screen-name = 'P_KTOGR' OR screen-name = 'P_BPGRP'.
@@ -6296,7 +6411,9 @@ CLASS lcl_app IMPLEMENTATION.
         MESSAGE |Account group { p_ktogr } has no business partner grouping in CVI customising - give one| TYPE 'E'.
       ENDIF.
     ENDIF.
-    IF p_down = abap_true AND s_fld[] IS INITIAL.
+    " A change needs to know what to change. A creation does not: without
+    " a choice the file holds what a new record needs (LCL_SEL=>MINIMUM).
+    IF p_down = abap_true AND p_chg = abap_true AND s_fld[] IS INITIAL.
       MESSAGE 'Choose the fields for the file first' TYPE 'E'.
     ENDIF.
     IF p_file IS INITIAL.

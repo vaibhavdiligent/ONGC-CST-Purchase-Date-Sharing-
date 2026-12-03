@@ -309,6 +309,15 @@ function build(side) {
   body.push(BUL([['ADRC-NAME1', 'c'], ' (name), ', ['ADRC-SORT1', 'c'], ' (search term), ', ['ADRC-COUNTRY', 'c'], ', ', ['ADRC-LANGU', 'c'], ' - always.']));
   body.push(BUL([[`${c.cc}-BUKRS`, 'c'], ' and ', [`${c.cc}-AKONT`, 'c'], ' (reconciliation account) - because a company code field was chosen.']));
   body.push(BUL([[c.areaKeys, 'c'], ' and ', [c.curr, 'c'], ` (currency) - because a ${c.area} field was chosen.`]));
+  body.push(box('The minimum file - without choosing any field', [
+    [`With "Create new records" the program does not insist on a choice. Leave "Choose fields" untouched and execute the download: the file then holds exactly what a new ${c.whol} needs - `, [c.num, 'c'], ', ', ['ADRC-NAME1', 'c'], ', ', ['ADRC-SORT1', 'c'], ', ', ['ADRC-COUNTRY', 'c'], ', ', ['ADRC-LANGU', 'c'], ', ', [`${c.cc}-BUKRS`, 'c'], ', ', [`${c.cc}-AKONT`, 'c'], ', ', [c.areaKeys, 'c'], ' and ', [c.curr, 'c'], '.'],
+    `A part left empty in a row is not created: a row without company code creates the ${c.whol} without company code data. The message after the download says how many columns the program added.`,
+    'Further fields SAP requires depend on the customising of the account group. The test run shows them: SAP\'s message is listed under the column concerned.',
+  ], OK_BG));
+  body.push(box('A file of your own (not downloaded from the program)', [
+    'Row 1 must hold the field names as TABLE-FIELD. On upload the program lists, in one go, every column it does not know and every column the file lacks, each with its description, and one line that sums them up: "This file cannot be used to create new records as it is - n column(s) are missing: ...". Add those columns, or copy your data into a downloaded file.',
+    [`An empty cell in a required column is named with its row: "`, ['ADRC-NAME1', 'c'], ` is empty - a new ${c.whol} needs it", "`, [`${c.cc}-AKONT`, 'c'], ' is empty - company code ... needs its reconciliation account".'],
+  ]));
   body.push(H3(`Step 2 - one row per new ${c.whol}`));
   body.push(P([[`Leave the number column ${c.num} empty`, 'b'], ' when the account group takes its numbers from SAP (internal numbering). Fill it only for an account group with external numbering - the business partner then gets the same number.']));
   body.push(P([['General columns:', 'b']]));
@@ -440,6 +449,8 @@ function build(side) {
     ['NOT taken over - SAP shows "..." after the save', 'Saved, but SAP did not keep this value (a field SAP derives itself, or data parked in the postprocessing desk). Check in BP and transaction MDS_PPO2.'],
     ['NOT POSTED - this record has the errors listed above', 'The program found errors before posting (red lines with row and field). Nothing was changed. Correct the cells and upload again.'],
     ['NOT POSTED - SAP refused the record ... ("SAP:" lines)', 'SAP refused the record. Its message is shown with the message number, e.g. [CVI_MAPPING 002], under the column concerned where SAP names the field.'],
+    ['Column ... is missing / This file cannot be used ... as it is', 'A file not written by the program lacks columns. The list names each one; add them to row 1 or use a downloaded file.'],
+    ['... is empty - a new ... needs it', 'A required cell is empty in that row. Fill it and upload the record again.'],
     ['"..." is not allowed for ... - it is not in ...', 'Value not in its check table. Look up the valid value with F4 in SAP.'],
     ['... has a value, but this row does not say which ... it belongs to', `Fill the key columns (company code, ${c.area}) in that row.`],
     ['Industry ... is made the business partner\'s standard industry', `Information: SAP derives the ${c.whol}'s industry key from the business partner's standard industry; the program sets it.`],
@@ -474,6 +485,11 @@ function build(side) {
     ['T23', 'BP role', 'Section 8.3.', 'Role shown in BP; "Entry added".'],
     ['T24', 'Person field on an organisation', [['BUT000-NAME_FIRST', 'c'], ' filled for a company.'], 'Red line "... is a field of a person, but this business partner is an organisation"; not posted.'],
     ['T25', 'Old files still work', 'Upload a file used before this change (e.g. with a column COUNTRY or NAME1).', 'Read exactly as before.'],
+    ['T26', 'Minimum file for creation', 'Create > Download without choosing a field.', `File with the columns a new ${c.whol} needs; message "... added automatically".`],
+    ['T27', 'Own file, columns missing', [`Create > Upload a file with only `, ['ADRC-NAME1', 'c'], ' and an unknown heading "Remark".'], 'One list: "Remark" is not a field; ADRC-SORT1, ADRC-COUNTRY, ADRC-LANGU missing; summary line. Nothing posted.'],
+    ['T28', 'Required cell empty', `Create with an empty name, and with a company code but no reconciliation account.`, 'Red lines naming row and column; "NOT POSTED"; other records posted.'],
+    ['T29', 'New company code in a change', [`Change > Upload a row with a company code the ${c.whol} does not have, without `, [`${c.cc}-AKONT`, 'c'], '.'], 'Red line "Company code ... is new ... needs its reconciliation account".'],
+    ['T30', 'Change without a choice', 'Change > Download without choosing a field.', 'Message "Choose the fields for the file first".'],
   ];
   body.push(table([700, 2000, 3300, W - 6000], ['ID', 'Scenario', 'Steps', 'Expected result'], S));
 

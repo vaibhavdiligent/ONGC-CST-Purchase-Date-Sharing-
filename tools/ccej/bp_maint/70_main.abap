@@ -17,7 +17,12 @@ CLASS lcl_app IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD output.
-    cm_fld = |{ lines( s_fld ) } field(s) chosen - the keys are added automatically|.
+    " 56 characters at most (see the COMMENT on the screen).
+    cm_fld = COND #( WHEN p_crt = abap_false
+                     THEN |{ lines( s_fld ) } field(s) chosen - the keys are added automatically|
+                     WHEN s_fld[] IS INITIAL
+                     THEN `None chosen - the file gets what a new record needs`
+                     ELSE |{ lines( s_fld ) } chosen - keys and required fields are added| ).
     LOOP AT SCREEN.
       " Account group and grouping: creation only.
       IF screen-name = 'P_KTOGR' OR screen-name = 'P_BPGRP'.
@@ -65,7 +70,9 @@ CLASS lcl_app IMPLEMENTATION.
         MESSAGE |Account group { p_ktogr } has no business partner grouping in CVI customising - give one| TYPE 'E'.
       ENDIF.
     ENDIF.
-    IF p_down = abap_true AND s_fld[] IS INITIAL.
+    " A change needs to know what to change. A creation does not: without
+    " a choice the file holds what a new record needs (LCL_SEL=>MINIMUM).
+    IF p_down = abap_true AND p_chg = abap_true AND s_fld[] IS INITIAL.
       MESSAGE 'Choose the fields for the file first' TYPE 'E'.
     ENDIF.
     IF p_file IS INITIAL.

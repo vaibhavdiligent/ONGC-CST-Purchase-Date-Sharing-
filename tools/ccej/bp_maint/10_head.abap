@@ -19,6 +19,13 @@
 *&             that differ are sent. Create: a business partner is created
 *&             with the @@WHAT1@@ role and the data in its rows.
 *&
+*&   What a file needs is added by the program: the number and the keys of
+*&   every part chosen, ACTION for a repeating part and, for a creation,
+*&   the fields a new @@WHAT1@@ cannot be saved without. A creation file
+*&   can be downloaded without choosing anything - it then holds exactly
+*&   that minimum. A file of the user's own making is told every column it
+*&   lacks and every heading the program does not know, in one list.
+*&
 *&   Fields of the business partner that the @@WHAT1@@ tables do not have
 *&   are part of the same file: its general data (BUT000 - legal form,
 *&   partner type, authorization group, the data of a person ...), its
