@@ -1,0 +1,67 @@
+"""ZSD_MMS_RESIGNED_CUST_UPD blocks the customers of separated employees - and only those.
+
+QA 03.12.2026: "it is not working" (file IPROMO_Terminated_employee_20261202).
+The order block (KNA1-AUFSD 08) was set with SD_CUSTOMER_MAINTAIN_ALL, the
+customer was looked for through the first address with the employee code as
+search term, and the licence table was written from the table it was read
+into. This audit keeps the fixes:
+
+    python3 -I tools/cipla/audit_mms_resigned.py
+"""
+import os, re, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+RAW = open(os.path.join(ROOT, 'src/zsd_mms_resigned_cust_upd.prog.abap'), encoding='utf-8').read()
+SRC = '\n'.join(re.sub(r'(?<![`|\'])\s"\s.*$', '', l) for l in RAW.split('\n')
+                if not l.lstrip().startswith(('*', '"')))
+fail = []
+
+
+def need(what, pat):
+    if not re.search(pat, SRC, re.S):
+        fail.append(what)
+
+
+if re.search(r'SD_CUSTOMER_MAINTAIN_ALL', SRC, re.I):
+    fail.append('SD_CUSTOMER_MAINTAIN_ALL is called - in S/4HANA a customer is maintained through its business partner')
+if re.search(r'\b(UPDATE|MODIFY|INSERT)\s+(kna1|knb1|knvv|but000)\b', SRC, re.I):
+    fail.append('a standard table is written directly')
+need('the order block is not set through the business partner API', r'cl_md_bp_maintain=>maintain\(')
+need('more than the order block is sent - anything else sent could change',
+     r"ls_data-customer-central_data-central-data-aufsd\s+= iv_aufsd\.\s*\n\s*"
+     r"ls_data-customer-central_data-central-datax-aufsd\s+= abap_true\.\s*\n\s*\n\s*DATA lt_map")
+need('validation leftovers are not discarded before posting', r'validate_single\(.*?ENDTRY\.\s*\n\s*discard\( \)\.')
+need('the commit\'s RETURN is not read',
+     r"BAPI_TRANSACTION_COMMIT'\s*\n\s*EXPORTING wait\s+= abap_true\s*\n\s*IMPORTING return = ls_cret\.")
+need('SAP\'s customer buffer is not emptied after a customer', r"CALL METHOD \('CMD_EI_API'\)=>\('INITIALIZE'\)\.")
+need('the block is reported as set without reading the customer again (MDS_PPO2 parks the error)',
+     r"SELECT SINGLE aufsd FROM kna1 WHERE kunnr = @iv_kunnr INTO @lv_now\.\s*\n\s*IF lv_now <> iv_aufsd\.")
+need('the customer is looked for through any address with the search term, not among the ZDOF customers',
+     r"FROM kna1 AS k INNER JOIN adrc AS a ON a~addrnumber = k~adrnr\s*\n\s*FOR ALL ENTRIES IN @lta_emp\s*\n\s*"
+     r"WHERE a~sort1 = @lta_emp-empcd\s*\n\s*AND k~ktokd = @co_ktokd")
+need('an employee SuccessFactors calls Active is blocked',
+     r"DELETE lta_emp WHERE empcd IS INITIAL OR status = co_active\.")
+need('the same employee is blocked twice in one run (two separations in the file)',
+     r"SORT lta_emp BY empcd ASCENDING leav_dt DESCENDING\.\s*\n\s*DELETE ADJACENT DUPLICATES FROM lta_emp COMPARING empcd\.")
+need('a row without a last working date keeps the date of the row before', r"FORM convert_al11_wa.*?CLEAR cwa_file\.")
+need('the CR of a Windows line end stays in the line',
+     r"REPLACE ALL OCCURRENCES OF cl_abap_char_utilities=>cr_lf\(1\) IN lv_data WITH ``\.")
+need('the licence rows are appended to the table they are looked up in - a row not found again blanks the '
+     'other licence columns of the customer',
+     r"READ TABLE lta_old INTO lwa_lic WITH KEY kunnr = wa_license_chk-kunnr\s*\n\s*BINARY SEARCH\..*?"
+     r"APPEND lwa_lic TO lta_new\..*?MODIFY zsd_license_chk FROM TABLE lta_new\.")
+if re.search(r'APPEND \w+ TO lta_old', SRC):
+    fail.append('rows are appended to LTA_OLD, the table read by binary search')
+if len(re.findall(r'MODIFY zsd_\w+ FROM TABLE \w+\.\s*\n(?:\s*\".*\n)*\s*COMMIT WORK\.', RAW)) < 3:
+    fail.append('a Z table is not committed before the next file - a later rollback undoes it')
+need('the file is deleted although it did not reach the archive',
+     r"FORM archive_file.*?IF sy-subrc = 0\.\s*\n\s*DELETE DATASET u_file\.\s*\n\s*ENDIF\.")
+need('why SAP refused a block is not written to the log', r"CONCATENATE wa_msg-message '-' u_why INTO wa_msg-message")
+
+if fail:
+    print(f'{len(fail)} problem(s):')
+    for f in fail:
+        print('  -', f)
+    sys.exit(1)
+print('clean - ZSD_MMS_RESIGNED_CUST_UPD sets the order block of separated employees\' ZDOF customers through the '
+      'business partner API, reads it back, keeps the licence table\'s other columns and its own log')

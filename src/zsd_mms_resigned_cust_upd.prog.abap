@@ -13,6 +13,35 @@
 * Transport request : CRDK966100
 * Description       : Resigned Employee Update from AL11 for MMS Project
 *&---------------------------------------------------------------------*
+*----------------------------------------------------------------------*
+* Modification Information
+* Date            : 03.12.2026
+* Description     : S/4HANA - "it is not working" (QA, file
+*                   IPROMO_Terminated_employee_20261202)
+*   - The order block of a separated employee's customer was set with
+*     SD_CUSTOMER_MAINTAIN_ALL, handed a KNA1 with three fields filled.
+*     In S/4HANA a customer is maintained through its business partner:
+*     the block is now set with CL_MD_BP_MAINTAIN (LCL_BP=>BLOCK), which
+*     sends that one field, and the customer is read again afterwards.
+*   - The customer was looked for by search term over every address in
+*     the system and the first address found was taken: with a second
+*     address under the employee code (an employee vendor, a contact)
+*     no customer was found, and a customer of another account group
+*     with that search term would have been blocked and moved to
+*     account group ZDOF. Now: customers of account group ZDOF only,
+*     every one that carries the employee code.
+*   - Rows SuccessFactors itself calls "Active" (column 3) are not
+*     blocked. The file of 02.12.2026 has 75 of them among 7,967.
+*   - An employee without a last working date took the date of the row
+*     before (work area not cleared).
+*   - ZSD_LICENSE_CHK: the rows were collected in the table they were
+*     looked up in by binary search; a row not found again was written
+*     with the customer and the two dates only, blanking every other
+*     licence column of that customer. Each row now keeps its columns.
+*   - The Z tables are committed before the next file: a rollback for a
+*     customer of the next file undid them.
+*   - The file is deleted only when it reached the archive folder.
+*----------------------------------------------------------------------*
 REPORT zsd_mms_resigned_cust_upd.
 
 *----------------------------------------------------------------------*
@@ -27,6 +56,7 @@ TYPES : BEGIN OF ty_msg,
         BEGIN OF ty_file,
           empcd   TYPE adrc-sort1,
           leav_dt TYPE zleave_dt,
+          status  TYPE char20,       " Employee_Status_SF, upper case
         END OF ty_file,
 
         BEGIN OF ty_adrc,
@@ -52,11 +82,7 @@ TYPES : BEGIN OF ty_msg,
 DATA :  ta_msg  TYPE TABLE OF ty_msg,
         wa_msg  TYPE ty_msg,
         ta_file TYPE TABLE OF ty_file,
-        wa_file TYPE ty_file,
-        ta_adrc TYPE TABLE OF ty_adrc,
-        wa_adrc TYPE ty_adrc,
-        ta_kna1 TYPE TABLE OF ty_kna1,
-        wa_kna1 TYPE ty_kna1.
+        wa_file TYPE ty_file.
 
 DATA : ta_resg_emp    TYPE TABLE OF zsd_mms_resg_emp,
        wa_resg_emp    TYPE zsd_mms_resg_emp,
@@ -85,6 +111,145 @@ CONSTANTS :co_pfile   TYPE char10     VALUE 'P_FILE',
 *----------------------------------------------------------------------*
 PARAMETERS: p_file TYPE rlgrap-filename DEFAULT text-003. "OBLIGATORY.
 
+
+*----------------------------------------------------------------------*
+* LCL_BP - the customer's order block, through the business partner API
+*----------------------------------------------------------------------*
+CLASS lcl_bp DEFINITION FINAL.
+  PUBLIC SECTION.
+    "! Sets the central order block of a customer. EV_TEXT says why not.
+    CLASS-METHODS block
+      IMPORTING iv_kunnr  TYPE kunnr
+                iv_aufsd  TYPE aufsd_x
+      EXPORTING ev_text   TYPE string
+      RETURNING VALUE(rv) TYPE abap_bool.
+  PRIVATE SECTION.
+    CLASS-METHODS discard.
+    CLASS-METHODS reset_bp.
+ENDCLASS.
+
+CLASS lcl_bp IMPLEMENTATION.
+
+  METHOD block.
+    rv = abap_false.
+    CLEAR ev_text.
+    DATA: ls_data TYPE cvis_ei_extern,
+          lv_guid TYPE bu_partner_guid.
+    SELECT SINGLE partner_guid FROM cvi_cust_link WHERE customer = @iv_kunnr INTO @lv_guid.
+    IF lv_guid IS INITIAL.
+      ev_text = |Customer { iv_kunnr ALPHA = OUT } has no business partner (CVI_CUST_LINK)|.
+      RETURN.
+    ENDIF.
+    " Only the order block and its change flag: nothing else of the
+    " customer is sent, so nothing else can change.
+    ls_data-partner-header-object_task                  = 'U'.
+    ls_data-partner-header-object_instance-bpartnerguid = lv_guid.
+    ls_data-customer-header-object_task                 = 'U'.
+    ls_data-customer-header-object_instance-kunnr       = iv_kunnr.
+    ls_data-customer-central_data-central-data-aufsd    = iv_aufsd.
+    ls_data-customer-central_data-central-datax-aufsd   = abap_true.
+
+    DATA lt_map TYPE mdg_bs_bp_msgmap_t.
+    TRY.
+        cl_md_bp_maintain=>validate_single( EXPORTING i_data        = ls_data
+                                            IMPORTING et_return_map = lt_map ).
+      CATCH cx_root INTO DATA(lx1).
+        discard( ).
+        ev_text = |Validation failed: { lx1->get_text( ) }|.
+        RETURN.
+    ENDTRY.
+    " What the validation left in the buffers goes before the real posting.
+    discard( ).
+    LOOP AT lt_map INTO DATA(ls_map) WHERE type CA 'EAX'.
+      ev_text = |{ ls_map-message } [{ ls_map-id } { ls_map-number }]|.
+      EXIT.
+    ENDLOOP.
+    IF ev_text IS NOT INITIAL.
+      RETURN.
+    ENDIF.
+
+    DATA: lt_in  TYPE cvis_ei_extern_t,
+          lt_ret TYPE bapiretm.
+    APPEND ls_data TO lt_in.
+    TRY.
+        cl_md_bp_maintain=>maintain( EXPORTING i_data   = lt_in
+                                     IMPORTING e_return = lt_ret ).
+      CATCH cx_root INTO DATA(lx2).
+        discard( ).
+        ev_text = |Maintain failed: { lx2->get_text( ) }|.
+        RETURN.
+    ENDTRY.
+    FIELD-SYMBOLS <lt_sub> TYPE ANY TABLE.
+    LOOP AT lt_ret ASSIGNING FIELD-SYMBOL(<ls_ret>).
+      ASSIGN COMPONENT 'OBJECT_MSG' OF STRUCTURE <ls_ret> TO <lt_sub>.
+      IF sy-subrc <> 0.
+        CONTINUE.
+      ENDIF.
+      LOOP AT <lt_sub> ASSIGNING FIELD-SYMBOL(<ls_sub>).
+        DATA ls_r2 TYPE bapiret2.
+        CLEAR ls_r2.
+        MOVE-CORRESPONDING <ls_sub> TO ls_r2.
+        IF ls_r2-type CA 'EAX' AND ev_text IS INITIAL.
+          ev_text = |{ ls_r2-message } [{ ls_r2-id } { ls_r2-number }]|.
+        ENDIF.
+      ENDLOOP.
+    ENDLOOP.
+    IF ev_text IS NOT INITIAL.
+      discard( ).
+      RETURN.
+    ENDIF.
+
+    " BAPI_TRANSACTION_COMMIT, not a bare COMMIT WORK: its RETURN is what
+    " says whether the update ran.
+    DATA ls_cret TYPE bapiret2.
+    CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'
+      EXPORTING wait   = abap_true
+      IMPORTING return = ls_cret.
+    reset_bp( ).
+    IF ls_cret-type CA 'EAX'.
+      ev_text = |The update did not go through - nothing was saved: { ls_cret-message }|.
+      RETURN.
+    ENDIF.
+
+    " "Saved" is not proof: with postprocessing active SAP saves the
+    " partner and parks the customer's error (MDS_PPO2). The customer is
+    " read again.
+    DATA lv_now TYPE kna1-aufsd.
+    SELECT SINGLE aufsd FROM kna1 WHERE kunnr = @iv_kunnr INTO @lv_now.
+    IF lv_now <> iv_aufsd.
+      ev_text = |SAP reported no error, but customer { iv_kunnr ALPHA = OUT } does not show order block | &&
+                |{ iv_aufsd } - see the postprocessing desk (MDS_PPO2)|.
+      RETURN.
+    ENDIF.
+    rv = abap_true.
+  ENDMETHOD.
+
+  METHOD discard.
+    " BAPI_TRANSACTION_ROLLBACK refreshes the buffers the business partner
+    " functions registered; a bare ROLLBACK WORK does not.
+    CALL FUNCTION 'BAPI_TRANSACTION_ROLLBACK'.
+    reset_bp( ).
+  ENDMETHOD.
+
+  METHOD reset_bp.
+    TRY.
+        CALL FUNCTION 'BUP_MEMORY_CENTRAL_INIT'.
+      CATCH cx_sy_dyn_call_illegal_func ##NO_HANDLER.
+    ENDTRY.
+    " The customer API keeps a buffer of its own that neither commit nor
+    " rollback empties - the next customer met the one before (Cipla,
+    " WY 111 / CVI_API 007, 27.11.2026).
+    TRY.
+        CALL METHOD ('CMD_EI_API')=>('INITIALIZE').
+      CATCH cx_sy_dyn_call_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        CALL METHOD ('VMD_EI_API')=>('INITIALIZE').
+      CATCH cx_sy_dyn_call_error ##NO_HANDLER.
+    ENDTRY.
+  ENDMETHOD.
+
+ENDCLASS.
 
 *----------------------------------------------------------------------*
 *  INITIALIZATION                                                      *
@@ -221,7 +386,10 @@ FORM read_al11_exec .
                 IF sy-index > 1.
 
                   PERFORM convert_al11_wa USING lwa_line CHANGING wa_file.
-                  APPEND wa_file TO ta_file.
+                  " An empty line - the last one of a file - is no employee.
+                  IF wa_file-empcd IS NOT INITIAL.
+                    APPEND wa_file TO ta_file.
+                  ENDIF.
                 ENDIF.
               ELSE.
                 EXIT.
@@ -283,7 +451,12 @@ FORM archive_file  USING    u_file
       no_authorization = 2
       OTHERS           = 3.
 
-  DELETE DATASET u_file.
+  " Deleted only when it reached the archive: a file that could not be
+  " copied (no Archive folder, no authorization) stays where it is and is
+  " read again by the next run - a customer blocked already is passed over.
+  IF sy-subrc = 0.
+    DELETE DATASET u_file.
+  ENDIF.
 
 ENDFORM.
 
@@ -385,42 +558,58 @@ FORM convert_al11_wa  USING    uwa_line
             lwa_date.
 
 
+  " Nothing of the row before: an employee without a last working date
+  " took the date of the employee above.
+  CLEAR cwa_file.
+
   lv_data = uwa_line.
 
-  REPLACE ALL OCCURRENCES OF '"' IN lv_data WITH space.
-  CONDENSE lv_data.
+  " The file is written on Windows and read in text mode on Linux: the CR
+  " of each line end stays at the end of the line.
+  REPLACE ALL OCCURRENCES OF cl_abap_char_utilities=>cr_lf(1) IN lv_data WITH ``.
+  REPLACE ALL OCCURRENCES OF '"' IN lv_data WITH ``.
 
+  " Employee code, last working date, status, last modified, division
   SPLIT lv_data AT ','           "CL_ABAP_CHAR_UTILITIES=>HORIZONTAL_TAB
   INTO lv_val1  lv_val2  lv_val3  lv_val4  lv_val5.
+  CONDENSE: lv_val1, lv_val2, lv_val3.
 
+  " The search term the customer carries is in upper case.
+  TRANSLATE lv_val1 TO UPPER CASE.
+  TRANSLATE lv_val3 TO UPPER CASE.
   cwa_file-empcd   = lv_val1.
+  cwa_file-status  = lv_val3.
 **  cwa_file-leav_dt = lv_val2.
 
   IF lv_val2 IS NOT INITIAL.
     SPLIT lv_val2 AT '/' INTO TABLE lta_date.
 
-    CLEAR : lwa_date,lv_dd.
-    READ TABLE lta_date INTO lwa_date INDEX 1.
-    IF sy-subrc = 0.
-      lv_dd = lwa_date.
+    " DD/MM/YYYY - anything else is no date and is left empty.
+    IF lines( lta_date ) = 3.
+      CLEAR : lwa_date,lv_dd.
+      READ TABLE lta_date INTO lwa_date INDEX 1.
+      IF sy-subrc = 0 AND lwa_date-value CO '0123456789 '.
+        lv_dd = lwa_date.
+      ENDIF.
+
+      CLEAR : lwa_date,lv_mm.
+      READ TABLE lta_date INTO lwa_date INDEX 2.
+      IF sy-subrc = 0 AND lwa_date-value CO '0123456789 '.
+        lv_mm = lwa_date.
+      ENDIF.
+
+      CLEAR : lwa_date,lv_yy.
+      READ TABLE lta_date INTO lwa_date INDEX 3.
+      IF sy-subrc = 0 AND lwa_date-value CO '0123456789 '.
+        lv_yy = lwa_date.
+      ENDIF.
+
+      IF lv_dd BETWEEN 1 AND 31 AND lv_mm BETWEEN 1 AND 12 AND lv_yy > 1900.
+        CONCATENATE lv_yy lv_mm lv_dd INTO lv_val2.
+        CONDENSE lv_val2.
+        cwa_file-leav_dt  = lv_val2.
+      ENDIF.
     ENDIF.
-
-    CLEAR : lwa_date,lv_mm.
-    READ TABLE lta_date INTO lwa_date INDEX 2.
-    IF sy-subrc = 0.
-      lv_mm = lwa_date.
-    ENDIF.
-
-    CLEAR : lwa_date,lv_yy.
-    READ TABLE lta_date INTO lwa_date INDEX 3.
-    IF sy-subrc = 0.
-      lv_yy = lwa_date.
-    ENDIF.
-
-    CONCATENATE lv_yy lv_mm lv_dd INTO lv_val2.
-    CONDENSE lv_val2.
-
-    cwa_file-leav_dt  = lv_val2.
 
   ENDIF.
 
@@ -433,134 +622,89 @@ ENDFORM.
 *----------------------------------------------------------------------*
 FORM call_bapi .
 
-  DATA : lta_lic_chk TYPE TABLE OF zsd_license_chk,
-         lwa_lic_chk TYPE zsd_license_chk.
+  " The customers of the employees: account group ZDOF, employee code in
+  " search term 1 (as ZSD_MMS_SUCC_FACT_UPLD creates them).
+  TYPES: BEGIN OF lty_cust,
+           sort1 TYPE adrc-sort1,
+           kunnr TYPE kna1-kunnr,
+           aufsd TYPE kna1-aufsd,
+         END OF lty_cust.
 
-  DATA : lwa_kna1 TYPE kna1,
-         lwa_kna2 TYPE kna1,
-         lv_kunnr TYPE kna1-kunnr,
-         lv_flag  TYPE c.
+  DATA : lta_cust TYPE STANDARD TABLE OF lty_cust,
+         lwa_cust TYPE lty_cust,
+         lta_emp  TYPE TABLE OF ty_file,
+         lta_old  TYPE TABLE OF zsd_license_chk,
+         lta_new  TYPE TABLE OF zsd_license_chk,
+         lwa_lic  TYPE zsd_license_chk.
 
-  FIELD-SYMBOLS : <fs_lic_chk> TYPE zsd_license_chk.
+  DATA : lwa_kna2 TYPE kna1,
+         lv_flag  TYPE c,
+         lv_why   TYPE string.
 
-  CONSTANTS : co_aufsd TYPE aufsd_x VALUE '08',
-              co_ktokd TYPE ktokd VALUE 'ZDOF'.
+  CONSTANTS : co_aufsd  TYPE aufsd_x VALUE '08',
+              co_ktokd  TYPE ktokd   VALUE 'ZDOF',
+              " Employee_Status_SF of an employee who has not left
+              co_active TYPE char20  VALUE 'ACTIVE'.
 
-  REFRESH : ta_license_chk,lta_lic_chk.
-  CLEAR : lwa_kna1,lwa_kna2,lwa_kna2,lv_flag.
+  REFRESH : ta_license_chk,lta_cust,lta_emp,lta_old,lta_new.
+  CLEAR : lwa_kna2,lv_flag,lv_why.
 
+  " Who is blocked: everyone in the file SuccessFactors does not call
+  " "Active". One line per employee - a second separation of the same
+  " employee is the same customer; the last working date kept is the
+  " latest.
+  lta_emp[] = ta_file[].
+  DELETE lta_emp WHERE empcd IS INITIAL OR status = co_active.
+  SORT lta_emp BY empcd ASCENDING leav_dt DESCENDING.
+  DELETE ADJACENT DUPLICATES FROM lta_emp COMPARING empcd.
 
-  "get the sap employee code by passing search teram code of AL11 file
-  IF ta_file[] IS NOT INITIAL.
-    REFRESH ta_adrc.
-    SELECT addrnumber
-           sort1
-                FROM adrc
-                INTO TABLE ta_adrc
-                FOR ALL ENTRIES IN ta_file
-                  WHERE sort1 = ta_file-empcd.
-    IF sy-subrc = 0.
+  IF lta_emp[] IS NOT INITIAL.
 
-      SORT ta_adrc BY sort1.
-
-      REFRESH ta_kna1.
-      SELECT kunnr
-             adrnr
-             aufsd
-                  FROM kna1
-                  INTO TABLE ta_kna1
-                  FOR ALL ENTRIES IN ta_adrc
-                    WHERE adrnr = ta_adrc-addrnumber.
-      IF sy-subrc = 0.
-
-        DELETE ta_kna1 WHERE aufsd = co_aufsd.
-        SORT ta_kna1 BY adrnr.
-
-      ENDIF.
-    ENDIF.
-  ENDIF.
-
-  IF ta_file[] IS NOT INITIAL.
+    " From the customer to its address, not from every address with the
+    " search term to "its" customer: an employee vendor or a contact
+    " person under the same employee code is not in the way, and a
+    " customer of another account group is not touched.
+    SELECT a~sort1, k~kunnr, k~aufsd
+      FROM kna1 AS k INNER JOIN adrc AS a ON a~addrnumber = k~adrnr
+      FOR ALL ENTRIES IN @lta_emp
+      WHERE a~sort1 = @lta_emp-empcd
+        AND k~ktokd = @co_ktokd
+      INTO TABLE @lta_cust.
+    SORT lta_cust BY sort1 kunnr.
+    DELETE ADJACENT DUPLICATES FROM lta_cust COMPARING sort1 kunnr.
 
     CLEAR wa_file.
-    LOOP AT ta_file INTO wa_file.
+    LOOP AT lta_emp INTO wa_file.
 
-      CLEAR : lwa_kna1,lwa_kna2,
-              lv_kunnr,lv_flag.
+      LOOP AT lta_cust INTO lwa_cust WHERE sort1 = wa_file-empcd.
 
-      CLEAR wa_adrc.
-      READ TABLE ta_adrc INTO wa_adrc WITH KEY sort1 = wa_file-empcd
-                                               BINARY SEARCH.
-      IF sy-subrc = 0."wa_adrc
+        " Blocked already (an earlier run): nothing to do, nothing to log.
+        IF lwa_cust-aufsd = co_aufsd.
+          CONTINUE.
+        ENDIF.
 
-        CLEAR wa_kna1.
-        READ TABLE ta_kna1 INTO wa_kna1 WITH KEY adrnr = wa_adrc-addrnumber
-                                                 BINARY SEARCH.
-        IF sy-subrc = 0."sort1
+        CLEAR : lwa_kna2,lv_flag,lv_why.
+        lwa_kna2-kunnr = lwa_cust-kunnr.
 
-          lwa_kna1-kunnr = wa_kna1-kunnr.
-          lwa_kna1-aufsd = co_aufsd.
-          lwa_kna1-ktokd = co_ktokd.
+        IF lcl_bp=>block( EXPORTING iv_kunnr = lwa_cust-kunnr
+                                    iv_aufsd = co_aufsd
+                          IMPORTING ev_text  = lv_why ) = abap_true.
 
-          CALL FUNCTION 'SD_CUSTOMER_MAINTAIN_ALL'
-            EXPORTING
-              i_kna1                  = lwa_kna1
-              pi_postflag             = abap_true
-            IMPORTING
-              e_kunnr                 = lv_kunnr
-              o_kna1                  = lwa_kna2
-              e_sd_cust_1321_done     = lv_flag
-            EXCEPTIONS
-              client_error            = 1
-              kna1_incomplete         = 2
-              knb1_incomplete         = 3
-              knb5_incomplete         = 4
-              knvv_incomplete         = 5
-              kunnr_not_unique        = 6
-              sales_area_not_unique   = 7
-              sales_area_not_valid    = 8
-              insert_update_conflict  = 9
-              number_assignment_error = 10
-              number_not_in_range     = 11
-              number_range_not_extern = 12
-              number_range_not_intern = 13
-              account_group_not_valid = 14
-              parnr_invalid           = 15
-              bank_address_invalid    = 16
-              tax_data_not_valid      = 17
-              no_authority            = 18
-              company_code_not_unique = 19
-              dunning_data_not_valid  = 20
-              knb1_reference_invalid  = 21
-              cam_error               = 22
-              OTHERS                  = 23.
-          IF sy-subrc <> 0.
-* Implement suitable error handling here
-          ENDIF.
+          lv_flag = abap_true.
 
-          IF lv_flag = abap_true.
+          "Update Table ZSD_LICENSE_CHK
+          CLEAR wa_license_chk.
+          wa_license_chk-kunnr    = lwa_cust-kunnr.
+          wa_license_chk-leave_dt = wa_file-leav_dt.
+          wa_license_chk-sys_dt   = sy-datum.
+          APPEND wa_license_chk TO ta_license_chk.
+          CLEAR  wa_license_chk.
 
-            "Update Table ZSD_LICENSE_CHK
-            CLEAR wa_license_chk.
-            wa_license_chk-kunnr    = lwa_kna2-kunnr.
-            wa_license_chk-leave_dt = wa_file-leav_dt.
-            wa_license_chk-sys_dt   = sy-datum.
-            APPEND wa_license_chk TO ta_license_chk.
-            CLEAR  wa_license_chk.
+        ENDIF.
 
-            CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'.
+        PERFORM message_log USING wa_file lwa_kna2 lv_flag lv_why.
 
-          ELSE.
-            CALL FUNCTION 'BAPI_TRANSACTION_ROLLBACK' .
-          ENDIF.
-
-
-          PERFORM message_log USING wa_file lwa_kna2 lv_flag.
-
-          CLEAR wa_file.
-
-        ENDIF."sort1
-      ENDIF."wa_adrc
+      ENDLOOP.
     ENDLOOP.
   ENDIF.
 
@@ -569,47 +713,31 @@ FORM call_bapi .
   IF ta_license_chk[] IS NOT INITIAL."ta_license_chk
 
     SORT ta_license_chk BY kunnr.
+    DELETE ADJACENT DUPLICATES FROM ta_license_chk COMPARING kunnr.
 
     SELECT * FROM zsd_license_chk
-             INTO TABLE lta_lic_chk
+             INTO TABLE lta_old
              FOR ALL ENTRIES IN ta_license_chk
              WHERE kunnr = ta_license_chk-kunnr.
-    IF sy-subrc = 0."lta_lic_chk
+    SORT lta_old BY kunnr.
 
-      CLEAR wa_license_chk.
-" Code Remediation changes S4 2025_A Conversion **BEGIN OF CHANGE BY ABAP7 25.06.2026  FOR ATC
-SORT lta_lic_chk BY kunnr .
-" Code Remediation changes S4 2025_A Conversion * *END OF CHANGE BY ABAP7 25.06.2026 FOR ATC
-      LOOP AT ta_license_chk INTO wa_license_chk.
+    " A row that is there keeps every other column (79 of them: drug
+    " licences, bank guarantee, appointment date ...); only the two dates
+    " change. The rows to write are collected in a table of their own -
+    " appended to the table read by binary search, a row was not found
+    " again and was written with the customer and the two dates alone.
+    CLEAR wa_license_chk.
+    LOOP AT ta_license_chk INTO wa_license_chk.
 
-        CLEAR lwa_lic_chk.
-        READ TABLE lta_lic_chk INTO lwa_lic_chk WITH KEY kunnr = wa_license_chk-kunnr
-                                                               BINARY SEARCH.
-        IF sy-subrc = 0.
-          lwa_lic_chk-bg_iss_dt = wa_license_chk-leave_dt.
-          lwa_lic_chk-bg_exp_dt = wa_license_chk-sys_dt.
-        ELSE.
-          lwa_lic_chk-kunnr  = wa_license_chk-kunnr.
-          lwa_lic_chk-bg_iss_dt = wa_license_chk-leave_dt.
-          lwa_lic_chk-bg_exp_dt = wa_license_chk-sys_dt.
-        ENDIF.
-        APPEND lwa_lic_chk TO lta_lic_chk.
-        CLEAR : lwa_lic_chk,wa_license_chk.
-      ENDLOOP.
-
-    ELSE.
-
-      CLEAR wa_license_chk.
-      LOOP AT ta_license_chk INTO wa_license_chk.
-        lwa_lic_chk-kunnr  = wa_license_chk-kunnr.
-        lwa_lic_chk-bg_iss_dt = wa_license_chk-leave_dt.
-        lwa_lic_chk-bg_exp_dt = wa_license_chk-sys_dt.
-        APPEND lwa_lic_chk TO lta_lic_chk.
-        CLEAR : lwa_lic_chk,wa_license_chk.
-      ENDLOOP.
-
-
-    ENDIF."lta_lic_chk
+      CLEAR lwa_lic.
+      READ TABLE lta_old INTO lwa_lic WITH KEY kunnr = wa_license_chk-kunnr
+                                               BINARY SEARCH.
+      lwa_lic-kunnr     = wa_license_chk-kunnr.
+      lwa_lic-bg_iss_dt = wa_license_chk-leave_dt.
+      lwa_lic-bg_exp_dt = wa_license_chk-sys_dt.
+      APPEND lwa_lic TO lta_new.
+      CLEAR : lwa_lic,wa_license_chk.
+    ENDLOOP.
 
     CALL FUNCTION 'ENQUEUE_E_TABLE'
       EXPORTING
@@ -627,7 +755,10 @@ SORT lta_lic_chk BY kunnr .
         OTHERS         = 3.
     IF sy-subrc = 0.
 
-      MODIFY zsd_license_chk FROM TABLE lta_lic_chk.
+      MODIFY zsd_license_chk FROM TABLE lta_new.
+      " Committed here: the rollback for a customer SAP refuses in the
+      " next file would undo it.
+      COMMIT WORK.
 
       CALL FUNCTION 'DEQUEUE_E_TABLE'
         EXPORTING
@@ -685,6 +816,7 @@ FORM upd_table .
         OTHERS         = 3.
     IF sy-subrc = 0.
       MODIFY zsd_mms_resg_emp FROM TABLE ta_resg_emp.
+      COMMIT WORK.
 
       CALL FUNCTION 'DEQUEUE_E_TABLE'
         EXPORTING
@@ -742,6 +874,7 @@ FORM upd_err_table .
         OTHERS         = 3.
     IF sy-subrc = 0.
       MODIFY zsd_mms_resg_emp FROM TABLE ta_resg_emp.
+      COMMIT WORK.
 
       CALL FUNCTION 'DEQUEUE_E_TABLE'
         EXPORTING
@@ -767,7 +900,8 @@ ENDFORM.
 *----------------------------------------------------------------------*
 FORM message_log  USING u_lwa_file LIKE wa_file
                         u_lwa_kna2 LIKE kna1
-                        u_lv_flag.
+                        u_lv_flag
+                        u_why      TYPE string.
 
   IF u_lv_flag = abap_true.
 
@@ -780,6 +914,10 @@ FORM message_log  USING u_lwa_file LIKE wa_file
     wa_msg-cust_no  = u_lwa_file-empcd.
     wa_msg-leave_dt = u_lwa_file-leav_dt.
     wa_msg-message  = text-m02.
+    " Why SAP did not take the block - without it the log only said "failed".
+    IF u_why IS NOT INITIAL.
+      CONCATENATE wa_msg-message '-' u_why INTO wa_msg-message SEPARATED BY space.
+    ENDIF.
 
   ENDIF.
 
