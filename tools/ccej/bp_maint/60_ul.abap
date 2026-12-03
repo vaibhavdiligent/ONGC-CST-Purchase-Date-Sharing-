@@ -233,6 +233,7 @@ CLASS lcl_ul IMPLEMENTATION.
              head TYPE string,
              alt  TYPE string_table,
              err  TYPE string,
+             lsmw TYPE string,
            END OF ty_pend.
     DATA lt_pend TYPE STANDARD TABLE OF ty_pend WITH EMPTY KEY.
     LOOP AT it_head INTO DATA(lv_h).
@@ -262,13 +263,15 @@ CLASS lcl_ul IMPLEMENTATION.
       DATA lv_skip TYPE abap_bool.
       DATA lt_alt TYPE string_table.
       CLEAR: ls_f, lv_err, lv_note, lv_skip, lt_alt.
+      DATA lv_lsmw TYPE string.
+      CLEAR lv_lsmw.
       lcl_cat=>resolve( EXPORTING iv_head = lv_hc
                         IMPORTING es_fld = ls_f ev_err = lv_err ev_note = lv_note ev_skip = lv_skip
-                                  et_alt = lt_alt ).
+                                  et_alt = lt_alt ev_lsmw = lv_lsmw ).
       " A field name two tables have (ZTERM of the company code and of the
       " sales area): decided below, when every other column is known.
       IF lt_alt IS NOT INITIAL.
-        APPEND VALUE #( idx = lv_i head = lv_hc alt = lt_alt err = lv_err ) TO lt_pend.
+        APPEND VALUE #( idx = lv_i head = lv_hc alt = lt_alt err = lv_err lsmw = lv_lsmw ) TO lt_pend.
         CONTINUE.
       ENDIF.
       IF lv_skip = abap_true.
@@ -299,8 +302,11 @@ CLASS lcl_ul IMPLEMENTATION.
     " ZTERM whether it is the company code's or the purchasing
     " organisation's; which it is shows in the file's key columns. Taken is
     " the one field whose part has all its keys in the file - a field of
-    " the general data only when no keyed part fits. Two that fit: the
-    " column has to be named TABLE-FIELD, as before.
+    " the general data only when no keyed part fits. Where the LSMW files
+    " meant one field by the name, that has to be the same one; where the
+    " keys say nothing, it decides. Two parts that fit, or keys and LSMW
+    " that disagree: the column has to be named TABLE-FIELD, as before -
+    " never a guess.
     LOOP AT lt_pend INTO DATA(ls_p).
       DATA lt_keyed TYPE string_table.
       DATA lt_plain TYPE string_table.
@@ -325,8 +331,12 @@ CLASS lcl_ul IMPLEMENTATION.
           APPEND lv_alt TO lt_keyed.
         ENDIF.
       ENDLOOP.
-      DATA(lv_take) = COND string( WHEN lines( lt_keyed ) = 1 THEN lt_keyed[ 1 ]
-                                   WHEN lt_keyed IS INITIAL AND lines( lt_plain ) = 1 THEN lt_plain[ 1 ] ).
+      DATA(lv_fit) = COND string( WHEN lines( lt_keyed ) = 1 THEN lt_keyed[ 1 ]
+                                  WHEN lt_keyed IS INITIAL AND lines( lt_plain ) = 1 THEN lt_plain[ 1 ] ).
+      DATA(lv_take) = COND string( WHEN lines( lt_keyed ) > 1 THEN ``
+                                   WHEN ls_p-lsmw IS INITIAL THEN lv_fit
+                                   WHEN lv_fit IS INITIAL OR lv_fit = ls_p-lsmw THEN ls_p-lsmw
+                                   ELSE `` ).
       IF lv_take IS INITIAL.
         mo_log->add( iv_field = ls_p-head iv_type = 'E' iv_msg = ls_p-err ).
         rv = abap_false.
@@ -343,8 +353,10 @@ CLASS lcl_ul IMPLEMENTATION.
       APPEND VALUE #( idx = ls_p-idx fld = ls_tf ) TO mt_col.
       mo_log->add( iv_field = ls_p-head iv_type = 'I'
                    iv_msg = |Column { lcl_util=>col_letter( ls_p-idx ) } "{ ls_p-head }" is read as { lv_take } | &&
-                            |({ ls_tf-text }) - the one of { concat_lines_of( table = ls_p-alt sep = `, ` ) } | &&
-                            |the key columns of this file fit. Name the column TABLE-FIELD if another is meant| ).
+                            |({ ls_tf-text }) - of { concat_lines_of( table = ls_p-alt sep = `, ` ) } the one | &&
+                            |{ COND string( WHEN lv_fit IS INITIAL THEN `the LSMW files meant`
+                                            ELSE `the key columns of this file fit` ) }. Name the column | &&
+                            |TABLE-FIELD if another is meant| ).
     ENDLOOP.
     SORT mt_col BY idx.
   ENDMETHOD.
@@ -901,6 +913,23 @@ CLASS lcl_ul IMPLEMENTATION.
         cs_obj-err = abap_true.
       ENDLOOP.
     ENDIF.
+    " ---- a new record: an account group column that says another group
+    " than the selection screen. The record is created with the screen's
+    " (number range, grouping and roles follow it); a different one in the
+    " file would have been sent over it.
+    IF cs_obj-exists = abap_false AND p_crt = abap_true.
+      DATA(lv_ktn) = COND string( WHEN gc_side = 'C' THEN `KNA1-KTOKD` ELSE `LFA1-KTOKK` ).
+      LOOP AT cs_obj-chg INTO DATA(ls_kt) WHERE fld-name = lv_ktn.
+        IF to_upper( condense( ls_kt-newx ) ) <> to_upper( condense( CONV string( p_ktogr ) ) ).
+          mo_log->add( iv_row = ls_kt-row iv_obj = cs_obj-tag iv_field = lv_ktn iv_new = ls_kt-newx iv_type = 'E'
+                       iv_msg = |The file says account group { ls_kt-newx }, the selection screen { p_ktogr } - a new | &&
+                                |{ lv_what } is created with the one on the screen. Make them the same, or remove | &&
+                                |the column| ).
+          cs_obj-err = abap_true.
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
+
     " ---- a company code the record does not have yet (new record or
     " not): its reconciliation account.
     DATA(lv_ak) = COND string( WHEN gc_side = 'C' THEN `KNB1-AKONT` ELSE `LFB1-AKONT` ).

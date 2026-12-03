@@ -21,13 +21,15 @@ CLASS lcl_cat DEFINITION FINAL.
     "   EV_SKIP  an LSMW screen-control column - no data, to be ignored
     "   ET_ALT   with EV_ERR: the fields a name stands for in several tables
     "            - the caller may know which one the file means
+    "   EV_LSMW  with ET_ALT: the one of them the LSMW files meant by it
     CLASS-METHODS resolve
       IMPORTING iv_head TYPE string
       EXPORTING es_fld  TYPE ty_fld
                 ev_err  TYPE string
                 ev_note TYPE string
                 ev_skip TYPE abap_bool
-                et_alt  TYPE string_table.
+                et_alt  TYPE string_table
+                ev_lsmw TYPE string.
     " The number column: KNA1-KUNNR or LFA1-LIFNR.
     CLASS-METHODS num_name RETURNING VALUE(rv) TYPE string.
     " The headings that identify an entry of a group: its parent's keys
@@ -415,7 +417,7 @@ CLASS lcl_cat IMPLEMENTATION.
       " API's central data - offered there, a value went past the address
       " that decides. Their columns are read as the address fields (see
       " ADD_ALIAS: KNA1-ORT02 is ADRC-CITY2).
-      IF is_g-grp = 'CENT' AND line_exists( lt_adrf[ table_line = ls_d-fieldname ] ).
+      IF is_g-grp = 'CENT' AND line_exists( lt_adrf[ table_line = CONV string( ls_d-fieldname ) ] ).
         CONTINUE.
       ENDIF.
       IF NOT line_exists( lt_api[ table_line = CONV string( ls_d-fieldname ) ] ).
@@ -581,6 +583,9 @@ CLASS lcl_cat IMPLEMENTATION.
       ( alias = `SUPPL2` name = `ADRC-STR_SUPPL2` ) ( alias = `SUPPL3` name = `ADRC-STR_SUPPL3` )
       ( alias = `TEL` name = `ADR2-TEL_NUMBER` ) ( alias = `FAX` name = `ADR3-FAX_NUMBER` )
       ( alias = `MOB_NUMBER` name = `ADR2-MOB_NUMBER` )
+      " district and transport zone: fields of KNA1 / LFA1 by these names
+      " until 03.12.2026, the address's since (see ADD_TABLE)
+      ( alias = `ORT02` name = `ADRC-CITY2` ) ( alias = `LZONE` name = `ADRC-TRANSPZONE` )
       ( alias = `ZTERM_B` name = |{ lv_b }-ZTERM| ) ( alias = `ZTERMB` name = |{ lv_b }-ZTERM| )
       ( alias = `ZTERM_V` name = |{ lv_s }-ZTERM| ) ( alias = `ZTERMV` name = |{ lv_s }-ZTERM| )
       ( alias = |{ lv_g }_LOEVM| name = |{ lv_g }-LOEVM| ) ( alias = |{ lv_b }_LOEVM| name = |{ lv_b }-LOEVM| ) ).
@@ -903,7 +908,7 @@ CLASS lcl_cat IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD resolve.
-    CLEAR: es_fld, ev_err, ev_note, ev_skip, et_alt.
+    CLEAR: es_fld, ev_err, ev_note, ev_skip, et_alt, ev_lsmw.
     IF mt_fld IS INITIAL.
       build( ).
     ENDIF.
@@ -947,18 +952,30 @@ CLASS lcl_cat IMPLEMENTATION.
       ENDIF.
       IF lv_n = 1.
         CLEAR et_alt.
+        " A field here, a screen-control column without data in the LSMW
+        " files: the difference is said, the field is what counts.
+        IF line_exists( mt_lskip[ table_line = lv_h ] ) AND es_fld-key = abap_false.
+          ev_note = |Column "{ iv_head }" carried no data in the LSMW files (screen control). Here it is | &&
+                    |{ es_fld-name } ({ es_fld-text }): its values are compared with SAP and posted - remove | &&
+                    |the column if that is not meant|.
+        ENDIF.
         RETURN.
       ENDIF.
-      " Not one field of this program: the name's meaning in the LSMW files
-      " (NAME1 is the address's name there, not the contact person's).
+      " Not one field of this program: the name's meaning in the LSMW files.
       READ TABLE mt_lsmw INTO DATA(ls_lm) WITH TABLE KEY alias = lv_h.
-      IF sy-subrc = 0.
+      DATA(lv_lhit) = xsdbool( sy-subrc = 0 ).
+      IF lv_lhit = abap_true AND lv_n = 0.
         READ TABLE mt_fld INTO es_fld WITH KEY name = ls_lm-name.
         ev_note = |Column "{ iv_head }" is read as { es_fld-name } ({ es_fld-text }) - its meaning in the LSMW files|.
-        CLEAR et_alt.
         RETURN.
       ENDIF.
       IF lv_n > 1.
+        " Several fields have the name (NAME1 of the address and of the
+        " contact person). What the LSMW files meant is handed on with the
+        " candidates: MAP_COLS decides, with the file's key columns.
+        IF lv_lhit = abap_true.
+          ev_lsmw = ls_lm-name.
+        ENDIF.
         CLEAR es_fld.
         ev_err = |Column "{ iv_head }" is in more than one table - name it as one of: { lv_alt }|.
         RETURN.

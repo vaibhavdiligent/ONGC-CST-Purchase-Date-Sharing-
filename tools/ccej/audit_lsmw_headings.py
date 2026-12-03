@@ -131,17 +131,23 @@ def resolve(h, P, A, side, have=None):
     if len(hits) == 1:
         return hits[0], 'name'
     la = L[side]['alias']
-    if '-' not in h and h in la and la[h] in P:
-        return la[h], 'lsmw'
+    lsmw = la[h] if '-' not in h and h not in A and h in la and la[h] in P else None
+    if lsmw and not hits:
+        return lsmw, 'lsmw'
     if len(hits) > 1:
         if have is None:
             return None, 'ambiguous ' + ', '.join(sorted(hits))
         keyed = [n for n in hits if part_keys(n, side) and all(k in have for k in part_keys(n, side))]
         plain = [n for n in hits if not part_keys(n, side)]
-        if len(keyed) == 1:
-            return keyed[0], 'keys'
-        if not keyed and len(plain) == 1:
-            return plain[0], 'keys'
+        fit = keyed[0] if len(keyed) == 1 else plain[0] if not keyed and len(plain) == 1 else None
+        if len(keyed) > 1:
+            take = None
+        elif not lsmw:
+            take = fit
+        else:
+            take = lsmw if fit in (None, lsmw) else None
+        if take:
+            return take, 'keys'
         return None, 'ambiguous ' + ', '.join(sorted(hits))
     if h in la:
         return None, 'reason (field not maintained)'
@@ -230,7 +236,11 @@ for side in ('C', 'V'):
         if f'( alias = `{a}` name = `{n}` )' not in src:
             fail.append(f'{gen.SIDES[side]["PROGU"]} does not carry the LSMW name {a} -> {n}')
             break
-if not re.search(r"IF lv_n = 1\.\s*\n\s*CLEAR et_alt\.\s*\n\s*RETURN\.\s*\n\s*ENDIF\.\s*\n(?:\s*\".*\n)*\s*READ TABLE mt_lsmw", CAT):
+# order in RESOLVE: a unique field name returns before the LSMW names are asked, and an LSMW name
+# is taken on its own only where no field of the program has the name
+_u = CAT.find('      IF lv_n = 1.\n        CLEAR et_alt.')
+_l = CAT.find('READ TABLE mt_lsmw INTO DATA(ls_lm)')
+if _u < 0 or _l < 0 or _u > _l or 'IF lv_lhit = abap_true AND lv_n = 0.' not in CAT:
     fail.append('RESOLVE does not take the LSMW names after a unique field name - a file that worked could change meaning')
 
 UL = open(os.path.join(ROOT, 'tools', 'ccej', 'bp_maint', '60_ul.abap'), encoding='utf-8').read()
@@ -245,6 +255,9 @@ for what, text, pat in (
      r"IF lv_skip = abap_true\.\s*\n\s*mo_log->add\(.*?ignored.*?CONTINUE\."),
     ('a field name two tables have is not decided by the file\'s key columns', UL,
      r"WHEN lines\( lt_keyed \) = 1 THEN lt_keyed\[ 1 \]\s*\n\s*WHEN lt_keyed IS INITIAL AND lines\( lt_plain \) = 1 THEN lt_plain\[ 1 \]"),
+    ('the LSMW meaning of a name is taken against the file\'s key columns - a guess', UL,
+     r"WHEN lines\( lt_keyed \) > 1 THEN ``\s*\n\s*WHEN ls_p-lsmw IS INITIAL THEN lv_fit\s*\n\s*"
+     r"WHEN lv_fit IS INITIAL OR lv_fit = ls_p-lsmw THEN ls_p-lsmw\s*\n\s*ELSE ``"),
     ('a name two keyed parts fit is taken anyway instead of asked for', UL,
      r"IF lv_take IS INITIAL\.\s*\n\s*mo_log->add\( iv_field = ls_p-head iv_type = 'E' iv_msg = ls_p-err \)\."),
     ('a column read through its LSMW meaning or the key rule is not said in the list', UL,
