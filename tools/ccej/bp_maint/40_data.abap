@@ -66,6 +66,9 @@ CLASS lcl_db DEFINITION FINAL.
                 it_num TYPE string_table.
     METHODS load_addr
       IMPORTING it_num TYPE string_table.
+    METHODS load_bp
+      IMPORTING is_g   TYPE ty_gdef
+                it_num TYPE string_table.
     METHODS put
       IMPORTING iv_grp TYPE ty_grp
                 iv_num TYPE string
@@ -94,6 +97,8 @@ CLASS lcl_db IMPLEMENTATION.
           " Read together, below.
         WHEN 'TXTC' OR 'TXTB' OR 'TXTS'.
           " Read when asked for.
+        WHEN 'BPGN' OR 'BPID' OR 'BPRL'.
+          load_bp( is_g = ls_g it_num = it_num ).
         WHEN OTHERS.
           load_tab( is_g = ls_g it_num = it_num ).
       ENDCASE.
@@ -164,6 +169,69 @@ CLASS lcl_db IMPLEMENTATION.
              iv_key = key_of( iv_grp = is_g-grp is_rec = <ls_r> ) ir_rec = lr_r ).
       ENDLOOP.
     ENDWHILE.
+  ENDMETHOD.
+
+  METHOD load_bp.
+    " A part of the business partner itself (BUT000, BUT0ID, BUT100) is
+    " read by the partner's number and filed under the customer / supplier
+    " the partner is linked to - the number every row of the file carries.
+    TYPES: BEGIN OF ty_np,
+             num     TYPE @@NUMTYPE@@,
+             partner TYPE bu_partner,
+           END OF ty_np.
+    DATA lt_np TYPE STANDARD TABLE OF ty_np WITH EMPTY KEY.
+    DATA lt_k  TYPE STANDARD TABLE OF @@NUMTYPE@@ WITH EMPTY KEY.
+    LOOP AT it_num INTO DATA(lv_n).
+      APPEND CONV @@NUMTYPE@@( lv_n ) TO lt_k.
+    ENDLOOP.
+    IF lt_k IS INITIAL.
+      RETURN.
+    ENDIF.
+    IF gc_side = 'C'.
+      SELECT l~customer AS num, b~partner AS partner
+        FROM cvi_cust_link AS l INNER JOIN but000 AS b ON b~partner_guid = l~partner_guid
+        FOR ALL ENTRIES IN @lt_k
+        WHERE l~customer = @lt_k-table_line
+        INTO CORRESPONDING FIELDS OF TABLE @lt_np.
+    ELSE.
+      SELECT l~vendor AS num, b~partner AS partner
+        FROM cvi_vend_link AS l INNER JOIN but000 AS b ON b~partner_guid = l~partner_guid
+        FOR ALL ENTRIES IN @lt_k
+        WHERE l~vendor = @lt_k-table_line
+        INTO CORRESPONDING FIELDS OF TABLE @lt_np.
+    ENDIF.
+    IF lt_np IS INITIAL.
+      RETURN.
+    ENDIF.
+
+    DATA lr_tab TYPE REF TO data.
+    FIELD-SYMBOLS <lt_tab> TYPE STANDARD TABLE.
+    CREATE DATA lr_tab TYPE STANDARD TABLE OF (is_g-tab).
+    ASSIGN lr_tab->* TO <lt_tab>.
+    DATA(lv_cond) = `PARTNER = @LT_NP-PARTNER`.
+    TRY.
+        SELECT * FROM (is_g-tab)
+          FOR ALL ENTRIES IN @lt_np
+          WHERE (lv_cond)
+          INTO TABLE @<lt_tab>.
+      CATCH cx_sy_dynamic_osql_error.
+        RETURN.
+    ENDTRY.
+    LOOP AT <lt_tab> ASSIGNING FIELD-SYMBOL(<ls_r>).
+      ASSIGN COMPONENT 'PARTNER' OF STRUCTURE <ls_r> TO FIELD-SYMBOL(<lv_bp>).
+      IF sy-subrc <> 0 OR <lv_bp> IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      LOOP AT lt_np INTO DATA(ls_np) WHERE partner = <lv_bp>.
+        DATA lr_r TYPE REF TO data.
+        CLEAR lr_r.
+        CREATE DATA lr_r LIKE <ls_r>.
+        ASSIGN lr_r->* TO FIELD-SYMBOL(<ls_copy>).
+        <ls_copy> = <ls_r>.
+        put( iv_grp = is_g-grp iv_num = CONV string( ls_np-num )
+             iv_key = key_of( iv_grp = is_g-grp is_rec = <ls_r> ) ir_rec = lr_r ).
+      ENDLOOP.
+    ENDLOOP.
   ENDMETHOD.
 
   METHOD load_addr.

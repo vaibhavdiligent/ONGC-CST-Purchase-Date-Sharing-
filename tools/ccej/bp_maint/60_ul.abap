@@ -188,6 +188,13 @@ CLASS lcl_ul DEFINITION FINAL.
                 is_ent    TYPE ty_ent
                 iv_bkvid  TYPE clike OPTIONAL
       RETURNING VALUE(rr) TYPE REF TO data.
+    " The line of an identification number or a role on the BUSINESS
+    " PARTNER, created on first use - what LINE_OF is for the entries of the
+    " customer / supplier.
+    CLASS-METHODS bp_line
+      IMPORTING ir_ext    TYPE REF TO data
+                is_ent    TYPE ty_ent
+      RETURNING VALUE(rr) TYPE REF TO data.
     " KNBK / LFBK field -> component of the partner's bank details.
     CLASS-METHODS bank_comp
       IMPORTING iv_api    TYPE clike
@@ -270,7 +277,14 @@ CLASS lcl_ul IMPLEMENTATION.
 
     " ---- one repeating part at most, and only next to what it belongs to
     DATA lt_names TYPE string_table.
-    LOOP AT lt_fld INTO DATA(ls_f) WHERE key = abap_false.
+    " The keys of the customer's / supplier's parts are added by COMPLETE.
+    " An identification number or a role of the business partner is named
+    " by its key columns alone - a role has no other, and a file may add or
+    " delete a number without any of its fields.
+    LOOP AT lt_fld INTO DATA(ls_f).
+      IF ls_f-key = abap_true AND lcl_cat=>is_bp( ls_f-grp ) = abap_false.
+        CONTINUE.
+      ENDIF.
       APPEND ls_f-name TO lt_names.
     ENDLOOP.
     DATA lt_dummy TYPE tt_fld.
@@ -371,6 +385,27 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDLOOP.
       IF lv_hits = 1.
         rv = lv_hit.
+      ENDIF.
+    ENDIF.
+    " ---- the same for an identification number made of digits: 0012345
+    " read by Excel as 12345 is that number, not a second one.
+    IF iv_grp = 'BPID' AND iv_num IS NOT INITIAL AND mo_db IS BOUND
+       AND mo_db->rec( iv_grp = 'BPID' iv_num = iv_num iv_key = rv ) IS NOT BOUND.
+      DATA lv_ihit  TYPE string.
+      DATA lv_ihits TYPE i.
+      CLEAR: lv_ihit, lv_ihits.
+      SPLIT rv AT `|` INTO DATA(lv_ft) DATA(lv_fn).
+      IF lv_fn IS NOT INITIAL AND lv_fn CO '0123456789'.
+        LOOP AT mo_db->records( iv_grp = 'BPID' iv_num = iv_num ) INTO DATA(ls_ir).
+          SPLIT ls_ir-key AT `|` INTO DATA(lv_st) DATA(lv_sn).
+          IF lv_st = lv_ft AND alike( iv_a = lv_sn iv_b = lv_fn ) = abap_true.
+            lv_ihit  = ls_ir-key.
+            lv_ihits = lv_ihits + 1.
+          ENDIF.
+        ENDLOOP.
+        IF lv_ihits = 1.
+          rv = lv_ihit.
+        ENDIF.
       ENDIF.
     ENDIF.
   ENDMETHOD.
@@ -662,6 +697,40 @@ CLASS lcl_ul IMPLEMENTATION.
       IF lv_msg IS NOT INITIAL.
         mo_log->add( iv_row = ls_c-row iv_obj = cs_obj-tag iv_field = ls_c-fld-name iv_new = ls_c-newx
                      iv_type = 'E' iv_msg = lv_msg ).
+        cs_obj-err = abap_true.
+      ENDIF.
+    ENDLOOP.
+
+    " ---- business partner: a field of a person on an organisation, or the
+    " other way round. SAP does not take it; said here it names the column.
+    LOOP AT cs_obj-chg INTO DATA(ls_bg) WHERE grp = 'BPGN' AND clear = abap_false.
+      DATA(lv_bneed) = SWITCH bu_type( ls_bg-fld-sub WHEN 'BP_PERSON'       THEN '1'
+                                                     WHEN 'BP_ORGANIZATION' THEN '2'
+                                                     WHEN 'BP_GROUP'        THEN '3' ).
+      IF lv_bneed IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      " A new partner is created as an organisation (see BUILD).
+      DATA(lv_bis) = COND bu_type( WHEN cs_obj-exists = abap_false THEN gc_org ).
+      IF cs_obj-exists = abap_true AND mo_db IS BOUND.
+        DATA(lr_bg) = mo_db->rec( iv_grp = 'BPGN' iv_num = cs_obj-num iv_key = `` ).
+        IF lr_bg IS BOUND.
+          ASSIGN lr_bg->* TO FIELD-SYMBOL(<ls_bg>).
+          ASSIGN COMPONENT 'TYPE' OF STRUCTURE <ls_bg> TO FIELD-SYMBOL(<lv_bty>).
+          IF sy-subrc = 0.
+            lv_bis = <lv_bty>.
+          ENDIF.
+        ENDIF.
+      ENDIF.
+      IF lv_bis IS NOT INITIAL AND lv_bis <> lv_bneed.
+        DATA(lv_bneedt) = SWITCH string( lv_bneed WHEN '1' THEN `a person` WHEN '2' THEN `an organisation`
+                                                  ELSE `a group` ).
+        DATA(lv_bist)   = SWITCH string( lv_bis   WHEN '1' THEN `a person` WHEN '2' THEN `an organisation`
+                                                  ELSE `a group` ).
+        mo_log->add( iv_row = ls_bg-row iv_obj = cs_obj-tag iv_part = lcl_cat=>grp( 'BPGN' )-text
+                     iv_field = ls_bg-fld-name iv_new = ls_bg-newx iv_type = 'E'
+                     iv_msg = |{ ls_bg-fld-name } is a field of { lv_bneedt }, but this business partner is | &&
+                              |{ lv_bist } - leave the cell empty for it| ).
         cs_obj-err = abap_true.
       ENDIF.
     ENDLOOP.
@@ -986,6 +1055,38 @@ CLASS lcl_ul IMPLEMENTATION.
     INSERT VALUE #( key = lv_id ref = rr ) INTO TABLE mt_line.
   ENDMETHOD.
 
+  METHOD bp_line.
+    DATA(lv_id) = |{ is_ent-grp }/{ is_ent-key }|.
+    READ TABLE mt_line INTO DATA(ls_l) WITH TABLE KEY key = lv_id.
+    IF sy-subrc = 0.
+      rr = ls_l-ref.
+      RETURN.
+    ENDIF.
+    DATA(lv_path) = SWITCH string( is_ent-grp
+                      WHEN 'BPID' THEN `PARTNER-CENTRAL_DATA-IDENT_NUMBER-IDENT_NUMBERS`
+                      WHEN 'BPRL' THEN `PARTNER-CENTRAL_DATA-ROLE-ROLES`
+                      ELSE `` ).
+    IF lv_path IS INITIAL.
+      RETURN.
+    ENDIF.
+    rr = new_line( sub( ir = ir_ext iv_path = lv_path ) ).
+    IF rr IS NOT BOUND.
+      RETURN.
+    ENDIF.
+    put( ir = rr iv_path = `TASK` iv_val = is_ent-task ).
+    IF is_ent-grp = 'BPRL'.
+      " The role is the key itself.
+      put( ir = rr iv_path = `DATA_KEY` iv_val = is_ent-key ).
+    ELSE.
+      " Type and number; a number may hold the separator, so the rest of
+      " the key is the number.
+      SPLIT is_ent-key AT `|` INTO DATA(lv_ityp) DATA(lv_inum).
+      put( ir = rr iv_path = `DATA_KEY-IDENTIFICATIONCATEGORY` iv_val = lv_ityp ).
+      put( ir = rr iv_path = `DATA_KEY-IDENTIFICATIONNUMBER`   iv_val = lv_inum ).
+    ENDIF.
+    INSERT VALUE #( key = lv_id ref = rr ) INTO TABLE mt_line.
+  ENDMETHOD.
+
   METHOD build.
     CLEAR: es_ext, ev_guid, mt_line, mt_bk, mv_bknext, mt_bkused, mt_skip.
     DATA(lv_create) = xsdbool( is_obj-exists = abap_false ).
@@ -1025,6 +1126,21 @@ CLASS lcl_ul IMPLEMENTATION.
             ENDIF.
           ENDLOOP.
           bank_line( ir_ext = lr_ext is_ent = ls_e iv_bkvid = lv_bvask ).
+        ENDIF.
+        CONTINUE.
+      ENDIF.
+      " An identification number or a role of the business partner: its
+      " line is on the partner. One that exists and changes nothing is not
+      " sent, as below.
+      IF lcl_cat=>is_bp( ls_e-grp ) = abap_true.
+        IF ls_e-task = gc_ins OR ls_e-task = gc_del
+           OR line_exists( is_obj-chg[ grp = ls_e-grp key = ls_e-key ] ).
+          DATA(lr_bpl) = bp_line( ir_ext = lr_ext is_ent = ls_e ).
+          IF lr_bpl IS NOT BOUND.
+            APPEND VALUE #( row = ls_e-row part = lcl_cat=>grp( ls_e-grp )-text field = ls_e-key type = 'E'
+                            msg = |SAP's interface has no place for { to_lower( lcl_cat=>grp( ls_e-grp )-text ) } here| )
+                   TO mt_skip.
+          ENDIF.
         ENDIF.
         CONTINUE.
       ENDIF.
@@ -1124,6 +1240,44 @@ CLASS lcl_ul IMPLEMENTATION.
         WHEN 'ADDR'.
           set_field( ir_line = sub( ir = lr_obj iv_path = `CENTRAL_DATA-ADDRESS-POSTAL` ) is_chg = ls_c ).
           lv_addr = abap_true.
+
+        WHEN 'BPGN'.
+          " The partner's general data: the value in the central data, in
+          " the part the field belongs to, and its change flag beside it.
+          DATA(lv_gsub) = COND string( WHEN ls_c-fld-sub IS NOT INITIAL THEN |-{ ls_c-fld-sub }| ).
+          DATA(lr_gd) = sub( ir = lr_ext iv_path = |PARTNER-CENTRAL_DATA-COMMON-DATA{ lv_gsub }-{ ls_c-fld-api }| ).
+          DATA(lr_gx) = sub( ir = lr_ext iv_path = |PARTNER-CENTRAL_DATA-COMMON-DATAX{ lv_gsub }-{ ls_c-fld-api }| ).
+          IF lr_gd IS NOT BOUND OR lr_gx IS NOT BOUND.
+            skip( is_chg = ls_c
+                  iv_why = |SAP's interface has no place or no change flag for { ls_c-fld-api } in the | &&
+                           |business partner's central data| ).
+            CONTINUE.
+          ENDIF.
+          ASSIGN lr_gd->* TO FIELD-SYMBOL(<lv_gd>).
+          ASSIGN lr_gx->* TO FIELD-SYMBOL(<lv_gx>).
+          TRY.
+              <lv_gd> = <lv_new>.
+            CATCH cx_sy_conversion_error.
+              skip( is_chg = ls_c iv_why = |The value does not fit the field { ls_c-fld-api } of SAP's interface| ).
+              CONTINUE.
+          ENDTRY.
+          <lv_gx> = abap_true.
+
+        WHEN 'BPID' OR 'BPRL'.
+          " A field of an identification number: in the number's own line.
+          READ TABLE is_obj-ent INTO DATA(ls_pe) WITH KEY grp = ls_c-fld-grp key = ls_c-key.
+          IF sy-subrc <> 0.
+            skip( is_chg = ls_c
+                  iv_why = |The row does not say which { to_lower( lcl_cat=>grp( ls_c-fld-grp )-text ) } this value belongs to| ).
+            CONTINUE.
+          ENDIF.
+          DATA(lr_pel) = bp_line( ir_ext = lr_ext is_ent = ls_pe ).
+          IF lr_pel IS NOT BOUND.
+            skip( is_chg = ls_c
+                  iv_why = |SAP's interface has no place for { to_lower( lcl_cat=>grp( ls_c-fld-grp )-text ) } here| ).
+            CONTINUE.
+          ENDIF.
+          set_field( ir_line = lr_pel is_chg = ls_c ).
 
         WHEN 'COMM'.
           " One line per kind of number: the standard telephone, the
@@ -1459,6 +1613,10 @@ CLASS lcl_ul IMPLEMENTATION.
     ENDIF.
     LOOP AT lt_role INTO DATA(lv_role).
       IF lv_create = abap_false AND lcl_cfg=>has_role( iv_bp = lv_bp iv_role = lv_role ) = abap_true.
+        CONTINUE.
+      ENDIF.
+      " A role the file names itself (BP roles) has its line already.
+      IF line_exists( es_ext-partner-central_data-role-roles[ data_key = lv_role ] ).
         CONTINUE.
       ENDIF.
       APPEND VALUE bus_ei_bupa_roles( task = gc_ins data_key = lv_role ) TO es_ext-partner-central_data-role-roles.

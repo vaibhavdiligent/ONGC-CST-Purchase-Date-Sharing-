@@ -46,7 +46,9 @@ CLASS lcl_sel IMPLEMENTATION.
     DATA lt_pick TYPE STANDARD TABLE OF ty_pick WITH EMPTY KEY.
     DATA(lt_now) = chosen( ).
     DATA(lt_all) = lcl_cat=>all( ).
-    LOOP AT lt_all INTO DATA(ls_f) WHERE key = abap_false.
+    " A role of the business partner has no field but its key: the role
+    " itself is what is chosen.
+    LOOP AT lt_all INTO DATA(ls_f) WHERE key = abap_false OR grp = 'BPRL'.
       APPEND VALUE #( sel  = COND #( WHEN line_exists( lt_now[ table_line = ls_f-name ] ) THEN 'X' )
                       part = lcl_cat=>grp( ls_f-grp )-text
                       name = ls_f-name
@@ -91,7 +93,7 @@ CLASS lcl_sel IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD allowed_with.
-    rt = VALUE #( ( `CENT` ) ( `ADDR` ) ( `COMM` ) ( `TXTC` ) ( CONV string( iv_rep ) ) ).
+    rt = VALUE #( ( `CENT` ) ( `ADDR` ) ( `COMM` ) ( `TXTC` ) ( `BPGN` ) ( CONV string( iv_rep ) ) ).
     DATA(lv_p) = lcl_cat=>grp( iv_rep )-parent.
     IF lv_p IS NOT INITIAL.
       APPEND CONV string( lv_p ) TO rt.

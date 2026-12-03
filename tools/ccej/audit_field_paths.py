@@ -13,6 +13,11 @@ the way the program does and checks, for the customer side:
     customer and on the business partner, texts, roles, the partner's bank
     details, tax numbers, name, search terms and title.
 
+  - the business partner's own parts: every component of the API's central
+    data is paired with the BUT000 field of the same data element exactly as
+    expected, with its value and change flag; the identification number map
+    of ADD_BP_ID names fields of BUT0ID and components of the API.
+
 The supplier structures are not in the extract; they mirror the customer's,
 and the program reads their fields from the real structure at runtime
 (LCL_CAT=>PATH_COMPS) when a structure name gives nothing.
@@ -153,6 +158,75 @@ for a,api in adr:
     paths += [f'CUSTOMER-CENTRAL_DATA-ADDRESS-POSTAL-DATA-{api}', f'CUSTOMER-CENTRAL_DATA-ADDRESS-POSTAL-DATAX-{api}']
     if api not in OWN and api not in ('EXTENS_1','EXTENS_2'):
         paths += [f'PARTNER-CENTRAL_DATA-ADDRESS-ADDRESSES-DATA-POSTAL-DATA-{api}', f'PARTNER-CENTRAL_DATA-ADDRESS-ADDRESSES-DATA-POSTAL-DATAX-{api}']
+# ---- the business partner's own parts (BUT000, BUT0ID, BUT100) --------
+# The program pairs a component of the API's central data with the one field
+# of BUT000 that has its data element. The same is done here with the
+# dictionary extract and the published field list of BUT000: every pair must
+# be the one expected, and every value and change flag must have its place.
+BPT=json.load(open(os.path.join(R,'tools/ccej/bp_tables.json')))
+UL=open(os.path.join(R,'tools/ccej/bp_maint/60_ul.abap'),encoding='utf-8').read()
+ELSE={'NAME1','NAME2','NAME3','NAME4','SEARCHTERM1','SEARCHTERM2','TITLE_KEY','INDUSTRYSECTOR'}
+m=re.search(r"DATA\(lt_else\) = VALUE string_table\((.*?)\)\.",CAT,re.S)
+if not m or set(re.findall(r"`(\w+)`",m.group(1)))!=ELSE:
+    print('FAIL ADD_BP_GEN: the fields left to the name and address columns are not the ones checked here'); bad+=1
+WANT={ # API component -> BUT000 field
+ 'BP_CENTRALDATA':{'PARTNERTYPE':'BPKIND','AUTHORIZATIONGROUP':'AUGRP','PARTNERLANGUAGE':'BU_LANGU','DATAORIGINTYPE':'SOURCE',
+   'CENTRALARCHIVINGFLAG':'XDELE','CENTRALBLOCK':'XBLCK','CONTACTALLOWANCE':'CONTACT','PARTNEREXTERNAL':'BPEXT',
+   'TITLELETTER':'TITLE_LET','NOTRELEASED':'NOT_RELEASED','PRINT_MODE':'PRINT_MODE'},
+ 'BP_ORGANIZATION':{'LEGALFORM':'LEGAL_ENTY','FOUNDATIONDATE':'FOUND_DAT','LIQUIDATIONDATE':'LIQUID_DAT','LOC_NO_1':'LOCATION_1',
+   'LOC_NO_2':'LOCATION_2','CHK_DIGIT':'LOCATION_3','LEGALORG':'LEGAL_ORG'},
+ 'BP_PERSON':{'FIRSTNAME':'NAME_FIRST','LASTNAME':'NAME_LAST','BIRTHNAME':'NAME_LAST2','MIDDLENAME':'NAMEMIDDLE','SECONDNAME':'NAME_LST2',
+   'TITLE_ACA1':'TITLE_ACA1','TITLE_ACA2':'TITLE_ACA2','TITLE_SPPL':'TITLE_ROYL','PREFIX1':'PREFIX1','PREFIX2':'PREFIX2',
+   'NICKNAME':'NICKNAME','INITIALS':'INITIALS','NAMEFORMAT':'NAMEFORMAT','NAMCOUNTRY':'NAMCOUNTRY','BIRTHPLACE':'BIRTHPL',
+   'BIRTHDATE':'BIRTHDT','DEATHDATE':'DEATHDT','MARITALSTATUS':'MARST','CORRESPONDLANGUAGE':'LANGU_CORR','FULLNAME':'NAME1_TEXT',
+   'EMPLOYER':'EMPLO','OCCUPATION':'JOBGR','NATIONALITY':'NATIO','COUNTRYORIGIN':'CNDSC'},
+ 'BP_GROUP':{'NAMEGROUP1':'NAME_GRP1','NAMEGROUP2':'NAME_GRP2','GROUPTYPE':'PARTGRPTYP'},
+}
+byroll={}
+for c in BPT['BUT000']:
+    if c['roll']!='MANDT': byroll.setdefault(c['roll'],[]).append(c['f'])
+COMMON='PARTNER-CENTRAL_DATA-COMMON'
+bpn=0; used=set()
+for sub in ('BP_CENTRALDATA','BP_ORGANIZATION','BP_PERSON','BP_GROUP'):
+    ok,msg,st=walk(ROOT,f'{COMMON}-DATA-{sub}')
+    if not ok: print(f'FAIL BPGN: {COMMON}-DATA-{sub}: {msg}'); bad+=1; continue
+    got={}
+    for c in rows(st):
+        if c['f'].startswith('.') or c['f'] in ELSE or not c['roll']: continue
+        okx,_,_=walk(ROOT,f"{COMMON}-DATAX-{sub}-{c['f']}")
+        hit=byroll.get(c['roll'],[])
+        if not okx or len(hit)!=1 or hit[0] in used: continue
+        used.add(hit[0]); got[c['f']]=hit[0]
+        okd,msg,_=walk(ROOT,f"{COMMON}-DATA-{sub}-{c['f']}")
+        if not okd: print(f"FAIL BPGN {sub}-{c['f']}: {msg}"); bad+=1
+    if got!=WANT[sub]:
+        d1={k:v for k,v in got.items() if WANT[sub].get(k)!=v}; d2={k:v for k,v in WANT[sub].items() if got.get(k)!=v}
+        print(f'FAIL BPGN {sub}: paired by data element {d1}, expected {d2}'); bad+=1
+    bpn+=len(got)
+tot+=bpn
+if not re.search(r"sub\( ir = lr_ext iv_path = \|PARTNER-CENTRAL_DATA-COMMON-DATA\{ lv_gsub \}-\{ ls_c-fld-api \}\| \)",UL) \
+   or not re.search(r"sub\( ir = lr_ext iv_path = \|PARTNER-CENTRAL_DATA-COMMON-DATAX\{ lv_gsub \}-\{ ls_c-fld-api \}\| \)",UL):
+    print('FAIL BPGN: BUILD does not write value and change flag to PARTNER-CENTRAL_DATA-COMMON-DATA / DATAX'); bad+=1
+# identification numbers: the map of ADD_BP_ID, its table fields and its API components
+m=re.search(r"METHOD add_bp_id\.(.*?)ENDMETHOD\.",CAT,re.S)
+IDL='PARTNER-CENTRAL_DATA-IDENT_NUMBER-IDENT_NUMBERS'
+idm=re.findall(r"\( db = '(\w+)'\s+api = '(\w+)'(\s+key = abap_true)? \)",m.group(1)) if m else []
+if len(idm)!=8: print(f'FAIL BPID: ADD_BP_ID maps {len(idm)} fields, 8 expected'); bad+=1
+t0id={c['f'] for c in BPT['BUT0ID']}
+for db,api,key in idm:
+    tot+=1
+    if db not in t0id: print(f'FAIL BPID: {db} is not a field of BUT0ID'); bad+=1
+    for part in (('DATA_KEY',) if key else ('DATA','DATAX')):
+        ok,msg,_=walk(ROOT,f'{IDL}-{part}-{api}')
+        if not ok: print(f'FAIL BPID {part}-{api}: {msg}'); bad+=1
+paths += [f'{IDL}-TASK', f'{IDL}-DATA_KEY-IDENTIFICATIONCATEGORY', f'{IDL}-DATA_KEY-IDENTIFICATIONNUMBER']
+for lit in (f'`{IDL}`','`PARTNER-CENTRAL_DATA-ROLE-ROLES`','`DATA_KEY-IDENTIFICATIONCATEGORY`','`DATA_KEY-IDENTIFICATIONNUMBER`'):
+    if lit not in UL: print(f'FAIL BP_LINE does not use {lit}'); bad+=1
+if 'RLTYP' not in {c['f'] for c in BPT['BUT100']}: print('FAIL BPRL: BUT100 has no RLTYP'); bad+=1
+for g,keys in (('BPID','TYPE IDNUMBER'),('BPRL','RLTYP')):
+    if CAT.count(f"grp = '{g}'")<2 or f"keys = '{keys}' numfld = 'PARTNER'" not in CAT:
+        print(f'FAIL {g}: not a part of both programs with keys {keys}'); bad+=1
+
 pb=0
 for p in paths:
     ok,msg,_=walk(ROOT,p)
@@ -160,4 +234,5 @@ for p in paths:
 if bad or pb:
     print(f'{bad+pb} problem(s)')
     sys.exit(1)
-print(f'clean - {tot} catalogue fields of 9 parts and {len(paths)} fixed paths of the upload exist in the API structures')
+print(f'clean - {tot} catalogue fields of 12 parts ({bpn} of them general data of the business partner, paired with BUT000 '
+      f'by data element) and {len(paths)} fixed paths of the upload exist in the API structures')

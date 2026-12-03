@@ -96,8 +96,8 @@ const SIDES = {
     num: 'KNA1-KUNNR', gen: 'KNA1', cc: 'KNB1', org: 'Sales organization', area: 'sales area', areaTab: 'KNVV',
     areaKeys: 'KNVV-VKORG / KNVV-VTWEG / KNVV-SPART', areaKeyCols: ['KNVV-VKORG', 'KNVV-VTWEG', 'KNVV-SPART'], areaVals: ['1000', '10', '00'],
     roles: 'FLCU00 (FI customer, company code) and FLCU01 (customer, sales area)', disp: 'BP or XD03', bank: 'KNBK',
-    parts: 'General data, Name and address, Telephone/fax/e-mail, Texts (general, company code, sales area), Company code (KNB1), Sales area (KNVV), Tax classification (KNVI), Partner functions (KNVP), Unloading points (KNVA), Bank details (KNBK), Contact persons (KNVK), Dunning data (KNB5), Withholding tax (KNBW)',
-    rep: 'partner functions, tax classifications, unloading points, bank details, contact persons, dunning data and withholding tax types',
+    parts: 'General data, Name and address, Telephone/fax/e-mail, Texts (general, company code, sales area), Company code (KNB1), Sales area (KNVV), Tax classification (KNVI), Partner functions (KNVP), Unloading points (KNVA), Bank details (KNBK), Contact persons (KNVK), Dunning data (KNB5), Withholding tax (KNBW), and of the business partner itself: BP general data (BUT000), BP identification numbers (BUT0ID), BP roles (BUT100)',
+    rep: 'partner functions, tax classifications, unloading points, bank details, contact persons, dunning data, withholding tax types, and the business partner\'s identification numbers and roles',
     numText: 'Customer', ktoText: 'account group of the new customers (KNA1-KTOKD, e.g. sold-to, ship-to)',
     curr: 'KNVV-WAERS',
   },
@@ -107,8 +107,8 @@ const SIDES = {
     num: 'LFA1-LIFNR', gen: 'LFA1', cc: 'LFB1', org: 'Purchasing organization', area: 'purchasing organisation', areaTab: 'LFM1',
     areaKeys: 'LFM1-EKORG', areaKeyCols: ['LFM1-EKORG'], areaVals: ['1000'],
     roles: 'FLVN00 (FI supplier, company code) and FLVN01 (supplier, purchasing organisation)', disp: 'BP or XK03 / MK03', bank: 'LFBK',
-    parts: 'General data, Name and address, Telephone/fax/e-mail, Texts (general, company code, purchasing organisation), Company code (LFB1), Purchasing organisation (LFM1), Partner functions (WYT3), Bank details (LFBK), Contact persons, Dunning data (LFB5), Withholding tax (LFBW)',
-    rep: 'partner functions, bank details, contact persons, dunning data and withholding tax types',
+    parts: 'General data, Name and address, Telephone/fax/e-mail, Texts (general, company code, purchasing organisation), Company code (LFB1), Purchasing organisation (LFM1), Partner functions (WYT3), Bank details (LFBK), Contact persons, Dunning data (LFB5), Withholding tax (LFBW), and of the business partner itself: BP general data (BUT000), BP identification numbers (BUT0ID), BP roles (BUT100)',
+    rep: 'partner functions, bank details, contact persons, dunning data, withholding tax types, and the business partner\'s identification numbers and roles',
     numText: 'Supplier', ktoText: 'account group of the new suppliers (LFA1-KTOKK, e.g. domestic, foreign, one-time)',
     curr: 'LFM1-WAERS',
   },
@@ -381,8 +381,48 @@ function build(side) {
     `In S/4HANA bank details belong to the business partner; SAP copies them to the ${c.whol}. The program writes them there. A new account is first checked against the bank master: a bank key that does not exist is refused with "Bank key ... does not exist for country ... - create the bank first (FI01)".`,
   ]));
 
-  // ---- 8 result list
-  body.push(H1('8. Reading the result list'));
+  // ---- 8 business partner fields
+  body.push(H1('8. Fields of the business partner'));
+  body.push(P(`Some data exists only on the business partner and not in the ${c.whol} tables (${c.gen}, ${c.cc} ...). "Choose fields" offers it as three more parts. The data is read for the business partner the ${c.whol} is linked to; the file still carries the ${c.whol} number in ${c.num}.`));
+  body.push(table([2300, 1300, W - 3600], ['Part', 'Table', 'What it holds'], [
+    ['BP general data', 'BUT000', 'One value per business partner: legal form (LEGAL_ENTY), partner type (BPKIND), authorization group (AUGRP), language (BU_LANGU), date founded / liquidated (FOUND_DAT, LIQUID_DAT), location numbers, central block (XBLCK), archiving flag (XDELE), external number (BPEXT) ... For a business partner that is a person: first and last name, birth date, marital status, nationality, occupation ...'],
+    ['BP identification numbers', 'BUT0ID', 'One row per number. Keys: type (TYPE) and number (IDNUMBER). Fields: institute, entry date, valid from / to, country, region. ACTION I / U / D.'],
+    ['BP roles', 'BUT100', 'One row per role (RLTYP). ACTION I adds the role, D removes it. A role has no other field.'],
+  ]));
+  body.push(H2('8.1 Change general data of the business partner'));
+  body.push(P([['Task: ', 'b'], `set the legal form and the partner type of ${c.whol} ${bn}.`]));
+  body.push(...steps([
+    ['Change existing records > Download. Choose fields (part "BP general data"): ', ['BUT000-LEGAL_ENTY', 'c'], ' and ', ['BUT000-BPKIND', 'c'], `. ${c.numText} ${bn}.`],
+    'Overwrite the two cells (the values below are examples - take the ones of your system, F4 in BP):',
+  ]));
+  body.push(sheet([c.num, 'BUT000-LEGAL_ENTY', 'BUT000-BPKIND'], [[bn, '02', '0001']]));
+  body.push(...steps(['Upload with Test run, then without. Check in BP > Identification (legal form) and BP > Control (partner type).']));
+  body.push(H2('8.2 Add an identification number'));
+  body.push(...steps([
+    ['Change existing records > Download. Choose fields (part "BP identification numbers"): ', ['BUT0ID-INSTITUTE', 'c'], ' and ', ['BUT0ID-VALID_DATE_FROM', 'c'], '. The keys ', ['BUT0ID-TYPE', 'c'], ', ', ['BUT0ID-IDNUMBER', 'c'], ' and ACTION are added.'],
+    'The file shows the numbers the business partner has. Add a row with I:',
+  ]));
+  body.push(sheet([c.num, 'BUT0ID-TYPE', 'BUT0ID-IDNUMBER', 'ACTION', 'BUT0ID-INSTITUTE', 'BUT0ID-VALID_DATE_FROM'], [
+    [bn, 'BUP001', '1234567890123', 'I', 'Tax office', '2026/01/01'],
+  ]));
+  body.push(P('The identification type must exist in customising (BP > Identification > Identification numbers, F4 on ID type). Format the number column as Text in Excel so leading zeros stay.'));
+  body.push(H2('8.3 Add a role'));
+  body.push(...steps([
+    ['Change existing records > Download. Choose the field ', ['BUT100-RLTYP', 'c'], ' (part "BP roles"). ACTION is added.'],
+    'Add a row with I and the role:',
+  ]));
+  body.push(sheet([c.num, 'BUT100-RLTYP', 'ACTION'], [[bn, 'UKM000', 'I']]));
+  body.push(P(`The roles a ${c.whol} needs - ${c.roles} - are added by the program itself; this part is for further roles. SAP decides whether a role may be removed - a role with data behind it is refused.`));
+  body.push(box('Good to know', [
+    'A field of a person (first name, birth date ...) is refused for a business partner that is an organisation, and the other way round - leave the cell empty there.',
+    ['The name, the search terms and the title of the business partner are the columns of "Name and address" (', ['ADRC-NAME1', 'c'], ' ...); they are written to the business partner and the address together. ', ['BUT000-NAME_ORG1', 'c'], ' in a file is read as that column.'],
+    [`The industry is changed with the industry key (`, [`${c.gen}-BRSCH`, 'c'], '), not with BUT000-IND_SECTOR.'],
+    'Legal form: where SAP refuses the value, the legal form is not assigned to a legal status in CVI customising.',
+    'Not part of this program: credit limits and credit segments, relationships between business partners, payment cards, further addresses of the business partner. Maintain them in BP or with SAP\'s own tools.',
+  ]));
+
+  // ---- 9 result list
+  body.push(H1('9. Reading the result list'));
   body.push(table([2000, W - 2000], ['Column', 'Content'], [
     ['Status', 'Red = error, yellow = warning or not taken over, green = done, blue = information.'],
     ['Row', 'Excel row.'],
@@ -405,8 +445,8 @@ function build(side) {
     ['Industry ... is made the business partner\'s standard industry', `Information: SAP derives the ${c.whol}'s industry key from the business partner's standard industry; the program sets it.`],
   ]));
 
-  // ---- 9 scenarios
-  body.push(H1('9. Test scenarios'));
+  // ---- 10 scenarios
+  body.push(H1('10. Test scenarios'));
   body.push(P('Run each scenario with Test run first, then without.'));
   const S = [
     ['T01', 'F4 help', 'Block 1 Create; F4 on Account group and BP grouping; F4 on File.', 'Value lists / file dialog appear.'],
@@ -429,11 +469,16 @@ function build(side) {
     ['T18', 'Two repeating parts', 'Choose bank and partner function fields together.', 'Message: one repeating part per file.'],
     ['T19', 'Good and bad records mixed', '10 records, 2 with errors.', '8 posted, 2 "NOT POSTED" with reasons; totals in the list title.'],
     ['T20', 'Text file', 'Save as Unicode Text (.txt), choose "Text", upload.', 'Same result as .xlsx.'],
+    ['T21', 'BP general data', 'Section 8.1.', 'Legal form and partner type changed in BP; "Changed" and "Saved".'],
+    ['T22', 'BP identification number', 'Section 8.2, then delete the number again with D.', 'Number added / deleted in BP > Identification.'],
+    ['T23', 'BP role', 'Section 8.3.', 'Role shown in BP; "Entry added".'],
+    ['T24', 'Person field on an organisation', [['BUT000-NAME_FIRST', 'c'], ' filled for a company.'], 'Red line "... is a field of a person, but this business partner is an organisation"; not posted.'],
+    ['T25', 'Old files still work', 'Upload a file used before this change (e.g. with a column COUNTRY or NAME1).', 'Read exactly as before.'],
   ];
   body.push(table([700, 2000, 3300, W - 6000], ['ID', 'Scenario', 'Steps', 'Expected result'], S));
 
   // ---- 10 prerequisites
-  body.push(H1('10. Prerequisites'));
+  body.push(H1('11. Prerequisites'));
   body.push(BUL(`CVI customising: each ${c.whol} account group has a BP grouping and roles assigned (Customer/Vendor Integration > Business Partner Settings). Otherwise creation stops with a message naming the account group.`));
   body.push(BUL('Bank keys used in the file exist in the bank master (FI01 / FI03).'));
   body.push(BUL(`Industry keys: CVI customising "Assign Industries" assigns a business partner industry to each industry key used.`));

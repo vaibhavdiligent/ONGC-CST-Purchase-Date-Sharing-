@@ -167,6 +167,37 @@ need('a record SAP refused has no line that says nothing of it was changed',
 need('an unexpected error in one record ends the whole run instead of that record',
      r"CATCH cx_root INTO DATA\(lx_rec\)\.\s*\n\s*discard\( \)\.")
 
+# ---- the business partner's own data (BUT000, BUT0ID, BUT100), added 03.12.2026
+need('a field name on its own is looked for in the partner\'s tables first - COUNTRY, a field of the address '
+     'until then, becomes ambiguous and files that worked are refused',
+     r"LOOP AT mt_fld INTO DATA\(ls_f\) WHERE fld = lv_h\.\s*\n\s*IF is_bp\( ls_f-grp \) = abap_true\.\s*\n\s*CONTINUE\.")
+need('the partner\'s own parts are read by customer / supplier number - they are keyed by the partner',
+     r"WHEN 'BPGN' OR 'BPID' OR 'BPRL'\.\s*\n\s*load_bp\( is_g = ls_g it_num = it_num \)\.")
+need('the partner\'s parts are not filed under the customer / supplier the partner is linked to',
+     r"METHOD load_bp\..*?cvi_cust_link.*?cvi_vend_link.*?`PARTNER = @LT_NP-PARTNER`.*?ENDMETHOD\.")
+need('a field of the partner\'s general data is offered without a change flag in the API - SAP would ignore it',
+     r"METHOD add_bp_gen\..*?OR NOT line_exists\( lt_x\[ table_line = CONV string\( ls_a-fieldname \) \] \)\.\s*\n\s*CONTINUE\.")
+need('a field of the partner\'s general data is paired with BUT000 although several fields have its data element',
+     r"IF lv_n <> 1 OR line_exists\( lt_used\[ table_line = ls_hit-fieldname \] \)\.\s*\n\s*CONTINUE\.")
+need('an identification number or a role of the partner goes through LINE_OF (the customer / supplier side) in BUILD',
+     r"IF lcl_cat=>is_bp\( ls_e-grp \) = abap_true\..*?bp_line\( ir_ext = lr_ext is_ent = ls_e \).*?CONTINUE\.\s*\n\s*ENDIF\.")
+need('an identification number or role that exists and changes nothing is sent as an empty update line',
+     r"IF ls_e-task = gc_ins OR ls_e-task = gc_del\s*\n\s*OR line_exists\( is_obj-chg\[ grp = ls_e-grp key = ls_e-key \] \)\.\s*\n\s*DATA\(lr_bpl\)")
+need('a role the file adds is added a second time by the roles of the account group',
+     r"IF line_exists\( es_ext-partner-central_data-role-roles\[ data_key = lv_role \] \)\.\s*\n\s*CONTINUE\.")
+need('a field of a person is sent to a partner that is an organisation (or the other way round)',
+     r"IF lv_bis IS NOT INITIAL AND lv_bis <> lv_bneed\.\s*\n.*?cs_obj-err = abap_true\.")
+need('a value of the partner\'s general data that finds no place is dropped in silence',
+     r"WHEN 'BPGN'\..*?IF lr_gd IS NOT BOUND OR lr_gx IS NOT BOUND\.\s*\n\s*skip\(")
+need('an identification number Excel shortened (12345 for 0012345) is added as a second number',
+     r"IF iv_grp = 'BPID' AND iv_num IS NOT INITIAL AND mo_db IS BOUND")
+need('a role cannot be chosen: it has no field but its key',
+     r"LOOP AT lt_all INTO DATA\(ls_f\) WHERE key = abap_false OR grp = 'BPRL'\.")
+need('a file with roles or identification numbers only is read as a file without a repeating part - ACTION is ignored',
+     r"IF ls_f-key = abap_true AND lcl_cat=>is_bp\( ls_f-grp \) = abap_false\.\s*\n\s*CONTINUE\.\s*\n\s*ENDIF\.\s*\n\s*APPEND ls_f-name TO lt_names\.")
+need('the partner\'s name under its BUT000 name (NAME_ORG1) is not led to the name column',
+     r"alias = `BUT000-NAME_ORG1` name = `ADRC-NAME1`")
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:

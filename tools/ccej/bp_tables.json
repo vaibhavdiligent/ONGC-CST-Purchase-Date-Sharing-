@@ -1,0 +1,461 @@
+{
+ "_source": "Field and data element of the business partner tables that are not in tools/ddic.json, as published for SAP S/4HANA (leanx.eu/en/sap/table/but000, but0id, but100 - read 03.12.2026). Used by audit_field_paths.py only; the program reads the tables of the system it runs in.",
+ "BUT000": [
+  {
+   "f": "CLIENT",
+   "roll": "MANDT"
+  },
+  {
+   "f": "PARTNER",
+   "roll": "BU_PARTNER"
+  },
+  {
+   "f": "TYPE",
+   "roll": "BU_TYPE"
+  },
+  {
+   "f": "BPKIND",
+   "roll": "BU_BPKIND"
+  },
+  {
+   "f": "BU_GROUP",
+   "roll": "BU_GROUP"
+  },
+  {
+   "f": "BPEXT",
+   "roll": "BU_BPEXT"
+  },
+  {
+   "f": "BU_SORT1",
+   "roll": "BU_SORT1"
+  },
+  {
+   "f": "BU_SORT2",
+   "roll": "BU_SORT2"
+  },
+  {
+   "f": "SOURCE",
+   "roll": "BU_SOURCE"
+  },
+  {
+   "f": "TITLE",
+   "roll": "AD_TITLE"
+  },
+  {
+   "f": "XDELE",
+   "roll": "BU_XDELE"
+  },
+  {
+   "f": "XBLCK",
+   "roll": "BU_XBLCK"
+  },
+  {
+   "f": "AUGRP",
+   "roll": "BU_AUGRP"
+  },
+  {
+   "f": "TITLE_LET",
+   "roll": "BU_TITLE_LET"
+  },
+  {
+   "f": "BU_LOGSYS",
+   "roll": "LOGSYS"
+  },
+  {
+   "f": "CONTACT",
+   "roll": "BU_CONTACT"
+  },
+  {
+   "f": "NOT_RELEASED",
+   "roll": "BU_XNOT_RELEASED"
+  },
+  {
+   "f": "NOT_LG_COMPETENT",
+   "roll": "BU_NOT_LEG_COMPETENT"
+  },
+  {
+   "f": "PRINT_MODE",
+   "roll": "BU_PRINT_MODE"
+  },
+  {
+   "f": "BP_EEW_DUMMY",
+   "roll": "DUMMY"
+  },
+  {
+   "f": "NAPR",
+   "roll": "BU_NATURAL_PERSON"
+  },
+  {
+   "f": "BBP_IPISP",
+   "roll": "BBP_J_1BINDEQU"
+  },
+  {
+   "f": "RATE",
+   "roll": "DPR_TV_RATE"
+  },
+  {
+   "f": "NAME_ORG1",
+   "roll": "BU_NAMEOR1"
+  },
+  {
+   "f": "NAME_ORG2",
+   "roll": "BU_NAMEOR2"
+  },
+  {
+   "f": "NAME_ORG3",
+   "roll": "BU_NAMEOR3"
+  },
+  {
+   "f": "NAME_ORG4",
+   "roll": "BU_NAMEOR4"
+  },
+  {
+   "f": "LEGAL_ENTY",
+   "roll": "BU_LEGENTY"
+  },
+  {
+   "f": "IND_SECTOR",
+   "roll": "BU_INDSECT"
+  },
+  {
+   "f": "LEGAL_ORG",
+   "roll": "BU_LEGAL_ORG"
+  },
+  {
+   "f": "FOUND_DAT",
+   "roll": "BU_FOUND_DAT"
+  },
+  {
+   "f": "LIQUID_DAT",
+   "roll": "BU_LIQUID_DAT"
+  },
+  {
+   "f": "LOCATION_1",
+   "roll": "BBBNR"
+  },
+  {
+   "f": "LOCATION_2",
+   "roll": "BBSNR"
+  },
+  {
+   "f": "LOCATION_3",
+   "roll": "BUBKZ"
+  },
+  {
+   "f": "NAME_LAST",
+   "roll": "BU_NAMEP_L"
+  },
+  {
+   "f": "NAME_FIRST",
+   "roll": "BU_NAMEP_F"
+  },
+  {
+   "f": "NAME_LST2",
+   "roll": "BU_NAMEPL2"
+  },
+  {
+   "f": "NAME_LAST2",
+   "roll": "BU_BIRTHNM"
+  },
+  {
+   "f": "NAMEMIDDLE",
+   "roll": "BU_NAMEMID"
+  },
+  {
+   "f": "TITLE_ACA1",
+   "roll": "AD_TITLE1"
+  },
+  {
+   "f": "TITLE_ACA2",
+   "roll": "AD_TITLE2"
+  },
+  {
+   "f": "TITLE_ROYL",
+   "roll": "AD_TITLES"
+  },
+  {
+   "f": "PREFIX1",
+   "roll": "AD_PREFIX"
+  },
+  {
+   "f": "PREFIX2",
+   "roll": "AD_PREFIX2"
+  },
+  {
+   "f": "NAME1_TEXT",
+   "roll": "BU_NAME1TX"
+  },
+  {
+   "f": "NICKNAME",
+   "roll": "BU_NICKNAM"
+  },
+  {
+   "f": "INITIALS",
+   "roll": "AD_INITS"
+  },
+  {
+   "f": "NAMEFORMAT",
+   "roll": "AD_FORMAT"
+  },
+  {
+   "f": "NAMCOUNTRY",
+   "roll": "AD_NAMCTRY"
+  },
+  {
+   "f": "LANGU_CORR",
+   "roll": "BU_LANGU_CORR"
+  },
+  {
+   "f": "XSEXM",
+   "roll": "BU_XSEXM"
+  },
+  {
+   "f": "XSEXF",
+   "roll": "BU_XSEXF"
+  },
+  {
+   "f": "BIRTHPL",
+   "roll": "BU_BIRTHPL"
+  },
+  {
+   "f": "MARST",
+   "roll": "BU_MARST"
+  },
+  {
+   "f": "EMPLO",
+   "roll": "BU_EMPLO"
+  },
+  {
+   "f": "JOBGR",
+   "roll": "BU_JOBGR"
+  },
+  {
+   "f": "NATIO",
+   "roll": "BU_NATIO"
+  },
+  {
+   "f": "CNTAX",
+   "roll": "BU_CNTAX"
+  },
+  {
+   "f": "CNDSC",
+   "roll": "BU_CNDSC"
+  },
+  {
+   "f": "PERSNUMBER",
+   "roll": "AD_PERSNUM"
+  },
+  {
+   "f": "XSEXU",
+   "roll": "BU_XSEXU"
+  },
+  {
+   "f": "XUBNAME",
+   "roll": "BU_XUBNAME"
+  },
+  {
+   "f": "BU_LANGU",
+   "roll": "BU_LANGU"
+  },
+  {
+   "f": "BIRTHDT",
+   "roll": "BU_BIRTHDT"
+  },
+  {
+   "f": "DEATHDT",
+   "roll": "BU_DEATHDT"
+  },
+  {
+   "f": "PERNO",
+   "roll": "BU_PERNO"
+  },
+  {
+   "f": "CHILDREN",
+   "roll": "BU_CHILDREN"
+  },
+  {
+   "f": "MEM_HOUSE",
+   "roll": "BU_MEM_HOUSE"
+  },
+  {
+   "f": "PARTGRPTYP",
+   "roll": "BU_GRPTYP"
+  },
+  {
+   "f": "NAME_GRP1",
+   "roll": "BU_NAMEGR1"
+  },
+  {
+   "f": "NAME_GRP2",
+   "roll": "BU_NAMEGR2"
+  },
+  {
+   "f": "MC_NAME1",
+   "roll": "BU_MCNAME1"
+  },
+  {
+   "f": "MC_NAME2",
+   "roll": "BU_MCNAME2"
+  },
+  {
+   "f": "CRUSR",
+   "roll": "BU_CRUSR"
+  },
+  {
+   "f": "CRDAT",
+   "roll": "BU_CRDAT"
+  },
+  {
+   "f": "CRTIM",
+   "roll": "BU_CRTIM"
+  },
+  {
+   "f": "CHUSR",
+   "roll": "BU_CHUSR"
+  },
+  {
+   "f": "CHDAT",
+   "roll": "BU_CHDAT"
+  },
+  {
+   "f": "CHTIM",
+   "roll": "BU_CHTIM"
+  },
+  {
+   "f": "PARTNER_GUID",
+   "roll": "BU_PARTNER_GUID"
+  },
+  {
+   "f": "ADDRCOMM",
+   "roll": "BU_ADDRCOMM"
+  },
+  {
+   "f": "TD_SWITCH",
+   "roll": "BU_TD_SWITCH"
+  },
+  {
+   "f": "IS_ORG_CENTRE",
+   "roll": "BU_IS_ORG_CENTRE"
+  },
+  {
+   "f": "DB_KEY",
+   "roll": "SYSUUID_X"
+  },
+  {
+   "f": "VALID_FROM",
+   "roll": "BU_BP_VALID_FROM"
+  },
+  {
+   "f": "VALID_TO",
+   "roll": "BU_BP_VALID_TO"
+  },
+  {
+   "f": "XPCPT",
+   "roll": "BU_XPCPT"
+  },
+  {
+   "f": "NATPERS",
+   "roll": "BU_NATURAL_PERSON"
+  },
+  {
+   "f": "PAR_REL",
+   "roll": "BP_PAR_REL"
+  },
+  {
+   "f": "BP_SORT",
+   "roll": "BP_SORT_PH"
+  },
+  {
+   "f": "KBANKS",
+   "roll": "BANKS"
+  },
+  {
+   "f": "KBANKL",
+   "roll": "BANKK"
+  }
+ ],
+ "BUT0ID": [
+  {
+   "f": "CLIENT",
+   "roll": "MANDT"
+  },
+  {
+   "f": "PARTNER",
+   "roll": "BU_PARTNER"
+  },
+  {
+   "f": "TYPE",
+   "roll": "BU_ID_TYPE"
+  },
+  {
+   "f": "IDNUMBER",
+   "roll": "BU_ID_NUMBER"
+  },
+  {
+   "f": "INSTITUTE",
+   "roll": "BU_ID_INSTITUTE"
+  },
+  {
+   "f": "ENTRY_DATE",
+   "roll": "BU_ID_ENTRY_DATE"
+  },
+  {
+   "f": "VALID_DATE_FROM",
+   "roll": "BU_ID_VALID_DATE_FROM"
+  },
+  {
+   "f": "VALID_DATE_TO",
+   "roll": "BU_ID_VALID_DATE_TO"
+  },
+  {
+   "f": "COUNTRY",
+   "roll": "BU_IDCOUNTRY"
+  },
+  {
+   "f": "REGION",
+   "roll": "REGIO"
+  },
+  {
+   "f": "IDNUMBER_GUID",
+   "roll": "BU_ID_GUID"
+  },
+  {
+   "f": "BP_EEW_BUT0ID",
+   "roll": "DUMMY"
+  }
+ ],
+ "BUT100": [
+  {
+   "f": "MANDT",
+   "roll": "MANDT"
+  },
+  {
+   "f": "PARTNER",
+   "roll": "BU_PARTNER"
+  },
+  {
+   "f": "RLTYP",
+   "roll": "BU_PARTNERROLE"
+  },
+  {
+   "f": "DFVAL",
+   "roll": "BU_DFVAL"
+  },
+  {
+   "f": "VALID_FROM",
+   "roll": "BU_ROLE_VALID_FROM"
+  },
+  {
+   "f": "VALID_TO",
+   "roll": "BU_ROLE_VALID_TO"
+  },
+  {
+   "f": "ROLE",
+   "roll": "BP_ROLE"
+  },
+  {
+   "f": "AUTHORITY",
+   "roll": "BEGRU"
+  }
+ ]
+}

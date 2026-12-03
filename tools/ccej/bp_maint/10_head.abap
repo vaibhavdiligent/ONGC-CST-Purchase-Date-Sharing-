@@ -19,6 +19,13 @@
 *&             that differ are sent. Create: a business partner is created
 *&             with the @@WHAT1@@ role and the data in its rows.
 *&
+*&   Fields of the business partner that the @@WHAT1@@ tables do not have
+*&   are part of the same file: its general data (BUT000 - legal form,
+*&   partner type, authorization group, the data of a person ...), its
+*&   identification numbers (BUT0ID) and its roles (BUT100). They are read
+*&   for the partner the @@WHAT1@@ is linked to and written through the
+*&   same API call.
+*&
 *&   Every value is checked before anything is posted: type, length,
 *&   check table and fixed values from the ABAP Dictionary. Everything is
 *&   written through the Business Partner API (CL_MD_BP_MAINTAIN) - no
@@ -97,6 +104,9 @@ TYPES: BEGIN OF ty_fld,
          valexi   TYPE abap_bool,
          tdobj    TYPE tdobject,   " texts only
          tdid     TYPE tdid,       " texts only
+         sub      TYPE fieldname,  " business partner general data only: the
+                                   " part of the API's central data the field
+                                   " sits in (BP_PERSON, BP_ORGANIZATION ...)
        END OF ty_fld,
        tt_fld TYPE STANDARD TABLE OF ty_fld WITH EMPTY KEY.
 
