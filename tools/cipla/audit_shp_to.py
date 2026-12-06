@@ -43,8 +43,8 @@ need('the customer is sent with a number - in S/4HANA it takes the business part
 if re.search(r'customer-header-object_instance-kunnr', SRC):
     fail.append('a customer number is sent - the account group\'s number range is external, the number comes from the BP')
 need('the BP grouping is not taken from CVI for the account group (or its absence not reported)',
-     r"SELECT SINGLE grouping FROM cvic_cust_to_bp1 WHERE account_group = @p_agrp.*?"
-     r"IF ls_data-partner-central_data-common-data-bp_control-grouping IS INITIAL\.\s*\n\s*ev_text = ")
+     r"SELECT SINGLE grouping FROM cvic_cust_to_bp1 WHERE account_group = @p_agrp INTO @lv_grp\..*?"
+     r"IF lv_grp IS INITIAL\.\s*\n\s*ev_text = .*?bp_control-grouping = lv_grp\.")
 need('the customer roles are not given', r"SELECT role FROM cvic_cust_to_bp2 WHERE account_group = @p_agrp.*?'FLCU01'")
 need('the screen\'s address is not given to the business partner',
      r"APPEND ls_adr TO ls_data-partner-central_data-address-addresses\.")
@@ -80,6 +80,23 @@ need('a refused posting is not rolled back', r"METHOD discard\.\s*\n(?:\s*\".*\n
 need('the new customer is not read from the BP link (MDS_PPO2 can park the customer)',
      r"SELECT SINGLE customer FROM cvi_cust_link WHERE partner_guid = @lv_guid INTO @ev_kunnr\.")
 need('a refusal is not shown with the screen kept', r"MESSAGE lv_msg TYPE lc_i DISPLAY LIKE lc_e\.\s*\n\s*CALL SCREEN 0110\.")
+
+# ---- 06.12.2026, second check: grouping, ensure_create, refresh, double SAVE
+need('the grouping is not checked against TBD001 - the account group of a customer created from a BP comes from there',
+     r"SELECT bu_group FROM tbd001 WHERE ktokd = @p_agrp.*?IF lt_grp IS NOT INITIAL AND NOT line_exists\( lt_grp\[ bu_group = lv_grp \] \)\.")
+need('the customer is not marked to be created with the partner', r"ls_data-ensure_create-create_customer = abap_true\.")
+need('SAVE again on the unchanged screen creates a second, identical ship-to',
+     r"IF gv_done IS NOT INITIAL AND gwa_field = gwa_done AND lv_key = gv_donekey\..*?RETURN\.\s*\n\s*ENDIF\.")
+need('the ship-to just created is not remembered for the double-SAVE check',
+     r"gwa_done\s+= gwa_field\.\s*\n\s*gv_done\s+= lv_customer\.\s*\n\s*gv_donekey = lv_key\.")
+need('the tax classification of the line before goes into the next', r"LOOP AT lt_knvi INTO DATA\(ls_knvi\)\..*?CLEAR ls_ti\.")
+need('the message of the line before is read into the next', r"DATA ls_r2 TYPE bapiret2\.\s*\n\s*CLEAR ls_r2\.")
+need('the result of the previous SAVE is shown for this one', r"CLEAR : lv_msg,lv_customer\.\s*\n\s*lcl_shp_bp=>create\(")
+need('a result of the previous ship-to is handed back', r"METHOD create\.\s*\n\s*CLEAR: ev_kunnr, ev_text\.")
+need('a message of the previous ship-to is handed back', r"METHOD save\.\s*\n\s*rv = abap_false\.\s*\n\s*CLEAR ev_text\.")
+cls = re.search(r"CLASS lcl_shp_bp DEFINITION.*?ENDCLASS\.\s*\n.*?CLASS lcl_shp_bp IMPLEMENTATION.*?ENDCLASS\.", SRC, re.S)
+if not cls or re.search(r'\b(CLASS-DATA|STATICS)\b', cls.group(0)):
+    fail.append('LCL_SHP_BP keeps data from one ship-to to the next (CLASS-DATA / STATICS)')
 
 if fail:
     print(f'{len(fail)} problem(s):')

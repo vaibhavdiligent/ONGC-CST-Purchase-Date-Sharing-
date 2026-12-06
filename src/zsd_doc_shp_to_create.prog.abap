@@ -33,6 +33,11 @@
 *     partner. Both are part of the one call now.
 *   - The e-mail was read from the screen as ADR6-SMTP_ADDR but taken as
 *     ADRC-SMTP_ADDR: it never reached the customer.
+*   - The BP grouping is the one TBD001 assigns to the account group (the
+*     direction BP -> customer that a creation through the BP uses).
+*   - SAVE again on the unchanged screen of the ship-to just created made a
+*     second, identical ship-to; it is refused now. The screen values are
+*     cleared before every SAVE.
 *----------------------------------------------------------------------*
 REPORT zsd_doc_shp_to_create.
 
@@ -62,7 +67,13 @@ DATA : gwa_field  TYPE gty_fields,
        gv_country TYPE adrc-country,
        gv_bezei   TYPE t005u-bezei,
        gv_landx   TYPE t005t-landx,
-       gv_ktext   TYPE t151t-ktext.
+       gv_ktext   TYPE t151t-ktext,
+       " The ship-to created last on the address screen, with what it was
+       " created from: SAVE again on the unchanged screen does not make a
+       " second, identical ship-to.
+       gwa_done   TYPE gty_fields,
+       gv_done    TYPE kunnr,
+       gv_donekey TYPE string.
 
 CONSTANTS : lc_s TYPE flag VALUE 'S',
             lc_e TYPE flag VALUE 'E',
@@ -176,12 +187,23 @@ CLASS lcl_shp_bp IMPLEMENTATION.
     ls_data-partner-header-object_task                  = c_ins.
     ls_data-partner-header-object_instance-bpartnerguid = lv_guid.
     ls_data-partner-central_data-common-data-bp_control-category = c_org.
-    SELECT SINGLE grouping FROM cvic_cust_to_bp1 WHERE account_group = @p_agrp
-      INTO @ls_data-partner-central_data-common-data-bp_control-grouping.
-    IF ls_data-partner-central_data-common-data-bp_control-grouping IS INITIAL.
-      ev_text = |Account group { p_agrp } has no BP grouping in CVI customising (SM30 view CVIV_CUST_TO_BP1)|.
+    " The grouping whose customers SAP creates in the account group: TBD001
+    " (number assignment BP -> customer) decides the account group of a
+    " customer created from a business partner. The grouping of
+    " CVIC_CUST_TO_BP1 (customer -> BP) is taken where TBD001 agrees or has
+    " none for the account group.
+    DATA lv_grp TYPE bu_group.
+    SELECT SINGLE grouping FROM cvic_cust_to_bp1 WHERE account_group = @p_agrp INTO @lv_grp.
+    SELECT bu_group FROM tbd001 WHERE ktokd = @p_agrp ORDER BY bu_group INTO TABLE @DATA(lt_grp).
+    IF lt_grp IS NOT INITIAL AND NOT line_exists( lt_grp[ bu_group = lv_grp ] ).
+      lv_grp = lt_grp[ 1 ]-bu_group.
+    ENDIF.
+    IF lv_grp IS INITIAL.
+      ev_text = |Account group { p_agrp } has no BP grouping in CVI customising | &&
+                |(SM30 views V_TBD001 and CVIV_CUST_TO_BP1)|.
       RETURN.
     ENDIF.
+    ls_data-partner-central_data-common-data-bp_control-grouping = lv_grp.
     ls_data-partner-central_data-common-data-bp_organization-name1  = is_fld-name1.
     ls_data-partner-central_data-common-datax-bp_organization-name1 = abap_true.
     IF is_fld-sort1 IS NOT INITIAL.
@@ -244,6 +266,7 @@ CLASS lcl_shp_bp IMPLEMENTATION.
     " partner functions are sent: with internal numbering SAP proposes them,
     " and a creation that sends them fails (SAP KBA on CL_MD_BP_MAINTAIN).
     ls_data-customer-header-object_task = c_ins.
+    ls_data-ensure_create-create_customer = abap_true.
 
     " General data: the reference's, without what is the reference's own -
     " number, address, blocks and deletion flags, tax numbers, its vendor,
@@ -686,6 +709,19 @@ FORM save_customer .
     CLEAR : lwa_dynfld.
   ENDLOOP.
 
+  " SAVE again on the screen of the ship-to just created: nothing new to
+  " create - a second SAVE made a second, identical ship-to.
+  DATA(lv_key) = |{ p_rcust }/{ p_comp }/{ p_sorg }/{ p_dchl }/{ p_div }|.
+  IF gv_done IS NOT INITIAL AND gwa_field = gwa_done AND lv_key = gv_donekey.
+    lv_msg = |Ship-to { gv_done ALPHA = OUT } was created with these details - change them to create another|.
+    IF sy-batch IS INITIAL.
+      MESSAGE lv_msg TYPE lc_s DISPLAY LIKE lc_e.
+    ELSE.
+      MESSAGE lv_msg TYPE lc_s DISPLAY LIKE lc_i.
+    ENDIF.
+    RETURN.
+  ENDIF.
+
   " The ship-to and its business partner in one call (LCL_SHP_BP).
   " BAPI_CUSTOMER_CREATEFROMDATA, ADDR_UPDATE and CUSTOMER_UPDATE_SALES_AREA
   " of the ECC version: see the modification information above.
@@ -695,6 +731,10 @@ FORM save_customer .
                                 ev_text  = lv_msg ).
 
   IF lv_customer IS NOT INITIAL .
+
+    gwa_done   = gwa_field.
+    gv_done    = lv_customer.
+    gv_donekey = lv_key.
 
     CONCATENATE TEXT-t04
                 lv_customer
