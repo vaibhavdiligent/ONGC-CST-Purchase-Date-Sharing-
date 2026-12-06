@@ -57,6 +57,20 @@ if len(re.findall(r'MODIFY zsd_\w+ FROM TABLE \w+\.\s*\n(?:\s*\".*\n)*\s*COMMIT 
 need('the file is deleted although it did not reach the archive',
      r"FORM archive_file.*?IF sy-subrc = 0\.\s*\n\s*DELETE DATASET u_file\.\s*\n\s*ENDIF\.")
 need('why SAP refused a block is not written to the log', r"CONCATENATE wa_msg-message '-' u_why INTO wa_msg-message")
+# ---- QA 06.12.2026: "the program is not picking up the file from AL11"
+if re.search(r"'EPS_GET_DIRECTORY_LISTING'", SRC):
+    fail.append('the folder is listed with EPS_GET_DIRECTORY_LISTING - file names cut at 40 characters lose their .csv')
+need('the folder is not listed with EPS2_GET_DIRECTORY_LISTING (names up to 200 characters)',
+     r"CALL FUNCTION 'EPS2_GET_DIRECTORY_LISTING'\s*\n\s*EXPORTING\s*\n\s*iv_dir_name\s+= lv_dir")
+need('a path without its closing separator puts the file name onto the folder name',
+     r"IF lv_plen >= 0 AND lv_path\+lv_plen\(1\) <> '/' AND lv_path\+lv_plen\(1\) <> '\\'\.\s*\n\s*CONCATENATE lv_path '/' INTO lv_path\.")
+need('the extension is taken after the first dot - a name with a dot in it is "no CSV"',
+     r"substring_after\( val = lwa_files-name sub = '\.' occ = -1 \)")
+for what, pat in (('a missing AL11 path', r"No AL11 path in ZPARAM_TABLE"),
+                  ('an unreadable folder', r"could not be read \(EPS2_GET_DIRECTORY_LISTING"),
+                  ('no matching file in the folder', r"No file named \{ co_file \} in"),
+                  ('a file that cannot be opened', r"could not be opened \(OPEN DATASET")):
+    need(f'{what} ends the job without a word in the job log', pat)
 
 if fail:
     print(f'{len(fail)} problem(s):')

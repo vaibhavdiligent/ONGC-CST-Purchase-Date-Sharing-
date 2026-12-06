@@ -42,6 +42,19 @@
 * Transport number: CRDK991549
 * Description     : added validation for KNA1-KTOKD
 *----------------------------------------------------------------------*
+* Modification Information
+* Date            : 06.12.2026
+* Description     : QA - "duplicate employee records, one per change in
+*                   the input file". An employee was looked for by the
+*                   search term of the customer's address (ADRC-SORT1)
+*                   only. In S/4HANA the code is the business partner's
+*                   search term (BUT000-BU_SORT1) - the partner's address
+*                   interface has no search term - so an employee created
+*                   in S/4HANA was not found and created again at every
+*                   upload. CUSTOMER_CHEK now asks both; an employee named
+*                   twice in one file is created once; duplicates of
+*                   earlier runs are named in the log.
+*----------------------------------------------------------------------*
 REPORT zsd_mms_succ_fact_upld.
 
 *----------------------------------------------------------------------*
@@ -2507,6 +2520,10 @@ FORM customer_chek .
 
   FIELD-SYMBOLS : <fs_kna1> TYPE ty_kna1.
 
+  " Nothing of the file before: with no address found for this file the
+  " customers of the previous file were still in TA_KNA1.
+  REFRESH : ta_adrc, ta_kna1.
+
   IF ta_file[] IS NOT INITIAL."ta_file
 
     SELECT addrnumber
@@ -2547,14 +2564,73 @@ FORM customer_chek .
       ENDIF."ta_kna1
     ENDIF."ta_adrc
 
+    " The employee code is also - in S/4HANA above all - the business
+    " partner's search term (BUT000-BU_SORT1). The partner's address
+    " interface has no search term, so an employee created in S/4HANA need
+    " not carry the code on the address (ADRC-SORT1), and found only there
+    " he was created again at every upload that named him: one duplicate
+    " per change in the file (QA, 06.12.2026). Both ways are asked now.
+    TYPES: BEGIN OF lty_code,
+             code TYPE but000-bu_sort1,
+           END OF lty_code.
+    DATA : lta_code TYPE STANDARD TABLE OF lty_code,
+           lwa_code TYPE lty_code.
+    CLEAR lwa_code.
+    LOOP AT ta_file INTO wa_file WHERE search_term1 IS NOT INITIAL.
+      lwa_code-code = to_upper( condense( CONV string( wa_file-search_term1 ) ) ).
+      APPEND lwa_code TO lta_code.
+    ENDLOOP.
+    CLEAR wa_file.
+    SORT lta_code BY code.
+    DELETE ADJACENT DUPLICATES FROM lta_code COMPARING code.
+    IF lta_code IS NOT INITIAL.
+      SELECT k~kunnr AS kunnr, k~adrnr AS adrnr, k~ktokd AS ktokd, b~bu_sort1 AS sort1
+        FROM but000 AS b
+        INNER JOIN cvi_cust_link AS l ON l~partner_guid = b~partner_guid
+        INNER JOIN kna1 AS k ON k~kunnr = l~customer
+        FOR ALL ENTRIES IN @lta_code
+        WHERE b~bu_sort1 = @lta_code-code
+          AND k~ktokd = @co_ktokd
+        INTO TABLE @DATA(lta_bpcust).
+      LOOP AT lta_bpcust INTO DATA(lwa_bpcust).
+        IF NOT line_exists( ta_kna1[ kunnr = lwa_bpcust-kunnr ] ).
+          APPEND CORRESPONDING #( lwa_bpcust ) TO ta_kna1.
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
+    " The search terms as SAP keeps them (upper case); an employee with more
+    " than one customer of group ZDOF - duplicates of earlier runs - is
+    " changed in the oldest, and the others are named in the log.
+    LOOP AT ta_kna1 ASSIGNING <fs_kna1>.
+      <fs_kna1>-sort1 = to_upper( <fs_kna1>-sort1 ).
+    ENDLOOP.
+    SORT ta_kna1 BY sort1 ktokd kunnr.
+
     REFRESH : ta_xd02,ta_xd01."++Prashant S #8000006749 #CRDK974310 11.02.2020
     CLEAR : wa_file,wa_xd01,wa_xd02.
     LOOP AT ta_file INTO wa_file.
 
       CLEAR wa_kna1.
 *      READ TABLE ta_kna1 INTO wa_kna1 WITH KEY sort1 = wa_file-search_term1. "added by Gauri Tandel - 8000003597 - 27.06.2024
-      READ TABLE ta_kna1 INTO wa_kna1 WITH KEY sort1 = wa_file-search_term1 ktokd = co_ktokd.
+      DATA(lv_code) = CONV adrc-sort1( to_upper( condense( CONV string( wa_file-search_term1 ) ) ) ).
+      READ TABLE ta_kna1 INTO wa_kna1 WITH KEY sort1 = lv_code ktokd = co_ktokd BINARY SEARCH.
       IF sy-subrc = 0.
+
+        " Several customers for one employee: said once per employee.
+        DATA(lv_dupl) = ``.
+        LOOP AT ta_kna1 INTO DATA(lwa_dupl) WHERE sort1 = lv_code AND ktokd = co_ktokd
+                                               AND kunnr <> wa_kna1-kunnr.
+          lv_dupl = |{ lv_dupl } { lwa_dupl-kunnr ALPHA = OUT }|.
+        ENDLOOP.
+        IF lv_dupl IS NOT INITIAL AND NOT line_exists( ta_msg[ old_emp = lv_code ] ).
+          CLEAR wa_msg.
+          wa_msg-old_emp = lv_code.
+          wa_msg-message = |Employee { lv_code } has more than one customer in group { co_ktokd }: | &&
+                           |{ wa_kna1-kunnr ALPHA = OUT } is changed; also{ lv_dupl } - block or delete | &&
+                           |the duplicate(s)|.
+          APPEND wa_msg TO ta_msg.
+          CLEAR wa_msg.
+        ENDIF.
 
         wa_xd02-kunnr           = wa_kna1-kunnr.
         wa_xd02-title           = wa_file-title.
@@ -2606,8 +2682,15 @@ FORM customer_chek .
 
       ELSE.
 
+        " A new employee named twice in one file is one new customer, with
+        " the data of the later row - two creations were two customers.
         wa_xd01  = wa_file.
-        APPEND wa_xd01 TO ta_xd01.
+        READ TABLE ta_xd01 TRANSPORTING NO FIELDS WITH KEY search_term1 = wa_file-search_term1.
+        IF sy-subrc = 0.
+          MODIFY ta_xd01 FROM wa_xd01 INDEX sy-tabix.
+        ELSE.
+          APPEND wa_xd01 TO ta_xd01.
+        ENDIF.
         CLEAR wa_xd01.
 
       ENDIF.

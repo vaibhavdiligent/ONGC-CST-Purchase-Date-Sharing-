@@ -291,27 +291,29 @@ START-OF-SELECTION.
 *----------------------------------------------------------------------*
 FORM read_al11_exec .
 
-  DATA : lta_files   TYPE TABLE OF epsfili,
-         lwa_files   TYPE epsfili,
+  " EPS2: file names up to 200 characters. EPS_GET_DIRECTORY_LISTING cut
+  " them at 40 - a file named IPROMO_Terminated_employee_<date>_<time>.csv
+  " lost its ".csv" and was passed over in silence (QA, 06.12.2026: "the
+  " program is not picking up the file from AL11"; CIMMRA, 30.11.2026).
+  DATA : lta_files   TYPE TABLE OF eps2fili,
+         lwa_files   TYPE eps2fili,
          lwa_line    TYPE string,
          lv_file     TYPE rcgiedial-iefile,
          lv_filename TYPE rcgiedial-iefile,
          lv_arcpath  TYPE rcgiedial-iefile.
 
   DATA : lv_path      TYPE rcgiedial-iefile,
-         lv_dir       TYPE epsf-epsdirnam,
-         lv_filecount TYPE p,
-         lv_len       TYPE p.
+         lv_dir       TYPE eps2filnam,
+         lv_seen      TYPE i.
 
-  CONSTANTS: lc_ext     TYPE char4 VALUE '.csv',                  "'.csv',
-             lc_extstr1 TYPE char3 VALUE 'csv',                   "'csv',
+  CONSTANTS: lc_extstr1 TYPE char3 VALUE 'csv',                   "'csv',
              lc_extstr2 TYPE char3 VALUE 'CSV'.
 
 
   REFRESH : lta_files,ta_msg.
-  CLEAR   : lv_dir,lv_path,lv_filecount,lwa_line,
-            lv_file,lv_filename,lv_arcpath,lv_len,
-            lwa_files,wa_msg,lv_arcpath.
+  CLEAR   : lv_dir,lv_path,lv_seen,lwa_line,
+            lv_file,lv_filename,lv_arcpath,
+            lwa_files,wa_msg.
 
 
   IF sy-batch = abap_false.
@@ -322,13 +324,25 @@ FORM read_al11_exec .
     SELECT SINGLE param_name FROM zparam_table
            INTO lv_path WHERE id_name EQ co_id_path
                         AND id_number EQ co_id_num1.
+    IF sy-subrc <> 0 OR lv_path IS INITIAL.
+      " Said in the job log: before, a missing path ended the job without a word.
+      MESSAGE |No AL11 path in ZPARAM_TABLE for ID_NAME { co_id_path } / ID_NUMBER { co_id_num1 }| TYPE 'S'.
+    ENDIF.
     IF sy-subrc = 0 AND lv_path IS NOT INITIAL.
+
+      " The path ends with the separator: the file name is put right behind
+      " it (OPEN DATASET), and so is the Archive folder.
+      CONDENSE lv_path.
+      DATA(lv_plen) = strlen( lv_path ) - 1.
+      IF lv_plen >= 0 AND lv_path+lv_plen(1) <> '/' AND lv_path+lv_plen(1) <> '\'.
+        CONCATENATE lv_path '/' INTO lv_path.
+      ENDIF.
 
       lv_dir = lv_path.
 
-      CALL FUNCTION 'EPS_GET_DIRECTORY_LISTING'
+      CALL FUNCTION 'EPS2_GET_DIRECTORY_LISTING'
         EXPORTING
-          dir_name               = lv_dir
+          iv_dir_name            = lv_dir
         TABLES
           dir_list               = lta_files
         EXCEPTIONS
@@ -340,6 +354,10 @@ FORM read_al11_exec .
           too_many_read_errors   = 6
           empty_directory_list   = 7
           OTHERS                 = 8.
+      IF sy-subrc <> 0.
+        MESSAGE |Directory { lv_path } could not be read (EPS2_GET_DIRECTORY_LISTING return code { sy-subrc }: | &&
+                |4 = no authorization, 5 = cannot be read, 7 = empty)| TYPE 'S'.
+      ENDIF.
       IF sy-subrc = 0."FM
 
         CLEAR lwa_files.
@@ -349,24 +367,17 @@ FORM read_al11_exec .
           IF NOT ( lwa_files-name CP co_file ).
             CONTINUE.
           ENDIF.
-
-          lv_filecount = lv_filecount + 1.
+          lv_seen = lv_seen + 1.
 
           "" REFRESH DATA FOR NEW LOOP PASS
-          CLEAR: lwa_line, lv_file, lv_filename, lv_arcpath, lv_len, ta_msg, ta_file.
+          CLEAR: lwa_line, lv_file, lv_filename, lv_arcpath, ta_msg, ta_file.
 
           "" CHECK THE EXTENSION AND ALLOW VALID EXTENSION FILES
-          SPLIT lwa_files-name AT '.' INTO DATA(lv_1) DATA(lv_2).
-
-          IF lv_2 IS NOT INITIAL.
-
-            "" SKIP THE FILE IF NOT TEXT FILE
-            IF lv_2 NE lc_extstr1 AND lv_2 NE lc_extstr2.
-              CONTINUE.
-            ENDIF.
-
-          ELSE.
-            "" SKIP THE FILE IF NO EXTENSION
+          " The text after the LAST dot: a name with a dot of its own
+          " (IPROMO_Terminated_employee_02.12.2026.csv) was "no CSV".
+          DATA(lv_2) = to_upper( condense( substring_after( val = lwa_files-name sub = '.' occ = -1 ) ) ).
+          IF lv_2 <> to_upper( lc_extstr1 ) AND lv_2 <> lc_extstr2.
+            MESSAGE |File { lwa_files-name } skipped - not a .csv file| TYPE 'S'.
             CONTINUE.
           ENDIF.
 
@@ -411,6 +422,7 @@ FORM read_al11_exec .
             wa_msg-message = text-005.
             APPEND wa_msg TO ta_msg.
             CLEAR: wa_msg.
+            MESSAGE |File { lv_file } could not be opened (OPEN DATASET return code { sy-subrc })| TYPE 'S'.
           ENDIF.
 
           IF ta_msg IS INITIAL.
@@ -424,6 +436,10 @@ FORM read_al11_exec .
 
           CLEAR lwa_files.
         ENDLOOP.
+
+        IF lv_seen = 0.
+          MESSAGE |No file named { co_file } in { lv_path } ({ lines( lta_files ) } other file(s) there)| TYPE 'S'.
+        ENDIF.
 
       ENDIF."FM
     ENDIF.
@@ -487,7 +503,7 @@ FORM get_archive_path  CHANGING c_arcpath.
         lv_len   TYPE p,
         lv_level TYPE p,
         lv_check TYPE p,
-        lv_str   TYPE char100 VALUE '0/'.
+        lv_str   TYPE string.
 " Code Remediation S4 AL11 file path change **END OF CHANGE BY ABAP7 25.10.2026
 
 **  lv_len = strlen( c_arcpath ).

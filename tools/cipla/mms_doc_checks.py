@@ -20,6 +20,17 @@ else:
     need('the central texts go with text IDs that do not exist (Z002-Z005; QA 03.12.2026: 12-15)',
          r"\( id = text_id\( '12' \) val = .*?profit_centre.*?\( id = text_id\( '13' \) val = .*?cost_centre.*?"
          r"\( id = text_id\( '14' \) val = .*?position_id.*?\( id = text_id\( '15' \) val = .*?bhq")
+    need('an existing employee is looked for on the address search term only - created in S/4HANA he is not '
+         'found and created again at every upload (QA, 06.12.2026)',
+         r"FROM but000 AS b\s*\n\s*INNER JOIN cvi_cust_link AS l ON l~partner_guid = b~partner_guid\s*\n\s*"
+         r"INNER JOIN kna1 AS k ON k~kunnr = l~customer.*?WHERE b~bu_sort1 = @lta_code-code\s*\n\s*AND k~ktokd = @co_ktokd")
+    need('the customers of the previous file stay in TA_KNA1 when this file finds no address',
+         r"FORM customer_chek \..*?REFRESH : ta_adrc, ta_kna1\.")
+    need('a new employee named twice in one file is created twice',
+         r"READ TABLE ta_xd01 TRANSPORTING NO FIELDS WITH KEY search_term1 = wa_file-search_term1\.\s*\n\s*"
+         r"IF sy-subrc = 0\.\s*\n\s*MODIFY ta_xd01 FROM wa_xd01 INDEX sy-tabix\.")
+    need('the employee code is compared in another case than SAP keeps search terms',
+         r"READ TABLE ta_kna1 INTO wa_kna1 WITH KEY sort1 = lv_code ktokd = co_ktokd BINARY SEARCH\.")
     if re.search(r"id = 'Z00[2-5]'", SRC):
         fail.append(f'{PROG}: a central text goes with text ID Z002-Z005 - "Text ID Z005 is not valid for object KNA1"')
     if re.search(r'central_data-central-data-werks', SRC, re.I):
