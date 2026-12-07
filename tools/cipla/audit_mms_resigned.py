@@ -39,8 +39,11 @@ need('the block is reported as set without reading the customer again (MDS_PPO2 
 need('the customer is looked for through any address with the search term, not among the ZDOF customers',
      r"FROM kna1 AS k INNER JOIN adrc AS a ON a~addrnumber = k~adrnr\s*\n\s*FOR ALL ENTRIES IN @lta_emp\s*\n\s*"
      r"WHERE a~sort1 = @lta_emp-empcd\s*\n\s*AND k~ktokd = @co_ktokd")
-need('an employee SuccessFactors calls Active is blocked',
-     r"DELETE lta_emp WHERE empcd IS INITIAL OR status = co_active\.")
+# Every employee of the file is blocked, whatever the status column says (Cipla, 07.12.2026).
+need('employees are left out by their status - Cipla wants every employee of the file blocked (07.12.2026)',
+     r"DELETE lta_emp WHERE empcd IS INITIAL\.\s*\n")
+if re.search(r'co_active|DELETE lta_emp WHERE[^.]*status|LOOP AT lta_emp[^.]*WHERE[^.]*status', SRC, re.I):
+    fail.append('employees are filtered by their status - Cipla wants every employee of the file blocked (07.12.2026)')
 need('the same employee is blocked twice in one run (two separations in the file)',
      r"SORT lta_emp BY empcd ASCENDING leav_dt DESCENDING\.\s*\n\s*DELETE ADJACENT DUPLICATES FROM lta_emp COMPARING empcd\.")
 need('a row without a last working date keeps the date of the row before', r"FORM convert_al11_wa.*?CLEAR cwa_file\.")
@@ -80,8 +83,8 @@ need('the employee customer is looked for on the address only - one created in S
      r"INNER JOIN kna1 AS k ON k~kunnr = l~customer\s*\n\s*FOR ALL ENTRIES IN @lta_emp\s*\n\s*"
      r"WHERE b~bu_sort1 = @lta_emp-empcd\s*\n\s*AND k~ktokd = @co_ktokd\s*\n\s*"
      r"APPENDING CORRESPONDING FIELDS OF TABLE @lta_cust\.\s*\n\s*SORT lta_cust BY sort1 kunnr\.")
-need('the job log does not say how many rows were skipped as Active',
-     r"DATA\(lv_act\) = lv_rows - lines\( lta_emp \)\..*?MESSAGE \|\{ lv_rows \} employee row\(s\) read, \{ lv_act \} skipped")
+need('the job log does not say how many rows were read and how many employees are to be blocked',
+     r"MESSAGE \|\{ lv_rows \} employee row\(s\) read, \{ lines\( lta_emp \) \} employee\(s\) to block\| TYPE 'S'\.")
 need('a file that could not be archived is not said in the job log',
      r"IF lv_step IS INITIAL\.\s*\n\s*DELETE DATASET u_file\.\s*\n\s*ELSE\..*?was processed but not archived to")
 
@@ -100,5 +103,5 @@ if fail:
     for f in fail:
         print('  -', f)
     sys.exit(1)
-print('clean - ZSD_MMS_RESIGNED_CUST_UPD sets the order block of separated employees\' ZDOF customers through the '
+print('clean - ZSD_MMS_RESIGNED_CUST_UPD sets the order block of the ZDOF customers of every employee in the file through the '
       'business partner API, reads it back, keeps the licence table\'s other columns and its own log')

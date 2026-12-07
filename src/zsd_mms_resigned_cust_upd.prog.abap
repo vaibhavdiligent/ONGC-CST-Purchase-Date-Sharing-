@@ -30,8 +30,6 @@
 *     with that search term would have been blocked and moved to
 *     account group ZDOF. Now: customers of account group ZDOF only,
 *     every one that carries the employee code.
-*   - Rows SuccessFactors itself calls "Active" (column 3) are not
-*     blocked. The file of 02.12.2026 has 75 of them among 7,967.
 *   - An employee without a last working date took the date of the row
 *     before (work area not cleared).
 *   - ZSD_LICENSE_CHK: the rows were collected in the table they were
@@ -47,9 +45,11 @@
 *   - The customer is also found through the business partner's search
 *     term (BUT000-BU_SORT1): an employee customer created in S/4HANA
 *     need not carry the code on its address and was never blocked.
-*   - The job log says how many rows were read, how many were skipped as
-*     Active and how many employees are to be blocked - a file of Active
-*     employees only blocked nobody without a word.
+*   - Every employee of the file is blocked, whatever column 3
+*     (Employee_Status_SF) says, as before 03.12.2026: the filter on
+*     "Active" added on 03.12.2026 was not wanted (Cipla, 07.12.2026).
+*   - The job log says how many rows were read and how many employees are
+*     to be blocked.
 *   - The file is archived with OPEN DATASET instead of
 *     ARCHIVFILE_SERVER_TO_SERVER, whose paths are cut at 70 characters:
 *     the file was archived without its extension, or - a longer name -
@@ -698,28 +698,22 @@ FORM call_bapi .
          lv_why   TYPE string.
 
   CONSTANTS : co_aufsd  TYPE aufsd_x VALUE '08',
-              co_ktokd  TYPE ktokd   VALUE 'ZDOF',
-              " Employee_Status_SF of an employee who has not left
-              co_active TYPE char20  VALUE 'ACTIVE'.
+              co_ktokd  TYPE ktokd   VALUE 'ZDOF'.
 
   REFRESH : ta_license_chk,lta_cust,lta_emp,lta_old,lta_new.
   CLEAR : lwa_kna2,lv_flag,lv_why.
 
-  " Who is blocked: everyone in the file SuccessFactors does not call
-  " "Active". One line per employee - a second separation of the same
-  " employee is the same customer; the last working date kept is the
-  " latest.
+  " Who is blocked: every employee in the file, whatever the status
+  " column says (Cipla, 07.12.2026 - the filter on "Active" added on
+  " 03.12.2026 was wrong). One line per employee - the same employee twice
+  " is the same customer; the last working date kept is the latest.
   lta_emp[] = ta_file[].
   DATA(lv_rows) = lines( lta_emp ).
-  DELETE lta_emp WHERE empcd IS INITIAL OR status = co_active.
-  DATA(lv_act) = lv_rows - lines( lta_emp ).
+  DELETE lta_emp WHERE empcd IS INITIAL.
   SORT lta_emp BY empcd ASCENDING leav_dt DESCENDING.
   DELETE ADJACENT DUPLICATES FROM lta_emp COMPARING empcd.
-  " Said in the job log: a file with Active employees only (CRQ test file
-  " IPROMO_Terminated_employee_071226161401, 07.12.2026) blocked nobody and
-  " left no word why.
-  MESSAGE |{ lv_rows } employee row(s) read, { lv_act } skipped (status Active - not separated), | &&
-          |{ lines( lta_emp ) } employee(s) to block| TYPE 'S'.
+  " Said in the job log: before, a run that blocked nobody left no word.
+  MESSAGE |{ lv_rows } employee row(s) read, { lines( lta_emp ) } employee(s) to block| TYPE 'S'.
 
   IF lta_emp[] IS NOT INITIAL.
 
