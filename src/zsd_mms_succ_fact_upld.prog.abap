@@ -43,6 +43,29 @@
 * Description     : added validation for KNA1-KTOKD
 *----------------------------------------------------------------------*
 * Modification Information
+* Date            : 07.12.2026
+* Description     : CRQ test of 07.12.2026
+*   - The log said "Account 1040052962 has been created ..." (S/4HANA's
+*     text of message F2 170): it reads "Customer <number> has been
+*     created for company code 1000 sales area 1000" again.
+*   - Every employee of the file has a line in the log: one SAP gave
+*     neither a success nor an error message for had none. The job log
+*     says how many rows were read, are created and are changed.
+*   - Log lines of a second file or run in the same seconds no longer
+*     take the place of the lines before them.
+*   - The file was never archived and was deleted all the same: the
+*     archive folder was looked for one level up as "Archieve", and
+*     ARCHIVFILE_SERVER_TO_SERVER cuts paths at 70 characters. It is
+*     copied to <inbound folder>/Archive/ (as ZSD_MMS_RESIGNED_CUST_UPD
+*     does) and deleted only when the copy is written.
+*   - File names: listed with EPS2_GET_DIRECTORY_LISTING (names over 40
+*     characters were cut), extension read after the last dot (a name
+*     like report_IPROMO_071226161401.csv.csv was passed over in
+*     silence), path closed with "/", every reason for not reading a file
+*     said in the job log.
+*   - Licence rows of the file before are not written again with the next.
+*----------------------------------------------------------------------*
+* Modification Information
 * Date            : 06.12.2026
 * Description     : QA - "duplicate employee records, one per change in
 *                   the input file". An employee was looked for by the
@@ -986,15 +1009,19 @@ START-OF-SELECTION.
 *----------------------------------------------------------------------*
 FORM read_al11_exec .
 
-  DATA : lta_files   TYPE TABLE OF epsfili,
-         lwa_files   TYPE epsfili,
+  " EPS2FILI, not EPSFILI: EPS_GET_DIRECTORY_LISTING returns file names in
+  " 40 characters and cuts longer ones (ZSD_MMS_RESIGNED_CUST_UPD, QA
+  " 06.12.2026). Paths are strings: no length limit (see ARCHIVE_FILE).
+  DATA : lta_files   TYPE TABLE OF eps2fili,
+         lwa_files   TYPE eps2fili,
          lwa_line    TYPE string,
-         lv_file     TYPE rcgiedial-iefile,
-         lv_filename TYPE rcgiedial-iefile,
-         lv_arcpath  TYPE rcgiedial-iefile.
+         lv_file     TYPE string,
+         lv_filename TYPE string,
+         lv_arcpath  TYPE string,
+         lv_omsg     TYPE string.
 
   DATA : lv_path      TYPE rcgiedial-iefile,
-         lv_dir       TYPE epsf-epsdirnam,
+         lv_dir       TYPE eps2filnam,
          lv_filecount TYPE p,
          lv_len       TYPE p.
 
@@ -1004,7 +1031,7 @@ FORM read_al11_exec .
 
 
   REFRESH : lta_files,ta_msg.
-  CLEAR   : lv_dir,lv_path,lv_filecount,lwa_line,
+  CLEAR   : lv_dir,lv_path,lv_filecount,lwa_line,lv_omsg,
             lv_file,lv_filename,lv_arcpath,lv_len,
             lwa_files,wa_msg,lv_arcpath.
 
@@ -1016,13 +1043,25 @@ FORM read_al11_exec .
     SELECT SINGLE param_name FROM zparam_table
            INTO lv_path WHERE id_name EQ co_id_path
                         AND id_number EQ co_id_num1.
+    IF sy-subrc <> 0 OR lv_path IS INITIAL.
+      " Said in the job log: before, a missing path ended the job without a word.
+      MESSAGE |No AL11 path in ZPARAM_TABLE for ID_NAME { co_id_path } / ID_NUMBER { co_id_num1 }| TYPE 'S'.
+    ENDIF.
     IF sy-subrc = 0 AND lv_path IS NOT INITIAL.
+
+      " The path ends with the separator: the file name is put right behind
+      " it (OPEN DATASET), and so is the Archive folder.
+      CONDENSE lv_path.
+      DATA(lv_plen) = strlen( lv_path ) - 1.
+      IF lv_plen >= 0 AND lv_path+lv_plen(1) <> '/' AND lv_path+lv_plen(1) <> '\'.
+        CONCATENATE lv_path '/' INTO lv_path.
+      ENDIF.
 
       lv_dir = lv_path.
 
-      CALL FUNCTION 'EPS_GET_DIRECTORY_LISTING'
+      CALL FUNCTION 'EPS2_GET_DIRECTORY_LISTING'
         EXPORTING
-          dir_name               = lv_dir
+          iv_dir_name            = lv_dir
         TABLES
           dir_list               = lta_files
         EXCEPTIONS
@@ -1034,6 +1073,10 @@ FORM read_al11_exec .
           too_many_read_errors   = 6
           empty_directory_list   = 7
           OTHERS                 = 8.
+      IF sy-subrc <> 0.
+        MESSAGE |Directory { lv_path } could not be read (EPS2_GET_DIRECTORY_LISTING return code { sy-subrc }: | &&
+                |4 = no authorization, 5 = cannot be read, 7 = empty)| TYPE 'S'.
+      ENDIF.
       IF sy-subrc = 0."FM
 
         CLEAR lwa_files.
@@ -1050,17 +1093,12 @@ FORM read_al11_exec .
           CLEAR: lwa_line, lv_file, lv_filename, lv_arcpath, lv_len, ta_msg, ta_file.
 
           "" CHECK THE EXTENSION AND ALLOW VALID EXTENSION FILES
-          SPLIT lwa_files-name AT '.' INTO DATA(lv_1) DATA(lv_2).
-
-          IF lv_2 IS NOT INITIAL.
-
-            "" SKIP THE FILE IF NOT TEXT FILE
-            IF lv_2 NE lc_extstr1 AND lv_2 NE lc_extstr2.
-              CONTINUE.
-            ENDIF.
-
-          ELSE.
-            "" SKIP THE FILE IF NO EXTENSION
+          " The text after the LAST dot: a name with a dot of its own
+          " (report_IPROMO_071226161401.csv.csv, report_IPROMO_07.12.2026.csv)
+          " was "no CSV" and was passed over without a word.
+          DATA(lv_2) = to_upper( condense( substring_after( val = lwa_files-name sub = '.' occ = -1 ) ) ).
+          IF lv_2 <> to_upper( lc_extstr1 ) AND lv_2 <> lc_extstr2.
+            MESSAGE |File { lwa_files-name } skipped - not a .csv file| TYPE 'S'.
             CONTINUE.
           ENDIF.
 
@@ -1071,7 +1109,8 @@ FORM read_al11_exec .
           CONCATENATE lv_path lv_file INTO lv_file.
 
           "OPEN THE FILE
-          OPEN DATASET lv_file FOR INPUT IN TEXT MODE ENCODING DEFAULT.
+          CLEAR lv_omsg.
+          OPEN DATASET lv_file FOR INPUT IN TEXT MODE ENCODING DEFAULT MESSAGE lv_omsg.
           IF sy-subrc = 0.
 
             "get the data for State,Mini Region,Location Code
@@ -1113,6 +1152,7 @@ FORM read_al11_exec .
             wa_msg-message = TEXT-005.
             APPEND wa_msg TO ta_msg.
             CLEAR: wa_msg.
+            MESSAGE |File { lv_file } could not be opened: { lv_omsg }| TYPE 'S'.
           ENDIF.
 
           IF ta_msg IS INITIAL.
@@ -1120,6 +1160,10 @@ FORM read_al11_exec .
             "If File Contains Employee Which is already Present, need to modify employee
             "Else Create New Employee
             PERFORM customer_chek.
+
+            " Said in the job log, whatever the log table holds afterwards.
+            MESSAGE |File { lv_filename }: { lines( ta_file ) } employee row(s) read, { lines( ta_xd01 ) } to create, | &&
+                    |{ lines( ta_xd02 ) } to change| TYPE 'S'.
 
             IF ta_xd01[] IS NOT INITIAL.
               PERFORM run_bdc_xd01.
@@ -1130,6 +1174,8 @@ FORM read_al11_exec .
               PERFORM lic_chk_data_update.
             ENDIF.
 
+            MESSAGE |File { lv_filename }: { lines( ta_msg ) } line(s) for the log table ZSD_MMS_SUC_FACT| TYPE 'S'.
+
             IF ta_msg IS NOT INITIAL.
               PERFORM upd_table.
             ENDIF.
@@ -1139,6 +1185,10 @@ FORM read_al11_exec .
 
           CLEAR lwa_files.
         ENDLOOP.
+
+        IF lv_filecount = 0.
+          MESSAGE |No file named { co_file } in { lv_path } ({ lines( lta_files ) } other file(s) there)| TYPE 'S'.
+        ENDIF.
 
       ENDIF."FM
     ENDIF.
@@ -1495,77 +1545,16 @@ ENDFORM.
 *----------------------------------------------------------------------*
 *      <--P_LV_ARCPATH  text
 *----------------------------------------------------------------------*
-FORM get_archive_path  CHANGING c_arcpath.
+FORM get_archive_path  CHANGING c_arcpath TYPE string.
 
-**  CONSTANTS: lc_archive_folder TYPE char20 VALUE 'Archive\'.
-  " Code Remediation S4 AL11 file path change **BEGIN OF CHANGE BY ABAP7 25.10.2026
-* CONSTANTS: lc_archive_folder TYPE char20 VALUE '\Archieve\'.
-**             lc_archive_folder TYPE char20 VALUE '\Archive\'.
-*
-* DATA: lv_cnt   TYPE p,
-*       lv_whcnt TYPE p,
-*       lv_len   TYPE p,
-*       lv_level TYPE p,
-*       lv_check TYPE p,
-*       lv_str   TYPE char100 VALUE '0\'.
-*
-* lv_len = strlen( c_arcpath ).
-*
-* WHILE ( lv_whcnt <> lv_len ).
-*   IF c_arcpath+lv_whcnt(1) EQ '\'.
-*     lv_level = lv_level + 1.
-*   ENDIF.
-  CONSTANTS: lc_archive_folder TYPE char20 VALUE '/Archieve/'.
-**             lc_archive_folder TYPE char20 VALUE '\Archive\'.
+  " The Archive folder under the inbound folder - the one Cipla keeps
+  " (/AL11QA/MMS/INBOUND/SF_CMST/Archive) and ZSD_MMS_RESIGNED_CUST_UPD
+  " archives to. The S/4 remediation of 25.10.2026 went one folder up to a
+  " folder "Archieve" that does not exist: nothing was ever archived, and
+  " the file was deleted all the same (CRQ, 07.12.2026).
+  CONSTANTS lc_archive_folder TYPE string VALUE `Archive/`.
 
-  DATA: lv_cnt   TYPE p,
-        lv_whcnt TYPE p,
-        lv_len   TYPE p,
-        lv_level TYPE p,
-        lv_check TYPE p,
-        lv_str   TYPE char100 VALUE '0/'.
-
-  lv_len = strlen( c_arcpath ).
-
-  WHILE ( lv_whcnt <> lv_len ).
-    IF c_arcpath+lv_whcnt(1) EQ '/'.
-      lv_level = lv_level + 1.
-    ENDIF.
-    " Code Remediation S4 AL11 file path change **END OF CHANGE BY ABAP7 25.10.2026
-
-    lv_whcnt = lv_whcnt + 1.
-  ENDWHILE.
-
-  lv_level = lv_level - 1.
-
-  CLEAR: lv_whcnt.
-  WHILE ( lv_whcnt <> lv_len ).
-    " Code Remediation S4 AL11 file path change **BEGIN OF CHANGE BY ABAP7 25.10.2026
-*   IF c_arcpath+lv_whcnt(1) EQ '\'.
-*     lv_check = lv_check + 1.
-*
-*     IF lv_level = lv_check.
-*       CONCATENATE c_arcpath+0(lv_whcnt) lc_archive_folder INTO lv_str.
-*       EXIT.
-*     ENDIF.
-*   ENDIF.
-    IF c_arcpath+lv_whcnt(1) EQ '/'.
-      lv_check = lv_check + 1.
-
-      IF lv_level = lv_check.
-        CONCATENATE c_arcpath+0(lv_whcnt) lc_archive_folder INTO lv_str.
-        EXIT.
-      ENDIF.
-    ENDIF.
-    " Code Remediation S4 AL11 file path change **END OF CHANGE BY ABAP7 25.10.2026
-
-    lv_whcnt = lv_whcnt + 1.
-  ENDWHILE.
-
-  "" PASS ARCHIVE DIRECTORY PATH
-**  CONCATENATE c_arcpath lc_archive_folder INTO lv_str.
-  c_arcpath = lv_str.
-
+  c_arcpath = |{ c_arcpath }{ lc_archive_folder }|.
 
 ENDFORM.
 
@@ -1577,19 +1566,50 @@ ENDFORM.
 *      -->P_LV_FILE  text
 *      -->P_LV_ARCPATH  text
 *----------------------------------------------------------------------*
-FORM archive_file  USING    u_file
-                            u_arcpath.
+FORM archive_file  USING    u_file    TYPE string
+                            u_arcpath TYPE string.
 
-  CALL FUNCTION 'ARCHIVFILE_SERVER_TO_SERVER'
-    EXPORTING
-      sourcepath       = CONV sapb-sappfad( u_file )
-      targetpath       = CONV sapb-sappfad( u_arcpath )
-    EXCEPTIONS
-      error_file       = 1
-      no_authorization = 2
-      OTHERS           = 3.
+  " Copied with OPEN DATASET, not with ARCHIVFILE_SERVER_TO_SERVER: that
+  " function takes its paths as SAPB-SAPPFAD, 70 characters, and cuts a
+  " longer one (ZSD_MMS_RESIGNED_CUST_UPD, CRQ 07.12.2026). And the file
+  " was deleted whether or not it had reached the archive.
+  DATA : lv_data TYPE xstring,
+         lv_step TYPE string,
+         lv_omsg TYPE string.
+  CLEAR : lv_data, lv_step, lv_omsg.
 
-  DELETE DATASET u_file.
+  TRY.
+      lv_step = `read`.
+      OPEN DATASET u_file FOR INPUT IN BINARY MODE MESSAGE lv_omsg.
+      IF sy-subrc = 0.
+        " Into an XSTRING the whole file is read at once.
+        READ DATASET u_file INTO lv_data.
+        CLOSE DATASET u_file.
+        lv_step = `write`.
+        OPEN DATASET u_arcpath FOR OUTPUT IN BINARY MODE MESSAGE lv_omsg.
+        IF sy-subrc = 0.
+          TRANSFER lv_data TO u_arcpath.
+          CLOSE DATASET u_arcpath.
+          lv_step = ``.
+        ENDIF.
+      ENDIF.
+    " CX_SY_FILE_ACCESS_ERROR covers CX_SY_FILE_AUTHORITY as well - both
+    " in one CATCH is a syntax error.
+    CATCH cx_sy_file_access_error INTO DATA(lx_file).
+      lv_omsg = lx_file->get_text( ).
+  ENDTRY.
+  IF lv_step IS NOT INITIAL AND lv_omsg IS NOT INITIAL.
+    lv_step = |{ lv_step } ({ lv_omsg })|.
+  ENDIF.
+
+  " Deleted only when it reached the archive.
+  IF lv_step IS INITIAL.
+    DELETE DATASET u_file.
+  ELSE.
+    MESSAGE |File { u_file } was processed but not archived to { u_arcpath } - could not { lv_step }. | &&
+            |Check that the folder exists and SAP may write to it. The file stays and is read again by | &&
+            |the next run| TYPE 'S'.
+  ENDIF.
 
 ENDFORM.
 
@@ -1886,6 +1906,9 @@ FORM run_bdc_xd02.
   CONSTANTS : lc_tcode TYPE sy-tcode VALUE 'ZSD_MMS_SF_UPLD'.
   DATA : lv_tcode TYPE sy-tcode.
 
+  " Nothing of the file before: its licence rows were written once more
+  " with every later file of the same run.
+  REFRESH ta_license.
   CLEAR wa_xd02.
   LOOP AT ta_xd02 INTO wa_xd02.
 
@@ -2191,13 +2214,34 @@ FORM message_log USING u_wa_xd01 LIKE wa_xd01.
   CONSTANTS: lc_s TYPE char1 VALUE 'S',
              lc_e TYPE char1 VALUE 'E'.
 
-  DATA: lwa_mess LIKE LINE OF ta_mess,
-        lv_str   TYPE string.
+  DATA: lwa_mess  LIKE LINE OF ta_mess,
+        lv_str    TYPE string,
+        lv_logged TYPE abap_bool,
+        lv_other  TYPE string.
+  CLEAR: lv_str, lv_logged, lv_other.
 
   LOOP AT ta_mess INTO lwa_mess.
     IF NOT ( lwa_mess-msgtyp = lc_s OR lwa_mess-msgtyp = lc_e ).
+      " Kept for the employee nothing else is said about (see below).
+      IF lv_other IS INITIAL.
+        CALL FUNCTION 'FORMAT_MESSAGE'
+          EXPORTING
+            id        = lwa_mess-msgid
+            lang      = lwa_mess-msgspra
+            no        = lwa_mess-msgnr
+            v1        = lwa_mess-msgv1
+            v2        = lwa_mess-msgv2
+            v3        = lwa_mess-msgv3
+            v4        = lwa_mess-msgv4
+          IMPORTING
+            msg       = lv_other
+          EXCEPTIONS
+            not_found = 1
+            OTHERS    = 2.
+      ENDIF.
       CONTINUE.
     ENDIF.
+    CLEAR lv_str.
 
     CALL FUNCTION 'FORMAT_MESSAGE'
       EXPORTING
@@ -2214,6 +2258,14 @@ FORM message_log USING u_wa_xd01 LIKE wa_xd01.
         not_found = 1
         OTHERS    = 2.
 
+    " The creation in the words XD01 had: S/4HANA's own text of F2 170
+    " begins "Account ..." - Cipla reads the log for "Customer <number>"
+    " (CRQ, 07.12.2026).
+    IF lwa_mess-msgid = 'F2' AND lwa_mess-msgnr = '170' AND lwa_mess-msgtyp = lc_s.
+      lv_str = |Customer { condense( CONV string( lwa_mess-msgv1 ) ) } has been created for company code | &&
+               |{ co_bukrs } sales area { co_vkorg }|.
+    ENDIF.
+
     IF lv_str IS NOT INITIAL.
       wa_msg-old_emp    = u_wa_xd01-search_term1.
       wa_msg-cust_name  = u_wa_xd01-name1.
@@ -2221,9 +2273,23 @@ FORM message_log USING u_wa_xd01 LIKE wa_xd01.
 
       APPEND wa_msg TO ta_msg.
       CLEAR wa_msg.
+      lv_logged = abap_true.
     ENDIF.
 
   ENDLOOP.
+
+  " Every employee of the file has its line in the log: one SAP said
+  " neither "created" nor an error about was not in it at all - "not
+  " created, and no log why" (CRQ, 07.12.2026).
+  IF lv_logged = abap_false.
+    CLEAR wa_msg.
+    wa_msg-old_emp   = u_wa_xd01-search_term1.
+    wa_msg-cust_name = u_wa_xd01-name1.
+    wa_msg-message   = |Customer not created - SAP returned neither a success nor an error message| &&
+                       |{ COND string( WHEN lv_other IS NOT INITIAL THEN |; it said: { lv_other }| ) }|.
+    APPEND wa_msg TO ta_msg.
+    CLEAR wa_msg.
+  ENDIF.
 
 ENDFORM.
 
@@ -2242,12 +2308,15 @@ FORM message_log_xd02 USING u_wa_xd02 LIKE wa_xd02.
 
   DATA: lwa_mess    LIKE LINE OF ta_mess,
         lv_str      TYPE string,
-        lv_msg_xd02 TYPE string.
+        lv_msg_xd02 TYPE string,
+        lv_logged   TYPE abap_bool.
+  CLEAR: lv_str, lv_msg_xd02, lv_logged.
 
   LOOP AT ta_mess INTO lwa_mess.
     IF NOT ( lwa_mess-msgtyp = lc_s OR lwa_mess-msgtyp = lc_e ).
       CONTINUE.
     ENDIF.
+    CLEAR lv_str.
 
     CALL FUNCTION 'FORMAT_MESSAGE'
       EXPORTING
@@ -2274,9 +2343,20 @@ FORM message_log_xd02 USING u_wa_xd02 LIKE wa_xd02.
 
       APPEND wa_msg TO ta_msg.
       CLEAR wa_msg.
+      lv_logged = abap_true.
     ENDIF.
 
   ENDLOOP.
+
+  " Every employee of the file has its line in the log (see MESSAGE_LOG).
+  IF lv_logged = abap_false.
+    CLEAR wa_msg.
+    wa_msg-old_emp   = u_wa_xd02-search_term1.
+    wa_msg-cust_name = u_wa_xd02-name1.
+    wa_msg-message   = |Customer { u_wa_xd02-kunnr } not changed - SAP returned neither a success nor an error message|.
+    APPEND wa_msg TO ta_msg.
+    CLEAR wa_msg.
+  ENDIF.
 
 ENDFORM.
 
@@ -2330,6 +2410,16 @@ FORM upd_table .
 
   CLEAR :wa_msg,wa_suc_fact.
   lv_time = sy-uzeit.
+  " Not before the last line of today that is already in the log. The
+  " lines are told apart by a time counted up one second per line: a
+  " second file, or a second run, in the same seconds took the times -
+  " and with them the lines - of the one before.
+  DATA lv_last TYPE syst_uzeit.
+  CLEAR lv_last.
+  SELECT MAX( cr_time ) FROM zsd_mms_suc_fact WHERE cr_date = @sy-datum INTO @lv_last.
+  IF lv_last > lv_time.
+    lv_time = lv_last.
+  ENDIF.
 
   LOOP AT ta_msg INTO wa_msg.
 
@@ -2397,6 +2487,16 @@ FORM upd_err_table .
 
   CLEAR :wa_msg,wa_suc_fact.
   lv_time = sy-uzeit.
+  " Not before the last line of today that is already in the log. The
+  " lines are told apart by a time counted up one second per line: a
+  " second file, or a second run, in the same seconds took the times -
+  " and with them the lines - of the one before.
+  DATA lv_last TYPE syst_uzeit.
+  CLEAR lv_last.
+  SELECT MAX( cr_time ) FROM zsd_mms_suc_fact WHERE cr_date = @sy-datum INTO @lv_last.
+  IF lv_last > lv_time.
+    lv_time = lv_last.
+  ENDIF.
 
   LOOP AT ta_msg INTO wa_msg.
 

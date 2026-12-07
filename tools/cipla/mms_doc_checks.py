@@ -58,3 +58,43 @@ need('an existing doctor\'s mobile is added again instead of changed by its numb
 need('SAP messages could start the credit update: only F2 170 may be a success message',
      r"DATA\(lv_ty\) = COND bdc_mart\( WHEN is_ret-type CA 'EAX' THEN 'E' ELSE 'W' \)\.")
 
+
+# ---- CRQ 07.12.2026, ZSD_MMS_SUCC_FACT_UPLD: "Account" instead of "Customer" in the log, employees
+# without a log line, file never archived (and deleted all the same)
+if PROG == 'ZSD_MMS_SUCC_FACT_UPLD':
+    need('the creation is logged in S/4HANA\'s words ("Account ... has been created") - Cipla reads "Customer <number>"',
+         r"IF lwa_mess-msgid = 'F2' AND lwa_mess-msgnr = '170' AND lwa_mess-msgtyp = lc_s\.\s*\n\s*"
+         r"lv_str = \|Customer \{ condense\( CONV string\( lwa_mess-msgv1 \) \) \} has been created")
+    need('an employee SAP gave no success and no error message for has no line in the log',
+         r"IF lv_logged = abap_false\.\s*\n\s*CLEAR wa_msg\.\s*\n\s*wa_msg-old_emp\s+= u_wa_xd01-search_term1\..*?"
+         r"Customer not created - SAP returned neither")
+    need('an existing employee SAP gave no message for has no line in the log',
+         r"IF lv_logged = abap_false\.\s*\n\s*CLEAR wa_msg\.\s*\n\s*wa_msg-old_emp\s+= u_wa_xd02-search_term1\.")
+    need('the text of the message before is logged again (LV_STR not cleared in the loop)',
+         r"CONTINUE\.\s*\n\s*ENDIF\.\s*\n\s*CLEAR lv_str\.\s*\n\s*CALL FUNCTION 'FORMAT_MESSAGE'")
+    if len(re.findall(r"SELECT MAX\( cr_time \) FROM zsd_mms_suc_fact WHERE cr_date = @sy-datum INTO @lv_last\.\s*\n\s*"
+                      r"IF lv_last > lv_time\.\s*\n\s*lv_time = lv_last\.", SRC)) < 2:
+        fail.append(f'{PROG}: log lines of a second file or run in the same seconds take the place of the lines before')
+    need('the job log does not say how many employees were read, are created and are changed',
+         r"employee row\(s\) read, \{ lines\( ta_xd01 \) \} to create")
+    need('the licence rows of the file before are written again with the next', r"REFRESH ta_license\.\s*\n\s*CLEAR wa_xd02\.")
+    if re.search(r"'ARCHIVFILE_SERVER_TO_SERVER'", SRC):
+        fail.append(f'{PROG}: archived with ARCHIVFILE_SERVER_TO_SERVER - paths are cut at 70 characters')
+    if re.search(r"Archieve", SRC):
+        fail.append(f'{PROG}: the archive folder is looked for as "Archieve", one level up - it does not exist')
+    need('the file is not archived to <inbound folder>/Archive/',
+         r"CONSTANTS lc_archive_folder TYPE string VALUE `Archive/`\.\s*\n\s*c_arcpath = \|\{ c_arcpath \}\{ lc_archive_folder \}\|\.")
+    need('the file is deleted although it did not reach the archive',
+         r"FORM archive_file.*?TRANSFER lv_data TO u_arcpath\..*?IF lv_step IS INITIAL\.\s*\n\s*DELETE DATASET u_file\.\s*\n\s*ELSE\.")
+    if re.search(r"'EPS_GET_DIRECTORY_LISTING'", SRC):
+        fail.append(f'{PROG}: the folder is listed with EPS_GET_DIRECTORY_LISTING - file names are cut at 40 characters')
+    need('the extension is taken after the first dot - report_IPROMO_071226161401.csv.csv is passed over in silence',
+         r"substring_after\( val = lwa_files-name sub = '\.' occ = -1 \)")
+    need('a path without its closing separator puts the file name onto the folder name',
+         r"CONCATENATE lv_path '/' INTO lv_path\.")
+    for what, pat in (('a missing AL11 path', r"No AL11 path in ZPARAM_TABLE"), ('an unreadable folder', r"could not be read \(EPS2_GET"),
+                      ('no matching file', r"No file named \{ co_file \} in"), ('a file that is no .csv', r"skipped - not a \.csv file"),
+                      ('a file that cannot be opened', r"could not be opened: \{ lv_omsg \}")):
+        need(f'{what} ends the job without a word in the job log', pat)
+    if re.search(r"OPEN DATASET (?![^.]*\bMESSAGE\b)[^.]*\.", SRC):
+        fail.append(f'{PROG}: an OPEN DATASET has no MESSAGE addition')
