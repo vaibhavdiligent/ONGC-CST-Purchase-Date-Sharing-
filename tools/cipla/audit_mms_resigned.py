@@ -55,7 +55,7 @@ if re.search(r'APPEND \w+ TO lta_old', SRC):
 if len(re.findall(r'MODIFY zsd_\w+ FROM TABLE \w+\.\s*\n(?:\s*\".*\n)*\s*COMMIT WORK\.', RAW)) < 3:
     fail.append('a Z table is not committed before the next file - a later rollback undoes it')
 need('the file is deleted although it did not reach the archive',
-     r"FORM archive_file.*?IF sy-subrc = 0\.\s*\n\s*DELETE DATASET u_file\.\s*\n\s*ENDIF\.")
+     r"FORM archive_file.*?IF sy-subrc = 0\.\s*\n\s*DELETE DATASET u_file\.\s*\n\s*(?:ENDIF|ELSE)\.")
 need('why SAP refused a block is not written to the log', r"CONCATENATE wa_msg-message '-' u_why INTO wa_msg-message")
 # ---- QA 06.12.2026: "the program is not picking up the file from AL11"
 if re.search(r"'EPS_GET_DIRECTORY_LISTING'", SRC):
@@ -71,6 +71,19 @@ for what, pat in (('a missing AL11 path', r"No AL11 path in ZPARAM_TABLE"),
                   ('no matching file in the folder', r"No file named \{ co_file \} in"),
                   ('a file that cannot be opened', r"could not be opened \(OPEN DATASET")):
     need(f'{what} ends the job without a word in the job log', pat)
+
+# ---- CRQ 07.12.2026: a file of Active employees only blocked nobody without a word; the archive failed
+# unseen; an employee customer created in S/4HANA (code on BUT000 only) was never found
+need('the employee customer is looked for on the address only - one created in S/4HANA carries the code on '
+     'the business partner (BUT000-BU_SORT1) and is never blocked',
+     r"FROM but000 AS b\s*\n\s*INNER JOIN cvi_cust_link AS l ON l~partner_guid = b~partner_guid\s*\n\s*"
+     r"INNER JOIN kna1 AS k ON k~kunnr = l~customer\s*\n\s*FOR ALL ENTRIES IN @lta_emp\s*\n\s*"
+     r"WHERE b~bu_sort1 = @lta_emp-empcd\s*\n\s*AND k~ktokd = @co_ktokd\s*\n\s*"
+     r"APPENDING CORRESPONDING FIELDS OF TABLE @lta_cust\.\s*\n\s*SORT lta_cust BY sort1 kunnr\.")
+need('the job log does not say how many rows were skipped as Active',
+     r"DATA\(lv_act\) = lv_rows - lines\( lta_emp \)\..*?MESSAGE \|\{ lv_rows \} employee row\(s\) read, \{ lv_act \} skipped")
+need('a file that could not be archived is not said in the job log',
+     r"IF sy-subrc = 0\.\s*\n\s*DELETE DATASET u_file\.\s*\n\s*ELSE\..*?was processed but not archived to")
 
 if fail:
     print(f'{len(fail)} problem(s):')

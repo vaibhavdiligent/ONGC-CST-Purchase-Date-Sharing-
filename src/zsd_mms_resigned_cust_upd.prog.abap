@@ -42,6 +42,17 @@
 *     customer of the next file undid them.
 *   - The file is deleted only when it reached the archive folder.
 *----------------------------------------------------------------------*
+* Date            : 07.12.2026
+* Description     : CRQ test (IPROMO_Terminated_employee_071226161401)
+*   - The customer is also found through the business partner's search
+*     term (BUT000-BU_SORT1): an employee customer created in S/4HANA
+*     need not carry the code on its address and was never blocked.
+*   - The job log says how many rows were read, how many were skipped as
+*     Active and how many employees are to be blocked - a file of Active
+*     employees only blocked nobody without a word.
+*   - A file that could not be archived is said in the job log, with the
+*     target path and the return code.
+*----------------------------------------------------------------------*
 REPORT zsd_mms_resigned_cust_upd.
 
 *----------------------------------------------------------------------*
@@ -472,6 +483,14 @@ FORM archive_file  USING    u_file
   " read again by the next run - a customer blocked already is passed over.
   IF sy-subrc = 0.
     DELETE DATASET u_file.
+  ELSE.
+    " Said in the job log (CRQ, 07.12.2026: found only in the debugger).
+    " ERROR_FILE (1): the target could not be written - the Archive folder
+    " does not exist (Linux: the name is case-sensitive) or SAP's operating
+    " system user may not write to it.
+    MESSAGE |File { u_file } was processed but not archived to { u_arcpath } | &&
+            |(ARCHIVFILE_SERVER_TO_SERVER return code { sy-subrc }) - check that the folder exists | &&
+            |and SAP may write to it. The file stays and is read again by the next run| TYPE 'S'.
   ENDIF.
 
 ENDFORM.
@@ -670,9 +689,16 @@ FORM call_bapi .
   " employee is the same customer; the last working date kept is the
   " latest.
   lta_emp[] = ta_file[].
+  DATA(lv_rows) = lines( lta_emp ).
   DELETE lta_emp WHERE empcd IS INITIAL OR status = co_active.
+  DATA(lv_act) = lv_rows - lines( lta_emp ).
   SORT lta_emp BY empcd ASCENDING leav_dt DESCENDING.
   DELETE ADJACENT DUPLICATES FROM lta_emp COMPARING empcd.
+  " Said in the job log: a file with Active employees only (CRQ test file
+  " IPROMO_Terminated_employee_071226161401, 07.12.2026) blocked nobody and
+  " left no word why.
+  MESSAGE |{ lv_rows } employee row(s) read, { lv_act } skipped (status Active - not separated), | &&
+          |{ lines( lta_emp ) } employee(s) to block| TYPE 'S'.
 
   IF lta_emp[] IS NOT INITIAL.
 
@@ -686,6 +712,20 @@ FORM call_bapi .
       WHERE a~sort1 = @lta_emp-empcd
         AND k~ktokd = @co_ktokd
       INTO TABLE @lta_cust.
+    " The employee code is - in S/4HANA above all - the business partner's
+    " search term (BUT000-BU_SORT1). The partner's address interface has no
+    " search term, so an employee customer created in S/4HANA (by
+    " ZSD_MMS_SUCC_FACT_UPLD through the business partner) need not carry
+    " the code on its address, and found only there it was never blocked.
+    " Both ways are asked, as in ZSD_MMS_SUCC_FACT_UPLD (QA, 06.12.2026).
+    SELECT b~bu_sort1 AS sort1, k~kunnr, k~aufsd
+      FROM but000 AS b
+      INNER JOIN cvi_cust_link AS l ON l~partner_guid = b~partner_guid
+      INNER JOIN kna1 AS k ON k~kunnr = l~customer
+      FOR ALL ENTRIES IN @lta_emp
+      WHERE b~bu_sort1 = @lta_emp-empcd
+        AND k~ktokd = @co_ktokd
+      APPENDING CORRESPONDING FIELDS OF TABLE @lta_cust.
     SORT lta_cust BY sort1 kunnr.
     DELETE ADJACENT DUPLICATES FROM lta_cust COMPARING sort1 kunnr.
 
