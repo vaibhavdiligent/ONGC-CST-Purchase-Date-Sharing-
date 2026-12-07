@@ -328,6 +328,13 @@ CASES = [
      'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py',
      [('src/zfi_vend_honc.prog.abap', "      ELSEIF lines( lt_istype ) > 1.\n        DATA(lv_stdsys) = std_system( ).\n",
        "      ELSEIF lines( lt_istype ) > 99.\n        DATA(lv_stdsys) = std_system( ).\n")]),
+    # ---- CIMMRA, QA 07.12.2026: file with two vendors
+    ('CIMMRA create: second vendor of a file not created - LT_WITH_HOLDING_TAX kept the first vendor\'s line (file CIM_VEND_CRTQA1243_1228, 07.12.2026)', 'src/zfi_cimmra_vendor_create.prog.abap', 'audit_row_refresh.py',
+     [('src/zfi_cimmra_vendor_create.prog.abap', '           ls_with_holding_tax, lt_with_holding_tax, ls_cin_tan_exem, lt_cin_tan_exem,\n', '           ls_with_holding_tax, ls_cin_tan_exem, lt_cin_tan_exem,\n'),
+      ('src/zfi_cimmra_vendor_create.prog.abap', '    CLEAR: ls_with_holding_tax, lt_with_holding_tax, ls_cin_tan_exem, lt_cin_tan_exem.\n', '')]),
+    ('CIMMRA employee vendor change: LT_FAX_ADDR kept the fax numbers of the vendor before (07.12.2026)', 'src/zfi_cimmra_empvend_upd.prog.abap', 'audit_row_refresh.py',
+     [('src/zfi_cimmra_empvend_upd.prog.abap', '           ls_mobile_addr, lt_mobile_addr, ls_fax_addr, lt_fax_addr, ls_smtp_addr, lt_smtp_addr,\n', '           ls_mobile_addr, lt_mobile_addr, ls_fax_addr, ls_smtp_addr, lt_smtp_addr,\n'),
+      ('src/zfi_cimmra_empvend_upd.prog.abap', '    CLEAR: ls_fax_addr, lt_fax_addr, ls_central, ls_purchasing_data.\n', '    CLEAR: ls_fax_addr, ls_central, ls_purchasing_data.\n')]),
     # ---- CIMMRA, QA 28.11.2026
     ('CIMMRA create: exemption number and period of the file not on the supplier (QA, BP 100170902, 02.12.2026)', 'src/zfi_cimmra_vendor_create.prog.abap', 'cipla/audit_cimmra.py',
      [('src/zfi_cimmra_vendor_create.prog.abap', '      ls_with_holding_tax-wt_exnr = condense( CONV string( wa_al11-exemptionnumber ) ).\n', '')]),

@@ -31,6 +31,17 @@
 *                    partner's tax number. Same parameters, same LT_ERROR /
 *                    LT_SUCCESS - the response file is unchanged.
 *----------------------------------------------------------------------*
+* Modification Information
+* Date             : 07.12.2026
+* Author           :
+* Change request   :
+* Transport number :
+* Description      : LT_FAX_ADDR and LS_PURCHASING_DATA were never emptied:
+*                    the second vendor of a file got the fax numbers (and,
+*                    without purchasing data of its own, the currency and
+*                    schema group) of the vendor before. Every row now
+*                    starts and ends with its tables and work areas empty.
+*----------------------------------------------------------------------*
 REPORT zfi_cimmra_empvend_upd.
 
 TYPES : BEGIN OF ty_data,
@@ -396,6 +407,14 @@ FORM calling_rfc .
 
   LOOP AT ta_al11 INTO wa_al11.
 
+    " Every row starts empty (07.12.2026): LT_FAX_ADDR was never emptied -
+    " the second vendor of a file was sent the first vendor's fax numbers
+    " with its own - and LS_PURCHASING_DATA kept the first vendor's
+    " currency and schema group for a vendor without purchasing data.
+    CLEAR: lv_lifnr, ls_central, ls_postal_addr, ls_cin, ls_company_data, ls_purchasing_data,
+           ls_mobile_addr, lt_mobile_addr, ls_fax_addr, lt_fax_addr, ls_smtp_addr, lt_smtp_addr,
+           ls_bank, lt_bank, lt_error, lt_success.
+
     READ TABLE lt_lfa1 INTO DATA(wa_lfa1) WITH KEY lifnr = wa_al11-lifnr BINARY SEARCH.
     IF sy-subrc = 0.
       ls_postal_addr-data-country = wa_lfa1-land1.
@@ -645,6 +664,8 @@ FORM calling_rfc .
     CLEAR : wa_al11, lv_lifnr, ls_postal_addr, ls_cin, ls_company_data, ls_company_data.
     CLEAR : ls_mobile_addr, lt_mobile_addr, ls_smtp_addr, lt_smtp_addr,ls_bank, lt_bank, lt_error, lt_success.
     CLEAR: lv_phone_numbers, lv_all_emails, lv_all_fax.
+    " 07.12.2026: fax table and purchasing data stayed filled for the next row.
+    CLEAR: ls_fax_addr, lt_fax_addr, ls_central, ls_purchasing_data.
   ENDLOOP.
 ENDFORM.
 *&---------------------------------------------------------------------*

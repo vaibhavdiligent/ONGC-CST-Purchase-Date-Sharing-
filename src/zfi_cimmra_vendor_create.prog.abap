@@ -37,6 +37,18 @@
 *                    partner's tax number. Same parameters, same LT_ERROR /
 *                    LT_SUCCESS - the response file is unchanged.
 *----------------------------------------------------------------------*
+* Modification Information
+* Date             : 07.12.2026
+* Author           :
+* Change request   :
+* Transport number :
+* Description      : A file with two vendors created the first only (file
+*                    CIM_VEND_CRTQA1243_1228). LT_WITH_HOLDING_TAX was never
+*                    emptied: the second vendor went to SAP with the first
+*                    vendor's withholding tax line and its own. Every row
+*                    now starts and ends with its tables and work areas
+*                    empty.
+*----------------------------------------------------------------------*
 REPORT zfi_cimmra_vendor_create.
 
 TYPES: BEGIN OF ty_data,
@@ -797,6 +809,17 @@ FORM call_rfc_vendor .
 
   LOOP AT ta_dataal11 INTO wa_al11.
 
+    " Every row starts empty (07.12.2026, file CIM_VEND_CRTQA1243_1228 with
+    " two vendors: the second was not created). LT_WITH_HOLDING_TAX was never
+    " emptied - the second vendor went to SAP with the first vendor's
+    " withholding tax line and its own, the same tax type twice. Emptied
+    " here and at the end of the row, with everything else a row fills.
+    CLEAR: lt_success, lt_error, lv_lifnr, prev_lifnr,
+           ls_central, ls_postal_addr, ls_company_data, ls_cin, ls_purchasing_data,
+           ls_mobile_addr, lt_mobile_addr, ls_smtp_addr, lt_smtp_addr, ls_bank, lt_bank,
+           ls_with_holding_tax, lt_with_holding_tax, ls_cin_tan_exem, lt_cin_tan_exem,
+           wa_sft, wa_temp, wa_set, wa_vbund, wa_title, wa_t005u.
+
     IF wa_al11-lifnr IS INITIAL.
 *SOC by Uday Reddy CR#8000004921 on 16.03.2026.
       READ TABLE ta_setleaf INTO DATA(wa_setleaf) WITH KEY valfrom = wa_al11-account_group_code.
@@ -1278,6 +1301,8 @@ FORM call_rfc_vendor .
 *  ENDIF.
     CLEAR: wa_al11, lt_success,lt_error,lv_lifnr,prev_lifnr,wa_lfa1,wa_set.
     CLEAR: ls_central,ls_postal_addr,ls_company_data,ls_cin,ls_purchasing_data,lt_mobile_addr,lt_smtp_addr,lt_bank.
+    " 07.12.2026: the withholding tax table stayed filled for the next row.
+    CLEAR: ls_with_holding_tax, lt_with_holding_tax, ls_cin_tan_exem, lt_cin_tan_exem.
 *    ENDIF.
   ENDLOOP.
 
