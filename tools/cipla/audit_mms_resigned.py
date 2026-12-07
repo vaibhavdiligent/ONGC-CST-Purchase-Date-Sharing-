@@ -72,7 +72,7 @@ need('the extension is taken after the first dot - a name with a dot in it is "n
 for what, pat in (('a missing AL11 path', r"No AL11 path in ZPARAM_TABLE"),
                   ('an unreadable folder', r"could not be read \(EPS2_GET_DIRECTORY_LISTING"),
                   ('no matching file in the folder', r"No file named \{ co_file \} in"),
-                  ('a file that cannot be opened', r"could not be opened \(OPEN DATASET")):
+                  ('a file that cannot be opened', r"could not be opened: \{ lv_omsg \}")):
     need(f'{what} ends the job without a word in the job log', pat)
 
 # ---- CRQ 07.12.2026: a file of Active employees only blocked nobody without a word; the archive failed
@@ -93,10 +93,14 @@ if re.search(r"'ARCHIVFILE_SERVER_TO_SERVER'", SRC):
                 'archived without its extension, or a longer name not at all (CRQ, 07.12.2026)')
 need('the archive copy is not made with OPEN DATASET in binary mode on string paths',
      r"FORM archive_file\s+USING\s+u_file\s+TYPE string\s*\n\s*u_arcpath TYPE string\..*?"
-     r"OPEN DATASET u_file FOR INPUT IN BINARY MODE\..*?OPEN DATASET u_arcpath FOR OUTPUT IN BINARY MODE\..*?"
+     r"OPEN DATASET u_file FOR INPUT IN BINARY MODE MESSAGE lv_omsg\..*?OPEN DATASET u_arcpath FOR OUTPUT IN BINARY MODE MESSAGE lv_omsg\..*?"
      r"TRANSFER lv_data TO u_arcpath\.")
 need('the file paths are fixed-length fields - a long path is cut',
-     r"lv_file\s+TYPE string,\s*\n\s*lv_filename TYPE string,\s*\n\s*lv_arcpath\s+TYPE string\.")
+     r"lv_file\s+TYPE string,\s*\n\s*lv_filename TYPE string,\s*\n\s*lv_arcpath\s+TYPE string[,.]")
+
+if re.search(r"OPEN DATASET (?![^.]*\bMESSAGE\b)[^.]*\.", SRC):
+    fail.append('an OPEN DATASET has no MESSAGE addition - a warning on activation, and the reason a file cannot '
+                'be opened is lost')
 
 if fail:
     print(f'{len(fail)} problem(s):')

@@ -315,7 +315,9 @@ FORM read_al11_exec .
          " Strings: a path has no length limit here (see ARCHIVE_FILE).
          lv_file     TYPE string,
          lv_filename TYPE string,
-         lv_arcpath  TYPE string.
+         lv_arcpath  TYPE string,
+         " The operating system's own words when a file cannot be opened.
+         lv_omsg     TYPE string.
 
   DATA : lv_path      TYPE rcgiedial-iefile,
          lv_dir       TYPE eps2filnam,
@@ -403,7 +405,8 @@ FORM read_al11_exec .
           CONCATENATE lv_path lv_file INTO lv_file.
 
           "OPEN THE FILE
-          OPEN DATASET lv_file FOR INPUT IN TEXT MODE ENCODING DEFAULT.
+          CLEAR lv_omsg.
+          OPEN DATASET lv_file FOR INPUT IN TEXT MODE ENCODING DEFAULT MESSAGE lv_omsg.
           IF sy-subrc = 0.
 
             DO.
@@ -437,7 +440,7 @@ FORM read_al11_exec .
             wa_msg-message = text-005.
             APPEND wa_msg TO ta_msg.
             CLEAR: wa_msg.
-            MESSAGE |File { lv_file } could not be opened (OPEN DATASET return code { sy-subrc })| TYPE 'S'.
+            MESSAGE |File { lv_file } could not be opened: { lv_omsg }| TYPE 'S'.
           ENDIF.
 
           IF ta_msg IS INITIAL.
@@ -480,27 +483,33 @@ FORM archive_file  USING    u_file    TYPE string
   " the source path of IPROMO_Terminated_employee_071226161401.csv.csv (76
   " characters) named no file at all - return code 1, the file stayed.
   DATA : lv_data TYPE xstring,
-         lv_step TYPE string.
-  CLEAR : lv_data, lv_step.
+         lv_step TYPE string,
+         lv_omsg TYPE string.
+  CLEAR : lv_data, lv_step, lv_omsg.
 
   TRY.
       lv_step = `read`.
-      OPEN DATASET u_file FOR INPUT IN BINARY MODE.
+      OPEN DATASET u_file FOR INPUT IN BINARY MODE MESSAGE lv_omsg.
       IF sy-subrc = 0.
         " Into an XSTRING the whole file is read at once.
         READ DATASET u_file INTO lv_data.
         CLOSE DATASET u_file.
         lv_step = `write`.
-        OPEN DATASET u_arcpath FOR OUTPUT IN BINARY MODE.
+        OPEN DATASET u_arcpath FOR OUTPUT IN BINARY MODE MESSAGE lv_omsg.
         IF sy-subrc = 0.
           TRANSFER lv_data TO u_arcpath.
           CLOSE DATASET u_arcpath.
           lv_step = ``.
         ENDIF.
       ENDIF.
-    CATCH cx_sy_file_access_error cx_sy_file_authority INTO DATA(lx_file).
-      lv_step = |{ lv_step } ({ lx_file->get_text( ) })|.
+    " CX_SY_FILE_ACCESS_ERROR covers CX_SY_FILE_AUTHORITY as well - both
+    " in one CATCH is a syntax error (CRQ, 07.12.2026).
+    CATCH cx_sy_file_access_error INTO DATA(lx_file).
+      lv_omsg = lx_file->get_text( ).
   ENDTRY.
+  IF lv_step IS NOT INITIAL AND lv_omsg IS NOT INITIAL.
+    lv_step = |{ lv_step } ({ lv_omsg })|.
+  ENDIF.
 
   " Deleted only when it reached the archive: a file that could not be
   " copied (no Archive folder, no authorization) stays where it is and is
