@@ -1101,8 +1101,13 @@ FORM convert_al11_wa  USING    uwa_line
   " doctor could be created. The separator is now taken from the line: '|'
   " where there is one, else the comma - with "..." around a value that
   " holds a comma itself, as Excel writes it.
+  " A '|' inside a value of a comma-separated line is no separator: '|'
+  " only for a line without quotes that has more '|' than commas (as in
+  " ZSD_MMS_SUCC_FACT_UPLD, CRQ 07.12.2026).
   DATA lt_val TYPE string_table.
-  IF lv_data CA '|'.
+  DATA(lv_npipe)  = count( val = lv_data sub = `|` ).
+  DATA(lv_ncomma) = count( val = lv_data sub = `,` ).
+  IF lv_data NS '"' AND lv_npipe > lv_ncomma.
     SPLIT lv_data AT '|' INTO TABLE lt_val.
   ELSE.
     DATA(lv_quote) = abap_false.

@@ -45,9 +45,14 @@
 * Modification Information
 * Date            : 07.12.2026
 * Description     : CRQ test of 07.12.2026
+*   - 6 of the 22 employees of report_IPROMO_07260111.csv were not
+*     created: a line without any quoted value was split at '|' instead
+*     of at the comma, so the whole line was taken as the employee code.
 *   - The log said "Account 1040052962 has been created ..." (S/4HANA's
 *     text of message F2 170): it reads "Customer <number> has been
-*     created for company code 1000 sales area 1000" again.
+*     created for company code 1000 sales area 1000/10/11" again. A new
+*     customer's company code and sales area are read again after the
+*     save; one that is missing is said in the log.
 *   - Every employee of the file has a line in the log: one SAP gave
 *     neither a success nor an error message for had none. The job log
 *     says how many rows were read, are created and are changed.
@@ -887,6 +892,26 @@ CLASS lcl_doc_bp IMPLEMENTATION.
       " limit.
       APPEND VALUE bdcmsgcoll( msgtyp = 'S' msgid = 'F2' msgnr = '170' msgspra = sy-langu
                                msgv1 = lv_kunnr msgv2 = co_bukrs msgv3 = co_bukrs ) TO et_mess.
+      " "Created" means with its company code and its sales area: both are
+      " read again. A customer saved without one of them was reported as
+      " created like any other (Cipla, CRQ 07.12.2026: "not created in
+      " sales area 1000/10/11").
+      DATA: lv_cc_ok TYPE abap_bool,
+            lv_sa_ok TYPE abap_bool.
+      CLEAR: lv_cc_ok, lv_sa_ok.
+      SELECT SINGLE @abap_true FROM knb1 WHERE kunnr = @lv_kunnr AND bukrs = @co_bukrs INTO @lv_cc_ok.
+      SELECT SINGLE @abap_true FROM knvv
+        WHERE kunnr = @lv_kunnr AND vkorg = @co_vkorg AND vtweg = @co_vtweg AND spart = @co_spart
+        INTO @lv_sa_ok.
+      IF lv_cc_ok = abap_false OR lv_sa_ok = abap_false.
+        err( EXPORTING iv_text = |Customer { lv_kunnr ALPHA = OUT } was created WITHOUT | &&
+                                 COND string( WHEN lv_cc_ok = abap_false AND lv_sa_ok = abap_false
+                                              THEN |company code { co_bukrs } and sales area { co_vkorg }/{ co_vtweg }/{ co_spart }|
+                                              WHEN lv_cc_ok = abap_false THEN |company code { co_bukrs }|
+                                              ELSE |sales area { co_vkorg }/{ co_vtweg }/{ co_spart }| ) &&
+                                 | - SAP did not save it (see MDS_PPO2); add it in BP|
+             CHANGING  ct_mess = et_mess ).
+      ENDIF.
     ELSE.
       " As XD02 said it: F2 056 "Changes have been made".
       APPEND VALUE bdcmsgcoll( msgtyp = 'S' msgid = 'F2' msgnr = '056' msgspra = sy-langu ) TO et_mess.
@@ -1294,10 +1319,17 @@ FORM convert_al11_wa  USING    uwa_line
   " place; and the file now has a 43rd column (Gender), which SPLIT put into
   " the 42nd value together with BHQ ("Bijapur|Male"). A quoted line is now
   " read value by value - the commas inside "..." belong to the value - and
-  " only the first 42 columns are taken. A line without quotes is split at
-  " '|' as before.
+  " only the first 42 columns are taken.
+  " CRQ, 07.12.2026 (report_IPROMO_07260111.csv): 6 of 22 employees were
+  " not created. Their lines have no quoted value at all - SuccessFactors
+  " puts "..." only round a value with a comma in it - and a line without
+  " quotes was split at '|': the whole line became the employee code. The
+  " comma is the separator now whether or not the line has quotes; '|' only
+  " for a line that has no quotes and more '|' than commas (the old layout).
   DATA lt_val TYPE string_table.
-  IF lv_data CS '"'.
+  DATA(lv_npipe)  = count( val = lv_data sub = `|` ).
+  DATA(lv_ncomma) = count( val = lv_data sub = `,` ).
+  IF NOT ( lv_data NS '"' AND lv_npipe > lv_ncomma ).
     DATA(lv_quote) = abap_false.
     DATA(lv_cell)  = ``.
     DATA(lv_pos)   = 0.
@@ -2263,7 +2295,7 @@ FORM message_log USING u_wa_xd01 LIKE wa_xd01.
     " (CRQ, 07.12.2026).
     IF lwa_mess-msgid = 'F2' AND lwa_mess-msgnr = '170' AND lwa_mess-msgtyp = lc_s.
       lv_str = |Customer { condense( CONV string( lwa_mess-msgv1 ) ) } has been created for company code | &&
-               |{ co_bukrs } sales area { co_vkorg }|.
+               |{ co_bukrs } sales area { co_vkorg }/{ co_vtweg }/{ co_spart }|.
     ENDIF.
 
     IF lv_str IS NOT INITIAL.

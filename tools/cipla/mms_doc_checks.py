@@ -8,10 +8,10 @@ need('the doctor is not created with its partner (create calls POST with IV_CREA
      r'METHOD create\..*?post\( EXPORTING is_doc = ls_doc iv_create = abap_true')
 if PROG == 'ZSD_MMS_DOC_UPLD':
     need('a comma-separated file is split at "|" only - every value lands in the first column',
-         r"IF lv_data CA '\|'\.\s*\n\s*SPLIT lv_data AT '\|' INTO TABLE lt_val\.\s*\n\s*ELSE\.")
+         r"IF lv_data NS '\"' AND lv_npipe > lv_ncomma\.\s*\n\s*SPLIT lv_data AT '\|' INTO TABLE lt_val\.\s*\n\s*ELSE\.")
 else:
     need('a quoted line is split at "|" - a value with a "|" moves every later column',
-         r"IF lv_data CS '\"'\.\s*\n.*?ELSE\.\s*\n\s*SPLIT lv_data AT '\|' INTO TABLE lt_val\.")
+         r"IF NOT \( lv_data NS '\"' AND lv_npipe > lv_ncomma \)\.\s*\n.*?ELSE\.\s*\n\s*SPLIT lv_data AT '\|' INTO TABLE lt_val\.")
     need('more columns than the program knows (Gender, 43) run into the last value',
          r"LOOP AT lt_val INTO DATA\(lv_v\) TO 42\.")
     need('the central texts (profit centre, cost centre, position, BHQ) are not sent',
@@ -98,3 +98,19 @@ if PROG == 'ZSD_MMS_SUCC_FACT_UPLD':
         need(f'{what} ends the job without a word in the job log', pat)
     if re.search(r"OPEN DATASET (?![^.]*\bMESSAGE\b)[^.]*\.", SRC):
         fail.append(f'{PROG}: an OPEN DATASET has no MESSAGE addition')
+
+# ---- CRQ 07.12.2026: 6 of 22 employees not created - a line without any quoted value was split at '|'
+need('a line without quotes is split at | instead of at the comma - the whole line becomes the first column',
+     r"DATA\(lv_npipe\)\s+= count\( val = lv_data sub = `\|` \)\.\s*\n\s*DATA\(lv_ncomma\) = count\( val = lv_data sub = `,` \)\.\s*\n\s*"
+     r"IF (?:NOT \( )?lv_data NS '\"' AND lv_npipe > lv_ncomma")
+if re.search(r"IF lv_data CS '\"'\.|IF lv_data CA '\|'\.", SRC):
+    fail.append(f'{PROG}: the separator is chosen by whether the line has a quote or a | - not by what separates its columns')
+
+if PROG == 'ZSD_MMS_SUCC_FACT_UPLD':
+    need('a new customer is reported as created without its company code and sales area being read again',
+         r"SELECT SINGLE @abap_true FROM knb1 WHERE kunnr = @lv_kunnr AND bukrs = @co_bukrs INTO @lv_cc_ok\..*?"
+         r"FROM knvv\s*\n\s*WHERE kunnr = @lv_kunnr AND vkorg = @co_vkorg AND vtweg = @co_vtweg AND spart = @co_spart\s*\n\s*"
+         r"INTO @lv_sa_ok\.\s*\n\s*IF lv_cc_ok = abap_false OR lv_sa_ok = abap_false\.\s*\n\s*err\(")
+    need('the creation line does not name the whole sales area', r"sales area \{ co_vkorg \}/\{ co_vtweg \}/\{ co_spart \}\|\.")
+    need('the sales area is not sent with its three keys',
+         r"ls_sa-data_key-vkorg = co_vkorg\.\s*\n\s*ls_sa-data_key-vtweg = co_vtweg\.\s*\n\s*ls_sa-data_key-spart = co_spart\.")

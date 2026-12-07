@@ -102,6 +102,14 @@ if re.search(r"OPEN DATASET (?![^.]*\bMESSAGE\b)[^.]*\.", SRC):
     fail.append('an OPEN DATASET has no MESSAGE addition - a warning on activation, and the reason a file cannot '
                 'be opened is lost')
 
+# ---- CRQ 07.12.2026: "blocking is not happening" - and nothing in the log to see why
+need('an employee without a customer of group ZDOF has no line in the log',
+     r"IF lv_found = abap_false\.\s*\n\s*CLEAR wa_msg\..*?No customer of account group \{ co_ktokd \} has employee code")
+need('a customer blocked already has no line in the log',
+     r"IF lwa_cust-aufsd = co_aufsd\.\s*\n\s*CLEAR wa_msg\..*?is blocked already.*?CONTINUE\.")
+need('LV_FOUND keeps the value of the employee before', r"LOOP AT lta_emp INTO wa_file\.\s*\n\s*DATA\(lv_found\) = abap_false\.")
+need('the job log does not sum up what was blocked', r"customer\(s\) blocked, \{ lv_nold \} blocked already, \{ lv_nfail \} refused by SAP")
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:

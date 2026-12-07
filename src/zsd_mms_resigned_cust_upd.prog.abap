@@ -45,6 +45,10 @@
 *   - The customer is also found through the business partner's search
 *     term (BUT000-BU_SORT1): an employee customer created in S/4HANA
 *     need not carry the code on its address and was never blocked.
+*   - Every employee of the file has a line in the log table: without a
+*     customer of group ZDOF, or blocked already, an employee had none.
+*     The job log sums up blocked / blocked already / refused / no
+*     customer.
 *   - Every employee of the file is blocked, whatever column 3
 *     (Employee_Status_SF) says, as before 03.12.2026: the filter on
 *     "Active" added on 03.12.2026 was not wanted (Cipla, 07.12.2026).
@@ -753,13 +757,31 @@ FORM call_bapi .
     SORT lta_cust BY sort1 kunnr.
     DELETE ADJACENT DUPLICATES FROM lta_cust COMPARING sort1 kunnr.
 
+    " Every employee of the file has its line in the log: one without a
+    " customer, or blocked already, had none - "blocking is not happening"
+    " with nothing to see why (CRQ, 07.12.2026).
+    DATA: lv_nblk  TYPE i,
+          lv_nfail TYPE i,
+          lv_nold  TYPE i,
+          lv_nnone TYPE i.
+    CLEAR: lv_nblk, lv_nfail, lv_nold, lv_nnone.
+
     CLEAR wa_file.
     LOOP AT lta_emp INTO wa_file.
 
+      DATA(lv_found) = abap_false.
       LOOP AT lta_cust INTO lwa_cust WHERE sort1 = wa_file-empcd.
+        lv_found = abap_true.
 
-        " Blocked already (an earlier run): nothing to do, nothing to log.
+        " Blocked already (an earlier run): nothing to do - but said.
         IF lwa_cust-aufsd = co_aufsd.
+          CLEAR wa_msg.
+          wa_msg-cust_no  = wa_file-empcd.
+          wa_msg-leave_dt = wa_file-leav_dt.
+          wa_msg-message  = |Customer { lwa_cust-kunnr ALPHA = OUT } is blocked already (order block { co_aufsd })|.
+          APPEND wa_msg TO ta_msg.
+          CLEAR wa_msg.
+          lv_nold = lv_nold + 1.
           CONTINUE.
         ENDIF.
 
@@ -782,10 +804,28 @@ FORM call_bapi .
 
         ENDIF.
 
+        IF lv_flag = abap_true.
+          lv_nblk = lv_nblk + 1.
+        ELSE.
+          lv_nfail = lv_nfail + 1.
+        ENDIF.
         PERFORM message_log USING wa_file lwa_kna2 lv_flag lv_why.
 
       ENDLOOP.
+
+      IF lv_found = abap_false.
+        CLEAR wa_msg.
+        wa_msg-cust_no  = wa_file-empcd.
+        wa_msg-leave_dt = wa_file-leav_dt.
+        wa_msg-message  = |No customer of account group { co_ktokd } has employee code { wa_file-empcd } as search | &&
+                          |term - nothing to block|.
+        APPEND wa_msg TO ta_msg.
+        CLEAR wa_msg.
+        lv_nnone = lv_nnone + 1.
+      ENDIF.
     ENDLOOP.
+    MESSAGE |{ lv_nblk } customer(s) blocked, { lv_nold } blocked already, { lv_nfail } refused by SAP, | &&
+            |{ lv_nnone } employee(s) without a customer of group { co_ktokd }| TYPE 'S'.
   ENDIF.
 
   "Update Field BG Issue Date,BG Expiry Date in ZSD_LICENSE_CHK
