@@ -592,6 +592,9 @@ FORM validate_data .
         wa_honc-vendor_code = wa_data1-vendor."added by Mary Roopini A - 8000004012 on 22.11.2024
         wa_honc-update_id = sy-uname.
         APPEND wa_honc TO ta_honc.
+        " 07.12.2026: WA_HONC was not cleared - a record whose PAN is not in
+        " TA_DATA_TMP kept the UNIQUE_ID of the record before.
+        CLEAR wa_honc.
         CLEAR wa_data1.
 
 *        APPEND wa_honc TO ta_honc_tmp.          "added by Gauri Tandel - 8000003666 -17.06.2024
