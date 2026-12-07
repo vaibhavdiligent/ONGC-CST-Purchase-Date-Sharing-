@@ -84,7 +84,8 @@ need('the employee customer is looked for on the address only - one created in S
      r"WHERE b~bu_sort1 = @lta_emp-empcd\s*\n\s*AND k~ktokd = @co_ktokd\s*\n\s*"
      r"APPENDING CORRESPONDING FIELDS OF TABLE @lta_cust\.\s*\n\s*SORT lta_cust BY sort1 kunnr\.")
 need('the job log does not say how many rows were read and how many employees are to be blocked',
-     r"MESSAGE \|\{ lv_rows \} employee row\(s\) read, \{ lines\( lta_emp \) \} employee\(s\) to block\| TYPE 'S'\.")
+     r"MESSAGE \|\{ lv_rows \} employee row\(s\) read, \{ lv_nolwd \} without a last working date - not blocked, \| &&\s*\n\s*"
+     r"\|\{ lines\( lta_emp \) \} employee\(s\) to block\| TYPE 'S'\.")
 need('a file that could not be archived is not said in the job log',
      r"IF lv_step IS INITIAL\.\s*\n\s*DELETE DATASET u_file\.\s*\n\s*ELSE\..*?was processed but not archived to")
 
@@ -109,6 +110,19 @@ need('a customer blocked already has no line in the log',
      r"IF lwa_cust-aufsd = co_aufsd\.\s*\n\s*CLEAR wa_msg\..*?is blocked already.*?CONTINUE\.")
 need('LV_FOUND keeps the value of the employee before', r"LOOP AT lta_emp INTO wa_file\.\s*\n\s*DATA\(lv_found\) = abap_false\.")
 need('the job log does not sum up what was blocked', r"customer\(s\) blocked, \{ lv_nold \} blocked already, \{ lv_nfail \} refused by SAP")
+
+# ---- Cipla, mail "MMS employee code creation Stopped", 07.12.2026: points 3 and 4
+need('an employee without a last working date is blocked - "should not be considered for block even if present in the file"',
+     r"LOOP AT lta_emp INTO wa_file WHERE leav_dt IS INITIAL\..*?not blocked.*?ENDLOOP\.\s*\n\s*CLEAR wa_file\.\s*\n\s*"
+     r"DELETE lta_emp WHERE leav_dt IS INITIAL\.")
+need('an employee left out for his last working date has no line in the log',
+     r"WHEN wa_file-lwd_txt IS INITIAL THEN `No last working date in the file - not blocked`")
+need('the employee with the latest last working date is not the one kept (sorted after the undated rows went)',
+     r"DELETE ADJACENT DUPLICATES FROM lta_emp COMPARING empcd\..*?DELETE lta_emp WHERE leav_dt IS INITIAL\.")
+need('a last working date Excel wrote back (DD-MM-YYYY, DD.MM.YYYY) is not read - the employee is "without a date"',
+     r"REPLACE ALL OCCURRENCES OF '-' IN lv_dtx WITH '/'\.\s*\n\s*REPLACE ALL OCCURRENCES OF '\.' IN lv_dtx WITH '/'\.")
+need('a date the calendar does not have is taken (31/02)', r"CALL FUNCTION 'DATE_CHECK_PLAUSIBILITY'")
+need('the day, month and year of the row before are used (not cleared)', r"CLEAR: lv_p1, lv_p2, lv_p3, lv_dd, lv_mm, lv_yy\.")
 
 if fail:
     print(f'{len(fail)} problem(s):')

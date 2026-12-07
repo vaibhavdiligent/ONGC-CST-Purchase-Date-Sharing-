@@ -49,9 +49,12 @@
 *     customer of group ZDOF, or blocked already, an employee had none.
 *     The job log sums up blocked / blocked already / refused / no
 *     customer.
-*   - Every employee of the file is blocked, whatever column 3
-*     (Employee_Status_SF) says, as before 03.12.2026: the filter on
-*     "Active" added on 03.12.2026 was not wanted (Cipla, 07.12.2026).
+*   - Who is blocked (Cipla, mail of 07.12.2026, points 3 and 4): every
+*     employee of the file with a last working date, whatever column 3
+*     (Employee_Status_SF) says; nobody without one. The filter on
+*     "Active" of 03.12.2026 is gone. An employee without a last working
+*     date has a line in the log saying so. The date is also read as
+*     DD-MM-YYYY, DD.MM.YYYY and YYYY-MM-DD (a file saved in Excel).
 *   - The job log says how many rows were read and how many employees are
 *     to be blocked.
 *   - The file is archived with OPEN DATASET instead of
@@ -75,6 +78,7 @@ TYPES : BEGIN OF ty_msg,
           empcd   TYPE adrc-sort1,
           leav_dt TYPE zleave_dt,
           status  TYPE char20,       " Employee_Status_SF, upper case
+          lwd_txt TYPE char20,       " the last working date as the file has it
         END OF ty_file,
 
         BEGIN OF ty_adrc,
@@ -650,33 +654,55 @@ FORM convert_al11_wa  USING    uwa_line
   cwa_file-status  = lv_val3.
 **  cwa_file-leav_dt = lv_val2.
 
+  " The last working date decides whether the employee is blocked (see
+  " CALL_BAPI): kept as the file has it, so the log can say what was there.
+  cwa_file-lwd_txt = lv_val2.
+
   IF lv_val2 IS NOT INITIAL.
-    SPLIT lv_val2 AT '/' INTO TABLE lta_date.
+    " DD/MM/YYYY as SuccessFactors writes it. A file opened and saved in
+    " Excel comes back as DD-MM-YYYY or DD.MM.YYYY, or year first
+    " (YYYY-MM-DD): read as well - left unread, the employee had "no last
+    " working date" and was not blocked.
+    DATA(lv_dtx) = CONV string( lv_val2 ).
+    REPLACE ALL OCCURRENCES OF '-' IN lv_dtx WITH '/'.
+    REPLACE ALL OCCURRENCES OF '.' IN lv_dtx WITH '/'.
+    CONDENSE lv_dtx NO-GAPS.
+    SPLIT lv_dtx AT '/' INTO TABLE lta_date.
 
-    " DD/MM/YYYY - anything else is no date and is left empty.
     IF lines( lta_date ) = 3.
-      CLEAR : lwa_date,lv_dd.
-      READ TABLE lta_date INTO lwa_date INDEX 1.
-      IF sy-subrc = 0 AND lwa_date-value CO '0123456789 '.
-        lv_dd = lwa_date.
-      ENDIF.
-
-      CLEAR : lwa_date,lv_mm.
-      READ TABLE lta_date INTO lwa_date INDEX 2.
-      IF sy-subrc = 0 AND lwa_date-value CO '0123456789 '.
-        lv_mm = lwa_date.
-      ENDIF.
-
-      CLEAR : lwa_date,lv_yy.
-      READ TABLE lta_date INTO lwa_date INDEX 3.
-      IF sy-subrc = 0 AND lwa_date-value CO '0123456789 '.
-        lv_yy = lwa_date.
+      DATA: lv_p1 TYPE string,
+            lv_p2 TYPE string,
+            lv_p3 TYPE string.
+      CLEAR: lv_p1, lv_p2, lv_p3, lv_dd, lv_mm, lv_yy.
+      lv_p1 = lta_date[ 1 ]-value.
+      lv_p2 = lta_date[ 2 ]-value.
+      lv_p3 = lta_date[ 3 ]-value.
+      IF lv_p1 CO '0123456789' AND lv_p2 CO '0123456789' AND lv_p3 CO '0123456789'
+         AND strlen( lv_p2 ) <= 2.
+        IF strlen( lv_p1 ) = 4 AND strlen( lv_p3 ) <= 2.          " year first
+          lv_yy = lv_p1.
+          lv_mm = lv_p2.
+          lv_dd = lv_p3.
+        ELSEIF strlen( lv_p1 ) <= 2 AND strlen( lv_p3 ) = 4.      " day first
+          lv_dd = lv_p1.
+          lv_mm = lv_p2.
+          lv_yy = lv_p3.
+        ENDIF.
       ENDIF.
 
       IF lv_dd BETWEEN 1 AND 31 AND lv_mm BETWEEN 1 AND 12 AND lv_yy > 1900.
-        CONCATENATE lv_yy lv_mm lv_dd INTO lv_val2.
-        CONDENSE lv_val2.
-        cwa_file-leav_dt  = lv_val2.
+        " A date the calendar has: 31/02 is none.
+        DATA lv_chk TYPE sy-datum.
+        lv_chk = |{ lv_yy }{ lv_mm }{ lv_dd }|.
+        CALL FUNCTION 'DATE_CHECK_PLAUSIBILITY'
+          EXPORTING
+            date                      = lv_chk
+          EXCEPTIONS
+            plausibility_check_failed = 1
+            OTHERS                    = 2.
+        IF sy-subrc = 0.
+          cwa_file-leav_dt = lv_chk.
+        ENDIF.
       ENDIF.
     ENDIF.
 
@@ -716,17 +742,37 @@ FORM call_bapi .
   REFRESH : ta_license_chk,lta_cust,lta_emp,lta_old,lta_new.
   CLEAR : lwa_kna2,lv_flag,lv_why.
 
-  " Who is blocked: every employee in the file, whatever the status
-  " column says (Cipla, 07.12.2026 - the filter on "Active" added on
-  " 03.12.2026 was wrong). One line per employee - the same employee twice
-  " is the same customer; the last working date kept is the latest.
+  " Who is blocked (Cipla, mail "MMS employee code creation Stopped",
+  " 07.12.2026): every employee in the file that has a last working date,
+  " whatever the status column says - "Separated" and "Active" alike
+  " (point 3) - and nobody without one, although he is in the file (point
+  " 4). One line per employee - the same employee twice is the same
+  " customer; the last working date kept is the latest.
   lta_emp[] = ta_file[].
   DATA(lv_rows) = lines( lta_emp ).
   DELETE lta_emp WHERE empcd IS INITIAL.
   SORT lta_emp BY empcd ASCENDING leav_dt DESCENDING.
   DELETE ADJACENT DUPLICATES FROM lta_emp COMPARING empcd.
+  " Without a last working date: not blocked - and said in the log, so
+  " the employee is not looked for in vain.
+  DATA lv_nolwd TYPE i.
+  CLEAR lv_nolwd.
+  CLEAR wa_file.
+  LOOP AT lta_emp INTO wa_file WHERE leav_dt IS INITIAL.
+    CLEAR wa_msg.
+    wa_msg-cust_no = wa_file-empcd.
+    wa_msg-message = COND string(
+      WHEN wa_file-lwd_txt IS INITIAL THEN `No last working date in the file - not blocked`
+      ELSE |Last working date "{ wa_file-lwd_txt }" is not a date (DD/MM/YYYY) - not blocked| ).
+    APPEND wa_msg TO ta_msg.
+    CLEAR wa_msg.
+    lv_nolwd = lv_nolwd + 1.
+  ENDLOOP.
+  CLEAR wa_file.
+  DELETE lta_emp WHERE leav_dt IS INITIAL.
   " Said in the job log: before, a run that blocked nobody left no word.
-  MESSAGE |{ lv_rows } employee row(s) read, { lines( lta_emp ) } employee(s) to block| TYPE 'S'.
+  MESSAGE |{ lv_rows } employee row(s) read, { lv_nolwd } without a last working date - not blocked, | &&
+          |{ lines( lta_emp ) } employee(s) to block| TYPE 'S'.
 
   IF lta_emp[] IS NOT INITIAL.
 
