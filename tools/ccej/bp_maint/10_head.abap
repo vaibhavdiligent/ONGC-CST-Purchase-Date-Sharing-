@@ -156,8 +156,12 @@ TYPES: BEGIN OF ty_log,
        tt_log TYPE STANDARD TABLE OF ty_log WITH EMPTY KEY.
 
 CONSTANTS:
-  " A cell holding this is left as it is in SAP.
+  " An empty cell leaves the field as it is - in every file. A cell
+  " holding GC_WIPE empties the field. GC_KEEP, the mark for "leave as it
+  " is" of the versions before 08.12.2026 (when an empty cell cleared), is
+  " still read as that.
   gc_keep   TYPE string VALUE '#',
+  gc_wipe   TYPE string VALUE '#CLEAR',
   " Used by the reused helpers for "nothing in the cell".
   gc_clear  TYPE string VALUE '#BLANK#',
   " Column that says what to do with a repeating entry: I, U or D.
@@ -228,14 +232,12 @@ SELECTION-SCREEN END OF BLOCK b4.
 
 SELECTION-SCREEN BEGIN OF BLOCK b5 WITH FRAME TITLE TEXT-006.
 PARAMETERS p_test AS CHECKBOX DEFAULT 'X'.
-" A file in the layout of one of the old LSMW objects (row 1: the LSMW
-" source field names). The LSMW posted the filled cells only and took the
-" columns it was built for, so with this set
-"   - an empty cell leaves the field as it is (without it, it clears it);
+" One rule for every file, a downloaded one and one in the layout of an
+" old LSMW object alike - no switch (CCBJI, 08.12.2026):
+"   - an empty cell leaves the field as it is; #CLEAR empties it;
 "   - a column with no value in any row is ignored;
 "   - fields of several parts may stand in one row (bank details next to
-"     company code data, as the XK01 / XD01 objects have them).
-PARAMETERS p_lsmw AS CHECKBOX.
+"     company code data, as the XK01 / XD01 LSMW objects have them).
 " What the LSMW recording held as a constant and the file therefore does
 " not carry - the distribution channel, the division, the company code:
 " one FIELD=VALUE per line (KNVV-VTWEG=10). Every row gets it as a column.

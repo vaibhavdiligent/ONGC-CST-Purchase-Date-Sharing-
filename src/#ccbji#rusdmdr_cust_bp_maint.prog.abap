@@ -156,8 +156,12 @@ TYPES: BEGIN OF ty_log,
        tt_log TYPE STANDARD TABLE OF ty_log WITH EMPTY KEY.
 
 CONSTANTS:
-  " A cell holding this is left as it is in SAP.
+  " An empty cell leaves the field as it is - in every file. A cell
+  " holding GC_WIPE empties the field. GC_KEEP, the mark for "leave as it
+  " is" of the versions before 08.12.2026 (when an empty cell cleared), is
+  " still read as that.
   gc_keep   TYPE string VALUE '#',
+  gc_wipe   TYPE string VALUE '#CLEAR',
   " Used by the reused helpers for "nothing in the cell".
   gc_clear  TYPE string VALUE '#BLANK#',
   " Column that says what to do with a repeating entry: I, U or D.
@@ -228,14 +232,12 @@ SELECTION-SCREEN END OF BLOCK b4.
 
 SELECTION-SCREEN BEGIN OF BLOCK b5 WITH FRAME TITLE TEXT-006.
 PARAMETERS p_test AS CHECKBOX DEFAULT 'X'.
-" A file in the layout of one of the old LSMW objects (row 1: the LSMW
-" source field names). The LSMW posted the filled cells only and took the
-" columns it was built for, so with this set
-"   - an empty cell leaves the field as it is (without it, it clears it);
+" One rule for every file, a downloaded one and one in the layout of an
+" old LSMW object alike - no switch (CCBJI, 08.12.2026):
+"   - an empty cell leaves the field as it is; #CLEAR empties it;
 "   - a column with no value in any row is ignored;
 "   - fields of several parts may stand in one row (bank details next to
-"     company code data, as the XK01 / XD01 objects have them).
-PARAMETERS p_lsmw AS CHECKBOX.
+"     company code data, as the XK01 / XD01 LSMW objects have them).
 " What the LSMW recording held as a constant and the file therefore does
 " not carry - the distribution channel, the division, the company code:
 " one FIELD=VALUE per line (KNVV-VTWEG=10). Every row gets it as a column.
@@ -4552,6 +4554,9 @@ CLASS lcl_ul DEFINITION FINAL.
 
     CLASS-DATA mo_log  TYPE REF TO lcl_log.
     CLASS-DATA mt_col  TYPE tt_col.
+    " Fields whose column is in the file without a value in any row: the
+    " column is not read, and CHECK_COLS says so where it needs it.
+    CLASS-DATA mt_empty TYPE string_table.
     CLASS-DATA mv_act  TYPE i.
     CLASS-DATA mv_rep  TYPE ty_grp.
     CLASS-DATA mo_db   TYPE REF TO lcl_db.
@@ -4639,9 +4644,6 @@ CLASS lcl_ul DEFINITION FINAL.
     "! saved without - said here with row and column, before SAP refuses
     "! the record for it.
     CLASS-METHODS need_values CHANGING cs_obj TYPE ty_obj.
-    CLASS-METHODS confirm_clears
-      IMPORTING it_obj    TYPE tt_obj
-      RETURNING VALUE(rv) TYPE abap_bool.
     CLASS-METHODS build
       IMPORTING is_obj  TYPE ty_obj
       EXPORTING es_ext  TYPE cvis_ei_extern
@@ -4822,8 +4824,8 @@ CLASS lcl_ul IMPLEMENTATION.
         IF lv_hname <> lv_fname.
           CONTINUE.
         ENDIF.
-        " An empty column of a file in LSMW layout is ignored anyway.
-        IF p_lsmw = abap_true AND col_empty( it_rows = ct_rows iv_idx = lv_hi ) = abap_true.
+        " A column without a value in any row is ignored anyway.
+        IF col_empty( it_rows = ct_rows iv_idx = lv_hi ) = abap_true.
           CONTINUE.
         ENDIF.
         lv_dup = lv_h.
@@ -4953,7 +4955,7 @@ CLASS lcl_ul IMPLEMENTATION.
 
   METHOD map_cols.
     rv = abap_true.
-    CLEAR: mt_col, mv_act.
+    CLEAR: mt_col, mv_act, mt_empty.
     TYPES: BEGIN OF ty_pend,
              idx  TYPE i,
              head TYPE string,
@@ -4983,14 +4985,22 @@ CLASS lcl_ul IMPLEMENTATION.
         mv_act = lv_i.
         CONTINUE.
       ENDIF.
-      " A file in LSMW layout has a column for every field its LSMW object
-      " knew; the ones left empty posted nothing. They are not read - an
-      " empty column this program cannot take, or one of a part the file
-      " has no keys for, must not stop the file.
-      IF p_lsmw = abap_true AND col_empty( it_rows = it_rows iv_idx = lv_i ) = abap_true.
+      " A column with no value in any row changes nothing - an empty cell
+      " leaves the field as it is - and is not read: a file in the layout
+      " of an old LSMW object has a column for every field that object
+      " knew, and an empty one this program cannot take, or one of a part
+      " the file has no keys for, must not stop the file. The field it
+      " stands for is kept: CHECK_COLS says "has no value", not "is missing".
+      IF col_empty( it_rows = it_rows iv_idx = lv_i ) = abap_true.
+        DATA ls_ef   TYPE ty_fld.
+        DATA lv_eerr TYPE string.
+        CLEAR: ls_ef, lv_eerr.
+        lcl_cat=>resolve( EXPORTING iv_head = lv_hc IMPORTING es_fld = ls_ef ev_err = lv_eerr ).
+        IF ls_ef-name IS NOT INITIAL.
+          APPEND ls_ef-name TO mt_empty.
+        ENDIF.
         mo_log->add( iv_field = lv_hc iv_type = 'I'
-                     iv_msg = |Column { lcl_util=>col_letter( lv_i ) } "{ lv_hc }" has no value in any row - | &&
-                              |ignored (file in LSMW layout)| ).
+                     iv_msg = |Column { lcl_util=>col_letter( lv_i ) } "{ lv_hc }" has no value in any row - ignored| ).
         CONTINUE.
       ENDIF.
       DATA ls_f TYPE ty_fld.
@@ -5153,7 +5163,7 @@ CLASS lcl_ul IMPLEMENTATION.
     DATA lv_err TYPE string.
     lcl_sel=>complete( EXPORTING it_names  = lt_names
                                  iv_create = p_crt
-                                 iv_free   = p_lsmw
+                                 iv_free   = abap_true
                        IMPORTING et_fld    = lt_dummy
                                  ev_action = lv_dact
                                  ev_err    = lv_err ).
@@ -5191,7 +5201,10 @@ CLASS lcl_ul IMPLEMENTATION.
           CONTINUE.
         ENDIF.
         mo_log->add( iv_field = ls_f-name iv_type = 'E'
-                     iv_msg = |Column { ls_f-name } ({ ls_f-text }) is missing - { COND string( WHEN ls_f-key = abap_true
+                     iv_msg = |Column { ls_f-name } ({ ls_f-text }) { COND string(
+                                WHEN line_exists( mt_empty[ table_line = ls_f-name ] )
+                                THEN `has no value in any row` ELSE `is missing` ) } - { COND string(
+                                WHEN ls_f-key = abap_true
                                 THEN `it identifies the record` ELSE `a new record needs it` ) }| ).
         APPEND ls_f-name TO lt_miss.
         rv = abap_false.
@@ -5480,15 +5493,19 @@ CLASS lcl_ul IMPLEMENTATION.
       LOOP AT mt_col INTO ls_c WHERE fld-key = abap_false.
         DATA(ls_f) = ls_c-fld.
         DATA(lv_raw) = cell( is_row = ls_r iv_idx = ls_c-idx ).
-        IF condense( lv_raw ) = gc_keep.
+        " An empty cell leaves the field as it is - in every file, as the
+        " LSMW did (it posted the filled cells only). Until 08.12.2026 an
+        " empty cell cleared the field after one question for the whole
+        " file: a wide LSMW file, mostly empty, answered with "yes" would
+        " have emptied every field it did not fill. "#" - then the mark for
+        " "leave as it is" - is still read as that. To empty a field the
+        " cell says so: #CLEAR.
+        DATA(lv_rawe) = to_upper( condense( lv_raw ) ).
+        IF lv_rawe IS INITIAL OR lv_rawe = gc_keep.
           CONTINUE.
         ENDIF.
-        " A file in LSMW layout: the LSMW posted the filled cells only - an
-        " empty one leaves the field as it is. (To clear a field, use a
-        " file of this program's own layout.)
-        DATA(lv_rawe) = condense( lv_raw ).
-        IF p_lsmw = abap_true AND lv_rawe IS INITIAL.
-          CONTINUE.
+        IF lv_rawe = gc_wipe.
+          CLEAR lv_raw.
         ENDIF.
         DATA(lv_rg) = lcl_cat=>root_of( ls_f-grp ).
         DATA(lv_key) = COND string( WHEN lcl_cat=>grp( ls_f-grp )-rep = abap_true
@@ -5781,35 +5798,6 @@ CLASS lcl_ul IMPLEMENTATION.
                           |reconciliation account| ) ).
       cs_obj-err = abap_true.
     ENDLOOP.
-  ENDMETHOD.
-
-  METHOD confirm_clears.
-    rv = abap_true.
-    DATA lv_n TYPE i.
-    LOOP AT it_obj INTO DATA(ls_o) WHERE err = abap_false.
-      LOOP AT ls_o-chg TRANSPORTING NO FIELDS WHERE clear = abap_true.
-        lv_n = lv_n + 1.
-      ENDLOOP.
-    ENDLOOP.
-    IF lv_n = 0.
-      RETURN.
-    ENDIF.
-    DATA lv_ans TYPE c LENGTH 1.
-    DATA lv_q   TYPE c LENGTH 400.
-    lv_q = |{ lv_n } field(s) are empty in the file but filled in SAP. Empty cells clear the field. | &&
-           |Clear them? To leave a field as it is, put # in its cell instead.|.
-    CALL FUNCTION 'POPUP_TO_CONFIRM'
-      EXPORTING  titlebar              = 'Empty cells'
-                 text_question         = lv_q
-                 text_button_1         = 'Clear them'
-                 icon_button_1         = 'ICON_DELETE'
-                 text_button_2         = 'Cancel'
-                 icon_button_2         = 'ICON_CANCEL'
-                 default_button        = '2'
-                 display_cancel_button = ' '
-      IMPORTING  answer                = lv_ans
-      EXCEPTIONS OTHERS                = 1.
-    rv = xsdbool( sy-subrc = 0 AND lv_ans = '1' ).
   ENDMETHOD.
 
   " ---- generic access to the API structure -----------------------------
@@ -7083,12 +7071,8 @@ CLASS lcl_ul IMPLEMENTATION.
       need_values( CHANGING cs_obj = <ls_o> ).
     ENDLOOP.
 
-    " ---- 3. one question for the cells that clear a field
-    IF p_chg = abap_true AND confirm_clears( lt_obj ) = abap_false.
-      mo_log->add( iv_type = 'W' iv_msg = 'Cancelled - nothing was posted. Put # in the cells to leave unchanged.' ).
-      mo_log->show( 'Cancelled' ).
-      RETURN.
-    ENDIF.
+    " ---- 3. (no question for cleared fields any more: a field is emptied
+    " only by a cell that says #CLEAR, and the list shows it as "Cleared")
 
     " ---- 4. post
     DATA lv_ok TYPE i.
@@ -7282,8 +7266,8 @@ CLASS lcl_app IMPLEMENTATION.
         screen-input = COND #( WHEN p_down = abap_true THEN '1' ELSE '0' ).
         MODIFY SCREEN.
       ENDIF.
-      " Test run, LSMW layout and fixed values: upload only.
-      IF screen-name = 'P_TEST' OR screen-name = 'P_LSMW'
+      " Test run and fixed values: upload only.
+      IF screen-name = 'P_TEST'
          OR screen-name CP 'S_CONST*' OR screen-name CP '%_S_CONST_*'.
         screen-input = COND #( WHEN p_up = abap_true THEN '1' ELSE '0' ).
         MODIFY SCREEN.

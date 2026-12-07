@@ -58,10 +58,10 @@ for d in SC:
         elif verdict.startswith('Not supported'):
             cat, todo = ORDER[3], 'Decision needed - see detail'
         elif verdict == 'Runs as it is':
-            cat, todo = ORDER[0], 'Upload with "File in LSMW layout" set'
+            cat, todo = ORDER[0], 'None - upload the file as it is'
         elif verdict.startswith('Runs'):
             cat = ORDER[1]
-            todo = 'Upload with "File in LSMW layout" set' + (f'; fixed values: {fixed}' if fixed else '') + \
+            todo = 'Upload the file' + (f' with the fixed values {fixed}' if fixed else '') + \
                    ('; the columns in the detail must be empty, or be changed as said' if cols[(k[2], k[1])] else '')
         else:
             cat, todo = ORDER[2], 'Change the file as the detail says'

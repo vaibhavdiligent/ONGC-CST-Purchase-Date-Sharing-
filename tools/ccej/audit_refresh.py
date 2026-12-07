@@ -147,10 +147,13 @@ kept = {'es_ext', 'ev_guid', 'mt_line', 'mt_bk', 'mv_bknext', 'mt_bkused', 'mt_s
 if not m or not kept <= {x.strip().lower() for x in m.group(1).split(',')}:
     fail.append('BUILD does not start by clearing ES_EXT, EV_GUID, MT_LINE, MT_BK, MV_BKNEXT, MT_BKUSED and MT_SKIP - '
                 'the lines and bank details IDs of the record before would be used again')
+# what MAP_COLS keeps of a file is emptied when the next file's headings are read
+if not re.match(r'\s*rv = abap_true\.\s*\n\s*CLEAR: mt_col, mv_act, mt_empty\.', body('map_cols')):
+    fail.append('MAP_COLS does not start by clearing MT_COL, MV_ACT and MT_EMPTY - the columns of the file before stay')
 # class data of LCL_UL that BUILD or the row loop must reset
 for cd in re.findall(r'CLASS-DATA\s+(\w+)\s+TYPE', re.search(r'CLASS lcl_ul DEFINITION.*?ENDCLASS\.', SRC, re.S).group(0)):
     cd = cd.lower()
-    if cd in ('mo_log', 'mo_db', 'mt_col', 'mv_act', 'mv_rep', 'mt_grp'):
+    if cd in ('mo_log', 'mo_db', 'mt_col', 'mv_act', 'mv_rep', 'mt_grp', 'mt_empty'):
         continue                      # one per run: set in RUN / MAP_COLS / CHECK_COLS before the row loop
     if cd not in kept:
         fail.append(f'LCL_UL class data {cd.upper()} is neither per run nor cleared at the start of BUILD')

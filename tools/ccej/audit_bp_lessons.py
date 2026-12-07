@@ -228,17 +228,20 @@ UL2 = open(os.path.join(ROOT, 'tools', 'ccej', 'bp_maint', '60_ul.abap'), encodi
 HD2 = open(os.path.join(ROOT, 'tools', 'ccej', 'bp_maint', '10_head.abap'), encoding='utf-8').read()
 DL2 = open(os.path.join(ROOT, 'tools', 'ccej', 'bp_maint', '50_dl.abap'), encoding='utf-8').read()
 for what, text, lit in (
-    ('the upload has no switch for a file in LSMW layout', HD2, "PARAMETERS p_lsmw AS CHECKBOX."),
+    # one rule for every file - no switch (CCBJI, 08.12.2026: "the code is dynamic, it should pick the header")
     ('the upload has no fixed values for the constants of an LSMW recording', HD2,
      "SELECT-OPTIONS s_const FOR gv_const NO INTERVALS LOWER CASE."),
-    ('an empty cell of a file in LSMW layout clears the field - the LSMW posted the filled cells only', UL2,
-     "IF p_lsmw = abap_true AND lv_rawe IS INITIAL.\n          CONTINUE."),
-    ('an empty column of a file in LSMW layout stops the file', UL2,
-     "IF p_lsmw = abap_true AND col_empty( it_rows = it_rows iv_idx = lv_i ) = abap_true."),
-    ('the empty-column rule is applied to a file of the program\'s own layout - there an empty cell clears', UL2,
-     "      IF p_lsmw = abap_true AND col_empty("),
-    ('a file in LSMW layout is refused for bank details next to company code data', UL2, "iv_free   = p_lsmw"),
-    ('several repeating parts are taken in a file of the program\'s own layout', DL2,
+    ('an empty cell clears the field - a wide LSMW file, mostly empty, would empty every field it does not fill', UL2,
+     "IF lv_rawe IS INITIAL OR lv_rawe = gc_keep.\n          CONTINUE."),
+    ('a field cannot be emptied any more: #CLEAR is not read', UL2,
+     "IF lv_rawe = gc_wipe.\n          CLEAR lv_raw."),
+    ('the mark that empties a field is not #CLEAR', HD2, "gc_wipe   TYPE string VALUE '#CLEAR',"),
+    ('an empty column stops the file', UL2,
+     "      IF col_empty( it_rows = it_rows iv_idx = lv_i ) = abap_true.\n        DATA ls_ef   TYPE ty_fld."),
+    ('a required column that is in the file without any value is called "missing"', UL2,
+     "WHEN line_exists( mt_empty[ table_line = ls_f-name ] )"),
+    ('a file is refused for bank details next to company code data', UL2, "iv_free   = abap_true"),
+    ('several repeating parts are taken in a download - one row would stand for several entries', DL2,
      "IF lines( lt_rep ) > 1 AND iv_free = abap_false."),
     ('ACTION is taken in a file with several repeating parts - it could not say which it is for', UL2,
      "IF lines( lt_reps ) > 1 AND mv_act > 0."),
@@ -271,8 +274,10 @@ for what, text, lit in (
 ):
     if lit not in text:
         fail.append(what)
-if UL2.count('p_lsmw = abap_true') < 3 or re.search(r'p_lsmw = abap_false', UL2):
-    fail.append('the LSMW-layout rules are not all tied to the switch')
+if re.search(r'p_lsmw', UL2 + HD2, re.I):
+    fail.append('the upload still has the switch "File in LSMW layout" - one rule holds for every file (08.12.2026)')
+if re.search(r'confirm_clears|POPUP_TO_CONFIRM', UL2):
+    fail.append('the upload still asks one question for all cleared fields - a field is emptied by #CLEAR only')
 
 if fail:
     print(f'{len(fail)} problem(s):')

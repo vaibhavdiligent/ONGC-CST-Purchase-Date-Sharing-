@@ -213,7 +213,7 @@ function build(side) {
   body.push(blk(6));
   body.push(table([2600, W - 2600], ['Field', 'Meaning'], [
     [[['Test run (nothing is posted)', 'b']], 'Only for upload (greyed out for download). Ticked: all checks of the program and of SAP run and the result list shows what WOULD change - nothing is saved. Untick it to post.'],
-    [[['File in LSMW layout', 'b']], 'Tick it for a file in the layout of one of the old LSMW objects (row 1 = the LSMW field names). Then: an empty cell leaves the field as it is (the LSMW posted the filled cells only - without the tick an empty cell clears the field); a column with no value in any row is ignored; fields of several parts may stand in one row (bank details next to company code data). Leave it unticked for a file written by "Download a file".'],
+    // (the switch "File in LSMW layout" was removed on 08.12.2026 - one rule for every file, see 3.2)
     [[['Fixed values (FIELD=VALUE)', 'b']], `Values every row gets for a column the file does not have - what the LSMW recording held as a constant. One per line, for example ${c.cc === 'KNB1' ? 'KNVV-VTWEG=10 and KNVV-SPART=00' : 'LFM1-EKORG=1000 or LFBK-BANKS=JP'}. The result list shows each fixed value as an information line. A fixed value for a column the file already has is refused.`],
   ]));
 
@@ -238,8 +238,9 @@ function build(side) {
   body.push(H2('3.2 What a cell means'));
   body.push(table([1800, W - 1800], ['In the cell', 'Meaning'], [
     [[['a value', 'b']], 'Change: the field gets this value (only sent if it differs from SAP). Create: the field gets this value.'],
-    [[['empty', 'b']], 'Change: the field is CLEARED in SAP if it has a value. Before posting one popup says how many fields would be cleared and asks to confirm. Create: the field stays empty.'],
-    [[['#', 'b']], 'Change: leave this field as it is in SAP.'],
+    [[['empty', 'b']], 'The field is left as it is in SAP - in every file, a downloaded one and an old LSMW file alike. A column that is empty in every row is ignored (the result list says so). Create: the field stays empty.'],
+    [[['#CLEAR', 'b']], 'Change: the field is emptied in SAP. The result list shows it as "Cleared".'],
+    [[['#', 'b']], 'Same as an empty cell: leave the field as it is (kept from the earlier version, where an empty cell cleared).'],
   ]));
   body.push(H2('3.3 Repeating entries - the ACTION column'));
   body.push(P(`Some parts have several entries per ${c.whol}: ${c.rep}. When fields of such a part are chosen, the file has one row per entry and an extra column ACTION:`));
@@ -276,16 +277,16 @@ function build(side) {
     [n2, ...keysV, 'XYZ LTD', 'info@xyz.jp', 'Z030', last[1]],
   ]));
   body.push(H3('Step 2 - change the cells in Excel'));
-  body.push(P('Overwrite only what changes. Put # in a cell to leave the field untouched - an EMPTY cell would clear the field in SAP.'));
-  const newLast = side === 'C' ? ['#', '05'] : ['X', '#'];
+  body.push(P('Overwrite only what changes. A cell you leave empty, or as it was, changes nothing. To empty a field in SAP, type #CLEAR in its cell.'));
+  const newLast = side === 'C' ? ['', '05'] : ['X', ''];
   body.push(sheet(headC, [
     [n1, ...keysV, 'ABC TRADING TOKYO', 'sales@abc.jp', 'Z060', newLast[0]],
-    [n2, ...keysV, '#', '#', 'Z060', newLast[1]],
+    [n2, ...keysV, '', '#CLEAR', 'Z060', newLast[1]],
   ]));
   body.push(H3('Step 3 - test run, then post'));
   body.push(...steps([
     ['Block 2: ', ['Upload a filled file', 'b'], '. Block 6: ', ['Test run', 'b'], ' ticked. Block 7: same file. Execute.'],
-    'The result list shows each field to change with its value in SAP and in the file: "Would change (test run)". Cells with # or the same value as SAP do not appear.',
+    'The result list shows each field to change with its value in SAP and in the file: "Would change (test run)". Empty cells and cells with the same value as SAP do not appear; a cell with #CLEAR shows as "Cleared".',
     'Red lines: correct the cell named (row and field are shown) and repeat the test run.',
     ['Untick ', ['Test run', 'b'], ' and execute again. Each field shows "Changed" (green), each record "Saved".'],
     `Check the values in ${c.disp}.`,
@@ -324,7 +325,7 @@ function build(side) {
     `A file whose row 1 holds the LSMW field names (${side === 'C' ? 'KUNNR, NAME1, ORT01, ZTERM_B' : 'LIFNR, NAME1, ZTERM, BANKL_01'} ...) is read with the meaning the LSMW object gave each name. The result list says so for every column read that way ("is read as ... - its meaning in the LSMW files").`,
     'A name two tables have (ZTERM, EIKTO, BEGRU) is decided by the key columns of the file: with a company code and no ' + (side === 'C' ? 'sales area' : 'purchasing organisation') + ' it is the company code\'s field. Where two fit, the program asks for TABLE-FIELD.',
     'Not read, each with its reason in the list: several entries side by side in one row (GPARN_01 ... _04, KTONR1 / KTONR2 - one row per entry with ACTION instead), long texts (name the column TEXT-<table>-<text ID>), ORTEC LEO fields and IS-JP invoice summary data. Screen-control columns of the recordings (account group, "use address management") are ignored.',
-    'The workbook CCBJI_LSMW_File_Compatibility.xlsx lists every LSMW object with its verdict. Before the first upload: save an .xls as .xlsx, and put # in cells that must stay unchanged - an empty cell clears the field in a change.',
+    'The workbook CCBJI_LSMW_File_Compatibility.xlsx lists every LSMW object with its verdict and the fixed values it needs. Before the first upload: save an .xls as .xlsx. Nothing else: an empty cell changes nothing, as in the LSMW, and no switch has to be set.',
   ]));
   body.push(H3(`Step 2 - one row per new ${c.whol}`));
   body.push(P([[`Leave the number column ${c.num} empty`, 'b'], ' when the account group takes its numbers from SAP (internal numbering). Fill it only for an account group with external numbering - the business partner then gets the same number.']));
@@ -473,8 +474,8 @@ function build(side) {
     ['T03', 'Empty template', 'Download, fields chosen, block 5 empty.', 'Headings only; for Create the required columns are added.'],
     ['T04', 'Download data', `Download 5 ${c.whos} with general, company code and ${c.area} fields.`, `One row per ${c.whol} and company code / ${c.area}, values as in SAP.`],
     ['T05', 'Change 4 fields', 'Section 4.', `Only the changed fields listed; "Changed" and "Saved"; values visible in ${c.disp}.`],
-    ['T06', '# keeps a field', 'Put # in one cell.', 'Field not listed, not changed.'],
-    ['T07', 'Empty cell clears', 'Empty a filled cell.', 'Popup "n field(s) are empty ..."; Clear them = cleared; Cancel = nothing posted.'],
+    ['T06', 'Empty cell changes nothing', 'Empty a filled cell (or put # in it).', 'Field not listed, not changed.'],
+    ['T07', '#CLEAR empties a field', 'Type #CLEAR in the cell of a filled field.', 'Test run: "Would change" with the old value and an empty new one. Posted: "Cleared"; the field is empty in SAP. No popup.'],
     ['T08', `Create ${c.whos}`, 'Section 5.', '"Created <no> - business partner <BP>"; roles, address, telephone, e-mail, company code, ' + c.area + ' in BP.'],
     ['T09', 'Several new records', 'Create 3 or more in one file.', `All created; no warning "${c.who} ##1 does not match interval of number range" or "Account group: Plausibility check failed".`],
     ['T10', 'Wrong value', 'A payment term that does not exist.', 'Red line with row and field; "NOT POSTED"; the other records are posted.'],
@@ -498,12 +499,13 @@ function build(side) {
     ['T28', 'Required cell empty', `Create with an empty name, and with a company code but no reconciliation account.`, 'Red lines naming row and column; "NOT POSTED"; other records posted.'],
     ['T29', 'New company code in a change', [`Change > Upload a row with a company code the ${c.whol} does not have, without `, [`${c.cc}-AKONT`, 'c'], '.'], 'Red line "Company code ... is new ... needs its reconciliation account".'],
     ['T30', 'Change without a choice', 'Change > Download without choosing a field.', 'Message "Choose the fields for the file first".'],
-    ['T31', 'Old LSMW file', 'Change > Upload a file in the layout of an LSMW object (row 1 = LSMW field names) with "File in LSMW layout" ticked, Test run.', 'Columns read with their LSMW meaning (information lines); empty columns listed as ignored; a column with data that cannot be read is named with the reason.'],
-    ['T32', 'LSMW file: empty cells', 'Same file, one cell of a filled field emptied. Run once with and once without "File in LSMW layout".', 'With the tick: no change for that field. Without: the question "Empty cells clear the field".'],
+    ['T31', 'Old LSMW file', 'Change > Upload a file in the layout of an LSMW object (row 1 = LSMW field names), Test run. No switch is set.', 'Columns read with their LSMW meaning (information lines); empty columns listed as ignored; a column with data that cannot be read is named with the reason.'],
+    ['T32', 'LSMW file: empty cells', 'Same file, one cell of a filled field emptied.', 'No change for that field; no question is asked.'],
     ['T33', 'LSMW file: fixed values', `Upload an LSMW file that lacks a key column (${c.cc === 'KNB1' ? 'only the sales organization, no channel / division' : 'no bank country, or no purchasing organization'}) - first without, then with the fixed values on the selection screen.`, 'Without: red line "column ... is missing" and the summary naming "Fixed values". With: information line per fixed value; the records are processed.'],
-    ['T34', 'LSMW file: several parts in a row', 'Upload a general-data LSMW file that also carries bank details and company code data, "File in LSMW layout" ticked.', 'Accepted; rows without bank data add no bank account. The same file without the tick is refused ("one repeating part per file").'],
+    ['T34', 'Several parts in a row', 'Upload a general-data LSMW file that also carries bank details and company code data.', 'Accepted; rows without bank data add no bank account. With an ACTION column in such a file: red line "ACTION needs a file with one repeating part".'],
     ['T35', 'Fixed value twice', 'Give a fixed value for a column the file has (filled).', 'Red line "the file has the column ... already - remove the fixed value or the column". Nothing posted.'],
     ['T36', 'Communication details', [`Change > Upload `, ['ADR2-TEL_NUMBER', 'c'], ', ', ['ADR2-COUNTRY', 'c'], ' and ', ['ADR2-FLG_NOUSE', 'c'], ` for a ${c.whol}; then a row with `, ['ADR3-COUNTRY', 'c'], ' only, for a record without a fax number.'], 'First: number, country and flag changed (check in BP). Second: red line "belongs to a number the record does not have", NOT POSTED.'],
+    ['T37', 'Required column without values', 'Create > Upload a file whose column ADRC-NAME1 is there but empty in every row.', 'Red line "Column ADRC-NAME1 ... has no value in any row - a new record needs it". Nothing posted.'],
   ];
   body.push(table([700, 2000, 3300, W - 6000], ['ID', 'Scenario', 'Steps', 'Expected result'], S));
 

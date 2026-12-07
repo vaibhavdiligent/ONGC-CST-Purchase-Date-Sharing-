@@ -131,7 +131,7 @@ wb = openpyxl.Workbook()
 ws = wb.active
 ws.title = 'LSMW objects'
 head = ['Side', 'LSMW project', 'Subproject', 'LSMW object', 'Columns', 'Read', 'Ignored (screen control)', 'Not read',
-        'Verdict (upload with "File in LSMW layout")', 'Fixed values to give (FIELD=VALUE)']
+        'Verdict', 'Fixed values to give (FIELD=VALUE)']
 ws.append(head)
 for r in out_obj:
     ws.append(list(r))
@@ -144,8 +144,8 @@ for line in (
     'Old LSMW files in the CCBJI customer / supplier upload programs',
     '',
     'Basis: the column names of the 65 LSMW objects (CCEJ_Dynamic_Upload_Field_Catalogue.xlsx), replayed through the heading logic AND the key-column rules of the programs.',
-    'A file is in LSMW layout when row 1 holds the LSMW source field names (KUNNR, NAME1, ZTERM ...) and the data starts in row 2. Upload it with "File in LSMW layout" set:',
-    '  - an empty cell leaves the field as it is (as the LSMW did); a column with no value in any row is ignored;',
+    'A file is in LSMW layout when row 1 holds the LSMW source field names (KUNNR, NAME1, ZTERM ...) and the data starts in row 2. It is uploaded like any other file - no switch (since 08.12.2026):',
+    '  - an empty cell leaves the field as it is (as the LSMW did; #CLEAR empties a field); a column with no value in any row is ignored;',
     '  - fields of several parts may stand in one row (bank details next to company code data).',
     '"Fixed values": key columns the LSMW recording held as constants (distribution channel, division, company code ...). Give them on the selection screen, one FIELD=VALUE per line.',
     '"Taken only when empty": a column this program cannot post (see sheet 2). Empty in every row it is ignored; with a value the file is refused with the reason.',
