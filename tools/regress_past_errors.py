@@ -404,7 +404,7 @@ CASES = [
     ('MMS resigned employees: block reported as set without reading the customer again', 'src/zsd_mms_resigned_cust_upd.prog.abap', 'cipla/audit_mms_resigned.py',
      [('src/zsd_mms_resigned_cust_upd.prog.abap', '    IF lv_now <> iv_aufsd.\n', '    IF 1 = 2.\n')]),
     ('MMS resigned employees: file deleted although not archived', 'src/zsd_mms_resigned_cust_upd.prog.abap', 'cipla/audit_mms_resigned.py',
-     [('src/zsd_mms_resigned_cust_upd.prog.abap', '  IF sy-subrc = 0.\n    DELETE DATASET u_file.\n  ELSE.\n', '  DELETE DATASET u_file.\n  IF 1 = 2.\n')]),
+     [('src/zsd_mms_resigned_cust_upd.prog.abap', '  IF lv_step IS INITIAL.\n    DELETE DATASET u_file.\n  ELSE.\n', '  DELETE DATASET u_file.\n  IF 1 = 2.\n')]),
     ('MMS employees: "Text ID Z005 is not valid for object KNA1" - remediation guessed the text IDs (QA, 03.12.2026)', 'src/zsd_mms_succ_fact_upld.prog.abap', 'cipla/audit_mms_doc.py',
      [('src/zsd_mms_succ_fact_upld.prog.abap', "      ( id = text_id( '15' ) val = condense( CONV string( is_doc-bhq ) ) ) ).\n", "      ( id = 'Z005' val = condense( CONV string( is_doc-bhq ) ) ) ).\n")]),
     ('MMS resigned employees: file not picked up - EPS_GET_DIRECTORY_LISTING cuts names at 40 (QA, 06.12.2026)', 'src/zsd_mms_resigned_cust_upd.prog.abap', 'cipla/audit_mms_resigned.py',
@@ -447,6 +447,8 @@ CASES = [
      [('src/zsd_mms_resigned_cust_upd.prog.abap', '  DATA(lv_act) = lv_rows - lines( lta_emp ).\n', '')]),
     ('MMS resigned employees: archive failed, seen only in the debugger (CRQ, 07.12.2026)', 'src/zsd_mms_resigned_cust_upd.prog.abap', 'cipla/audit_mms_resigned.py',
      [('src/zsd_mms_resigned_cust_upd.prog.abap', '    DELETE DATASET u_file.\n  ELSE.\n', '    DELETE DATASET u_file.\n  ELSEIF 1 = 2.\n')]),
+    ('MMS resigned employees: archive path cut at 70 characters - file archived without .csv, a longer one not at all (CRQ, 07.12.2026)', 'src/zsd_mms_resigned_cust_upd.prog.abap', 'cipla/audit_mms_resigned.py',
+     [('src/zsd_mms_resigned_cust_upd.prog.abap', '      OPEN DATASET u_file FOR INPUT IN BINARY MODE.\n', "      CALL FUNCTION 'ARCHIVFILE_SERVER_TO_SERVER'.\n      OPEN DATASET u_file FOR INPUT IN BINARY MODE.\n")]),
     # ---- ZMMS_BP_INDUSTRY_UPD (new, 27.11.2026) - the same lessons kept
     ('Industry update: validation leftovers not discarded before posting', 'src/zmms_bp_industry_upd.prog.abap', 'cipla/audit_industry_upd.py',
      [('src/zmms_bp_industry_upd.prog.abap', "    \" (Cipla, HONC 20.11.2026 and ZMMS_BP_MASS_UPLOAD 27.11.2026).\n    discard( ).\n",

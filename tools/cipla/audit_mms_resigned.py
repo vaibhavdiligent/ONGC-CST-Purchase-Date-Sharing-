@@ -55,7 +55,7 @@ if re.search(r'APPEND \w+ TO lta_old', SRC):
 if len(re.findall(r'MODIFY zsd_\w+ FROM TABLE \w+\.\s*\n(?:\s*\".*\n)*\s*COMMIT WORK\.', RAW)) < 3:
     fail.append('a Z table is not committed before the next file - a later rollback undoes it')
 need('the file is deleted although it did not reach the archive',
-     r"FORM archive_file.*?IF sy-subrc = 0\.\s*\n\s*DELETE DATASET u_file\.\s*\n\s*(?:ENDIF|ELSE)\.")
+     r"FORM archive_file.*?IF lv_step IS INITIAL\.\s*\n\s*DELETE DATASET u_file\.\s*\n\s*(?:ENDIF|ELSE)\.")
 need('why SAP refused a block is not written to the log', r"CONCATENATE wa_msg-message '-' u_why INTO wa_msg-message")
 # ---- QA 06.12.2026: "the program is not picking up the file from AL11"
 if re.search(r"'EPS_GET_DIRECTORY_LISTING'", SRC):
@@ -83,7 +83,17 @@ need('the employee customer is looked for on the address only - one created in S
 need('the job log does not say how many rows were skipped as Active',
      r"DATA\(lv_act\) = lv_rows - lines\( lta_emp \)\..*?MESSAGE \|\{ lv_rows \} employee row\(s\) read, \{ lv_act \} skipped")
 need('a file that could not be archived is not said in the job log',
-     r"IF sy-subrc = 0\.\s*\n\s*DELETE DATASET u_file\.\s*\n\s*ELSE\..*?was processed but not archived to")
+     r"IF lv_step IS INITIAL\.\s*\n\s*DELETE DATASET u_file\.\s*\n\s*ELSE\..*?was processed but not archived to")
+
+if re.search(r"'ARCHIVFILE_SERVER_TO_SERVER'", SRC):
+    fail.append('the file is archived with ARCHIVFILE_SERVER_TO_SERVER - its paths are cut at 70 characters (SAPB-SAPPFAD): '
+                'archived without its extension, or a longer name not at all (CRQ, 07.12.2026)')
+need('the archive copy is not made with OPEN DATASET in binary mode on string paths',
+     r"FORM archive_file\s+USING\s+u_file\s+TYPE string\s*\n\s*u_arcpath TYPE string\..*?"
+     r"OPEN DATASET u_file FOR INPUT IN BINARY MODE\..*?OPEN DATASET u_arcpath FOR OUTPUT IN BINARY MODE\..*?"
+     r"TRANSFER lv_data TO u_arcpath\.")
+need('the file paths are fixed-length fields - a long path is cut',
+     r"lv_file\s+TYPE string,\s*\n\s*lv_filename TYPE string,\s*\n\s*lv_arcpath\s+TYPE string\.")
 
 if fail:
     print(f'{len(fail)} problem(s):')

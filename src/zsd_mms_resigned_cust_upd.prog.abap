@@ -50,8 +50,11 @@
 *   - The job log says how many rows were read, how many were skipped as
 *     Active and how many employees are to be blocked - a file of Active
 *     employees only blocked nobody without a word.
-*   - A file that could not be archived is said in the job log, with the
-*     target path and the return code.
+*   - The file is archived with OPEN DATASET instead of
+*     ARCHIVFILE_SERVER_TO_SERVER, whose paths are cut at 70 characters:
+*     the file was archived without its extension, or - a longer name -
+*     not at all and read again at every run. A file that could not be
+*     archived is said in the job log, with the target path.
 *----------------------------------------------------------------------*
 REPORT zsd_mms_resigned_cust_upd.
 
@@ -309,9 +312,10 @@ FORM read_al11_exec .
   DATA : lta_files   TYPE TABLE OF eps2fili,
          lwa_files   TYPE eps2fili,
          lwa_line    TYPE string,
-         lv_file     TYPE rcgiedial-iefile,
-         lv_filename TYPE rcgiedial-iefile,
-         lv_arcpath  TYPE rcgiedial-iefile.
+         " Strings: a path has no length limit here (see ARCHIVE_FILE).
+         lv_file     TYPE string,
+         lv_filename TYPE string,
+         lv_arcpath  TYPE string.
 
   DATA : lv_path      TYPE rcgiedial-iefile,
          lv_dir       TYPE eps2filnam,
@@ -466,31 +470,48 @@ ENDFORM.
 *      -->P_LV_FILE  text
 *      -->P_LV_ARCPATH  text
 *----------------------------------------------------------------------*
-FORM archive_file  USING    u_file
-                            u_arcpath.
+FORM archive_file  USING    u_file    TYPE string
+                            u_arcpath TYPE string.
 
-  CALL FUNCTION 'ARCHIVFILE_SERVER_TO_SERVER'
-    EXPORTING
-      sourcepath       = CONV sapb-sappfad( u_file )
-      targetpath       = CONV sapb-sappfad( u_arcpath )
-    EXCEPTIONS
-      error_file       = 1
-      no_authorization = 2
-      OTHERS           = 3.
+  " Copied with OPEN DATASET, not with ARCHIVFILE_SERVER_TO_SERVER: that
+  " function takes its paths as SAPB-SAPPFAD, 70 characters. A longer path
+  " was cut (CRQ, 07.12.2026): the target of "..20261202 1.csv" was written
+  " as Archive/IPROMO_Terminated_employee_202612 without its extension, and
+  " the source path of IPROMO_Terminated_employee_071226161401.csv.csv (76
+  " characters) named no file at all - return code 1, the file stayed.
+  DATA : lv_data TYPE xstring,
+         lv_step TYPE string.
+  CLEAR : lv_data, lv_step.
+
+  TRY.
+      lv_step = `read`.
+      OPEN DATASET u_file FOR INPUT IN BINARY MODE.
+      IF sy-subrc = 0.
+        " Into an XSTRING the whole file is read at once.
+        READ DATASET u_file INTO lv_data.
+        CLOSE DATASET u_file.
+        lv_step = `write`.
+        OPEN DATASET u_arcpath FOR OUTPUT IN BINARY MODE.
+        IF sy-subrc = 0.
+          TRANSFER lv_data TO u_arcpath.
+          CLOSE DATASET u_arcpath.
+          lv_step = ``.
+        ENDIF.
+      ENDIF.
+    CATCH cx_sy_file_access_error cx_sy_file_authority INTO DATA(lx_file).
+      lv_step = |{ lv_step } ({ lx_file->get_text( ) })|.
+  ENDTRY.
 
   " Deleted only when it reached the archive: a file that could not be
   " copied (no Archive folder, no authorization) stays where it is and is
   " read again by the next run - a customer blocked already is passed over.
-  IF sy-subrc = 0.
+  IF lv_step IS INITIAL.
     DELETE DATASET u_file.
   ELSE.
     " Said in the job log (CRQ, 07.12.2026: found only in the debugger).
-    " ERROR_FILE (1): the target could not be written - the Archive folder
-    " does not exist (Linux: the name is case-sensitive) or SAP's operating
-    " system user may not write to it.
-    MESSAGE |File { u_file } was processed but not archived to { u_arcpath } | &&
-            |(ARCHIVFILE_SERVER_TO_SERVER return code { sy-subrc }) - check that the folder exists | &&
-            |and SAP may write to it. The file stays and is read again by the next run| TYPE 'S'.
+    MESSAGE |File { u_file } was processed but not archived to { u_arcpath } - could not { lv_step }. | &&
+            |Check that the folder exists and SAP may write to it. The file stays and is read again by | &&
+            |the next run| TYPE 'S'.
   ENDIF.
 
 ENDFORM.
