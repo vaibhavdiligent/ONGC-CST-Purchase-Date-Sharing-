@@ -1,0 +1,391 @@
+Received: from MAUPR01MB13501.INDPRD01.PROD.OUTLOOK.COM (::1) by
+ PN0PR01MB7862.INDPRD01.PROD.OUTLOOK.COM with HTTPS; Mon, 7 Dec 2026 09:55:57
+ +0000
+Received: from MAUPR01MB11531.INDPRD01.PROD.OUTLOOK.COM (2603:1096:a01:1a5::7)
+ by MAUPR01MB13501.INDPRD01.PROD.OUTLOOK.COM (2603:1096:a01:20f::24) with
+ Microsoft SMTP Server (version=TLS1_2,
+ cipher=TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384) id 15.21.688.15; Mon, 7 Dec
+ 2026 09:55:25 +0000
+Received: from MAUPR01MB11531.INDPRD01.PROD.OUTLOOK.COM
+ ([fe80::730:a8c4:6a07:bbcf]) by MAUPR01MB11531.INDPRD01.PROD.OUTLOOK.COM
+ ([fe80::730:a8c4:6a07:bbcf%4]) with mapi id 15.21.0688.013; Mon, 7 Dec 2026
+ 09:55:25 +0000
+From: Aditya Varpe/IT/VKH <Aditya.Varpe@Cipla.com>
+To: Vaibhav Maheshwari/IT/VKH <vaibhav.maheshwari@Cipla.com>
+CC: Pawan Sharma/IT/BCTHO <Pawan.Sharma@Cipla.com>, Ankita Gawade/IT/Airoli
+	<ankita.gawade@Cipla.com>, Ashish Dumbre/IT/BCTHO <Ashish.Dumbre@Cipla.com>,
+	"Pravin S. Mungekar/IT/BCTHO" <Pravin.Mungekar@Cipla.com>
+Subject: 1103 : Request for Automation to Update Customer General Data in Mass
+Thread-Topic: 1103 : Request for Automation to Update Customer General Data in
+ Mass
+Thread-Index: AQHdhi+Msyls/R4fLEqs8xbxKlm5UA==
+Date: Mon, 7 Dec 2026 09:55:25 +0000
+Message-ID:
+	<MAUPR01MB11531707CC29F839108B606B49C572@MAUPR01MB11531.INDPRD01.PROD.OUTLOOK.COM>
+Accept-Language: en-US
+Content-Language: en-US
+X-MS-Exchange-Organization-AuthAs: Internal
+X-MS-Exchange-Organization-AuthMechanism: 04
+X-MS-Exchange-Organization-AuthSource:
+	MAUPR01MB11531.INDPRD01.PROD.OUTLOOK.COM
+X-Mentions: vaibhav.maheshwari@Cipla.com
+X-MS-Has-Attach: yes
+X-MS-Exchange-Organization-Network-Message-Id:
+	9590b03d-4bf2-4c6f-c5a0-08df54483777
+X-MS-Exchange-Organization-SCL: 1
+X-MS-TNEF-Correlator:
+X-MS-Exchange-Organization-RecordReviewCfmType: 0
+msip_labels:
+x-ms-publictraffictype: Email
+x-ms-exchange-crosstenant-id: e6fd9f9f-6c49-4254-b8e8-90fba073cceb
+X-Microsoft-Antispam-Mailbox-Delivery:
+	ucf:0;jmr:0;auth:0;dest:I;ENG:(910005)(944506478)(944626604)(920097)(425001)(930201)(20251009284)(140003)(1420198);
+X-Microsoft-Antispam-Message-Info:
+	suwOGETMrBvmLyxUW74A7U1Gde5OsK6vcmDrZ6Dbu1xYo+WOZw9MyePOOK9907NnCpQVLc7j4E16xXIo1JZ38FaWYQy83+23rREYaGC5qEr8ee8qvCnCWOiY04KkCpYiBUYbtCKGidK1xCmkk6xvJ9H6Hp3kO+mADqhzs7rxHMafRwFc0QHO0z+7GkJy4cI6OG88fOOHVZnrICjhb+CE0gVZJy7OH8URr82LGkZRbMDHEaO8tXi3V8UuTnC/qEJHcTX8RZyaJPn1CYK7pBtavL7IuR0gEuKm30rH3cgtfK8n6S15DYd4LGa+SjzrQPYa0hXZ26XQ5Rr3lXnigG8Mdv+8/f/2Rh9vrpg1fzLxcfjf8BsDSHIm1L6Y+pvMMWlgqPd5jjRi9DNJySj++1EmZafRVwMuEcivQZOiVPs4h+6KIEUZjDjT3e7B61UpqEQO9HVT5g39QFOWc2hw/cM7A8vFIjWiHzZVN3G7Vu1qmXaMl2ZBpnVictPCDeBsIjd784PK9P3xzxps567Btru2goaHpeDmO+PXLs/113dmXA0FZ9gWhVaUSj8hTGiI9lQZ8Tt7kh19q0BeKSud7v8G4xBnKtrWXTjT+gwQ7v4e46LKQhr7CmNa3Rr032yIF6AHj2kVN3RnrGwggoojnH/NEqnK9sXMig8INoO/NTlDFGskGjniGPtrQJRVmDC+dwIlpurHuVgUCSXSFo9qHMXF1+DZs/pRko/oq+i5vhPc1K/p+9gdwYG2siUJBvyBjK3orgOJDax1yxgAsXDVdEIlkawizpGQfeLPaCLZG9ks7f2TOKpqX1qWEbGfPoYubNY6y+uzjvsw1h1pB0T6lNK/ow==
+Content-Type: multipart/mixed;
+	boundary="_004_MAUPR01MB11531707CC29F839108B606B49C572MAUPR01MB11531IN_"
+MIME-Version: 1.0
+
+--_004_MAUPR01MB11531707CC29F839108B606B49C572MAUPR01MB11531IN_
+Content-Type: multipart/alternative;
+	boundary="_000_MAUPR01MB11531707CC29F839108B606B49C572MAUPR01MB11531IN_"
+
+--_000_MAUPR01MB11531707CC29F839108B606B49C572MAUPR01MB11531IN_
+Content-Type: text/plain; charset="Windows-1252"
+Content-Transfer-Encoding: quoted-printable
+
+Hi @Vaibhav Maheshwari/IT/VKH<mailto:vaibhav.maheshwari@Cipla.com>
+We have received a requirement for mass updation of Business Partner (BP) G=
+eneral Data for multiple records.
+Currently, frequent requests are received for master data updates and proce=
+ssing them manually is time-consuming. To address this, we would like to ev=
+aluate the feasibility of providing this functionality either:
+
+  1.
+As an additional option in the existing transaction ZBP_CREATE_CUST /  ZBP_=
+CREATE_SUPP, or
+  2.  Through a separate transaction dedicated to mass BP General Data upda=
+tes.
+
+The attached template is currently based on a customer data update requirem=
+ent. However, similar requests are also received for Vendor General Data up=
+dates. Therefore, while evaluating the solution, request you to consider a =
+generic approach that allows mass updation of BP General Data for both Cust=
+omers and Vendors through the same transaction/program rather than limiting=
+ it to customer master data alone.
+Kindly review the requirement and let us know the feasibility and the recom=
+mended approach.
+Best Regards,
+Aditya Varpe
+
+________________________________
+"Legally privileged confidential information and subject to =93Disclaimer=
+=94<https://apc01.safelinks.protection.outlook.com/?url=3Dhttps%3A%2F%2Fwww=
+.cipla.com%2Fen%2Femaildisclaimer.html&data=3D05%7C02%7Cvaibhav.maheshwari%=
+40Cipla.com%7C9590b03d4bf24c6fc5a008df54483777%7Ce6fd9f9f6c494254b8e890fba0=
+73cceb%7C1%7C0%7C639322341579702655%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGk=
+iOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%=
+3D%7C0%7C%7C%7C&sdata=3DYWftr0mXnOm0kMFapn3fJQTX643eOTElCgQGphD74Go%3D&rese=
+rved=3D0>.
+
+--_000_MAUPR01MB11531707CC29F839108B606B49C572MAUPR01MB11531IN_
+Content-Type: text/html; charset="Windows-1252"
+Content-Transfer-Encoding: quoted-printable
+
+<html>
+<head>
+<meta http-equiv=3D"Content-Type" content=3D"text/html; charset=3DWindows-1=
+252">
+<style type=3D"text/css" style=3D"display:none;"> P {margin-top:0;margin-bo=
+ttom:0;} </style>
+</head>
+<body dir=3D"ltr">
+<div class=3D"elementToProof" style=3D"line-height: 20px; margin-top: 1em; =
+margin-bottom: 1em; font-family: Aptos, Aptos_EmbeddedFont, Aptos_MSFontSer=
+vice, Calibri, Helvetica, sans-serif; color: rgb(0, 0, 0);">
+<span style=3D"font-family: &quot;Aptos Display&quot;, &quot;Aptos Display_=
+EmbeddedFont&quot;, &quot;Aptos Display_MSFontService&quot;, &quot;Calibri =
+Light&quot;, &quot;Helvetica Light&quot;, sans-serif; font-size: 11pt;">Hi&=
+nbsp;<a href=3D"mailto:vaibhav.maheshwari@Cipla.com" id=3D"OWAAM43874" clas=
+s=3D"tWKOu mention ms-bgc-nlr ms-fcl-b">@Vaibhav
+ Maheshwari/IT/VKH</a></span></div>
+<div class=3D"elementToProof" style=3D"line-height: 20px; margin-top: 1em; =
+margin-bottom: 1em; font-family: Aptos, Aptos_EmbeddedFont, Aptos_MSFontSer=
+vice, Calibri, Helvetica, sans-serif; color: rgb(0, 0, 0);">
+<span style=3D"font-family: &quot;Aptos Display&quot;, &quot;Aptos Display_=
+EmbeddedFont&quot;, &quot;Aptos Display_MSFontService&quot;, &quot;Calibri =
+Light&quot;, &quot;Helvetica Light&quot;, sans-serif; font-size: 11pt;">We =
+have received a requirement for mass updation of Business Partner (BP) Gene=
+ral Data
+ for multiple records.</span></div>
+<div class=3D"elementToProof" style=3D"line-height: 20px; margin-top: 1em; =
+margin-bottom: 1em; font-family: Aptos, Aptos_EmbeddedFont, Aptos_MSFontSer=
+vice, Calibri, Helvetica, sans-serif; color: rgb(0, 0, 0);">
+<span style=3D"font-family: &quot;Aptos Display&quot;, &quot;Aptos Display_=
+EmbeddedFont&quot;, &quot;Aptos Display_MSFontService&quot;, &quot;Calibri =
+Light&quot;, &quot;Helvetica Light&quot;, sans-serif; font-size: 11pt;">Cur=
+rently, frequent requests are received for master data updates and processi=
+ng them manually
+ is time-consuming. To address this, we would like to evaluate the feasibil=
+ity of providing this functionality either:</span></div>
+<ol start=3D"1">
+<li style=3D"font-family: &quot;Aptos Display&quot;, &quot;Aptos Display_Em=
+beddedFont&quot;, &quot;Aptos Display_MSFontService&quot;, &quot;Calibri Li=
+ght&quot;, &quot;Helvetica Light&quot;, sans-serif; font-size: 11pt; color:=
+ rgb(0, 0, 0); line-height: 20px;">
+<div class=3D"elementToProof" role=3D"presentation" style=3D"font-family: A=
+ptos, Aptos_EmbeddedFont, Aptos_MSFontService, Calibri, Helvetica, sans-ser=
+if;">
+<span style=3D"font-family: &quot;Aptos Display&quot;, &quot;Aptos Display_=
+EmbeddedFont&quot;, &quot;Aptos Display_MSFontService&quot;, &quot;Calibri =
+Light&quot;, &quot;Helvetica Light&quot;, sans-serif;">As an additional opt=
+ion in the existing transaction ZBP_CREATE_CUST /&nbsp; ZBP_CREATE_SUPP, or=
+</span></div>
+</li><li style=3D"font-family: &quot;Aptos Display&quot;, &quot;Aptos Displ=
+ay_EmbeddedFont&quot;, &quot;Aptos Display_MSFontService&quot;, &quot;Calib=
+ri Light&quot;, &quot;Helvetica Light&quot;, sans-serif; font-size: 11pt; c=
+olor: rgb(0, 0, 0); line-height: 20px;">
+Through a separate transaction dedicated to mass BP General Data updates.</=
+li></ol>
+<div class=3D"elementToProof" style=3D"line-height: 20px; margin-top: 1em; =
+margin-bottom: 1em; font-family: Aptos, Aptos_EmbeddedFont, Aptos_MSFontSer=
+vice, Calibri, Helvetica, sans-serif; color: rgb(0, 0, 0);">
+<span style=3D"font-family: &quot;Aptos Display&quot;, &quot;Aptos Display_=
+EmbeddedFont&quot;, &quot;Aptos Display_MSFontService&quot;, &quot;Calibri =
+Light&quot;, &quot;Helvetica Light&quot;, sans-serif; font-size: 11pt;">The=
+ attached template is currently based on a customer data update requirement=
+. However,
+ similar requests are also received for Vendor General Data updates. Theref=
+ore, while evaluating the solution, request you to consider a generic appro=
+ach that allows mass updation of BP General Data for both Customers and Ven=
+dors through the same transaction/program
+ rather than limiting it to customer master data alone.</span></div>
+<div class=3D"elementToProof" style=3D"line-height: 20px; margin-top: 1em; =
+margin-bottom: 1em; font-family: Aptos, Aptos_EmbeddedFont, Aptos_MSFontSer=
+vice, Calibri, Helvetica, sans-serif; color: rgb(0, 0, 0);">
+<span style=3D"font-family: &quot;Aptos Display&quot;, &quot;Aptos Display_=
+EmbeddedFont&quot;, &quot;Aptos Display_MSFontService&quot;, &quot;Calibri =
+Light&quot;, &quot;Helvetica Light&quot;, sans-serif; font-size: 11pt;">Kin=
+dly review the requirement and let us know the feasibility and the recommen=
+ded approach.</span></div>
+<div class=3D"elementToProof" style=3D"font-family: &quot;Segoe UI&quot;; c=
+olor: rgb(0, 0, 0);">
+<span style=3D"font-family: &quot;Aptos Display&quot;, &quot;Aptos Display_=
+EmbeddedFont&quot;, &quot;Aptos Display_MSFontService&quot;, &quot;Calibri =
+Light&quot;, &quot;Helvetica Light&quot;, sans-serif; font-size: 11pt;">Bes=
+t Regards,</span></div>
+<div id=3D"Signature" class=3D"elementToProof" data-signature-name=3D"Adity=
+a">
+<div class=3D"elementToProof" style=3D"line-height: 20px; font-family: &quo=
+t;Segoe UI&quot;; color: rgb(12, 100, 192);">
+<span style=3D"font-family: &quot;Aptos Display&quot;, &quot;Aptos Display_=
+EmbeddedFont&quot;, &quot;Aptos Display_MSFontService&quot;, &quot;Calibri =
+Light&quot;, &quot;Helvetica Light&quot;, sans-serif; font-size: 11pt;">Adi=
+tya Varpe</span></div>
+<div class=3D"elementToProof" style=3D"line-height: 20px; font-family: Apto=
+s, Aptos_EmbeddedFont, Aptos_MSFontService, Calibri, Helvetica, sans-serif;=
+ color: rgb(0, 0, 0);">
+<span style=3D"font-family: &quot;Aptos Display&quot;, &quot;Aptos Display_=
+EmbeddedFont&quot;, &quot;Aptos Display_MSFontService&quot;, &quot;Calibri =
+Light&quot;, &quot;Helvetica Light&quot;, sans-serif; font-size: 11pt;"></s=
+pan><span style=3D"font-size: 10pt;"><br>
+</span></div>
+</div>
+<hr>
+<div style=3D"font-size:9pt;  font-family: 'Verdana',sans-serif;">&quot;Leg=
+ally privileged confidential information and subject to
+<a href=3D"https://apc01.safelinks.protection.outlook.com/?url=3Dhttps%3A%2=
+F%2Fwww.cipla.com%2Fen%2Femaildisclaimer.html&amp;data=3D05%7C02%7Cvaibhav.=
+maheshwari%40Cipla.com%7C9590b03d4bf24c6fc5a008df54483777%7Ce6fd9f9f6c49425=
+4b8e890fba073cceb%7C1%7C0%7C639322341579702655%7CUnknown%7CTWFpbGZsb3d8eyJF=
+bXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIld=
+UIjoyfQ%3D%3D%7C0%7C%7C%7C&amp;sdata=3DYWftr0mXnOm0kMFapn3fJQTX643eOTElCgQG=
+phD74Go%3D&amp;reserved=3D0" originalsrc=3D"https://www.cipla.com/en/emaild=
+isclaimer.html">
+=93Disclaimer=94</a>. </div>
+</body>
+</html>
+
+--_000_MAUPR01MB11531707CC29F839108B606B49C572MAUPR01MB11531IN_--
+
+--_004_MAUPR01MB11531707CC29F839108B606B49C572MAUPR01MB11531IN_
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;
+	name="Customer general data update template.xlsx"
+Content-Description: Customer general data update template.xlsx
+Content-Disposition: attachment;
+	filename="Customer general data update template.xlsx"; size=10036;
+	creation-date="Mon, 07 Dec 2026 09:54:08 GMT";
+	modification-date="Mon, 07 Dec 2026 09:55:57 GMT"
+Content-Transfer-Encoding: base64
+
+UEsDBBQABgAIAAAAIQBi7p1oXgEAAJAEAAATAAgCW0NvbnRlbnRfVHlwZXNdLnhtbCCiBAIooAAC
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACs
+lMtOwzAQRfdI/EPkLUrcskAINe2CxxIqUT7AxJPGqmNbnmlp/56J+xBCoRVqN7ESz9x7MvHNaLJu
+bbaCiMa7UgyLgcjAVV4bNy/Fx+wlvxcZknJaWe+gFBtAMRlfX41mmwCYcbfDUjRE4UFKrBpoFRY+
+gOOd2sdWEd/GuQyqWqg5yNvB4E5W3hE4yqnTEOPRE9RqaSl7XvPjLUkEiyJ73BZ2XqVQIVhTKWJS
+uXL6l0u+cyi4M9VgYwLeMIaQvQ7dzt8Gu743Hk00GrKpivSqWsaQayu/fFx8er8ojov0UPq6NhVo
+Xy1bnkCBIYLS2ABQa4u0Fq0ybs99xD8Vo0zL8MIg3fsl4RMcxN8bZLqej5BkThgibSzgpceeRE85
+NyqCfqfIybg4wE/tYxx8bqbRB+QERfj/FPYR6brzwEIQycAhJH2H7eDI6Tt77NDlW4Pu8ZbpfzL+
+BgAA//8DAFBLAwQUAAYACAAAACEAtVUwI/QAAABMAgAACwAIAl9yZWxzLy5yZWxzIKIEAiigAAIA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKyS
+TU/DMAyG70j8h8j31d2QEEJLd0FIuyFUfoBJ3A+1jaMkG92/JxwQVBqDA0d/vX78ytvdPI3qyCH2
+4jSsixIUOyO2d62Gl/pxdQcqJnKWRnGs4cQRdtX11faZR0p5KHa9jyqruKihS8nfI0bT8USxEM8u
+VxoJE6UchhY9mYFaxk1Z3mL4rgHVQlPtrYawtzeg6pPPm3/XlqbpDT+IOUzs0pkVyHNiZ9mufMhs
+IfX5GlVTaDlpsGKecjoieV9kbMDzRJu/E/18LU6cyFIiNBL4Ms9HxyWg9X9atDTxy515xDcJw6vI
+8MmCix+o3gEAAP//AwBQSwMEFAAGAAgAAAAhABYXfVezAgAATgYAAA8AAAB4bC93b3JrYm9vay54
+bWykVV1vmzAUfZ+0/4D8TsDkq0UlVZYsWqRtqraufYxuwAlWjM1s0ySq+t93DSFtmpeuReAPrjk+
+995zzdX1rhDeA9OGK5kQ2gmJx2SqMi7XCflzO/MviGcsyAyEkiwhe2bI9ejzp6ut0pulUhsPAaRJ
+SG5tGQeBSXNWgOmokkm0rJQuwOJUrwNTagaZyRmzhQiiMBwEBXBJGoRYvwVDrVY8ZVOVVgWTtgHR
+TIBF+ibnpWnRivQtcAXoTVX6qSpKhFhywe2+BiVekcbztVQalgLd3tG+t9N4D/ChITZRuxOazrYq
+eKqVUSvbQeigIX3mPw0DSk9CsDuPwduQeoFmD9zl8MhKD97JanDEGjyD0fDDaBSlVWslxuC9E61/
+5BaR0dWKC3bXSNeDsvwJhcuUIJ4AY79m3LIsIUOcqi07eaGr8kvFBVq7Ie1SEoyOcr7RXsZWUAl7
+i0Ju4RMShVE3DN1KFMZYWKYlWDZR0qIOD359VHM19iRXqHDvF/tbcc2wsFBf6Cu2kMawNDdgc6/S
+oomgwZJLeSlA2Mwv9h2Tg2al4rJRXonRURJEoGFjcgmLstKVyZXNoQC5qL9cOIm2FWVejF4IHM6r
+6T8kDqmLW4CBa5xrxq+DiD7quJXxjdUejufT75jK3/CAiUX5ZIe6n2PmLhaP3UE4vLzs9/xJfzbx
+exGN/IvLXt//OhyPJ7PBkEa98RN6oQdxqqCy+UEsDjMhPVTGmekH7FoLDeOKZ8/7P4aHy3f9q6a1
+PTlP3bF4x9nWPMvKTb3dPZeZ2ibEpxF6sz+dbmvjPc9s7uQ27OKS5t03xtc5MqY07Lki0pFjlpAT
+RtOG0Qwv3zUnjIIXlOoDGKnVvSfropmCBTzn3dHsYkuJp2O3g55ndXUE7UcpiBRLxHVuYV0QQfsr
+GP0DAAD//wMAUEsDBBQABgAIAAAAIQCBPpSX8wAAALoCAAAaAAgBeGwvX3JlbHMvd29ya2Jvb2su
+eG1sLnJlbHMgogQBKKAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACsUk1LxDAQvQv+hzB3
+m3YVEdl0LyLsVesPCMm0KdsmITN+9N8bKrpdWNZLLwNvhnnvzcd29zUO4gMT9cErqIoSBHoTbO87
+BW/N880DCGLtrR6CRwUTEuzq66vtCw6acxO5PpLILJ4UOOb4KCUZh6OmIkT0udKGNGrOMHUyanPQ
+HcpNWd7LtOSA+oRT7K2CtLe3IJopZuX/uUPb9gafgnkf0fMZCUk8DXkA0ejUISv4wUX2CPK8/GZN
+ec5rwaP6DOUcq0seqjU9fIZ0IIfIRx9/KZJz5aKZu1Xv4XRC+8opv9vyLMv072bkycfV3wAAAP//
+AwBQSwMEFAAGAAgAAAAhABFWJPxeBAAAzhAAABgAAAB4bC93b3Jrc2hlZXRzL3NoZWV0MS54bWyc
+WNty2zYQfe9M/4HDd4si6UuskZRxrapxm7RunMRt3yAKlDAmCYaEJauZ/HsPAEIUL+NC8sjCkjy7
+i909WAEcv31JE2dDi5LxbOL6g6Hr0CziS5atJu7nT/OzN65TCpItScIzOnF3tHTfTn/8YbzlxVO5
+plQ4sJCVE3ctRD7yvDJa05SUA57TDE9iXqRE4LJYeWVeULJUSmniBcPhpZcSlrnawqiwscHjmEV0
+xqPnlGZCGyloQgTmX65ZXhpraWRjLiXF03N+FvE0h4kFS5jYKaOuk0aju1XGC7JIEPeLf04i56XA
+J8B/aNyo+x1PKYsKXvJYDGDZ03Puhn/tXXsk2lvqxm9lxj/3CrphsoC1qeC0KfkXe1tBbSw80djl
+3phMVzF6ZsuJ+21Y/Z1h9OXXsP4yz7670/GSocIyKqeg8cS98Uc3P/muNx0rAn1hdFseyI4giwea
+0EhQOPFdR/JzwfmTBN7h1hAmc5JRZ/eQo8oKI3j+nsbiliYJHCBiEgm2ofeATdwFF4Kn8rlaAQK3
+4oL/SzM1B+VKTk7abIK1EW10hsjLryoAiJi8t5/9oWwimavVcl84SxqT50R85Nt3lK3WcroXyKEk
+4Wi5m9EyAvsR1CC4kFYjnsAEvp2UyWUM9pIXnQa2FGtIuLWgpZhXkUfPJYJ7rB5WJrQy0qCUMW5r
+5VcUEKJSwGgUrq29nVfKGI0yHFtOFSlRnjFWylfWupeVLkbjGK3O0jHcKMcYK2WYsdSFF6WL8fiI
+kViljPHoiH30dk0LCMe7lhTS6nJ1aWaEKJtl2L7hlRQqdfuE+4ZkUji+Xr6hmRSOrphcejrymmj2
+DPcN06Rgpo4obPNmuObXZJOWbNUN3YKDokP9tQZgCh3UhUabse4f+wZSF1qqv+bRVDeoq2u/kgNT
+XCkcXVw5Nd3v6vIc4dtUJziojj03gn11TuoGgWkHUjDUQp0tuRGahiCF4xtCaHgiBaNuz5PQ8EQK
+lbpknO3k9z87p3BGNi79o3Xww2O/KENDmvAU0oSGNFKoIj8ib4YzYc2Z/8+bp7cIavcxI4JMxwXf
+OthyIuMl9jDYwPsjSUcIqIderHo7ojD9Ww/sOaSNG2lE76gmbomN1mY6HHsb7HCiCoGdWxsRXDUh
+tz2QJmLWRfhNxM9dxJsmYt5FXDcRv2gEkoANlg7GD5qQdz2QiybkrgfSmuyvPZCwaeW3Hsh5E/K+
+B3LZhHzoQlpGfu9mpTWTP3rctAp434W0kvJnFxG0iPKxB9LK20MPpFWgTz2QVkCfeyCtrHzpgbQi
+euxJS4txf/VAWpT7u8dRq4b/dCvUQtz0rMJWheQBqr0M/boAHlqCOZXoHpGvcegXLMKJJOaZ0Oco
+R+xyHHkyfsuz6s2BPEDkZEU/kGLFstJJcGqSp5MrtLVCn1/0BU5cqk/ow5US13gnQNFEhgOAY86F
+uYBN/WyubjokYavskYl15UWe6eSJav8mYvofAAAA//8DAFBLAwQUAAYACAAAACEA9mC0QbgHAAAR
+IgAAEwAAAHhsL3RoZW1lL3RoZW1lMS54bWzsWs2PG7cVvwfI/0DMXdbM6HthOdCnN/bueuGVXeRI
+SZSGXs5wQFK7KxQBCufUS4ECadFLgd56KIoGaIAGueSPMWAjTf+IPHJGmuGKir3+QJJidy8z1O89
+/ua9x8c3j3P3k6uYoQsiJOVJ1wvu+B4iyYzPabLsek8m40rbQ1LhZI4ZT0jXWxPpfXLv44/u4gMV
+kZggkE/kAe56kVLpQbUqZzCM5R2ekgR+W3ARYwW3YlmdC3wJemNWDX2/WY0xTTyU4BjUPlos6Iyg
+iVbp3dsoHzG4TZTUAzMmzrRqYkkY7Pw80Ai5lgMm0AVmXQ/mmfPLCblSHmJYKvih6/nmz6veu1vF
+B7kQU3tkS3Jj85fL5QLz89DMKZbT7aT+KGzXg61+A2BqFzdq6/+tPgPAsxk8acalrDNoNP12mGNL
+oOzSobvTCmo2vqS/tsM56DT7Yd3Sb0CZ/vruM447o2HDwhtQhm/s4Ht+2O/ULLwBZfjmDr4+6rXC
+kYU3oIjR5HwX3Wy1280cvYUsODt0wjvNpt8a5vACBdGwjS49xYInal+sxfgZF2MAaCDDiiZIrVOy
+wDOI4l6quERDKlOG1x5KccIlDPthEEDo1f1w+28sjg8ILklrXsBE7gxpPkjOBE1V13sAWr0S5OU3
+37x4/vWL5/958cUXL57/Cx3RZaQyVZbcIU6WZbkf/v7H//31d+i///7bD1/+yY2XZfyrf/7+1bff
+/ZR6WGqFKV7++atXX3/18i9/+P4fXzq09wSeluETGhOJTsglesxjeEBjCps/mYqbSUwiTC0JHIFu
+h+qRiizgyRozF65PbBM+FZBlXMD7q2cW17NIrBR1zPwwii3gMeesz4XTAA/1XCULT1bJ0j25WJVx
+jzG+cM09wInl4NEqhfRKXSoHEbFonjKcKLwkCVFI/8bPCXE83WeUWnY9pjPBJV8o9BlFfUydJpnQ
+qRVIhdAhjcEvaxdBcLVlm+OnqM+Z66mH5MJGwrLAzEF+Qphlxvt4pXDsUjnBMSsb/AiryEXybC1m
+ZdxIKvD0kjCORnMipUvmkYDnLTn9IYbE5nT7MVvHNlIoeu7SeYQ5LyOH/HwQ4Th1cqZJVMZ+Ks8h
+RDE65coFP+b2CtH34Aec7HX3U0osd78+ETyBBFemVASI/mUlHL68T7i9HtdsgYkry/REbGXXnqDO
+6OivllZoHxHC8CWeE4KefOpg0OepZfOC9IMIssohcQXWA2zHqr5PiIQySdc1uynyiEorZM/Iku/h
+c7y+lnjWOImx2Kf5BLxuhe5UwGJ0UHjEZudl4AmF8g/ixWmURxJ0lIJ7tE/raYStvUvfS3e8roXl
+vzdZY7Aun910XYIMubEMJPY3ts0EM2uCImAmmKIjV7oFEcv9hYjeV43Yyim3sBdt4QYojKx6J6bJ
+64qfEywEv/x5ap8PVvW4Fb9LvbMvrxxeq3L24X6Ftc0Qr5JTAtvJbuK6LW1uSxvv/7602beWbwua
+24LmtqBxvYJ9kIKmqGGgvClaPabxE+/t+ywoY2dqzciRNK0fCa818zEMmp6UaUxu+4BpBJf6eWAC
+C7cU2MggwdVvqIrOIpxCfygwXcylzFUvJUq5hLaRGTb9VHJNt2k+reJjPs/anaa/5GcmlFgV434D
+Gk/ZOLSqVIZutvJBzW9D3bBdmlbrhoCWvQmJ0mQ2iZqDRGsz+BoSunP2flh0HCzaWv3GVTumAGpb
+r8B7N4K39a7XqGeMoCMHNfpc+ylz9ca72jnv1dP7jMnKEQCtxV1PdzTXvY+nny4LtTfwtEXCOCUL
+K5uE8ZUp8GQEb8N5dJb77j8VcDf1dadwqUVPm2KzGgoarfaH8LVOItdyA0vKmYIl6BLWeAiLzkMz
+nHa9BfSN4TJOIXikfvfCbAmHLzMlshX/NqklFVINsYwyi5usk/knpooIxGjc9fTzb8OBJSaJZOQ6
+sHR/qeRCveB+aeTA67aXyWJBZqrs99KItnR2Cyk+SxbOX43424O1JF+Bu8+i+SWaspV4jCHEGq1A
+e3dOJRwfBJmr5xTOw7aZrIi/aztTnv2tQ64iH2OWRjjfUsrZPIObDWVLx9xtbVC6y58ZDLprwulS
+77DvvO2+fq/Wliv2x06xaVppRW+b7mz64Xb5EqtiF7VYZbn7es7tbJIdBKpzm3j3vb9ErZjMoqYZ
+7+ZhnbTzUZvae6wISrtPc4/dtpuE0xJvu/WD3PWo1TvEprA0gW8Ozstn23z6DJLHEE4RVyw77WYJ
+3JnSMj0VxrdTPl/nl0xmiSbzuS5Ks1T+mCwQnV91vdBVOeaHx3k1wBJAm5oXVthW0Fnt2YJ6s8tF
+swW7Fc7K2Gv1qi28ldgcs26FTWvRRVtdbU7Uda1uZtYOy57apGFjKbjatSK0yQWG0jk7zM1yL+SZ
+K5VX2nCFVoJ2vd/6jV59EDYGFb/dGFXqtbpfaTd6tUqv0agFo0bgD/vh50BPRXHQyL58GMNpEFvn
+3z+Y8Z1vIOLNgdedGY+r3HzjUDXeN99ABOH+byDAkUArHAX1sBcOKoNh0KzUw2Gz0m7VepVB2ByG
+Pdi0m+Pe5x66MOCgPxyOx42w0hwAru73GpVevzaoNNujfjgORvWhD+B8+7mCtxidc3NbwKXhde9H
+AAAA//8DAFBLAwQUAAYACAAAACEA/j6gTVMDAABtCQAADQAAAHhsL3N0eWxlcy54bWysVttu2zgQ
+fS+w/yDwXdEllmsblos4joACbbFAskBfaYmSifIiUHQq76L/3hlKspQ2u3Wz8YvI4fDMmRvH63et
+FN4jMw3XKiXRVUg8pnJdcFWl5K+HzF8Qr7FUFVRoxVJyYg15t/njzbqxJ8HuD4xZDyBUk5KDtfUq
+CJr8wCRtrnTNFJyU2khqYWuqoKkNo0WDl6QI4jCcB5JyRTqElcwvAZHUfDnWfq5lTS3fc8HtyWER
+T+ar95XShu4FUG2jGc29Npqb2GvNYMRJf7IjeW50o0t7BbiBLkues5/pLoNlQPMRCZBfhhQlQRg/
+8b01L0SaBYY9ckwf2axLrWzj5fqobEpiIIohWH1R+qvK8Agy3Gtt1s3f3iMVIIlIsFnnWmjjWUgd
+RM5JFJWs07iprW68T9QY/RV1Syq5OHVnMQpcyntlySEBKAyQTEfpeWOm2qcky0L3wxuvZNEZbsAy
+F+IcjGv0GwSbNVSNZUZlsPH69cOpBq8VFHhH3On9Qrsy9BTFyeUXGi14gSyqWxfr3v0MfmGIMPv+
+gKuCtaxIyXzm0CeEMaqOnPuAj3ttCmjeMeWDaLMWrLSAanh1wK/VNdrQ1kKBb9YFp5VWVGCiOpCn
+N6Hpob9TYg/Qn0N5/MgMTfQWLtJ3XByVi9SB8sD4Iv3Oued9652EkOVMiHt07nN5jht2RVt66igz
+ad9D6OEZxPIdlhDzftnFqttg7KZoHfYEFovu92G9tuyN0boWpxvBKyUZdjTSpMMWX23Lc2xhCJSr
+lLb8d3sReNS7AQ/D6AbIn9rDhwJNec46tsm427pyG/evxA2jfRm312TjcgfZmpTEk4I4p9bDhykl
+n3CSiUm49kcuLFfPFANgFu1YXq69LU4lV3hnK+B3wUp6FPbhfJiScf2RFfwol2etP/mjtg4iJeP6
+A3Z4NMcKYK390EBLwtc7Gp6Sf+62b5e7uyz2F+F24c+uWeIvk+3OT2a3290uW4ZxePttMhv/x2R0
+oxwKMJqtGgHz0/TO9i7ej7KUTDYdfVe/QHvKfRnPw5skCv3sOoz82Zwu/MX8OvGzJIp389n2LsmS
+CffkhRM0DKKom8VIPllZLpngasjVkKGpFJIE2/9wIhgyEYz/kzbfAQAA//8DAFBLAwQUAAYACAAA
+ACEAiq6DG2gBAADEAwAAFAAAAHhsL3NoYXJlZFN0cmluZ3MueG1sfFPLTsMwELwj8Q8r36nb8hCq
+klRQxI2qgsLdTZbGUmIH76Zq/x43FAp2ytEzs4/ZXSfTbV3BBh1pa1IxGgwFoMltoc06Fa/Lx4tb
+AcTKFKqyBlOxQxLT7PwsIWLwsYZSUTI3EykpL7FWNLANGs+8W1cr9k+3ltQ4VAWViFxXcjwc3sha
+aSMgt63hVIx9ldbojxZnP0CWkM4SzmYtsa3RJZKzRO6xL3yuaoRxHxpiM827EFtY76qCmS0wpJ5x
+7YcRoku1hXlbr9DBZZQMvVWDhkHlnSMwnbK35Si6M3IVat/ulrDvhNgp9v3A3A5CzQs7P9Gon/1e
+JtSo3O/LD57QbVBkBzGcSBI1cNBfn9CHk+8v+rDvX+ccVu1Xd8t3O5Cdc+85rO3vS1e6gNEpIrqH
+JVbYlP50/fzisD/s/7HR2p7sSlcIpiftkYpyHqko4be5iLhvSRskgoVybH7/BOl/YfYJAAD//wMA
+UEsDBBQABgAIAAAAIQDufBl+nwEAABcDAAARAAgBZG9jUHJvcHMvY29yZS54bWwgogQBKKAAAQAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACMkk1v2zAMhu8D9h8M3R3ZSREURqKi21Bs2AoES7oO
+u6kSG2uxPiAxdf3vJ8uJGw877CaSLx+Rr7S6edVN9gI+KGvWpJwVJAMjrFRmvyYPu7v8mmQBuZG8
+sQbWpINAbtj7dyvhKmE9bLx14FFByCLJhEq4NakRXUVpEDVoHmZRYWLx2XrNMYZ+Tx0XB74HOi+K
+JdWAXHLktAfmbiSSE1KKEemOvkkAKSg0oMFgoOWspG9aBK/DPxtS5UKpFXYu7nQa95ItxVAc1a9B
+jcK2bWftIo0R5y/pz/tv27RqrkzvlQDCVlJUqLABtqJvx3gKx6ffIHBIj0EsCA8crWfb2032CE+3
+29R4zvZ+H6BrrZch9k6i2CwhCK8cxlccyJNEVDc84H181mcF8kPHvvNDqA3PNkd/DLXFmmtu6Jcd
+/fH1c6L/pe+v9/Ci+m/CyqQYw7hqcnbYAGQWvaoGZ8+Vx8XHT7s7wubFfJmX87y42hXL6qqsysWv
+fs1Jf+/dkNCngf+feF0VxQXxDGDpu3KEvfXdYJ+YRpOvzP4AAAD//wMAUEsDBBQABgAIAAAAIQCk
+XF6GkAEAABwDAAAQAAgBZG9jUHJvcHMvYXBwLnhtbCCiBAEooAABAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAJyST2/bMAzF7wP2HQzdGzndUAyBrGJoN/SwPwHidmdOpmOhsiRIrJHs04+20dRp
+d9qNfKSffn6Suj70rhgwZRt8JdarUhToTWis31fivv568UkUmcA34ILHShwxi2v9/p3aphAxkcVc
+sIXPleiI4kbKbDrsIa947HnShtQDcZv2MrStNXgbzFOPnuRlWV5JPBD6BpuLeDIUs+NmoP81bYIZ
++fJDfYwMrFWNfXRAqH+MOG7VBOqVPKnqc4zOGiBOQX+3JoUcWiq+HAw6JZdDxfQ7NE/J0lGXSi5b
+tTPg8IYP1i24jEq+COoOYQx1CzZlrQbaDGgopCLbPxzrpSh+Q8YRtxIDJAueGHtcm5updjFT0r9C
+eswdImUleWEWp3K5u6ztR72eFrg4XxwNZhAenCPWlhzmn+0WEv2DeL0knhhm3hnnFgje0E0/zOe8
+cv5m/WO+j3Xgj/A5uXNR7TpI2HDYp2RPgrrj0JIbTW468HtsnnfeDsZ7fpgfu15frcoPJV/hQlPy
+5VnrvwAAAP//AwBQSwECLQAUAAYACAAAACEAYu6daF4BAACQBAAAEwAAAAAAAAAAAAAAAAAAAAAA
+W0NvbnRlbnRfVHlwZXNdLnhtbFBLAQItABQABgAIAAAAIQC1VTAj9AAAAEwCAAALAAAAAAAAAAAA
+AAAAAJcDAABfcmVscy8ucmVsc1BLAQItABQABgAIAAAAIQAWF31XswIAAE4GAAAPAAAAAAAAAAAA
+AAAAALwGAAB4bC93b3JrYm9vay54bWxQSwECLQAUAAYACAAAACEAgT6Ul/MAAAC6AgAAGgAAAAAA
+AAAAAAAAAACcCQAAeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHNQSwECLQAUAAYACAAAACEAEVYk
+/F4EAADOEAAAGAAAAAAAAAAAAAAAAADPCwAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sUEsBAi0A
+FAAGAAgAAAAhAPZgtEG4BwAAESIAABMAAAAAAAAAAAAAAAAAYxAAAHhsL3RoZW1lL3RoZW1lMS54
+bWxQSwECLQAUAAYACAAAACEA/j6gTVMDAABtCQAADQAAAAAAAAAAAAAAAABMGAAAeGwvc3R5bGVz
+LnhtbFBLAQItABQABgAIAAAAIQCKroMbaAEAAMQDAAAUAAAAAAAAAAAAAAAAAMobAAB4bC9zaGFy
+ZWRTdHJpbmdzLnhtbFBLAQItABQABgAIAAAAIQDufBl+nwEAABcDAAARAAAAAAAAAAAAAAAAAGQd
+AABkb2NQcm9wcy9jb3JlLnhtbFBLAQItABQABgAIAAAAIQCkXF6GkAEAABwDAAAQAAAAAAAAAAAA
+AAAAADogAABkb2NQcm9wcy9hcHAueG1sUEsFBgAAAAAKAAoAgAIAAAAjAAAAAA==
+
+--_004_MAUPR01MB11531707CC29F839108B606B49C572MAUPR01MB11531IN_--
