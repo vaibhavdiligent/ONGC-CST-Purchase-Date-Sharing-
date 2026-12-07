@@ -17,16 +17,49 @@ ns = {'__file__': os.path.join(HERE, 'audit_lsmw_headings.py')}
 exec(compile(src, 'audit_lsmw_headings.py', 'exec'), ns)
 REC, L = ns['REC'], ns['L']
 
-WHY = {'LEO': 'ORTEC LEO field - LEO is not in use; remove the column',
+WHY = {'LEO': 'ORTEC LEO field - LEO is decommissioned with the conversion (out of scope)',
        'ISJP': 'IS-JP invoice summary data - not in the business partner interface; this file cannot be uploaded here',
-       'TEXT': 'Long text - name the column TEXT-<table>-<text ID>',
-       'MULTI': 'Several entries in one row - one row per entry with ACTION',
+       'TEXT': 'Long text whose text ID the recording does not show - name the column TEXT-<table>-<text ID>',
+       'MULTI': 'Several entries in one row - one row per entry',
        'TWO': 'Two meanings in the LSMW objects - name the column TABLE-FIELD',
-       'OPEN': 'No SAP field known for it (no recording) - remove the column or name it TABLE-FIELD',
-       '(field': 'Field is not maintained by this program (not in the API or not in its address fields) - remove the column'}
+       'OPEN': 'No SAP field known for it (no recording) - name it TABLE-FIELD',
+       'CONT': 'Contact person without its number (KNVK-PARNR) - the row does not say which contact person',
+       '(field': 'Field is not maintained by this program (not in the API or not in its address fields)'}
+OPTKEY, GRPT, KEYS = ns['OPTKEY'], ns['GRPT'], ns['KEYS']
+REPS = {'TAXI', 'PART', 'UNLD', 'BANK', 'CONT', 'DUNN', 'WTAX'}
+PARENT = {'PART': {'C': 'SALE', 'V': 'PURC'}, 'DUNN': {'C': 'COMP', 'V': 'COMP'}, 'WTAX': {'C': 'COMP', 'V': 'COMP'}}
+TABOF = {'C': {'CENT': 'KNA1', 'COMP': 'KNB1', 'SALE': 'KNVV', 'TAXI': 'KNVI', 'PART': 'KNVP', 'UNLD': 'KNVA',
+               'BANK': 'KNBK', 'CONT': 'KNVK', 'DUNN': 'KNB5', 'WTAX': 'KNBW'},
+         'V': {'CENT': 'LFA1', 'COMP': 'LFB1', 'PURC': 'LFM1', 'PART': 'WYT3', 'BANK': 'LFBK', 'CONT': 'KNVK',
+               'DUNN': 'LFB5', 'WTAX': 'LFBW'}}
+
+
+def grp_of(name, side):
+    t = name.split('-')[0]
+    if t == 'ADRC':
+        return 'ADDR'
+    if t in ('ADR2', 'ADR3', 'ADR6'):
+        return 'COMM'
+    return {v: k for k, v in TABOF[side].items()}.get(t)
+
+
+def keynames(g, side):
+    """LCL_CAT=>KEY_NAMES: the parent's keys, then the part's own."""
+    out = []
+    p = PARENT.get(g, {}).get(side)
+    if p:
+        out += keynames(p, side)
+    t = TABOF[side].get(g)
+    if t and g != 'CENT':
+        out += [f'{t}-{k}' for k in KEYS[side][t].split()]
+    return out
+
+
 out_obj, out_col = [], []
 for side, sname in (('C', 'Customer'), ('V', 'Vendor')):
     P, A = ns['catalogue'](side), ns['own_alias'](side)
+    num = 'KNA1-KUNNR' if side == 'C' else 'LFA1-LIFNR'
+    allkeys = {k for g in TABOF[side] for k in keynames(g, side)}
     objs = collections.OrderedDict()
     for r in REC:
         if r['Side'] == sname:
@@ -36,45 +69,69 @@ for side, sname in (('C', 'Customer'), ('V', 'Vendor')):
         first = {(r['LSMW field'] or '').strip(): ns['resolve']((r['LSMW field'] or '').strip(), P, A, side) for r in rs}
         have = {g for g, _ in first.values() if g}
         n_read = n_skip = 0
-        bad = []
+        bad, got = [], {}
         for r in rs:
             n = (r['LSMW field'] or '').strip()
-            got, how = first[n]
-            if not got and how.startswith('ambiguous'):
-                got, how = ns['resolve'](n, P, A, side, have)
-            if leo and not got:
+            g, how = first[n]
+            if not g and how.startswith('ambiguous'):
+                g, how = ns['resolve'](n, P, A, side, have)
+            if leo and not g:
                 how = 'reason LEO'
-            if got:
+            if g:
                 n_read += 1
+                got[n] = g
             elif how == 'skip':
                 n_skip += 1
             elif how.startswith('ambiguous'):
                 bad.append((n, r['Label'], 'Name the column', 'Two parts of the record fit this file: ' + how[10:]))
             else:
                 code = how.split(' ')[1].split(':')[0] if ' ' in how else how
-                bad.append((n, r['Label'], {'MULTI': 'Reshape', 'TEXT': 'Rename', 'TWO': 'Rename'}.get(code, 'Remove'),
-                            WHY.get(code, how)))
-        kinds = {b[2] for b in bad}
+                bad.append((n, r['Label'], {'MULTI': 'Reshape', 'TEXT': 'Rename', 'TWO': 'Rename', 'OPEN': 'Rename'}
+                            .get(code, 'Leave empty'), WHY.get(code, how)))
+        # ---- the structure, as CHECK_COLS sees a file in LSMW layout: every part the file has data for
+        # needs its key columns - from the file, or as fixed values of the selection screen. A key that
+        # may be blank needs none. Any combination of parts is taken.
+        names = set(got.values())
+        data = {n for n in names if n != num and n not in allkeys}
+        # a contact person without its number cannot be addressed
+        if 'KNVK-PARNR' not in names:
+            for n, g in got.items():
+                if g.startswith('KNVK-'):
+                    bad.append((n, next(r['Label'] for r in rs if (r['LSMW field'] or '').strip() == n),
+                                'Leave empty', WHY['CONT']))
+            data = {n for n in data if not n.startswith('KNVK-')}
+        grps = {grp_of(n, side) for n in data} - {None}
+        need = [k for g in sorted(grps) for k in keynames(g, side)]
+        fixed = sorted({k for k in need if k not in names and k not in OPTKEY})
+        nonum = num not in names
+        isjp = any('IS-JP' in b[3] for b in bad)
         if leo:
-            verdict = 'Not supported - ORTEC LEO object (not in use)'
-        elif n_read == 0:
-            verdict = 'Not supported - no SAP field known for its column(s)'
-        elif any('IS-JP' in b[3] for b in bad):
+            verdict = 'Out of scope - ORTEC LEO is decommissioned'
+        elif isjp:
             verdict = 'Not supported - IS-JP invoice summary data'
-        elif not bad:
-            verdict = 'Runs as it is'
-        elif kinds <= {'Remove'}:
-            verdict = f'Runs after removing {len(bad)} column(s)'
+        elif not data:
+            verdict = ('Not supported - contact persons without their number' if any(b[3] == WHY['CONT'] for b in bad)
+                       else 'Needs changes - no column is read as a field' if bad
+                       else 'Needs changes - key columns only: the LSMW recording itself made the change '
+                            '(deleted a text, replaced a bank) - add the column of the field to change')
         else:
-            verdict = f'Needs changes to {len(bad)} column(s)'
-        out_obj.append((sname, proj, sub, obj, len(rs), n_read, n_skip, len(bad), verdict))
+            parts = []
+            if fixed:
+                parts.append(f'needs {len(fixed)} fixed value(s)')
+            if bad:
+                parts.append(f'{len(bad)} column(s) are taken only when empty')
+            if nonum:
+                parts.append('creation only (no number column)')
+            verdict = 'Runs as it is' if not parts else 'Runs - ' + '; '.join(parts)
+        out_obj.append((sname, proj, sub, obj, len(rs), n_read, n_skip, len(bad), verdict, ', '.join(fixed)))
         for b in bad:
             out_col.append((sname, obj, sub) + b)
 
 wb = openpyxl.Workbook()
 ws = wb.active
 ws.title = 'LSMW objects'
-head = ['Side', 'LSMW project', 'Subproject', 'LSMW object', 'Columns', 'Read', 'Ignored (screen control)', 'Not read', 'Verdict']
+head = ['Side', 'LSMW project', 'Subproject', 'LSMW object', 'Columns', 'Read', 'Ignored (screen control)', 'Not read',
+        'Verdict (upload with "File in LSMW layout")', 'Fixed values to give (FIELD=VALUE)']
 ws.append(head)
 for r in out_obj:
     ws.append(list(r))
@@ -86,11 +143,14 @@ ws3 = wb.create_sheet('Read me')
 for line in (
     'Old LSMW files in the CCBJI customer / supplier upload programs',
     '',
-    'Basis: the column names of the 65 LSMW objects (CCEJ_Dynamic_Upload_Field_Catalogue.xlsx), replayed through the heading logic of the programs.',
-    'A file is in LSMW layout when row 1 holds the LSMW source field names (KUNNR, NAME1, ZTERM ...) and the data starts in row 2.',
-    '"Runs as it is": every heading is read as the field the LSMW posted it to. The upload then checks and posts as for any file.',
-    'Still to do by the user for any old file: save .xls as .xlsx or as tab-separated text; put # in cells that must stay unchanged (an empty cell clears the field in a change).',
-    'The verdict is about the headings. Offline replay only - not run in SAP. Test each layout once with "Test run".',
+    'Basis: the column names of the 65 LSMW objects (CCEJ_Dynamic_Upload_Field_Catalogue.xlsx), replayed through the heading logic AND the key-column rules of the programs.',
+    'A file is in LSMW layout when row 1 holds the LSMW source field names (KUNNR, NAME1, ZTERM ...) and the data starts in row 2. Upload it with "File in LSMW layout" set:',
+    '  - an empty cell leaves the field as it is (as the LSMW did); a column with no value in any row is ignored;',
+    '  - fields of several parts may stand in one row (bank details next to company code data).',
+    '"Fixed values": key columns the LSMW recording held as constants (distribution channel, division, company code ...). Give them on the selection screen, one FIELD=VALUE per line.',
+    '"Taken only when empty": a column this program cannot post (see sheet 2). Empty in every row it is ignored; with a value the file is refused with the reason.',
+    'Still to do for any old file: save .xls as .xlsx or as tab-separated text.',
+    'Offline replay only - not run in SAP. Test each layout once with "Test run", with a real file.',
 ):
     ws3.append([line])
 for w in (ws, ws2):
@@ -99,12 +159,12 @@ for w in (ws, ws2):
         c.fill = PatternFill('solid', fgColor='1F4E79')
         c.alignment = Alignment(wrap_text=True, vertical='top')
     w.freeze_panes = 'A2'
-for col, wd in zip('ABCDEFGHI', (10, 20, 16, 24, 9, 7, 12, 9, 52)):
+for col, wd in zip('ABCDEFGHIJ', (10, 20, 16, 24, 9, 7, 12, 9, 60, 60)):
     ws.column_dimensions[col].width = wd
 for col, wd in zip('ABCDEFG', (10, 24, 16, 26, 34, 16, 90)):
     ws2.column_dimensions[col].width = wd
 ws3.column_dimensions['A'].width = 150
 wb.save(os.path.join(ROOT, 'docs', 'ccej', 'CCBJI_LSMW_File_Compatibility.xlsx'))
-c = collections.Counter((o[0], o[8].split(' - ')[0].split(' after')[0].split(' to ')[0]) for o in out_obj)
+c = collections.Counter((o[0], o[8].split(' - ')[0]) for o in out_obj)
 for k, v in sorted(c.items()):
     print(v, k)

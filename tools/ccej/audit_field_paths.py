@@ -227,6 +227,32 @@ for g,keys in (('BPID','TYPE IDNUMBER'),('BPRL','RLTYP')):
     if CAT.count(f"grp = '{g}'")<2 or f"keys = '{keys}' numfld = 'PARTNER'" not in CAT:
         print(f'FAIL {g}: not a part of both programs with keys {keys}'); bad+=1
 
+# ---- the address and communication fields added for the old LSMW files (07.12.2026): each API
+# name ADD_ADDR / ADD_COMM carries must exist with its change flag, on the customer / supplier
+# address and - for a new partner, whose address is copied by name - on the partner's address.
+import re as _re
+_i = CAT.find('PO box address and what else')
+_j = CAT.find('DATA(lt_db) = ddic( \'ADRC\' ).', _i)
+_adr = _re.findall(r"\( adrc = '(\w+)'\s+api = '(\w+)' \)", CAT[_i:_j]) if 0 < _i < _j else []
+if len(_adr) < 9: print('FAIL ADD_ADDR: the PO box fields are not offered'); bad+=1
+for _db,_api in _adr:
+    for _x in ('DATA','DATAX'):
+        paths.append(f'CUSTOMER-CENTRAL_DATA-ADDRESS-POSTAL-{_x}-{_api}')
+        ok,msg,_=walk('BUS_EI_BUPA_ADDRESS',f'DATA-POSTAL-{_x}-{_api}')
+        if not ok: print(f'FAIL partner address {_x}-{_api}: {msg}'); bad+=1
+_m = _re.search(r"lt_ca = VALUE #\((.*?)\)\.", CAT, _re.S)
+_ca = _re.findall(r"db = '(\w+)' api = '(\w+)'", _m.group(1)) if _m else []
+if len(_ca) < 3: print('FAIL ADD_COMM: country / standard / do-not-use are not offered'); bad+=1
+for _kind,_bp,_tab in (('PHONE-PHONE','BUS_EI_BUPA_TELEPHONE','ADR2'),('FAX-FAX','BUS_EI_BUPA_FAX','ADR3'),('SMTP-SMTP','BUS_EI_BUPA_SMTP','ADR6')):
+    for _db,_api in _ca:
+        if _tab=='ADR6' and _db=='COUNTRY': continue          # an e-mail address has no country
+        if _tab in D and _db not in {c['f'] for c in D[_tab]}: print(f'FAIL {_tab} has no field {_db}'); bad+=1
+        for _x in ('DATA','DATAX'):
+            paths.append(f'CUSTOMER-CENTRAL_DATA-ADDRESS-COMMUNICATION-{_kind}-CONTACT-{_x}-{_api}')
+        if _api!='STD_NO':
+            ok,msg,_=walk(_bp,f'CONTACT-DATA-{_api}')
+            if not ok: print(f'FAIL {_bp} CONTACT-DATA-{_api}: {msg}'); bad+=1
+
 pb=0
 for p in paths:
     ok,msg,_=walk(ROOT,p)

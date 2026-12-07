@@ -20,9 +20,12 @@ CLASS lcl_sel DEFINITION FINAL.
     " The complete list of columns, in file order: the number, the keys,
     " ACTION where a repeating part is chosen, then the data fields.
     " EV_ERR when the choice cannot go into one file.
+    " IV_FREE: a file in LSMW layout - fields of several repeating parts
+    " and of any parts may stand in one row (the upload only).
     CLASS-METHODS complete
       IMPORTING it_names  TYPE string_table
                 iv_create TYPE abap_bool
+                iv_free   TYPE abap_bool DEFAULT abap_false
       EXPORTING et_fld    TYPE tt_fld
                 ev_action TYPE abap_bool
                 ev_err    TYPE string.
@@ -153,7 +156,7 @@ CLASS lcl_sel IMPLEMENTATION.
         INSERT ls_f-grp INTO TABLE lt_rep.
       ENDIF.
     ENDLOOP.
-    IF lines( lt_rep ) > 1.
+    IF lines( lt_rep ) > 1 AND iv_free = abap_false.
       DATA lv_r TYPE string.
       LOOP AT lt_rep INTO DATA(lv_g).
         lv_r = COND #( WHEN lv_r IS INITIAL THEN lcl_cat=>grp( lv_g )-text
@@ -164,14 +167,16 @@ CLASS lcl_sel IMPLEMENTATION.
     ENDIF.
     DATA(lv_rep) = VALUE ty_grp( lt_rep[ 1 ] OPTIONAL ).
     IF lv_rep IS NOT INITIAL.
-      DATA(lt_ok) = allowed_with( lv_rep ).
-      LOOP AT lt_pick INTO ls_f.
-        IF NOT line_exists( lt_ok[ table_line = CONV string( ls_f-grp ) ] ).
-          ev_err = |{ lcl_cat=>grp( lv_rep )-text } can only be combined with general data | &&
-                   |and { lcl_cat=>grp( lcl_cat=>root_of( lv_rep ) )-text } - remove { ls_f-name }|.
-          RETURN.
-        ENDIF.
-      ENDLOOP.
+      IF iv_free = abap_false.
+        DATA(lt_ok) = allowed_with( lv_rep ).
+        LOOP AT lt_pick INTO ls_f.
+          IF NOT line_exists( lt_ok[ table_line = CONV string( ls_f-grp ) ] ).
+            ev_err = |{ lcl_cat=>grp( lv_rep )-text } can only be combined with general data | &&
+                     |and { lcl_cat=>grp( lcl_cat=>root_of( lv_rep ) )-text } - remove { ls_f-name }|.
+            RETURN.
+          ENDIF.
+        ENDLOOP.
+      ENDIF.
       ev_action = abap_true.
     ENDIF.
 

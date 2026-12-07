@@ -91,6 +91,34 @@ CLASS lcl_ul DEFINITION FINAL.
     CLASS-METHODS col_of
       IMPORTING iv_name   TYPE string
       RETURNING VALUE(rv) TYPE i.
+    "! No row has a value in this column.
+    CLASS-METHODS col_empty
+      IMPORTING it_rows   TYPE tt_row
+                iv_idx    TYPE i
+      RETURNING VALUE(rv) TYPE abap_bool.
+    "! The fixed values of the selection screen (S_CONST, FIELD=VALUE): each
+    "! becomes a column of the file, with the value in every row - what the
+    "! LSMW recording held as a constant. False: one of them cannot be used.
+    CLASS-METHODS add_const
+      CHANGING  ct_head   TYPE tt_cell
+                ct_rows   TYPE tt_row
+      RETURNING VALUE(rv) TYPE abap_bool.
+    "! The key names no entry of this repeating part: the part's own keys
+    "! that must be filled are all empty (a row without a partner function
+    "! in a file that has partner function columns).
+    CLASS-METHODS own_blank
+      IMPORTING iv_grp    TYPE ty_grp
+                iv_key    TYPE string
+      RETURNING VALUE(rv) TYPE abap_bool.
+    "! A partner function in a file without the counter column: the entry
+    "! of the record the row means, read from the record - never assumed.
+    "! IV_KEY is the key with counter 000; returned is the key to use, or
+    "! one ending in GC_WHICH when the row does not say which entry.
+    CLASS-METHODS part_entry
+      IMPORTING is_row    TYPE ty_row
+                iv_num    TYPE string
+                iv_key    TYPE string
+      RETURNING VALUE(rv) TYPE string.
     CLASS-METHODS cell
       IMPORTING is_row    TYPE ty_row
                 iv_idx    TYPE i
@@ -225,6 +253,207 @@ CLASS lcl_ul IMPLEMENTATION.
     ENDIF.
   ENDMETHOD.
 
+  METHOD col_empty.
+    rv = abap_true.
+    LOOP AT it_rows INTO DATA(ls_r).
+      " IS NOT INITIAL takes a data object, not a built-in function.
+      DATA(lv_v) = condense( cell( is_row = ls_r iv_idx = iv_idx ) ).
+      IF lv_v IS NOT INITIAL.
+        rv = abap_false.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD add_const.
+    rv = abap_true.
+    LOOP AT s_const INTO DATA(ls_sc).
+      DATA(lv_line) = condense( CONV string( ls_sc-low ) ).
+      IF lv_line IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      DATA lv_name TYPE string.
+      DATA lv_val  TYPE string.
+      CLEAR: lv_name, lv_val.
+      IF lv_line CS '='.
+        lv_name = to_upper( condense( substring_before( val = lv_line sub = `=` ) ) ).
+        lv_val  = condense( substring_after( val = lv_line sub = `=` ) ).
+      ENDIF.
+      IF lv_name IS INITIAL OR lv_val IS INITIAL.
+        mo_log->add( iv_field = lv_line iv_type = 'E'
+                     iv_msg = |Fixed value "{ lv_line }" is not FIELD=VALUE - write it like | &&
+                              |{ COND string( WHEN gc_side = 'C' THEN `KNVV-VTWEG=10` ELSE `LFM1-EKORG=1000` ) }| ).
+        rv = abap_false.
+        CONTINUE.
+      ENDIF.
+      " ---- the field it stands for
+      DATA ls_cf   TYPE ty_fld.
+      DATA lv_cerr TYPE string.
+      DATA lv_fname TYPE string.
+      CLEAR: ls_cf, lv_cerr, lv_fname.
+      IF lv_name = gc_action.
+        lv_fname = gc_action.
+      ELSE.
+        lcl_cat=>resolve( EXPORTING iv_head = lv_name IMPORTING es_fld = ls_cf ev_err = lv_cerr ).
+        lv_fname = ls_cf-name.
+      ENDIF.
+      IF lv_fname IS INITIAL.
+        mo_log->add( iv_field = lv_name iv_type = 'E'
+                     iv_msg = |Fixed value "{ lv_line }": { COND string( WHEN lv_cerr IS NOT INITIAL THEN lv_cerr
+                              ELSE |{ lv_name } is not a field this program knows| ) } - name the field TABLE-FIELD| ).
+        rv = abap_false.
+        CONTINUE.
+      ENDIF.
+      " ---- not next to a column of the file for the same field
+      DATA(lv_dup) = ``.
+      LOOP AT ct_head INTO DATA(lv_h).
+        DATA(lv_hi) = sy-tabix.
+        DATA(lv_hu) = to_upper( condense( lv_h ) ).
+        IF lv_hu IS INITIAL.
+          CONTINUE.
+        ENDIF.
+        DATA ls_hf    TYPE ty_fld.
+        DATA lv_herr  TYPE string.
+        DATA lv_hname TYPE string.
+        CLEAR: ls_hf, lv_herr, lv_hname.
+        IF lv_hu = gc_action.
+          lv_hname = gc_action.
+        ELSE.
+          lcl_cat=>resolve( EXPORTING iv_head = lv_hu IMPORTING es_fld = ls_hf ev_err = lv_herr ).
+          lv_hname = ls_hf-name.
+        ENDIF.
+        IF lv_hname <> lv_fname.
+          CONTINUE.
+        ENDIF.
+        " An empty column of a file in LSMW layout is ignored anyway.
+        IF p_lsmw = abap_true AND col_empty( it_rows = ct_rows iv_idx = lv_hi ) = abap_true.
+          CONTINUE.
+        ENDIF.
+        lv_dup = lv_h.
+        EXIT.
+      ENDLOOP.
+      IF lv_dup IS NOT INITIAL.
+        mo_log->add( iv_field = lv_fname iv_type = 'E'
+                     iv_msg = |Fixed value "{ lv_line }": the file has the column "{ lv_dup }" for { lv_fname } | &&
+                              |already - remove the fixed value or the column| ).
+        rv = abap_false.
+        CONTINUE.
+      ENDIF.
+      " ---- one more column, the value in every row
+      APPEND lv_fname TO ct_head.
+      DATA(lv_idx) = lines( ct_head ).
+      LOOP AT ct_rows ASSIGNING FIELD-SYMBOL(<ls_cr>).
+        WHILE lines( <ls_cr>-cells ) < lv_idx - 1.
+          APPEND `` TO <ls_cr>-cells.
+        ENDWHILE.
+        INSERT lv_val INTO <ls_cr>-cells INDEX lv_idx.
+      ENDLOOP.
+      mo_log->add( iv_field = lv_fname iv_new = lv_val iv_type = 'I'
+                   iv_msg = |Fixed value of the selection screen: every row is read with { lv_fname } = { lv_val }| ).
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD own_blank.
+    DATA(ls_g) = lcl_cat=>grp( iv_grp ).
+    IF ls_g-rep = abap_false OR ls_g-keys IS INITIAL OR lcl_cat=>keys_optional( iv_grp ) = abap_true.
+      RETURN.
+    ENDIF.
+    SPLIT ls_g-keys AT ` ` INTO TABLE DATA(lt_own).
+    " The parent's keys come first in the key, then the part's own.
+    DATA(lv_off) = lines( lcl_cat=>key_names( iv_grp ) ) - lines( lt_own ).
+    " The closing # keeps the last part when it is empty: SPLIT drops an
+    " empty part at the end.
+    SPLIT |{ iv_key }\|#| AT `|` INTO TABLE DATA(lt_kv).
+    rv = abap_true.
+    LOOP AT lt_own INTO DATA(lv_o).
+      DATA(lv_i) = lv_off + sy-tabix.
+      IF lcl_cat=>key_optional( |{ ls_g-tab }-{ lv_o }| ) = abap_true.
+        CONTINUE.
+      ENDIF.
+      DATA(lv_v) = VALUE string( lt_kv[ lv_i ] OPTIONAL ).
+      IF lv_v IS NOT INITIAL.
+        rv = abap_false.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD part_entry.
+    rv = iv_key.
+    " Everything before the counter: sales area / purchasing organisation
+    " and the function.
+    DATA(lv_pre) = substring_before( val = iv_key sub = `|` occ = -1 ).
+    TYPES: BEGIN OF ty_pe,
+             key     TYPE string,
+             parza   TYPE string,
+             partner TYPE string,
+           END OF ty_pe.
+    DATA lt_pe TYPE STANDARD TABLE OF ty_pe WITH EMPTY KEY.
+    " The partner number is a field of the customer's partner function only.
+    DATA(ls_pf) = lcl_cat=>by_name( `KNVP-PARTNER` ).
+    LOOP AT mo_db->records( iv_grp = 'PART' iv_num = iv_num ) INTO DATA(ls_pr).
+      IF substring_before( val = ls_pr-key sub = `|` occ = -1 ) <> lv_pre.
+        CONTINUE.
+      ENDIF.
+      DATA ls_pe TYPE ty_pe.
+      CLEAR ls_pe.
+      ls_pe-key   = ls_pr-key.
+      ls_pe-parza = substring_after( val = ls_pr-key sub = `|` occ = -1 ).
+      IF ls_pf-name IS NOT INITIAL.
+        DATA(lr_pp) = mo_db->value( is_f = ls_pf iv_num = iv_num iv_key = ls_pr-key ).
+        IF lr_pp IS BOUND.
+          ASSIGN lr_pp->* TO FIELD-SYMBOL(<lv_pp>).
+          ls_pe-partner = condense( CONV string( <lv_pp> ) ).
+        ENDIF.
+      ENDIF.
+      APPEND ls_pe TO lt_pe.
+    ENDLOOP.
+    IF lt_pe IS INITIAL.
+      RETURN.                                    " the function is new for the record: counter 000
+    ENDIF.
+    " ---- the entry that has the partner the row gives
+    DATA lv_partner TYPE string.
+    CLEAR lv_partner.
+    IF ls_pf-name IS NOT INITIAL AND col_of( ls_pf-name ) > 0.
+      lv_partner = condense( cell( is_row = is_row iv_idx = col_of( ls_pf-name ) ) ).
+    ENDIF.
+    IF lv_partner IS NOT INITIAL.
+      LOOP AT lt_pe INTO ls_pe.
+        IF alike( iv_a = ls_pe-partner iv_b = lv_partner ) = abap_true.
+          rv = ls_pe-key.
+          RETURN.
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
+    " ---- what ACTION says
+    DATA lv_act TYPE string.
+    CLEAR lv_act.
+    IF mv_act > 0.
+      lv_act = to_upper( condense( cell( is_row = is_row iv_idx = mv_act ) ) ).
+    ENDIF.
+    IF lv_act = gc_ins.
+      " A further entry of the function: the next free counter.
+      DATA lv_max TYPE i.
+      CLEAR lv_max.
+      LOOP AT lt_pe INTO ls_pe.
+        IF ls_pe-parza IS NOT INITIAL AND ls_pe-parza CO '0123456789' AND CONV i( ls_pe-parza ) > lv_max.
+          lv_max = CONV i( ls_pe-parza ).
+        ENDIF.
+      ENDLOOP.
+      DATA lv_next TYPE n LENGTH 3.
+      lv_next = lv_max + 1.
+      rv = |{ lv_pre }\|{ lv_next }|.
+      RETURN.
+    ENDIF.
+    IF lines( lt_pe ) = 1 AND ( lv_partner IS INITIAL OR lv_act = gc_upd OR lv_act = gc_del ).
+      rv = lt_pe[ 1 ]-key.
+      RETURN.
+    ENDIF.
+    " Several entries, or one with another partner and no word on whether
+    " the row replaces it or adds to it: not decided here.
+    rv = |{ lv_pre }\|{ gc_which }|.
+  ENDMETHOD.
+
   METHOD map_cols.
     rv = abap_true.
     CLEAR: mt_col, mv_act.
@@ -255,6 +484,16 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
       IF to_upper( lv_hc ) = gc_action.
         mv_act = lv_i.
+        CONTINUE.
+      ENDIF.
+      " A file in LSMW layout has a column for every field its LSMW object
+      " knew; the ones left empty posted nothing. They are not read - an
+      " empty column this program cannot take, or one of a part the file
+      " has no keys for, must not stop the file.
+      IF p_lsmw = abap_true AND col_empty( it_rows = it_rows iv_idx = lv_i ) = abap_true.
+        mo_log->add( iv_field = lv_hc iv_type = 'I'
+                     iv_msg = |Column { lcl_util=>col_letter( lv_i ) } "{ lv_hc }" has no value in any row - | &&
+                              |ignored (file in LSMW layout)| ).
         CONTINUE.
       ENDIF.
       DATA ls_f TYPE ty_fld.
@@ -307,11 +546,22 @@ CLASS lcl_ul IMPLEMENTATION.
     " keys say nothing, it decides. Two parts that fit, or keys and LSMW
     " that disagree: the column has to be named TABLE-FIELD, as before -
     " never a guess.
+    " Two refinements, both read from the file itself:
+    "   - a field another column of the file was read as is not what this
+    "     column means (BUSAB2 is the accounting clerk, so BUSAB is the
+    "     dunning clerk - XK01 company code object);
+    "   - of two parts whose keys are in the file, the one the file has
+    "     other fields of (ZTERM in a file of purchasing data that also
+    "     carries the company code as a key - XK01 purchasing object).
     LOOP AT lt_pend INTO DATA(ls_p).
       DATA lt_keyed TYPE string_table.
       DATA lt_plain TYPE string_table.
-      CLEAR: lt_keyed, lt_plain.
+      DATA lt_data  TYPE string_table.
+      CLEAR: lt_keyed, lt_plain, lt_data.
       LOOP AT ls_p-alt INTO DATA(lv_alt).
+        IF col_of( lv_alt ) > 0.
+          CONTINUE.
+        ENDIF.
         DATA(ls_af) = lcl_cat=>by_name( lv_alt ).
         DATA(lv_kg) = COND ty_grp( WHEN lcl_cat=>grp( ls_af-grp )-rep = abap_true THEN ls_af-grp
                                    ELSE lcl_cat=>root_of( ls_af-grp ) ).
@@ -322,15 +572,26 @@ CLASS lcl_ul IMPLEMENTATION.
         ENDIF.
         DATA(lv_all) = abap_true.
         LOOP AT lt_kn INTO DATA(lv_kn).
-          IF col_of( lv_kn ) = 0.
+          IF col_of( lv_kn ) = 0 AND lcl_cat=>key_optional( lv_kn ) = abap_false.
             lv_all = abap_false.
             EXIT.
           ENDIF.
         ENDLOOP.
         IF lv_all = abap_true.
           APPEND lv_alt TO lt_keyed.
+          LOOP AT mt_col INTO DATA(ls_oc) WHERE fld-key = abap_false.
+            DATA(lv_og) = COND ty_grp( WHEN lcl_cat=>grp( ls_oc-fld-grp )-rep = abap_true THEN ls_oc-fld-grp
+                                       ELSE lcl_cat=>root_of( ls_oc-fld-grp ) ).
+            IF lv_og = lv_kg.
+              APPEND lv_alt TO lt_data.
+              EXIT.
+            ENDIF.
+          ENDLOOP.
         ENDIF.
       ENDLOOP.
+      IF lines( lt_keyed ) > 1 AND lines( lt_data ) = 1.
+        lt_keyed = lt_data.
+      ENDIF.
       DATA(lv_fit) = COND string( WHEN lines( lt_keyed ) = 1 THEN lt_keyed[ 1 ]
                                   WHEN lt_keyed IS INITIAL AND lines( lt_plain ) = 1 THEN lt_plain[ 1 ] ).
       DATA(lv_take) = COND string( WHEN lines( lt_keyed ) > 1 THEN ``
@@ -355,7 +616,7 @@ CLASS lcl_ul IMPLEMENTATION.
                    iv_msg = |Column { lcl_util=>col_letter( ls_p-idx ) } "{ ls_p-head }" is read as { lv_take } | &&
                             |({ ls_tf-text }) - of { concat_lines_of( table = ls_p-alt sep = `, ` ) } the one | &&
                             |{ COND string( WHEN lv_fit IS INITIAL THEN `the LSMW files meant`
-                                            ELSE `the key columns of this file fit` ) }. Name the column | &&
+                                            ELSE `the key columns and the other fields of this file fit` ) }. Name the column | &&
                             |TABLE-FIELD if another is meant| ).
     ENDLOOP.
     SORT mt_col BY idx.
@@ -395,6 +656,7 @@ CLASS lcl_ul IMPLEMENTATION.
     DATA lv_err TYPE string.
     lcl_sel=>complete( EXPORTING it_names  = lt_names
                                  iv_create = p_crt
+                                 iv_free   = p_lsmw
                        IMPORTING et_fld    = lt_dummy
                                  ev_action = lv_dact
                                  ev_err    = lv_err ).
@@ -404,6 +666,21 @@ CLASS lcl_ul IMPLEMENTATION.
       RETURN.
     ENDIF.
     mv_rep = lcl_sel=>rep_of( lt_dummy ).
+    " A file in LSMW layout may carry several repeating parts in a row; an
+    " ACTION column could not say which of them it is for.
+    DATA lt_reps TYPE SORTED TABLE OF ty_grp WITH UNIQUE KEY table_line.
+    LOOP AT lt_dummy INTO ls_f.
+      IF lcl_cat=>grp( ls_f-grp )-rep = abap_true.
+        INSERT ls_f-grp INTO TABLE lt_reps.
+      ENDIF.
+    ENDLOOP.
+    IF lines( lt_reps ) > 1 AND mv_act > 0.
+      mo_log->add( iv_field = gc_action iv_type = 'E'
+                   iv_msg = |The ACTION column needs a file with one repeating part - this one has | &&
+                            |{ lines( lt_reps ) }. Remove ACTION (an entry is added when it is new, changed | &&
+                            |when it exists), or split the file| ).
+      rv = abap_false.
+    ENDIF.
 
     " ---- every column the system needs must be there
     LOOP AT lt_dummy INTO ls_f WHERE must = abap_true.
@@ -411,6 +688,11 @@ CLASS lcl_ul IMPLEMENTATION.
         CONTINUE.
       ENDIF.
       IF col_of( ls_f-name ) = 0.
+        " A key that may be blank needs no column: without it the key is
+        " the blank one (see ROW_KEY).
+        IF lcl_cat=>key_optional( ls_f-name ) = abap_true.
+          CONTINUE.
+        ENDIF.
         mo_log->add( iv_field = ls_f-name iv_type = 'E'
                      iv_msg = |Column { ls_f-name } ({ ls_f-text }) is missing - { COND string( WHEN ls_f-key = abap_true
                                 THEN `it identifies the record` ELSE `a new record needs it` ) }| ).
@@ -424,8 +706,9 @@ CLASS lcl_ul IMPLEMENTATION.
       mo_log->add( iv_type = 'E'
                    iv_msg = |This file cannot be used to { COND string( WHEN p_crt = abap_true THEN `create new records`
                             ELSE `change records` ) } as it is - { lines( lt_miss ) } column(s) are missing: | &&
-                            |{ concat_lines_of( table = lt_miss sep = `, ` ) }. Add them to row 1 of the file, or take a | &&
-                            |file written by "Download a file" - it has them| ).
+                            |{ concat_lines_of( table = lt_miss sep = `, ` ) }. Add them to row 1 of the file, give | &&
+                            |a value every row shares under "Fixed values" on the selection screen (FIELD=VALUE, as | &&
+                            |the LSMW recording held it), or take a file written by "Download a file" - it has them| ).
     ENDIF.
     " A change with key columns only has nothing to change. Not said while
     " a heading is unknown: that column may be the one to change.
@@ -453,11 +736,15 @@ CLASS lcl_ul IMPLEMENTATION.
       DATA(lv_i) = col_of( lv_k ).
       DATA ls_kv TYPE ty_kv.
       CLEAR ls_kv.
-      IF lv_i > 0.
+      " A key that may be blank and has no column in the file is the blank
+      " one, written as SAP writes it (counter 000, dunning area space).
+      IF lv_i > 0 OR lcl_cat=>key_optional( lv_k ) = abap_true.
         ls_kv-fld = lcl_cat=>by_name( lv_k ).
         DATA lr_v TYPE REF TO data.
         DATA lv_e TYPE string.
-        lcl_val=>to_int( EXPORTING is_f = ls_kv-fld iv_in = cell( is_row = is_row iv_idx = lv_i )
+        CLEAR: lr_v, lv_e.
+        lcl_val=>to_int( EXPORTING is_f = ls_kv-fld
+                                   iv_in = COND string( WHEN lv_i > 0 THEN cell( is_row = is_row iv_idx = lv_i ) )
                          IMPORTING er_val = lr_v ev_err = lv_e ).
         IF lr_v IS BOUND.
           ASSIGN lr_v->* TO FIELD-SYMBOL(<lv>).
@@ -485,6 +772,15 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
       rv = COND #( WHEN lv_n = 1 THEN ls_kv-val ELSE |{ rv }\|{ ls_kv-val }| ).
     ENDLOOP.
+    " ---- a partner function in a file without the counter column (the
+    " old LSMW files): which entry of the record the row means is read from
+    " the record. With the column in the file nothing changes - an empty
+    " cell is counter 000, as before.
+    IF iv_grp = 'PART' AND iv_num IS NOT INITIAL AND mo_db IS BOUND
+       AND col_of( |{ lcl_cat=>grp( 'PART' )-tab }-PARZA| ) = 0
+       AND own_blank( iv_grp = 'PART' iv_key = rv ) = abap_false.
+      rv = part_entry( is_row = is_row iv_num = iv_num iv_key = rv ).
+    ENDIF.
     " ---- a bank account of the record that differs from the file's only
     " by leading zeros is that account - an account number has no check
     " table to restore them from, and "0123456" read as 123456 was added
@@ -625,6 +921,20 @@ CLASS lcl_ul IMPLEMENTATION.
           " no key in this row for this part
           CONTINUE.
         ENDIF.
+        " A row that names no entry of this part (no partner function in a
+        " row of a file that has partner function columns).
+        IF own_blank( iv_grp = lv_g iv_key = lv_k ) = abap_true.
+          CONTINUE.
+        ENDIF.
+        IF lv_k CS gc_which.
+          mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_part = ls_g-text iv_type = 'E'
+                       iv_msg = |The file has no counter column ({ ls_g-tab }-PARZA) and this row does not say which | &&
+                                |entry of the partner function it means - the record has several, or one with | &&
+                                |another partner. Add the column, or say it with ACTION: I adds a further entry, | &&
+                                |U changes the only one| ).
+          cs_obj-err = abap_true.
+          CONTINUE.
+        ENDIF.
         DATA(lv_have) = xsdbool( cs_obj-exists = abap_true AND mo_db IS BOUND
                                  AND mo_db->rec( iv_grp = lv_g iv_num = cs_obj-num iv_key = lv_k ) IS BOUND ).
         DATA lv_task TYPE c LENGTH 1.
@@ -676,11 +986,22 @@ CLASS lcl_ul IMPLEMENTATION.
         IF condense( lv_raw ) = gc_keep.
           CONTINUE.
         ENDIF.
+        " A file in LSMW layout: the LSMW posted the filled cells only - an
+        " empty one leaves the field as it is. (To clear a field, use a
+        " file of this program's own layout.)
+        DATA(lv_rawe) = condense( lv_raw ).
+        IF p_lsmw = abap_true AND lv_rawe IS INITIAL.
+          CONTINUE.
+        ENDIF.
         DATA(lv_rg) = lcl_cat=>root_of( ls_f-grp ).
         DATA(lv_key) = COND string( WHEN lcl_cat=>grp( ls_f-grp )-rep = abap_true
                                     THEN row_key( is_row = ls_r iv_grp = ls_f-grp iv_num = cs_obj-num )
                                     WHEN lv_rg = 'CENT' THEN ``
                                     ELSE row_key( is_row = ls_r iv_grp = lv_rg ) ).
+        " The entry the row could not name: said above, once.
+        IF lv_key CS gc_which.
+          CONTINUE.
+        ENDIF.
         " A deleted entry takes no values.
         IF lcl_cat=>grp( ls_f-grp )-rep = abap_true
            AND line_exists( cs_obj-ent[ grp = ls_f-grp key = lv_key task = gc_del ] ).
@@ -692,7 +1013,8 @@ CLASS lcl_ul IMPLEMENTATION.
         DATA(lv_kg) = COND ty_grp( WHEN lcl_cat=>grp( ls_f-grp )-rep = abap_true THEN ls_f-grp ELSE lv_rg ).
         DATA(lt_kneed) = lcl_cat=>key_names( lv_kg ).
         DATA(lv_rawc) = condense( lv_raw ).
-        IF lt_kneed IS NOT INITIAL AND lv_key CO '|' AND lv_rawc IS NOT INITIAL.
+        IF lt_kneed IS NOT INITIAL AND lv_rawc IS NOT INITIAL
+           AND ( lv_key CO '|' OR own_blank( iv_grp = ls_f-grp iv_key = lv_key ) = abap_true ).
           mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_part = lcl_cat=>grp( ls_f-grp )-text
                        iv_field = ls_f-name iv_new = lv_raw iv_type = 'E'
                        iv_msg = |{ ls_f-name } has a value, but this row does not say which | &&
@@ -745,6 +1067,21 @@ CLASS lcl_ul IMPLEMENTATION.
                                              clear = xsdbool( <lv_new> IS INITIAL ) )
                  CHANGING  cs_obj = cs_obj ).
       ENDLOOP.
+    ENDLOOP.
+
+    " ---- a new entry of a part whose keys may all be blank (dunning data
+    " without a dunning area) that no value of the file goes to: the row's
+    " company code alone does not ask for one.
+    LOOP AT cs_obj-ent INTO DATA(ls_oe) WHERE task = gc_ins.
+      DATA(lv_oi) = sy-tabix.
+      IF lcl_cat=>keys_optional( ls_oe-grp ) = abap_false
+         OR line_exists( cs_obj-chg[ grp = ls_oe-grp key = ls_oe-key ] ).
+        CONTINUE.
+      ENDIF.
+      DATA(lv_own) = substring_after( val = ls_oe-key sub = `|` occ = -1 ).
+      IF lv_own IS INITIAL.
+        DELETE cs_obj-ent INDEX lv_oi.
+      ENDIF.
     ENDLOOP.
   ENDMETHOD.
 
@@ -1123,9 +1460,12 @@ CLASS lcl_ul IMPLEMENTATION.
     ENDIF.
     put( ir = rr iv_path = `TASK` iv_val = is_ent-task ).
     " DATA_KEY: the part's own keys, the last parts of the entry key.
+    " By position: the parent's keys come first. Not counted from what
+    " SPLIT returns - it drops an empty last part, and a blank dunning area
+    " then took the company code as its value.
     SPLIT ls_g-keys AT ` ` INTO TABLE DATA(lt_own).
     SPLIT is_ent-key AT `|` INTO TABLE DATA(lt_kv).
-    DATA(lv_off) = lines( lt_kv ) - lines( lt_own ).
+    DATA(lv_off) = lines( lcl_cat=>key_names( is_ent-grp ) ) - lines( lt_own ).
     DATA lv_ki TYPE i.
     LOOP AT lt_own INTO DATA(lv_own).
       lv_ki = lv_off + sy-tabix.
@@ -1333,6 +1673,13 @@ CLASS lcl_ul IMPLEMENTATION.
 
     " ---- the values
     DATA lv_addr TYPE abap_bool.
+    " What a number carries besides itself: country, "standard", "do not use".
+    TYPES: BEGIN OF ty_catt,
+             api TYPE fieldname,
+             val TYPE string,
+             chg TYPE ty_chg,
+           END OF ty_catt,
+           tt_catt TYPE STANDARD TABLE OF ty_catt WITH EMPTY KEY.
     TYPES: BEGIN OF ty_com,
              kind TYPE string,
              cons TYPE ad_consnum,
@@ -1341,6 +1688,7 @@ CLASS lcl_ul IMPLEMENTATION.
              xval TYPE abap_bool,
              xext TYPE abap_bool,
              del  TYPE abap_bool,
+             att  TYPE tt_catt,
            END OF ty_com.
     DATA lt_com TYPE STANDARD TABLE OF ty_com WITH EMPTY KEY.
     TYPES: BEGIN OF ty_tax,
@@ -1467,6 +1815,8 @@ CLASS lcl_ul IMPLEMENTATION.
           IF ls_c-fld-api = 'EXTENSION'.
             <ls_com>-ext  = <lv_new>.
             <ls_com>-xext = abap_true.
+          ELSEIF ls_c-fld-api = 'COUNTRY' OR ls_c-fld-api = 'STD_NO' OR ls_c-fld-api = 'FLG_NOUSE'.
+            APPEND VALUE #( api = ls_c-fld-api val = <lv_new> chg = ls_c ) TO <ls_com>-att.
           ELSE.
             <ls_com>-val  = <lv_new>.
             <ls_com>-xval = abap_true.
@@ -1618,6 +1968,17 @@ CLASS lcl_ul IMPLEMENTATION.
       DATA(lv_vfld) = SWITCH string( ls_cm-kind WHEN `TEL` OR `MOB` THEN `TELEPHONE`
                                                 WHEN `FAX`          THEN `FAX`
                                                 ELSE                     `E_MAIL` ).
+      " The country or a flag of a number the record does not have and the
+      " row does not give: nowhere to put it - said, not sent as an empty
+      " new number.
+      IF ls_cm-cons IS INITIAL AND ls_cm-xval = abap_false AND ls_cm-att IS NOT INITIAL.
+        LOOP AT ls_cm-att INTO DATA(ls_at0).
+          skip( is_chg = ls_at0-chg
+                iv_why = |{ ls_at0-chg-fld-name } belongs to a number the record does not have and this | &&
+                         |row does not give - give the number in the same row| ).
+        ENDLOOP.
+        CONTINUE.
+      ENDIF.
       DATA(lr_cl) = new_line( sub( ir = lr_obj iv_path = lv_tpath ) ).
       IF lr_cl IS NOT BOUND.
         CONTINUE.
@@ -1658,6 +2019,18 @@ CLASS lcl_ul IMPLEMENTATION.
         put( ir = lr_cl iv_path = `CONTACT-DATA-R_3_USER`  iv_val = gc_mobile ).
         put( ir = lr_cl iv_path = `CONTACT-DATAX-R_3_USER` iv_val = abap_true ).
       ENDIF.
+      " Country, "standard number", "do not use" - what the file says, also
+      " over the standard flag set for a new number above.
+      LOOP AT ls_cm-att INTO DATA(ls_at).
+        IF sub( ir = lr_cl iv_path = |CONTACT-DATA-{ ls_at-api }| ) IS NOT BOUND
+           OR sub( ir = lr_cl iv_path = |CONTACT-DATAX-{ ls_at-api }| ) IS NOT BOUND.
+          skip( is_chg = ls_at-chg
+                iv_why = |SAP's interface has no place or no change flag for { ls_at-api } on this number| ).
+          CONTINUE.
+        ENDIF.
+        put( ir = lr_cl iv_path = |CONTACT-DATA-{ ls_at-api }|  iv_val = ls_at-val ).
+        put( ir = lr_cl iv_path = |CONTACT-DATAX-{ ls_at-api }| iv_val = abap_true ).
+      ENDLOOP.
     ENDLOOP.
 
     " ---- tax numbers: on the business partner where the country has the category
@@ -1889,6 +2262,12 @@ CLASS lcl_ul IMPLEMENTATION.
               ls_nph-contact-data-r_3_user = gc_mobile.
             ENDIF.
             lv_std = abap_false.
+            LOOP AT ls_nc-att INTO DATA(ls_na) WHERE api <> 'STD_NO'.
+              ASSIGN COMPONENT ls_na-api OF STRUCTURE ls_nph-contact-data TO FIELD-SYMBOL(<lv_na>).
+              IF sy-subrc = 0.
+                <lv_na> = ls_na-val.
+              ENDIF.
+            ENDLOOP.
             APPEND ls_nph TO ls_adr-data-communication-phone-phone.
           WHEN `FAX`.
             DATA ls_nfx TYPE bus_ei_bupa_fax.
@@ -1896,6 +2275,12 @@ CLASS lcl_ul IMPLEMENTATION.
             ls_nfx-contact-task        = gc_ins.
             ls_nfx-contact-data-fax    = ls_nc-val.
             ls_nfx-contact-data-std_no = abap_true.
+            LOOP AT ls_nc-att INTO ls_na WHERE api <> 'STD_NO'.
+              ASSIGN COMPONENT ls_na-api OF STRUCTURE ls_nfx-contact-data TO FIELD-SYMBOL(<lv_nf>).
+              IF sy-subrc = 0.
+                <lv_nf> = ls_na-val.
+              ENDIF.
+            ENDLOOP.
             APPEND ls_nfx TO ls_adr-data-communication-fax-fax.
           WHEN OTHERS.
             DATA ls_nsm TYPE bus_ei_bupa_smtp.
@@ -1903,6 +2288,12 @@ CLASS lcl_ul IMPLEMENTATION.
             ls_nsm-contact-task        = gc_ins.
             ls_nsm-contact-data-e_mail = ls_nc-val.
             ls_nsm-contact-data-std_no = abap_true.
+            LOOP AT ls_nc-att INTO ls_na WHERE api <> 'STD_NO'.
+              ASSIGN COMPONENT ls_na-api OF STRUCTURE ls_nsm-contact-data TO FIELD-SYMBOL(<lv_ns>).
+              IF sy-subrc = 0.
+                <lv_ns> = ls_na-val.
+              ENDIF.
+            ENDLOOP.
             APPEND ls_nsm TO ls_adr-data-communication-smtp-smtp.
         ENDCASE.
       ENDLOOP.
@@ -2127,6 +2518,12 @@ CLASS lcl_ul IMPLEMENTATION.
     IF lt_head IS INITIAL OR lt_rows IS INITIAL.
       MESSAGE 'The file has no data rows - row 1 holds the field names, the data starts in row 2'
               TYPE 'S' DISPLAY LIKE 'E'.
+      RETURN.
+    ENDIF.
+
+    " ---- 0. the fixed values of the selection screen, as columns
+    IF add_const( CHANGING ct_head = lt_head ct_rows = lt_rows ) = abap_false.
+      mo_log->show( 'A fixed value of the selection screen cannot be used - nothing was posted' ).
       RETURN.
     ENDIF.
 

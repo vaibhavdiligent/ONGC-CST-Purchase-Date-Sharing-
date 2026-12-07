@@ -39,8 +39,9 @@ CLASS lcl_app IMPLEMENTATION.
         screen-input = COND #( WHEN p_down = abap_true THEN '1' ELSE '0' ).
         MODIFY SCREEN.
       ENDIF.
-      " Test run: upload only.
-      IF screen-name = 'P_TEST'.
+      " Test run, LSMW layout and fixed values: upload only.
+      IF screen-name = 'P_TEST' OR screen-name = 'P_LSMW'
+         OR screen-name CP 'S_CONST*' OR screen-name CP '%_S_CONST_*'.
         screen-input = COND #( WHEN p_up = abap_true THEN '1' ELSE '0' ).
         MODIFY SCREEN.
       ENDIF.

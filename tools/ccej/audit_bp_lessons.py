@@ -154,7 +154,8 @@ need('a value that finds no place in SAP\'s interface is dropped in silence - th
 need('a record with a value that cannot be sent is posted without it',
      r"IF mt_skip IS NOT INITIAL\..*?NOT POSTED.*?CONTINUE\.\s*\n\s*ENDIF\.\s*\n\s*lv_posted = post\(")
 need('a value whose row names no company code / sales area / entry goes nowhere without a word',
-     r"IF lt_kneed IS NOT INITIAL AND lv_key CO '\|' AND lv_rawc IS NOT INITIAL\.\s*\n\s*mo_log->add\(")
+     r"IF lt_kneed IS NOT INITIAL AND lv_rawc IS NOT INITIAL\s*\n\s*AND \( lv_key CO '\|' OR own_blank\( iv_grp = ls_f-grp "
+     r"iv_key = lv_key \) = abap_true \)\.\s*\n\s*mo_log->add\(")
 need('a message of SAP is not shown under the file\'s own column and row',
      r"METHOD sap_msg\..*?LOOP AT is_obj-chg INTO DATA\(ls_c\) WHERE fld-api = lv_api\..*?"
      r"iv_row = ls_hit-row.*?iv_field = ls_hit-fld-name.*?ENDMETHOD\.")
@@ -170,7 +171,9 @@ need('an unexpected error in one record ends the whole run instead of that recor
 # ---- the business partner's own data (BUT000, BUT0ID, BUT100), added 03.12.2026
 need('a field name on its own is looked for in the partner\'s tables first - COUNTRY, a field of the address '
      'until then, becomes ambiguous and files that worked are refused',
-     r"LOOP AT mt_fld INTO DATA\(ls_f\) WHERE fld = lv_h\.\s*\n\s*IF is_bp\( ls_f-grp \) = abap_true\.\s*\n\s*CONTINUE\.")
+     r"LOOP AT mt_fld INTO DATA\(ls_f\) WHERE fld = lv_h AND qual = abap_false\.\s*\n\s*IF is_bp\( ls_f-grp \) = abap_true\.\s*\n\s*CONTINUE\.")
+need('the country of a telephone number takes the name COUNTRY from the address - files that worked are refused',
+     r"ls_cf-qual = abap_true\.\s*\n\s*add\( ls_cf \)\.")
 need('the partner\'s own parts are read by customer / supplier number - they are keyed by the partner',
      r"WHEN 'BPGN' OR 'BPID' OR 'BPRL'\.\s*\n\s*load_bp\( is_g = ls_g it_num = it_num \)\.")
 need('the partner\'s parts are not filed under the customer / supplier the partner is linked to',
@@ -219,6 +222,57 @@ need('a company code new to a record goes to SAP without its reconciliation acco
      r"IF line_exists\( cs_obj-chg\[ grp = 'COMP' key = ls_e-key fld-name = lv_ak \] \)\.")
 need('the required values of a record are not checked before posting',
      r"validate\( CHANGING cs_obj = <ls_o> \)\.\s*\n\s*need_values\( CHANGING cs_obj = <ls_o> \)\.")
+
+# ---- old LSMW files, checked against the scenario list of 2024-2026 (07.12.2026)
+UL2 = open(os.path.join(ROOT, 'tools', 'ccej', 'bp_maint', '60_ul.abap'), encoding='utf-8').read()
+HD2 = open(os.path.join(ROOT, 'tools', 'ccej', 'bp_maint', '10_head.abap'), encoding='utf-8').read()
+DL2 = open(os.path.join(ROOT, 'tools', 'ccej', 'bp_maint', '50_dl.abap'), encoding='utf-8').read()
+for what, text, lit in (
+    ('the upload has no switch for a file in LSMW layout', HD2, "PARAMETERS p_lsmw AS CHECKBOX."),
+    ('the upload has no fixed values for the constants of an LSMW recording', HD2,
+     "SELECT-OPTIONS s_const FOR gv_const NO INTERVALS LOWER CASE."),
+    ('an empty cell of a file in LSMW layout clears the field - the LSMW posted the filled cells only', UL2,
+     "IF p_lsmw = abap_true AND lv_rawe IS INITIAL.\n          CONTINUE."),
+    ('an empty column of a file in LSMW layout stops the file', UL2,
+     "IF p_lsmw = abap_true AND col_empty( it_rows = it_rows iv_idx = lv_i ) = abap_true."),
+    ('the empty-column rule is applied to a file of the program\'s own layout - there an empty cell clears', UL2,
+     "      IF p_lsmw = abap_true AND col_empty("),
+    ('a file in LSMW layout is refused for bank details next to company code data', UL2, "iv_free   = p_lsmw"),
+    ('several repeating parts are taken in a file of the program\'s own layout', DL2,
+     "IF lines( lt_rep ) > 1 AND iv_free = abap_false."),
+    ('ACTION is taken in a file with several repeating parts - it could not say which it is for', UL2,
+     "IF lines( lt_reps ) > 1 AND mv_act > 0."),
+    ('the fixed values are not in the file before its headings are read', UL2,
+     "IF add_const( CHANGING ct_head = lt_head ct_rows = lt_rows ) = abap_false."),
+    ('a fixed value is taken next to a column of the file for the same field', UL2,
+     "already - remove the fixed value or the column"),
+    ('a fixed value overwrites a row\'s cells instead of being one more column', UL2,
+     "INSERT lv_val INTO <ls_cr>-cells INDEX lv_idx."),
+    ('a key cell is read with the value of the key before (LR_V / LV_E not cleared)', UL2,
+     "CLEAR: lr_v, lv_e.\n        lcl_val=>to_int( EXPORTING is_f = ls_kv-fld"),
+    ('a partner function without its counter column is given counter 000 unseen - the entry is read from the record',
+     UL2, "rv = part_entry( is_row = is_row iv_num = iv_num iv_key = rv )."),
+    ('the counter rule is applied although the file has the counter column - a file that worked changes meaning', UL2,
+     "AND col_of( |{ lcl_cat=>grp( 'PART' )-tab }-PARZA| ) = 0"),
+    ('which entry of a partner function is meant is guessed', UL2, "rv = |{ lv_pre }\\|{ gc_which }|."),
+    ('a row that does not say which partner function entry it means is posted', UL2,
+     "IF lv_k CS gc_which.\n          mo_log->add("),
+    ('a row without a partner function creates an entry with an empty function', UL2,
+     "IF own_blank( iv_grp = lv_g iv_key = lv_k ) = abap_true.\n          CONTINUE."),
+    ('a blank last key (dunning area) takes the key before it as its value - SPLIT drops an empty last part', UL2,
+     "DATA(lv_off) = lines( lcl_cat=>key_names( is_ent-grp ) ) - lines( lt_own )."),
+    ('dunning data is created for every company code row although the file gives none', UL2,
+     "DELETE cs_obj-ent INDEX lv_oi."),
+    ('the country or a flag of a number is sent as the number itself', UL2,
+     "ELSEIF ls_c-fld-api = 'COUNTRY' OR ls_c-fld-api = 'STD_NO' OR ls_c-fld-api = 'FLG_NOUSE'.\n"
+     "            APPEND VALUE #( api = ls_c-fld-api val = <lv_new> chg = ls_c ) TO <ls_com>-att."),
+    ('the country or a flag of a number the record does not have is sent as an empty new number', UL2,
+     "IF ls_cm-cons IS INITIAL AND ls_cm-xval = abap_false AND ls_cm-att IS NOT INITIAL."),
+):
+    if lit not in text:
+        fail.append(what)
+if UL2.count('p_lsmw = abap_true') < 3 or re.search(r'p_lsmw = abap_false', UL2):
+    fail.append('the LSMW-layout rules are not all tied to the switch')
 
 if fail:
     print(f'{len(fail)} problem(s):')

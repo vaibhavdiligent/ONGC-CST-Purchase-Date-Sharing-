@@ -213,6 +213,8 @@ function build(side) {
   body.push(blk(6));
   body.push(table([2600, W - 2600], ['Field', 'Meaning'], [
     [[['Test run (nothing is posted)', 'b']], 'Only for upload (greyed out for download). Ticked: all checks of the program and of SAP run and the result list shows what WOULD change - nothing is saved. Untick it to post.'],
+    [[['File in LSMW layout', 'b']], 'Tick it for a file in the layout of one of the old LSMW objects (row 1 = the LSMW field names). Then: an empty cell leaves the field as it is (the LSMW posted the filled cells only - without the tick an empty cell clears the field); a column with no value in any row is ignored; fields of several parts may stand in one row (bank details next to company code data). Leave it unticked for a file written by "Download a file".'],
+    [[['Fixed values (FIELD=VALUE)', 'b']], `Values every row gets for a column the file does not have - what the LSMW recording held as a constant. One per line, for example ${c.cc === 'KNB1' ? 'KNVV-VTWEG=10 and KNVV-SPART=00' : 'LFM1-EKORG=1000 or LFBK-BANKS=JP'}. The result list shows each fixed value as an information line. A fixed value for a column the file already has is refused.`],
   ]));
 
   body.push(H2('2.7 File (block 7)'));
@@ -496,7 +498,12 @@ function build(side) {
     ['T28', 'Required cell empty', `Create with an empty name, and with a company code but no reconciliation account.`, 'Red lines naming row and column; "NOT POSTED"; other records posted.'],
     ['T29', 'New company code in a change', [`Change > Upload a row with a company code the ${c.whol} does not have, without `, [`${c.cc}-AKONT`, 'c'], '.'], 'Red line "Company code ... is new ... needs its reconciliation account".'],
     ['T30', 'Change without a choice', 'Change > Download without choosing a field.', 'Message "Choose the fields for the file first".'],
-    ['T31', 'Old LSMW file', 'Change > Upload a file in the layout of an LSMW object (row 1 = LSMW field names), Test run.', 'Columns read with their LSMW meaning (information lines); a column that cannot be read is named with the reason.'],
+    ['T31', 'Old LSMW file', 'Change > Upload a file in the layout of an LSMW object (row 1 = LSMW field names) with "File in LSMW layout" ticked, Test run.', 'Columns read with their LSMW meaning (information lines); empty columns listed as ignored; a column with data that cannot be read is named with the reason.'],
+    ['T32', 'LSMW file: empty cells', 'Same file, one cell of a filled field emptied. Run once with and once without "File in LSMW layout".', 'With the tick: no change for that field. Without: the question "Empty cells clear the field".'],
+    ['T33', 'LSMW file: fixed values', `Upload an LSMW file that lacks a key column (${c.cc === 'KNB1' ? 'only the sales organization, no channel / division' : 'no bank country, or no purchasing organization'}) - first without, then with the fixed values on the selection screen.`, 'Without: red line "column ... is missing" and the summary naming "Fixed values". With: information line per fixed value; the records are processed.'],
+    ['T34', 'LSMW file: several parts in a row', 'Upload a general-data LSMW file that also carries bank details and company code data, "File in LSMW layout" ticked.', 'Accepted; rows without bank data add no bank account. The same file without the tick is refused ("one repeating part per file").'],
+    ['T35', 'Fixed value twice', 'Give a fixed value for a column the file has (filled).', 'Red line "the file has the column ... already - remove the fixed value or the column". Nothing posted.'],
+    ['T36', 'Communication details', [`Change > Upload `, ['ADR2-TEL_NUMBER', 'c'], ', ', ['ADR2-COUNTRY', 'c'], ' and ', ['ADR2-FLG_NOUSE', 'c'], ` for a ${c.whol}; then a row with `, ['ADR3-COUNTRY', 'c'], ' only, for a record without a fax number.'], 'First: number, country and flag changed (check in BP). Second: red line "belongs to a number the record does not have", NOT POSTED.'],
   ];
   body.push(table([700, 2000, 3300, W - 6000], ['ID', 'Scenario', 'Steps', 'Expected result'], S));
 

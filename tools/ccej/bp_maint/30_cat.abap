@@ -37,6 +37,16 @@ CLASS lcl_cat DEFINITION FINAL.
     CLASS-METHODS key_names
       IMPORTING iv_grp    TYPE ty_grp
       RETURNING VALUE(rt) TYPE string_table.
+    " A key that may be blank - the dunning area, the vendor sub-range and
+    " plant of a partner function, a partner function's counter. Its column
+    " need not be in the file: without it the key is the blank one.
+    CLASS-METHODS key_optional
+      IMPORTING iv_name   TYPE string
+      RETURNING VALUE(rv) TYPE abap_bool.
+    " A repeating part every key of its own may be blank for (dunning data).
+    CLASS-METHODS keys_optional
+      IMPORTING iv_grp    TYPE ty_grp
+      RETURNING VALUE(rv) TYPE abap_bool.
     " The group a key belongs to and the groups a repeating group hangs on.
     CLASS-METHODS root_of
       IMPORTING iv_grp    TYPE ty_grp
@@ -188,6 +198,27 @@ CLASS lcl_cat IMPLEMENTATION.
 
   METHOD num_name.
     rv = COND #( WHEN gc_side = 'C' THEN `KNA1-KUNNR` ELSE `LFA1-LIFNR` ).
+  ENDMETHOD.
+
+  METHOD key_optional.
+    rv = xsdbool( iv_name = `KNB5-MABER` OR iv_name = `LFB5-MABER`
+               OR iv_name = `WYT3-LTSNR` OR iv_name = `WYT3-WERKS`
+               OR iv_name = `KNVP-PARZA` OR iv_name = `WYT3-PARZA` ).
+  ENDMETHOD.
+
+  METHOD keys_optional.
+    DATA(ls_g) = grp( iv_grp ).
+    IF ls_g-rep = abap_false OR ls_g-keys IS INITIAL.
+      RETURN.
+    ENDIF.
+    rv = abap_true.
+    SPLIT ls_g-keys AT ` ` INTO TABLE DATA(lt_k).
+    LOOP AT lt_k INTO DATA(lv_k).
+      IF key_optional( |{ ls_g-tab }-{ lv_k }| ) = abap_false.
+        rv = abap_false.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
   ENDMETHOD.
 
   METHOD key_names.
@@ -468,7 +499,14 @@ CLASS lcl_cat IMPLEMENTATION.
       ( adrc = 'REGION'     api = 'REGION' )     ( adrc = 'LANGU'      api = 'LANGU' )
       ( adrc = 'TRANSPZONE' api = 'TRANSPZONE' ) ( adrc = 'TIME_ZONE'  api = 'TIME_ZONE' )
       ( adrc = 'TAXJURCODE' api = 'TAXJURCODE' ) ( adrc = 'DEFLT_COMM' api = 'COMM_TYPE' )
-      ( adrc = 'EXTENSION1' api = 'EXTENS_1' )   ( adrc = 'EXTENSION2' api = 'EXTENS_2' ) ).
+      ( adrc = 'EXTENSION1' api = 'EXTENS_1' )   ( adrc = 'EXTENSION2' api = 'EXTENS_2' )
+      " The PO box address and what else the XK01 / XD01 LSMW objects fill
+      " on the address screen (CCBJI, LSMW scenarios of 2024-2026).
+      ( adrc = 'PO_BOX_LOC' api = 'PO_BOX_CIT' ) ( adrc = 'PO_BOX_REG' api = 'PO_BOX_REG' )
+      ( adrc = 'PO_BOX_CTY' api = 'POBOX_CTRY' ) ( adrc = 'PO_BOX_NUM' api = 'PO_W_O_NO' )
+      ( adrc = 'POST_CODE3' api = 'POSTL_COD3' ) ( adrc = 'HOME_CITY'  api = 'HOME_CITY' )
+      ( adrc = 'DONT_USE_S' api = 'DONT_USE_S' ) ( adrc = 'DONT_USE_P' api = 'DONT_USE_P' )
+      ( adrc = 'REGIOGROUP' api = 'REGIOGROUP' ) ).
     DATA(lt_db) = ddic( 'ADRC' ).
     DATA lt_api TYPE SORTED TABLE OF string WITH UNIQUE KEY table_line.
     DATA(lt_c) = comps( 'BAPIAD1VL' ).
@@ -514,6 +552,25 @@ CLASS lcl_cat IMPLEMENTATION.
     IF sy-subrc = 0.
       add( from_dfies( is_d = ls_d iv_grp = 'COMM' iv_api = 'E_MAIL' ) ).
     ENDIF.
+    " What a number carries besides itself: its country, "standard number"
+    " and "do not use" (XK02_ADD_COMM fills them). They are named by table
+    " and field only (QUAL): a column COUNTRY stays the address's country.
+    TYPES: BEGIN OF ty_ca, db TYPE fieldname, api TYPE fieldname, END OF ty_ca.
+    DATA lt_ca TYPE STANDARD TABLE OF ty_ca WITH EMPTY KEY.
+    lt_ca = VALUE #( ( db = 'COUNTRY' api = 'COUNTRY' ) ( db = 'FLGDEFAULT' api = 'STD_NO' )
+                     ( db = 'FLG_NOUSE' api = 'FLG_NOUSE' ) ).
+    DO 3 TIMES.
+      DATA(lt_cd) = SWITCH ddfields( sy-index WHEN 1 THEN lt_2 WHEN 2 THEN lt_3 ELSE lt_6 ).
+      LOOP AT lt_ca INTO DATA(ls_ca).
+        READ TABLE lt_cd INTO ls_d WITH KEY fieldname = ls_ca-db.
+        IF sy-subrc <> 0.
+          CONTINUE.                              " an e-mail address has no country
+        ENDIF.
+        DATA(ls_cf) = from_dfies( is_d = ls_d iv_grp = 'COMM' iv_api = ls_ca-api ).
+        ls_cf-qual = abap_true.
+        add( ls_cf ).
+      ENDLOOP.
+    ENDDO.
   ENDMETHOD.
 
   METHOD add_text.
@@ -580,6 +637,7 @@ CLASS lcl_cat IMPLEMENTATION.
       ( alias = |{ lv_g }-LZONE| name = `ADRC-TRANSPZONE` ) ( alias = |{ lv_g }-TELF1| name = `ADR2-TEL_NUMBER` )
       ( alias = |{ lv_g }-TELFX| name = `ADR3-FAX_NUMBER` )
       ( alias = `POST` name = `ADRC-POST_CODE1` ) ( alias = `POST_CODE` name = `ADRC-POST_CODE1` )
+      ( alias = `POSTCODE2` name = `ADRC-POST_CODE2` )
       ( alias = `SUPPL2` name = `ADRC-STR_SUPPL2` ) ( alias = `SUPPL3` name = `ADRC-STR_SUPPL3` )
       ( alias = `TEL` name = `ADR2-TEL_NUMBER` ) ( alias = `FAX` name = `ADR3-FAX_NUMBER` )
       ( alias = `MOB_NUMBER` name = `ADR2-MOB_NUMBER` )
@@ -933,7 +991,7 @@ CLASS lcl_cat IMPLEMENTATION.
       " field there stays that field (COUNTRY is the address's country, not
       " the country of an identification number). The partner's tables are
       " asked only when none of them has the name.
-      LOOP AT mt_fld INTO DATA(ls_f) WHERE fld = lv_h.
+      LOOP AT mt_fld INTO DATA(ls_f) WHERE fld = lv_h AND qual = abap_false.
         IF is_bp( ls_f-grp ) = abap_true.
           CONTINUE.
         ENDIF.
@@ -943,7 +1001,7 @@ CLASS lcl_cat IMPLEMENTATION.
         APPEND ls_f-name TO et_alt.
       ENDLOOP.
       IF lv_n = 0.
-        LOOP AT mt_fld INTO ls_f WHERE fld = lv_h.
+        LOOP AT mt_fld INTO ls_f WHERE fld = lv_h AND qual = abap_false.
           lv_n = lv_n + 1.
           es_fld = ls_f.
           lv_alt = COND #( WHEN lv_alt IS INITIAL THEN ls_f-name ELSE |{ lv_alt }, { ls_f-name }| ).

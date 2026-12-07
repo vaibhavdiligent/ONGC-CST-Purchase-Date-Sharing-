@@ -70,7 +70,8 @@ def xml(side):
             ('S_FLD', 'Chosen fields'), ('P_TLANG', 'Language of texts'),
             ('S_NUM', v['NUMTEXT']), ('S_BP', 'Business partner'), ('S_BUKRS', 'Company code'),
             ('S_ORG', v['ORGTEXT']), ('P_MAX', 'Records at most'),
-            ('P_TEST', 'Test run (nothing is posted)'), ('P_FILE', 'File'),
+            ('P_TEST', 'Test run (nothing is posted)'), ('P_LSMW', 'File in LSMW layout'),
+            ('S_CONST', 'Fixed values (FIELD=VALUE)'), ('P_FILE', 'File'),
             ('P_XLSX', 'Excel (.xlsx)'), ('P_TXT', 'Text, tab-separated (.txt)')]
     items = [f'    <item>\n     <ID>R</ID>\n     <ENTRY>{v["TITLE"]}</ENTRY>\n     <LENGTH>{len(v["TITLE"])}</LENGTH>\n    </item>']
     for k, t in syms:

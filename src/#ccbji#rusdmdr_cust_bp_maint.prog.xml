@@ -145,6 +145,18 @@
     </item>
     <item>
      <ID>S</ID>
+     <KEY>P_LSMW</KEY>
+     <ENTRY>D       .File in LSMW layout</ENTRY>
+     <LENGTH>28</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>S_CONST</KEY>
+     <ENTRY>D       .Fixed values (FIELD=VALUE)</ENTRY>
+     <LENGTH>35</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
      <KEY>P_FILE</KEY>
      <ENTRY>D       .File</ENTRY>
      <LENGTH>13</LENGTH>

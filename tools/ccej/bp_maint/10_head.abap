@@ -118,6 +118,8 @@ TYPES: BEGIN OF ty_fld,
          sub      TYPE fieldname,  " business partner general data only: the
                                    " part of the API's central data the field
                                    " sits in (BP_PERSON, BP_ORGANIZATION ...)
+         qual     TYPE abap_bool,  " named by TABLE-FIELD only - its field name
+                                   " alone means another field (ADR2-COUNTRY)
        END OF ty_fld,
        tt_fld TYPE STANDARD TABLE OF ty_fld WITH EMPTY KEY.
 
@@ -160,6 +162,9 @@ CONSTANTS:
   gc_clear  TYPE string VALUE '#BLANK#',
   " Column that says what to do with a repeating entry: I, U or D.
   gc_action TYPE string VALUE 'ACTION',
+  " In an entry's key: the row does not say which entry of the record it
+  " means (see LCL_UL=>ROW_KEY, partner functions without their counter).
+  gc_which  TYPE string VALUE '<?>',
   " The API's tasks.
   gc_ins    TYPE c LENGTH 1 VALUE 'I',
   gc_upd    TYPE c LENGTH 1 VALUE 'U',
@@ -175,7 +180,8 @@ DATA: gv_num   TYPE @@NUMTYPE@@,
       gv_bp    TYPE bu_partner,
       gv_bukrs TYPE bukrs,
       gv_org   TYPE @@ORGTYPE@@,
-      gv_fname TYPE ty_fname.
+      gv_fname TYPE ty_fname,
+      gv_const TYPE ty_fname.
 
 *----------------------------------------------------------------------*
 * Selection screen
@@ -222,6 +228,18 @@ SELECTION-SCREEN END OF BLOCK b4.
 
 SELECTION-SCREEN BEGIN OF BLOCK b5 WITH FRAME TITLE TEXT-006.
 PARAMETERS p_test AS CHECKBOX DEFAULT 'X'.
+" A file in the layout of one of the old LSMW objects (row 1: the LSMW
+" source field names). The LSMW posted the filled cells only and took the
+" columns it was built for, so with this set
+"   - an empty cell leaves the field as it is (without it, it clears it);
+"   - a column with no value in any row is ignored;
+"   - fields of several parts may stand in one row (bank details next to
+"     company code data, as the XK01 / XD01 objects have them).
+PARAMETERS p_lsmw AS CHECKBOX.
+" What the LSMW recording held as a constant and the file therefore does
+" not carry - the distribution channel, the division, the company code:
+" one FIELD=VALUE per line (KNVV-VTWEG=10). Every row gets it as a column.
+SELECT-OPTIONS s_const FOR gv_const NO INTERVALS LOWER CASE.
 SELECTION-SCREEN END OF BLOCK b5.
 
 " Not OBLIGATORY: a required field left empty stops every radio button click

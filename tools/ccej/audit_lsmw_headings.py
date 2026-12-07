@@ -42,7 +42,25 @@ def flds(t):
 ADRC = ['NAME1', 'NAME2', 'NAME3', 'NAME4', 'NAME_CO', 'SORT1', 'SORT2', 'TITLE', 'STREET', 'HOUSE_NUM1',
         'HOUSE_NUM2', 'STR_SUPPL1', 'STR_SUPPL2', 'STR_SUPPL3', 'LOCATION', 'BUILDING', 'FLOOR', 'ROOMNUMBER',
         'CITY1', 'CITY2', 'POST_CODE1', 'POST_CODE2', 'PO_BOX', 'COUNTRY', 'REGION', 'LANGU', 'TRANSPZONE',
-        'TIME_ZONE', 'TAXJURCODE', 'DEFLT_COMM', 'EXTENSION1', 'EXTENSION2']
+        'TIME_ZONE', 'TAXJURCODE', 'DEFLT_COMM', 'EXTENSION1', 'EXTENSION2',
+        'PO_BOX_LOC', 'PO_BOX_REG', 'PO_BOX_CTY', 'PO_BOX_NUM', 'POST_CODE3', 'HOME_CITY', 'DONT_USE_S',
+        'DONT_USE_P', 'REGIOGROUP']
+# Fields named by TABLE-FIELD only (LCL_CAT: QUAL) - their field name alone means another field.
+QUAL = {'ADR2-COUNTRY': 'COUNTRY', 'ADR2-FLGDEFAULT': 'FLGDEFAULT', 'ADR2-FLG_NOUSE': 'FLG_NOUSE',
+        'ADR3-COUNTRY': 'COUNTRY', 'ADR3-FLGDEFAULT': 'FLGDEFAULT', 'ADR3-FLG_NOUSE': 'FLG_NOUSE',
+        'ADR6-FLGDEFAULT': 'FLGDEFAULT', 'ADR6-FLG_NOUSE': 'FLG_NOUSE'}
+# Keys that may be blank: their column need not be in the file (LCL_CAT=>KEY_OPTIONAL).
+OPTKEY = {'KNB5-MABER', 'LFB5-MABER', 'WYT3-LTSNR', 'WYT3-WERKS', 'KNVP-PARZA', 'WYT3-PARZA'}
+for _a in ADRC[-9:]:
+    if f"( adrc = '{_a}'" not in CAT:
+        fail.append(f'ADD_ADDR does not offer ADRC-{_a} - the XK01 general data object fills it')
+for _n in QUAL:
+    _t, _f = _n.split('-')
+    if f"db = '{_f}'" not in CAT:
+        fail.append(f'ADD_COMM does not offer {_n} - XK02_ADD_COMM fills it')
+for _k in OPTKEY:
+    if f'`{_k}`' not in CAT:
+        fail.append(f'{_k} is not a key that may be left out of the file')
 m = re.search(r"DATA\(lt_adrf\) = VALUE string_table\((.*?)\)\.\s*\n", CAT, re.S)
 CENT_ADDR = set(re.findall(r'`(\w+)`', m.group(1))) if m else set()
 if not {'ORT02', 'LZONE'} <= CENT_ADDR:
@@ -62,6 +80,7 @@ def catalogue(side):
     P = {f'ADRC-{a}': a for a in ADRC}
     P.update({'ADR2-TEL_NUMBER': 'TEL_NUMBER', 'ADR2-MOB_NUMBER': 'TEL_NUMBER', 'ADR2-TEL_EXTENS': 'TEL_EXTENS',
               'ADR3-FAX_NUMBER': 'FAX_NUMBER', 'ADR3-FAX_EXTENS': 'FAX_EXTENS', 'ADR6-SMTP_ADDR': 'SMTP_ADDR'})
+    P.update(QUAL)
     for t, ks in KEYS[side].items():
         for k in ks.split():
             P[f'{t}-{k}'] = k
@@ -127,7 +146,7 @@ def resolve(h, P, A, side, have=None):
         return h, 'field'
     if h in A and A[h] in P:
         return A[h], 'alias'
-    hits = [n for n, f in P.items() if f == h] if '-' not in h else []
+    hits = [n for n, f in P.items() if f == h and n not in QUAL] if '-' not in h else []
     if len(hits) == 1:
         return hits[0], 'name'
     la = L[side]['alias']
@@ -137,8 +156,22 @@ def resolve(h, P, A, side, have=None):
     if len(hits) > 1:
         if have is None:
             return None, 'ambiguous ' + ', '.join(sorted(hits))
-        keyed = [n for n in hits if part_keys(n, side) and all(k in have for k in part_keys(n, side))]
-        plain = [n for n in hits if not part_keys(n, side)]
+        # MAP_COLS: a field another column was read as is out; a key that may be blank needs no
+        # column; of two keyed parts, the one the file has other fields of
+        cand = [n for n in hits if n not in have]
+        keyed = [n for n in cand if part_keys(n, side)
+                 and all(k in have or k in OPTKEY for k in part_keys(n, side))]
+        plain = [n for n in cand if not part_keys(n, side)]
+        if len(keyed) > 1:
+            def part(n):
+                t = n.split('-')[0]
+                g = GRPT.get(t)
+                return t if g in ('TAXI', 'PART', 'UNLD', 'BANK', 'CONT', 'DUNN', 'WTAX') else \
+                    {'PART': 'KNVV' if side == 'C' else 'LFM1'}.get(g, t)
+            allk = {k for n in P for k in part_keys(n, side)} | {'KNA1-KUNNR', 'LFA1-LIFNR'}
+            data = [n for n in keyed if any(o not in allk and o != n and part(o) == part(n) for o in have)]
+            if len(data) == 1:
+                keyed = data
         fit = keyed[0] if len(keyed) == 1 else plain[0] if not keyed and len(plain) == 1 else None
         if len(keyed) > 1:
             take = None
@@ -181,6 +214,8 @@ def meant(r, side):
                 p = ('ADR2-' if 'TEL' in p else 'ADR3-') + p.split('-')[1]
             if p == 'KNVP-KUNN2':
                 p = 'KNVP-PARTNER'
+            if p == 'ADRC-POSTCODE2':                              # the PO box postal code, by its screen name
+                p = 'ADRC-POST_CODE2'
             ok.add(p)
     return ok
 
@@ -255,6 +290,11 @@ for what, text, pat in (
      r"IF lv_skip = abap_true\.\s*\n\s*mo_log->add\(.*?ignored.*?CONTINUE\."),
     ('a field name two tables have is not decided by the file\'s key columns', UL,
      r"WHEN lines\( lt_keyed \) = 1 THEN lt_keyed\[ 1 \]\s*\n\s*WHEN lt_keyed IS INITIAL AND lines\( lt_plain \) = 1 THEN lt_plain\[ 1 \]"),
+    ('a field another column of the file was read as is still a candidate for a name two tables have', UL,
+     r"LOOP AT ls_p-alt INTO DATA\(lv_alt\)\.\s*\n\s*IF col_of\( lv_alt \) > 0\.\s*\n\s*CONTINUE\."),
+    ('of two keyed parts the one the file has other fields of is not taken', UL,
+     r"IF lines\( lt_keyed \) > 1 AND lines\( lt_data \) = 1\.\s*\n\s*lt_keyed = lt_data\."),
+
     ('the LSMW meaning of a name is taken against the file\'s key columns - a guess', UL,
      r"WHEN lines\( lt_keyed \) > 1 THEN ``\s*\n\s*WHEN ls_p-lsmw IS INITIAL THEN lv_fit\s*\n\s*"
      r"WHEN lv_fit IS INITIAL OR lv_fit = ls_p-lsmw THEN ls_p-lsmw\s*\n\s*ELSE ``"),
@@ -265,6 +305,9 @@ for what, text, pat in (
 ):
     if not re.search(pat, text, re.S):
         fail.append(what)
+
+if 'IF lcl_cat=>key_optional( ls_f-name ) = abap_true.\n          CONTINUE.' not in UL:
+    fail.append('a key that may be blank still needs its column in the file')
 
 if fail:
     print(f'{len(fail)} problem(s):')
