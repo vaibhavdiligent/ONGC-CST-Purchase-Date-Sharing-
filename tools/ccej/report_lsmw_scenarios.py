@@ -31,11 +31,10 @@ OWN = {'UPD_RSK_CLS': ('Customer', 'Not covered',
                        'To be decided: a credit profile upload through the business partner interface'),
        'XD02_LFB1A': ('Vendor', 'Covered - to confirm with the file',
                       'Supplier company code data (LFB1) is in the supplier program; the LSMW field list does not '
-                      'have this object, so its columns could not be replayed', 'Test with the real file (1 run in 2 years)'),
-       'CRT_VEND': ('Both', 'Covered - two files',
-                    'Creates a supplier (XK01) and a customer (XD01) in one LSMW object; there is one program for '
-                    'customers and one for suppliers',
-                    'Split into a supplier file and a customer file; not in the LSMW field list - test with the real file')}
+                      'have this object, so its columns could not be replayed', 'Test with the real file (1 run in 2 years)')}
+# said in addition to what the replay finds
+ALSO = {'CRT_VEND': 'Supplier half (structure XK01_WD) replayed from the field mapping sent on 08.12.2026. The customer '
+                    'half (XD01_WD) is a file of its own for the customer program - its field mapping was not sent'}
 PROG = {'Customer': '/CCBJI/RUSDMDR_CUST_BP_MAINT', 'Vendor': '/CCBJI/RUMMMDR_VEND_BP_MAINT', 'Both': 'both programs'}
 ORDER = ['Covered - runs as it is', 'Covered - with fixed values / empty columns', 'Covered - file needs changes',
          'Not covered', 'Out of scope (LEO decommissioned)', 'Not impacted (stays LSMW)']
@@ -51,6 +50,8 @@ for d in SC:
         c = comp[k]
         side, verdict, fixed = c[0], c[8], c[9] or ''
         why = '; '.join(f'{x[3]} ({x[4]}): {x[6]}' for x in cols[(k[2], k[1])]) or 'Every column is read as the LSMW posted it'
+        if k[2] in ALSO:
+            why += '. ' + ALSO[k[2]]
         if verdict.startswith('Out of scope'):
             cat = ORDER[4]
             todo = ('None - the scenario list itself marks LEO as decommissioned (SAP WM row). The object ran until '

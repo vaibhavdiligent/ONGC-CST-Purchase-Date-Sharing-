@@ -6,7 +6,7 @@ Replays the heading logic (see audit_lsmw_headings.py) per LSMW object and
 writes docs/ccej/CCBJI_LSMW_File_Compatibility.xlsx: one row per object with
 its verdict, and one row per column that is not read with the reason.
 """
-import collections, os
+import collections, json, os
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment
 
@@ -16,6 +16,8 @@ src = open(os.path.join(HERE, 'audit_lsmw_headings.py'), encoding='utf-8').read(
 ns = {'__file__': os.path.join(HERE, 'audit_lsmw_headings.py')}
 exec(compile(src, 'audit_lsmw_headings.py', 'exec'), ns)
 REC, L = ns['REC'], ns['L']
+# LSMW objects the field catalogue does not have, from the field mapping the customer sent
+REC = REC + json.load(open(os.path.join(HERE, 'lsmw_extra_objects.json'), encoding='utf-8'))['records']
 
 WHY = {'LEO': 'ORTEC LEO field - LEO is decommissioned with the conversion (out of scope)',
        'ISJP': 'IS-JP invoice summary data - not in the business partner interface; this file cannot be uploaded here',
@@ -109,6 +111,20 @@ for side, sname in (('C', 'Customer'), ('V', 'Vendor')):
         grps = {grp_of(n, side) for n in data} - {None}
         need = [k for g in sorted(grps) for k in keynames(g, side)]
         fixed = sorted({k for k in need if k not in names and k not in OPTKEY}) + sorted(pfix)
+        # ---- a creation: what CHECK_COLS wants of a new record (LCL_DL=>COMPLETE) - name, search term,
+        # country, language; the reconciliation account with company code data, the currency with
+        # sales / purchasing data. An LSMW recording held these as constants; here they are fixed
+        # values. An object without name and address columns extends an existing record (Change).
+        create = (obj.startswith('CRT_') or 'XK01' in obj or 'XD01' in obj) \
+            and any(n.startswith('ADRC-') for n in names)
+        if create and not leo:
+            b, sa = ('KNB1', 'KNVV') if side == 'C' else ('LFB1', 'LFM1')
+            cneed = ['ADRC-NAME1', 'ADRC-SORT1', 'ADRC-COUNTRY', 'ADRC-LANGU']
+            if grps & {'COMP', 'DUNN', 'WTAX'}:
+                cneed.append(f'{b}-AKONT')
+            if grps & {'SALE', 'PURC', 'PART'}:
+                cneed.append(f'{sa}-WAERS')
+            fixed += [n for n in cneed if n not in names and n not in fixed]
         nonum = num not in names
         isjp = any('IS-JP' in b[3] for b in bad)
         if leo:
@@ -154,6 +170,7 @@ for line in (
     '  - an empty cell leaves the field as it is (as the LSMW did; #CLEAR empties a field); a column with no value in any row is ignored;',
     '  - fields of several parts may stand in one row (bank details next to company code data).',
     '"Fixed values": key columns the LSMW recording held as constants (distribution channel, division, company code ...). Give them on the selection screen, one FIELD=VALUE per line.',
+    'A creation (new customer / supplier) also needs name, search term, country and language, the reconciliation account with company code data and the currency with sales / purchasing data - listed as fixed values where the file has no column for them. The account group of a new record is chosen on the selection screen. Whatever else the LSMW recording typed as a constant (payment terms, payment methods ...) is not in the field list: give it as a fixed value as well.',
     '"Taken only when empty": a column this program cannot post (see sheet 2). Empty in every row it is ignored; with a value the file is refused with the reason.',
     'Still to do for any old file: save .xls as .xlsx or as tab-separated text.',
     'Offline replay only - not run in SAP. Test each layout once with "Test run", with a real file.',
