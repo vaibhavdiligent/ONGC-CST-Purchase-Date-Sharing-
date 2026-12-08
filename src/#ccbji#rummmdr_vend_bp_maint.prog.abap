@@ -3957,8 +3957,11 @@ CLASS lcl_file IMPLEMENTATION.
       DATA lt_ft TYPE filetable.
       DATA lv_rc TYPE i.
       DATA lv_ua TYPE i.
+      " WINDOW_TITLE is typed STRING: a text symbol (type C) is refused there
+      " with a syntax error (CCBJI, 09.12.2026) - handed over as a string.
+      DATA(lv_wtitle) = CONV string( 'Select the file to upload'(021) ).
       cl_gui_frontend_services=>file_open_dialog(
-        EXPORTING  window_title = 'Select the file to upload'(021)
+        EXPORTING  window_title = lv_wtitle
                    file_filter  = lv_filter
         CHANGING   file_table   = lt_ft
                    rc           = lv_rc

@@ -45,6 +45,13 @@ RULES = [
      'APPEND cannot write into a method call'),
     (re.compile(rf'^(?:INSERT|COLLECT)\b.*\bINTO\s+(?:TABLE\s+)?{CALL}', re.I),
      'INSERT / COLLECT cannot write into a method call'),
+    # CCBJI, 09.12.2026: window_title = 'Select the file'(021) in CL_GUI_FRONTEND_SERVICES=>
+    # FILE_OPEN_DIALOG - "The type C of 'Se'(021) is not compatible with the type STRING of
+    # WINDOW_TITLE". A plain literal is converted for a typed parameter, a text symbol is not;
+    # abaplint does not know SAP's signatures. The program's own LOG->SHOW takes CLIKE.
+    (re.compile(r'(?:=>|->)\s*(?!show\b)\w+\s*\((?:[^()]|\((?!\d{3}\)))*L\(\d{3}\)', re.I),
+     "a text symbol ('Text'(nnn), type C) is handed to a method - a parameter typed STRING refuses it "
+     'with a syntax error; put it in a string variable first'),
 ]
 
 findings = []
