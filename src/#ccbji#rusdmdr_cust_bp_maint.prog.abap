@@ -1843,6 +1843,15 @@ CLASS lcl_cat IMPLEMENTATION.
     IF gc_side = 'C'.
       APPEND VALUE #( alias = `KTONR` name = `KNVP-PARTNER` ) TO lt_a.
     ENDIF.
+    " The instruction keys for data medium exchange stand on the payment
+    " transactions screen of XK01 / XD01, next to the bank details, and the
+    " LSMW templates name them with the bank table (LFBK-DTAWS). They are
+    " fields of the general data (LFA1 / KNA1) - read as those (CCBJI,
+    " 08.12.2026).
+    DATA(lv_k) = COND string( WHEN gc_side = 'C' THEN `KNBK` ELSE `LFBK` ).
+    APPEND LINES OF VALUE tt_alias(
+      ( alias = |{ lv_k }-DTAWS| name = |{ lv_g }-DTAWS| )
+      ( alias = |{ lv_k }-DTAMS| name = |{ lv_g }-DTAMS| ) ) TO lt_a.
     " The partner's name, search terms and title under their BUT000 names:
     " the name and address columns write them to the partner too.
     APPEND LINES OF VALUE tt_alias(
@@ -4059,11 +4068,21 @@ CLASS lcl_sel IMPLEMENTATION.
     DATA(lt_all) = lcl_cat=>all( ).
     " A role of the business partner has no field but its key: the role
     " itself is what is chosen.
-    LOOP AT lt_all INTO DATA(ls_f) WHERE key = abap_false OR grp = 'BPRL'.
+    " The keys of a part are listed too (CCBJI, 08.12.2026: "LFBK-BANKS,
+    " -BANKL, -BANKN are not available - they are in the LSMW template").
+    " They were left out because a file gets them by itself with any field
+    " of the part - but a bank account that is only country, bank key and
+    " account number could not be chosen at all, and a key that is not in
+    " the list reads as a field the program does not have. Only the number
+    " of the customer / supplier stays out: every file has it.
+    DATA(lv_num) = lcl_cat=>num_name( ).
+    LOOP AT lt_all INTO DATA(ls_f) WHERE name <> lv_num.
       APPEND VALUE #( sel  = COND #( WHEN line_exists( lt_now[ table_line = ls_f-name ] ) THEN 'X' )
                       part = lcl_cat=>grp( ls_f-grp )-text
                       name = ls_f-name
-                      text = ls_f-text ) TO lt_pick.
+                      text = COND #( WHEN ls_f-key = abap_true AND ls_f-grp <> 'BPRL'
+                                     THEN |(key) { ls_f-text }|
+                                     ELSE ls_f-text ) ) TO lt_pick.
     ENDLOOP.
 
     DATA lt_fcat TYPE slis_t_fieldcat_alv.

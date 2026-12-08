@@ -650,6 +650,15 @@ CLASS lcl_cat IMPLEMENTATION.
     IF gc_side = 'C'.
       APPEND VALUE #( alias = `KTONR` name = `KNVP-PARTNER` ) TO lt_a.
     ENDIF.
+    " The instruction keys for data medium exchange stand on the payment
+    " transactions screen of XK01 / XD01, next to the bank details, and the
+    " LSMW templates name them with the bank table (LFBK-DTAWS). They are
+    " fields of the general data (LFA1 / KNA1) - read as those (CCBJI,
+    " 08.12.2026).
+    DATA(lv_k) = COND string( WHEN gc_side = 'C' THEN `KNBK` ELSE `LFBK` ).
+    APPEND LINES OF VALUE tt_alias(
+      ( alias = |{ lv_k }-DTAWS| name = |{ lv_g }-DTAWS| )
+      ( alias = |{ lv_k }-DTAMS| name = |{ lv_g }-DTAMS| ) ) TO lt_a.
     " The partner's name, search terms and title under their BUT000 names:
     " the name and address columns write them to the partner too.
     APPEND LINES OF VALUE tt_alias(

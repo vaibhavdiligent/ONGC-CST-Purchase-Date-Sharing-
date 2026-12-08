@@ -194,8 +194,16 @@ need('a value of the partner\'s general data that finds no place is dropped in s
      r"WHEN 'BPGN'\..*?IF lr_gd IS NOT BOUND OR lr_gx IS NOT BOUND\.\s*\n\s*skip\(")
 need('an identification number Excel shortened (12345 for 0012345) is added as a second number',
      r"IF iv_grp = 'BPID' AND iv_num IS NOT INITIAL AND mo_db IS BOUND")
-need('a role cannot be chosen: it has no field but its key',
-     r"LOOP AT lt_all INTO DATA\(ls_f\) WHERE key = abap_false OR grp = 'BPRL'\.")
+# CCBJI, 08.12.2026: "LFBK-BANKS, -BANKL, -BANKN and LFBK-DTAWS are not
+# available in the vendor program - they are in the LSMW template XK01". The
+# three are the keys of the bank details and were left out of the list to
+# choose from; DTAWS is a field of the general data, named with the bank
+# table in the template.
+need('the keys of a part (LFBK-BANKS, -BANKL, -BANKN; a role) cannot be chosen for the file - only the number stays out',
+     r"DATA\(lv_num\) = lcl_cat=>num_name\( \)\.\s*\n\s*LOOP AT lt_all INTO DATA\(ls_f\) WHERE name <> lv_num\.")
+need('the instruction keys named with the bank table (LFBK-DTAWS, KNBK-DTAWS) are refused as unknown columns',
+     r"\( alias = \|\{ lv_k \}-DTAWS\| name = \|\{ lv_g \}-DTAWS\| \)\s*\n\s*"
+     r"\( alias = \|\{ lv_k \}-DTAMS\| name = \|\{ lv_g \}-DTAMS\| \) \) TO lt_a\.")
 need('a file with roles or identification numbers only is read as a file without a repeating part - ACTION is ignored',
      r"IF ls_f-key = abap_true AND lcl_cat=>is_bp\( ls_f-grp \) = abap_false\.\s*\n\s*CONTINUE\.\s*\n\s*ENDIF\.\s*\n\s*APPEND ls_f-name TO lt_names\.")
 need('the partner\'s name under its BUT000 name (NAME_ORG1) is not led to the name column',
