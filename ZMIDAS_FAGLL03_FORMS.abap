@@ -603,8 +603,16 @@ AND FISCALYEAR = @TA_BKPF-GJAHR AND GLACCOUNT IN @S_SAKNR INTO TABLE
 
         DATA(ta_bseg_filter) = ta_bseg.
 
-        SORT ta_bseg BY belnr.
-        DELETE ADJACENT DUPLICATES FROM ta_bseg COMPARING belnr.
+* **BEGIN OF CHANGE 08.12.2026 - document list must be unique per
+* company code / document / year. COMPARING belnr alone dropped a document
+* when another company code posted the same number on the same entry date
+* (e.g. 3200006664: CoCd 3600 and 3800 both entered 02.12.2026); the direct
+* read selects by full key, so the dropped document was never loaded.
+*        SORT ta_bseg BY belnr.
+*        DELETE ADJACENT DUPLICATES FROM ta_bseg COMPARING belnr.
+        SORT ta_bseg BY bukrs belnr gjahr.
+        DELETE ADJACENT DUPLICATES FROM ta_bseg COMPARING bukrs belnr gjahr.
+* **END OF CHANGE 08.12.2026
 
         "Pass data year wise
         DATA(ta_bseg_gjahr) = ta_bseg.
