@@ -149,8 +149,13 @@ def _pool(side, lang):
     for typ, k, e, t in texts(side):
         txt = e if lang == 'E' else t
         ln = max(len(e), len(t))
+        # A selection text: abapGit keeps the first 8 characters of the text pool entry (the
+        # dictionary flag and filler) in an element SPLIT and the text itself in ENTRY; without
+        # SPLIT they are blank, which is a text of the program's own. LENGTH counts them
+        # (ZCL_ABAPGIT_OBJECTS_PROGRAM=>ADD_TPOOL / READ_TPOOL, read 09.12.2026). Until then
+        # ENTRY was written as 'D       .<text>' - imported, the screen would have shown that.
         if typ == 'S':
-            txt, ln = 'D       .' + txt, ln + 9
+            ln += 8
         key = f'     <KEY>{k}</KEY>\n' if k else ''
         txt = txt.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
         items.append(f'    <item>\n     <ID>{typ}</ID>\n{key}     <ENTRY>{txt}</ENTRY>\n     <LENGTH>{ln}</LENGTH>\n    </item>')
@@ -184,6 +189,7 @@ def tran_file(side):
 def tran_xml(side):
     v = SIDES[side]
     assert len(v['TCODE']) <= 20 and len(v['PROGU']) <= 30 and len(v['TTEXT']) <= 36, v
+    assert len(JA_SIDE[side]['TTEXT']) <= 36, JA_SIDE[side]
     return ('<?xml version="1.0" encoding="utf-8"?>\n'
             '<abapGit version="v1.0.0" serializer="LCL_OBJECT_TRAN" serializer_version="v1.0.0">\n'
             ' <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">\n'
@@ -204,6 +210,11 @@ def tran_xml(side):
             f'    <TCODE>{v["TCODE"]}</TCODE>\n'
             f'    <TTEXT>{v["TTEXT"]}</TTEXT>\n'
             '   </TSTCT>\n'
+            # the transaction text in Japanese (ZCL_ABAPGIT_OBJECT_TRAN=>DESERIALIZE_TEXTS reads
+            # I18N_TPOOL as a table of TSTCT and sets the transaction code itself)
+            '   <I18N_TPOOL>\n    <TSTCT>\n     <SPRSL>J</SPRSL>\n'
+            f'     <TTEXT>{JA_SIDE[side]["TTEXT"]}</TTEXT>\n'
+            '    </TSTCT>\n   </I18N_TPOOL>\n'
             '  </asx:values>\n'
             ' </asx:abap>\n'
             '</abapGit>\n')

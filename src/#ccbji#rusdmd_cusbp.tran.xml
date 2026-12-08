@@ -18,6 +18,12 @@
     <TCODE>/CCBJI/RUSDMD_CUSBP</TCODE>
     <TTEXT>Customer master download / upload</TTEXT>
    </TSTCT>
+   <I18N_TPOOL>
+    <TSTCT>
+     <SPRSL>J</SPRSL>
+     <TTEXT>得意先マスタ ダウンロード／アップロード</TTEXT>
+    </TSTCT>
+   </I18N_TPOOL>
   </asx:values>
  </asx:abap>
 </abapGit>

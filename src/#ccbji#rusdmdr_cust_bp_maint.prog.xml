@@ -230,110 +230,110 @@
     <item>
      <ID>S</ID>
      <KEY>P_CRT</KEY>
-     <ENTRY>D       .Create new records</ENTRY>
-     <LENGTH>27</LENGTH>
-    </item>
-    <item>
-     <ID>S</ID>
-     <KEY>P_CHG</KEY>
-     <ENTRY>D       .Change existing records</ENTRY>
-     <LENGTH>32</LENGTH>
-    </item>
-    <item>
-     <ID>S</ID>
-     <KEY>P_DOWN</KEY>
-     <ENTRY>D       .Download a file</ENTRY>
-     <LENGTH>24</LENGTH>
-    </item>
-    <item>
-     <ID>S</ID>
-     <KEY>P_UP</KEY>
-     <ENTRY>D       .Upload a filled file</ENTRY>
-     <LENGTH>29</LENGTH>
-    </item>
-    <item>
-     <ID>S</ID>
-     <KEY>P_KTOGR</KEY>
-     <ENTRY>D       .Account group</ENTRY>
-     <LENGTH>22</LENGTH>
-    </item>
-    <item>
-     <ID>S</ID>
-     <KEY>P_BPGRP</KEY>
-     <ENTRY>D       .BP grouping (optional)</ENTRY>
-     <LENGTH>31</LENGTH>
-    </item>
-    <item>
-     <ID>S</ID>
-     <KEY>S_FLD</KEY>
-     <ENTRY>D       .Chosen fields</ENTRY>
-     <LENGTH>22</LENGTH>
-    </item>
-    <item>
-     <ID>S</ID>
-     <KEY>P_TLANG</KEY>
-     <ENTRY>D       .Language of texts</ENTRY>
+     <ENTRY>Create new records</ENTRY>
      <LENGTH>26</LENGTH>
     </item>
     <item>
      <ID>S</ID>
-     <KEY>S_NUM</KEY>
-     <ENTRY>D       .Customer</ENTRY>
-     <LENGTH>17</LENGTH>
+     <KEY>P_CHG</KEY>
+     <ENTRY>Change existing records</ENTRY>
+     <LENGTH>31</LENGTH>
     </item>
     <item>
      <ID>S</ID>
-     <KEY>S_BP</KEY>
-     <ENTRY>D       .Business partner</ENTRY>
-     <LENGTH>25</LENGTH>
+     <KEY>P_DOWN</KEY>
+     <ENTRY>Download a file</ENTRY>
+     <LENGTH>23</LENGTH>
     </item>
     <item>
      <ID>S</ID>
-     <KEY>S_BUKRS</KEY>
-     <ENTRY>D       .Company code</ENTRY>
+     <KEY>P_UP</KEY>
+     <ENTRY>Upload a filled file</ENTRY>
+     <LENGTH>28</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_KTOGR</KEY>
+     <ENTRY>Account group</ENTRY>
      <LENGTH>21</LENGTH>
     </item>
     <item>
      <ID>S</ID>
+     <KEY>P_BPGRP</KEY>
+     <ENTRY>BP grouping (optional)</ENTRY>
+     <LENGTH>30</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>S_FLD</KEY>
+     <ENTRY>Chosen fields</ENTRY>
+     <LENGTH>21</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_TLANG</KEY>
+     <ENTRY>Language of texts</ENTRY>
+     <LENGTH>25</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>S_NUM</KEY>
+     <ENTRY>Customer</ENTRY>
+     <LENGTH>16</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>S_BP</KEY>
+     <ENTRY>Business partner</ENTRY>
+     <LENGTH>24</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>S_BUKRS</KEY>
+     <ENTRY>Company code</ENTRY>
+     <LENGTH>20</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
      <KEY>S_ORG</KEY>
-     <ENTRY>D       .Sales organization</ENTRY>
-     <LENGTH>27</LENGTH>
+     <ENTRY>Sales organization</ENTRY>
+     <LENGTH>26</LENGTH>
     </item>
     <item>
      <ID>S</ID>
      <KEY>P_MAX</KEY>
-     <ENTRY>D       .Records at most</ENTRY>
-     <LENGTH>24</LENGTH>
+     <ENTRY>Records at most</ENTRY>
+     <LENGTH>23</LENGTH>
     </item>
     <item>
      <ID>S</ID>
      <KEY>P_TEST</KEY>
-     <ENTRY>D       .Test run (nothing is posted)</ENTRY>
-     <LENGTH>37</LENGTH>
+     <ENTRY>Test run (nothing is posted)</ENTRY>
+     <LENGTH>36</LENGTH>
     </item>
     <item>
      <ID>S</ID>
      <KEY>S_CONST</KEY>
-     <ENTRY>D       .Fixed values (FIELD=VALUE)</ENTRY>
-     <LENGTH>35</LENGTH>
+     <ENTRY>Fixed values (FIELD=VALUE)</ENTRY>
+     <LENGTH>34</LENGTH>
     </item>
     <item>
      <ID>S</ID>
      <KEY>P_FILE</KEY>
-     <ENTRY>D       .File</ENTRY>
-     <LENGTH>13</LENGTH>
+     <ENTRY>File</ENTRY>
+     <LENGTH>12</LENGTH>
     </item>
     <item>
      <ID>S</ID>
      <KEY>P_XLSX</KEY>
-     <ENTRY>D       .Excel (.xlsx)</ENTRY>
-     <LENGTH>24</LENGTH>
+     <ENTRY>Excel (.xlsx)</ENTRY>
+     <LENGTH>23</LENGTH>
     </item>
     <item>
      <ID>S</ID>
      <KEY>P_TXT</KEY>
-     <ENTRY>D       .Text, tab-separated (.txt)</ENTRY>
-     <LENGTH>35</LENGTH>
+     <ENTRY>Text, tab-separated (.txt)</ENTRY>
+     <LENGTH>34</LENGTH>
     </item>
    </TPOOL>
    <I18N_TPOOL>
@@ -558,110 +558,110 @@
       <item>
        <ID>S</ID>
        <KEY>P_CRT</KEY>
-       <ENTRY>D       .新規レコードを登録</ENTRY>
-       <LENGTH>27</LENGTH>
-      </item>
-      <item>
-       <ID>S</ID>
-       <KEY>P_CHG</KEY>
-       <ENTRY>D       .既存レコードを変更</ENTRY>
-       <LENGTH>32</LENGTH>
-      </item>
-      <item>
-       <ID>S</ID>
-       <KEY>P_DOWN</KEY>
-       <ENTRY>D       .ファイルをダウンロード</ENTRY>
-       <LENGTH>24</LENGTH>
-      </item>
-      <item>
-       <ID>S</ID>
-       <KEY>P_UP</KEY>
-       <ENTRY>D       .入力済みファイルをアップロード</ENTRY>
-       <LENGTH>29</LENGTH>
-      </item>
-      <item>
-       <ID>S</ID>
-       <KEY>P_KTOGR</KEY>
-       <ENTRY>D       .勘定グループ</ENTRY>
-       <LENGTH>22</LENGTH>
-      </item>
-      <item>
-       <ID>S</ID>
-       <KEY>P_BPGRP</KEY>
-       <ENTRY>D       .BP グルーピング（任意）</ENTRY>
-       <LENGTH>31</LENGTH>
-      </item>
-      <item>
-       <ID>S</ID>
-       <KEY>S_FLD</KEY>
-       <ENTRY>D       .選択済み項目</ENTRY>
-       <LENGTH>22</LENGTH>
-      </item>
-      <item>
-       <ID>S</ID>
-       <KEY>P_TLANG</KEY>
-       <ENTRY>D       .テキストの言語</ENTRY>
+       <ENTRY>新規レコードを登録</ENTRY>
        <LENGTH>26</LENGTH>
       </item>
       <item>
        <ID>S</ID>
-       <KEY>S_NUM</KEY>
-       <ENTRY>D       .得意先</ENTRY>
-       <LENGTH>17</LENGTH>
+       <KEY>P_CHG</KEY>
+       <ENTRY>既存レコードを変更</ENTRY>
+       <LENGTH>31</LENGTH>
       </item>
       <item>
        <ID>S</ID>
-       <KEY>S_BP</KEY>
-       <ENTRY>D       .ビジネスパートナ</ENTRY>
-       <LENGTH>25</LENGTH>
+       <KEY>P_DOWN</KEY>
+       <ENTRY>ファイルをダウンロード</ENTRY>
+       <LENGTH>23</LENGTH>
       </item>
       <item>
        <ID>S</ID>
-       <KEY>S_BUKRS</KEY>
-       <ENTRY>D       .会社コード</ENTRY>
+       <KEY>P_UP</KEY>
+       <ENTRY>入力済みファイルをアップロード</ENTRY>
+       <LENGTH>28</LENGTH>
+      </item>
+      <item>
+       <ID>S</ID>
+       <KEY>P_KTOGR</KEY>
+       <ENTRY>勘定グループ</ENTRY>
        <LENGTH>21</LENGTH>
       </item>
       <item>
        <ID>S</ID>
+       <KEY>P_BPGRP</KEY>
+       <ENTRY>BP グルーピング（任意）</ENTRY>
+       <LENGTH>30</LENGTH>
+      </item>
+      <item>
+       <ID>S</ID>
+       <KEY>S_FLD</KEY>
+       <ENTRY>選択済み項目</ENTRY>
+       <LENGTH>21</LENGTH>
+      </item>
+      <item>
+       <ID>S</ID>
+       <KEY>P_TLANG</KEY>
+       <ENTRY>テキストの言語</ENTRY>
+       <LENGTH>25</LENGTH>
+      </item>
+      <item>
+       <ID>S</ID>
+       <KEY>S_NUM</KEY>
+       <ENTRY>得意先</ENTRY>
+       <LENGTH>16</LENGTH>
+      </item>
+      <item>
+       <ID>S</ID>
+       <KEY>S_BP</KEY>
+       <ENTRY>ビジネスパートナ</ENTRY>
+       <LENGTH>24</LENGTH>
+      </item>
+      <item>
+       <ID>S</ID>
+       <KEY>S_BUKRS</KEY>
+       <ENTRY>会社コード</ENTRY>
+       <LENGTH>20</LENGTH>
+      </item>
+      <item>
+       <ID>S</ID>
        <KEY>S_ORG</KEY>
-       <ENTRY>D       .販売組織</ENTRY>
-       <LENGTH>27</LENGTH>
+       <ENTRY>販売組織</ENTRY>
+       <LENGTH>26</LENGTH>
       </item>
       <item>
        <ID>S</ID>
        <KEY>P_MAX</KEY>
-       <ENTRY>D       .最大レコード数</ENTRY>
-       <LENGTH>24</LENGTH>
+       <ENTRY>最大レコード数</ENTRY>
+       <LENGTH>23</LENGTH>
       </item>
       <item>
        <ID>S</ID>
        <KEY>P_TEST</KEY>
-       <ENTRY>D       .テスト実行（転記なし）</ENTRY>
-       <LENGTH>37</LENGTH>
+       <ENTRY>テスト実行（転記なし）</ENTRY>
+       <LENGTH>36</LENGTH>
       </item>
       <item>
        <ID>S</ID>
        <KEY>S_CONST</KEY>
-       <ENTRY>D       .固定値（項目=値）</ENTRY>
-       <LENGTH>35</LENGTH>
+       <ENTRY>固定値（項目=値）</ENTRY>
+       <LENGTH>34</LENGTH>
       </item>
       <item>
        <ID>S</ID>
        <KEY>P_FILE</KEY>
-       <ENTRY>D       .ファイル</ENTRY>
-       <LENGTH>13</LENGTH>
+       <ENTRY>ファイル</ENTRY>
+       <LENGTH>12</LENGTH>
       </item>
       <item>
        <ID>S</ID>
        <KEY>P_XLSX</KEY>
-       <ENTRY>D       .Excel 形式（.xlsx）</ENTRY>
-       <LENGTH>24</LENGTH>
+       <ENTRY>Excel 形式（.xlsx）</ENTRY>
+       <LENGTH>23</LENGTH>
       </item>
       <item>
        <ID>S</ID>
        <KEY>P_TXT</KEY>
-       <ENTRY>D       .テキスト、タブ区切り（.txt）</ENTRY>
-       <LENGTH>35</LENGTH>
+       <ENTRY>テキスト、タブ区切り（.txt）</ENTRY>
+       <LENGTH>34</LENGTH>
       </item>
      </TEXTPOOL>
     </item>

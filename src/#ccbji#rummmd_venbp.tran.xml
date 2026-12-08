@@ -18,6 +18,12 @@
     <TCODE>/CCBJI/RUMMMD_VENBP</TCODE>
     <TTEXT>Supplier master download / upload</TTEXT>
    </TSTCT>
+   <I18N_TPOOL>
+    <TSTCT>
+     <SPRSL>J</SPRSL>
+     <TTEXT>仕入先マスタ ダウンロード／アップロード</TTEXT>
+    </TSTCT>
+   </I18N_TPOOL>
   </asx:values>
  </asx:abap>
 </abapGit>
