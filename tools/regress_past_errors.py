@@ -551,6 +551,8 @@ CASES = [
      [(C, "        APPEND ls_bpm TO ls_adr-data-communication-smtp-smtp.\n", "")]),
     ('CCBJI: bank keys LFBK-BANKS / -BANKL / -BANKN not in the list of fields to choose - "not available in the vendor program" (CCBJI, 08.12.2026)', 'tools/ccej/bp_maint/50_dl.abap', 'ccej/audit_bp_lessons.py',
      [('tools/ccej/bp_maint/50_dl.abap', "    LOOP AT lt_all INTO DATA(ls_f) WHERE name <> lv_num.\n", "    LOOP AT lt_all INTO DATA(ls_f) WHERE key = abap_false OR grp = 'BPRL'.\n")]),
+    ('CCBJI supplier: column VKORG of UPD_VEND (the customer half of the object) stops the supplier file (CCBJI, 08.12.2026)', 'tools/ccej/bp_maint/30_cat.abap', 'ccej/audit_bp_lessons.py',
+     [('tools/ccej/bp_maint/30_cat.abap', "      IF ls_ln-code = `OTHER`.\n        ev_skip = abap_true.\n", "      IF ls_ln-code = `OTHER`.\n        ev_skip = abap_false.\n")]),
     ('CCBJI supplier: four partners in one row (GPARN_01 ... _04, BIG_XK01_VEN_PU) not taken (CCBJI, 08.12.2026)', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py',
      [('tools/ccej/bp_maint/60_ul.abap', "    IF split_partners( CHANGING ct_head = lt_head ct_rows = lt_rows ) = abap_false.\n", "    IF abap_false = abap_true.\n")]),
     ('CCBJI: notes on a number (REMARK_01 ... _03, XK02_ADD_COMM) sent as a field of the number - dropped (08.12.2026)', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py',

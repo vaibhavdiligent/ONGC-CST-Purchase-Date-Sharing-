@@ -797,6 +797,12 @@ CLASS lcl_cat IMPLEMENTATION.
       THEN |Column "{ iv_head }" is one of several { is_n-tgt } columns of the LSMW file - several entries in | &&
            |one row. This program takes one entry per row: put each entry in a row of its own, with ACTION. | &&
            |Download a file with these fields to see the layout|
+      WHEN `OTHER`
+      THEN |Column "{ iv_head }" is a key of the { COND string( WHEN gc_side = 'C' THEN `supplier` ELSE `customer` ) } | &&
+           |- the LSMW object changed both records with one file. It is no field of the | &&
+           |{ COND string( WHEN gc_side = 'C' THEN `customer` ELSE `supplier` ) }: ignored here. For the | &&
+           |{ COND string( WHEN gc_side = 'C' THEN `supplier's` ELSE `customer's` ) } data upload the file in the | &&
+           |{ COND string( WHEN gc_side = 'C' THEN `supplier` ELSE `customer` ) } program|
       WHEN `TWO`
       THEN |Column "{ iv_head }" means { is_n-tgt } in the LSMW files, depending on the LSMW object - name | &&
            |the column as the one meant|
@@ -1132,6 +1138,14 @@ CLASS lcl_cat IMPLEMENTATION.
     " A column of the LSMW files this program cannot take: say why.
     READ TABLE mt_lnote INTO DATA(ls_ln) WITH TABLE KEY name = lv_h.
     IF sy-subrc = 0.
+      " A key of the other master record - the sales organisation in the
+      " supplier file of UPD_VEND, which changed supplier and customer: no
+      " field here, and no reason to stop the file. Ignored, and said.
+      IF ls_ln-code = `OTHER`.
+        ev_skip = abap_true.
+        ev_note = lsmw_text( is_n = ls_ln iv_head = iv_head ).
+        RETURN.
+      ENDIF.
       ev_err = lsmw_text( is_n = ls_ln iv_head = iv_head ).
       RETURN.
     ENDIF.

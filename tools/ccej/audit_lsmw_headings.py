@@ -197,6 +197,8 @@ def resolve(h, P, A, side, have=None):
     if h in la:
         return None, 'reason (field not maintained)'
     if h in L[side]['note']:
+        if L[side]['note'][h] == 'OTHER':            # a key of the other master record: ignored, said
+            return None, 'skip'
         return None, 'reason ' + L[side]['note'][h]
     if h in L[side]['skip']:
         return None, 'skip'
@@ -299,7 +301,10 @@ for what, text, pat in (
     ('an LSMW name of the program\'s own alias list is overridden by the generated one', CAT,
      r"IF line_exists\( mt_alias\[ alias = ls_l-alias \] \)\.\s*\n\s*CONTINUE\."),
     ('an LSMW column that cannot be taken is refused without its reason', CAT,
-     r"READ TABLE mt_lnote INTO DATA\(ls_ln\) WITH TABLE KEY name = lv_h\.\s*\n\s*IF sy-subrc = 0\.\s*\n\s*ev_err = lsmw_text\("),
+     r"READ TABLE mt_lnote INTO DATA\(ls_ln\) WITH TABLE KEY name = lv_h\.\s*\n\s*IF sy-subrc = 0\.\s*\n"
+     r".*?ENDIF\.\s*\n\s*ev_err = lsmw_text\( is_n = ls_ln iv_head = iv_head \)\."),
+    ('a key of the other master record in the file is ignored without a word', CAT,
+     r"IF ls_ln-code = `OTHER`\.\s*\n\s*ev_skip = abap_true\.\s*\n\s*ev_note = lsmw_text\("),
     ('a screen-control column of an LSMW recording stops the file', UL,
      r"IF lv_skip = abap_true\.\s*\n\s*mo_log->add\(.*?ignored.*?CONTINUE\."),
     ('a field name two tables have is not decided by the file\'s key columns', UL,

@@ -211,6 +211,8 @@ need('the supplier\'s partner number is read from WYT3-LIFNR - the supplier itse
      r"ELSE VALUE #\( \( `LIFN2` \) \( `PERNR` \) \( `PARNR` \) \) \)\.")
 need('the partner number of a partner function is posted for the customer only',
      r"IF ls_c-fld-name = lcl_cat=>partner_name\( \)\.")
+need('a key of the other master record in the file (VKORG in the supplier file of UPD_VEND) stops the whole file',
+     r"IF ls_ln-code = `OTHER`\.\s*\n\s*ev_skip = abap_true\.\s*\n\s*ev_note = lsmw_text\(")
 need('the instruction keys named with the bank table (LFBK-DTAWS, KNBK-DTAWS) are refused as unknown columns',
      r"\( alias = \|\{ lv_k \}-DTAWS\| name = \|\{ lv_g \}-DTAWS\| \)\s*\n\s*"
      r"\( alias = \|\{ lv_k \}-DTAMS\| name = \|\{ lv_g \}-DTAMS\| \) \) TO lt_a\.")

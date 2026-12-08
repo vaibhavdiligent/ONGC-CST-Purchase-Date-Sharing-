@@ -399,8 +399,8 @@
    "GPARN_02": "MULTI:WYT3-PARTNER",
    "GPARN_03": "MULTI:WYT3-PARTNER",
    "GPARN_04": "MULTI:WYT3-PARTNER",
-   "KUNNR": "OPEN",
-   "VKORG": "OPEN",
+   "KUNNR": "OTHER",
+   "VKORG": "OTHER",
    "ZTERM": "TWO:LFB1-ZTERM / LFM1-ZTERM"
   },
   "skip": [

@@ -700,8 +700,10 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
       IF lv_skip = abap_true.
         mo_log->add( iv_field = lv_hc iv_type = 'I'
-                     iv_msg = |Column { lcl_util=>col_letter( lv_i ) } "{ lv_hc }" was a screen-control column of the | &&
-                              |LSMW recording and carried no data into SAP - ignored| ).
+                     iv_msg = COND string(
+                       WHEN lv_note IS NOT INITIAL THEN lv_note
+                       ELSE |Column { lcl_util=>col_letter( lv_i ) } "{ lv_hc }" was a screen-control column of the | &&
+                            |LSMW recording and carried no data into SAP - ignored| ) ).
         CONTINUE.
       ENDIF.
       IF lv_err IS NOT INITIAL.
