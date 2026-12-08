@@ -28,12 +28,10 @@ for r in list(wb['Columns not read'].iter_rows(values_only=True))[1:]:
 # scenarios the LSMW field list (65 objects) does not have
 OWN = {'UPD_RSK_CLS': ('Customer', 'Not covered',
                        'Credit management (UKM_BP, risk class) - not part of the customer / supplier programs',
-                       'To be decided: a credit profile upload through the business partner interface'),
-       'XD02_LFB1A': ('Vendor', 'Covered - to confirm with the file',
-                      'Supplier company code data (LFB1) is in the supplier program; the LSMW field list does not '
-                      'have this object, so its columns could not be replayed', 'Test with the real file (1 run in 2 years)')}
+                       'To be decided: a credit profile upload through the business partner interface')}
 # said in addition to what the replay finds
-ALSO = {'CRT_VEND': 'Supplier half (structure XK01_WD) replayed from the field mapping sent on 08.12.2026. The customer '
+ALSO = {'XD02_LFB1A': 'Replayed from the field mapping sent on 08.12.2026 (structure XK02_LFB1A)',
+        'CRT_VEND': 'Supplier half (structure XK01_WD) replayed from the field mapping sent on 08.12.2026. The customer '
                     'half (XD01_WD) is a file of its own for the customer program - its field mapping was not sent'}
 PROG = {'Customer': '/CCBJI/RUSDMDR_CUST_BP_MAINT', 'Vendor': '/CCBJI/RUMMMDR_VEND_BP_MAINT', 'Both': 'both programs'}
 ORDER = ['Covered - runs as it is', 'Covered - with fixed values / empty columns', 'Covered - file needs changes',

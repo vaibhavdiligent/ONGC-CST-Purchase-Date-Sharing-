@@ -1,5 +1,5 @@
 {
- "_source": "LSMW objects that are not in CCEJ_Dynamic_Upload_Field_Catalogue.xlsx, from the field mapping the customer sent (CRT_VEND: structure XK01_WD, 08.12.2026). The customer half of CRT_VEND (XD01_WD) was not sent.",
+ "_source": "LSMW objects that are not in CCEJ_Dynamic_Upload_Field_Catalogue.xlsx, from the field mappings the customer sent on 08.12.2026 (CRT_VEND: structure XK01_WD - its customer half XD01_WD was not sent; XD02_LFB1A: structure XK02_LFB1A).",
  "records": [
   {
    "Side": "Vendor",
@@ -252,6 +252,126 @@
    "API route": "see UPD_VEND",
    "Custom field in API": "Standard field",
    "How resolved": "LSMW field mapping (structure XK01_WD), same field as in UPD_VEND"
+  },
+  {
+   "Side": "Vendor",
+   "LSMW project": "/CCEJ/R3/MDM/VM",
+   "Subproject": "G-UDM-O-145",
+   "LSMW object": "XD02_LFB1A",
+   "LSMW field": "LIFNR",
+   "Label": "Vendor Account Number",
+   "SAP table-field": null,
+   "API route": null,
+   "Custom field in API": null,
+   "How resolved": "Key"
+  },
+  {
+   "Side": "Vendor",
+   "LSMW project": "/CCEJ/R3/MDM/VM",
+   "Subproject": "G-UDM-O-145",
+   "LSMW object": "XD02_LFB1A",
+   "LSMW field": "BUKRS",
+   "Label": "Company Code",
+   "SAP table-field": null,
+   "API route": null,
+   "Custom field in API": null,
+   "How resolved": "Key"
+  },
+  {
+   "Side": "Vendor",
+   "LSMW project": "/CCEJ/R3/MDM/VM",
+   "Subproject": "G-UDM-O-145",
+   "LSMW object": "XD02_LFB1A",
+   "LSMW field": "AKONT",
+   "Label": "Reconciliation Account in General Ledger",
+   "SAP table-field": "LFB1-AKONT",
+   "API route": "Supplier company code",
+   "Custom field in API": "Standard field",
+   "How resolved": "LSMW field mapping (structure XK02_LFB1A: source structure ASCII_LFB1)"
+  },
+  {
+   "Side": "Vendor",
+   "LSMW project": "/CCEJ/R3/MDM/VM",
+   "Subproject": "G-UDM-O-145",
+   "LSMW object": "XD02_LFB1A",
+   "LSMW field": "ZUAWA",
+   "Label": "Key for sorting according to assignment numbers",
+   "SAP table-field": "LFB1-ZUAWA",
+   "API route": "Supplier company code",
+   "Custom field in API": "Standard field",
+   "How resolved": "LSMW field mapping (structure XK02_LFB1A: source structure ASCII_LFB1)"
+  },
+  {
+   "Side": "Vendor",
+   "LSMW project": "/CCEJ/R3/MDM/VM",
+   "Subproject": "G-UDM-O-145",
+   "LSMW object": "XD02_LFB1A",
+   "LSMW field": "ALTKN",
+   "Label": "Previous Master Record Number",
+   "SAP table-field": "LFB1-ALTKN",
+   "API route": "Supplier company code",
+   "Custom field in API": "Standard field",
+   "How resolved": "LSMW field mapping (structure XK02_LFB1A: source structure ASCII_LFB1)"
+  },
+  {
+   "Side": "Vendor",
+   "LSMW project": "/CCEJ/R3/MDM/VM",
+   "Subproject": "G-UDM-O-145",
+   "LSMW object": "XD02_LFB1A",
+   "LSMW field": "ZTERM",
+   "Label": "Terms of Payment Key",
+   "SAP table-field": "LFB1-ZTERM",
+   "API route": "Supplier company code",
+   "Custom field in API": "Standard field",
+   "How resolved": "LSMW field mapping (structure XK02_LFB1A: source structure ASCII_LFB1)"
+  },
+  {
+   "Side": "Vendor",
+   "LSMW project": "/CCEJ/R3/MDM/VM",
+   "Subproject": "G-UDM-O-145",
+   "LSMW object": "XD02_LFB1A",
+   "LSMW field": "REPRF",
+   "Label": "Check Flag for Double Invoices or Credit Memos",
+   "SAP table-field": "LFB1-REPRF",
+   "API route": "Supplier company code",
+   "Custom field in API": "Standard field",
+   "How resolved": "LSMW field mapping (structure XK02_LFB1A: source structure ASCII_LFB1)"
+  },
+  {
+   "Side": "Vendor",
+   "LSMW project": "/CCEJ/R3/MDM/VM",
+   "Subproject": "G-UDM-O-145",
+   "LSMW object": "XD02_LFB1A",
+   "LSMW field": "ZWELS",
+   "Label": "List of the Payment Methods to be Considered",
+   "SAP table-field": "LFB1-ZWELS",
+   "API route": "Supplier company code",
+   "Custom field in API": "Standard field",
+   "How resolved": "LSMW field mapping (structure XK02_LFB1A: source structure ASCII_LFB1)"
+  },
+  {
+   "Side": "Vendor",
+   "LSMW project": "/CCEJ/R3/MDM/VM",
+   "Subproject": "G-UDM-O-145",
+   "LSMW object": "XD02_LFB1A",
+   "LSMW field": "TLFNS",
+   "Label": "Accounting clerk's telephone number at business partner",
+   "SAP table-field": "LFB1-TLFNS",
+   "API route": "Supplier company code",
+   "Custom field in API": "Standard field",
+   "How resolved": "LSMW field mapping (structure XK02_LFB1A: source structure ASCII_LFB1)"
+  },
+  {
+   "Side": "Vendor",
+   "LSMW project": "/CCEJ/R3/MDM/VM",
+   "Subproject": "G-UDM-O-145",
+   "LSMW object": "XD02_LFB1A",
+   "LSMW field": "TLFXS",
+   "Label": "Accounting clerk's fax number at the customer/vendor",
+   "SAP table-field": "LFB1-TLFXS",
+   "API route": "Supplier company code",
+   "Custom field in API": "Standard field",
+   "How resolved": "LSMW field mapping (structure XK02_LFB1A: source structure ASCII_LFB1)"
   }
  ]
 }
