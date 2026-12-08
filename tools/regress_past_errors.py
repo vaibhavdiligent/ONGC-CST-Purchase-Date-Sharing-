@@ -558,6 +558,8 @@ CASES = [
      [(C, "        APPEND ls_bpm TO ls_adr-data-communication-smtp-smtp.\n", "")]),
     ('CCBJI: bank keys LFBK-BANKS / -BANKL / -BANKN not in the list of fields to choose - "not available in the vendor program" (CCBJI, 08.12.2026)', 'tools/ccej/bp_maint/50_dl.abap', 'ccej/audit_bp_lessons.py',
      [('tools/ccej/bp_maint/50_dl.abap', "    LOOP AT lt_all INTO DATA(ls_f) WHERE name <> lv_num.\n", "    LOOP AT lt_all INTO DATA(ls_f) WHERE key = abap_false OR grp = 'BPRL'.\n")]),
+    ('CCBJI: text of the selection screen as a literal only - not translatable, English at a Japanese logon (CCBJI, 09.12.2026)', 'tools/ccej/bp_maint/70_main.abap', 'ccej/audit_generated.py',
+     [('tools/ccej/bp_maint/70_main.abap', "    bt_fld = 'Choose fields'(008).\n", "    bt_fld = 'Choose fields'(098).\n")]),
     ('CCBJI supplier: column VKORG of UPD_VEND (the customer half of the object) stops the supplier file (CCBJI, 08.12.2026)', 'tools/ccej/bp_maint/30_cat.abap', 'ccej/audit_bp_lessons.py',
      [('tools/ccej/bp_maint/30_cat.abap', "      IF ls_ln-code = `OTHER`.\n        ev_skip = abap_true.\n", "      IF ls_ln-code = `OTHER`.\n        ev_skip = abap_false.\n")]),
     ('CCBJI supplier: four partners in one row (GPARN_01 ... _04, BIG_XK01_VEN_PU) not taken (CCBJI, 08.12.2026)', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py',

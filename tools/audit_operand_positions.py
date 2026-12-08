@@ -29,7 +29,9 @@ PROGS = ['src/zsds_cust_tmpl_download.prog.abap',
          'src/#ccbji#rusdmdr_cust_bp_maint.prog.abap',
          'src/#ccbji#rummmdr_vend_bp_maint.prog.abap']
 
-CALL = r'(?:\w+(?:=>|->))*\w+\s*\('          # meth( / cls=>meth( / obj->meth(
+# meth( / cls=>meth( / obj->meth( - but not L(008): a literal with its text symbol, 'Text'(008),
+# which is a data object like any literal
+CALL = r'(?!L\(\d{3}\))(?:\w+(?:=>|->))*\w+\s*\('
 EXPR = r'(?:COND|SWITCH|CONV|VALUE|NEW|CORRESPONDING|REDUCE|FILTER|EXACT|REF)\s+[#\w]'
 
 RULES = [

@@ -13,16 +13,21 @@ ENDCLASS.
 CLASS lcl_app IMPLEMENTATION.
 
   METHOD init.
-    bt_fld = 'Choose fields'.
+    " Texts of the screen as text symbols, so they can be translated (CCBJI,
+    " logon in Japanese, 09.12.2026); the literal is what is shown where the
+    " symbol is not maintained.
+    bt_fld = 'Choose fields'(008).
   ENDMETHOD.
 
   METHOD output.
     " 56 characters at most (see the COMMENT on the screen).
-    cm_fld = COND #( WHEN p_crt = abap_false
-                     THEN |{ lines( s_fld ) } field(s) chosen - the keys are added automatically|
-                     WHEN s_fld[] IS INITIAL
-                     THEN `None chosen - the file gets what a new record needs`
-                     ELSE |{ lines( s_fld ) } chosen - keys and required fields are added| ).
+    DATA(lv_cm) = COND string( WHEN p_crt = abap_false
+                               THEN '&1 field(s) chosen - the keys are added automatically'(009)
+                               WHEN s_fld[] IS INITIAL
+                               THEN 'None chosen - the file gets what a new record needs'(010)
+                               ELSE '&1 chosen - keys and required fields are added'(011) ).
+    REPLACE '&1' IN lv_cm WITH |{ lines( s_fld ) }|.
+    cm_fld = lv_cm.
     LOOP AT SCREEN.
       " Account group and grouping: creation only.
       IF screen-name = 'P_KTOGR' OR screen-name = 'P_BPGRP'.
@@ -62,7 +67,7 @@ CLASS lcl_app IMPLEMENTATION.
 
     IF p_crt = abap_true.
       IF p_ktogr IS INITIAL.
-        MESSAGE 'Creation needs an account group' TYPE 'E'.
+        MESSAGE 'Creation needs an account group'(016) TYPE 'E'.
       ENDIF.
       IF lcl_cfg=>ok_ktogr( p_ktogr ) = abap_false.
         MESSAGE |Account group { p_ktogr } does not exist| TYPE 'E'.
@@ -74,16 +79,16 @@ CLASS lcl_app IMPLEMENTATION.
     " A change needs to know what to change. A creation does not: without
     " a choice the file holds what a new record needs (LCL_SEL=>MINIMUM).
     IF p_down = abap_true AND p_chg = abap_true AND s_fld[] IS INITIAL.
-      MESSAGE 'Choose the fields for the file first' TYPE 'E'.
+      MESSAGE 'Choose the fields for the file first'(017) TYPE 'E'.
     ENDIF.
     IF p_file IS INITIAL.
-      MESSAGE 'Give a file name - F4 opens the file dialog' TYPE 'E'.
+      MESSAGE 'Give a file name - F4 opens the file dialog'(018) TYPE 'E'.
     ENDIF.
     DATA(lv_name) = to_upper( CONV string( p_file ) ).
     IF p_xlsx = abap_true AND lv_name NP '*.XLSX'.
-      MESSAGE 'Excel chosen - the file name must end in .xlsx' TYPE 'E'.
+      MESSAGE 'Excel chosen - the file name must end in .xlsx'(019) TYPE 'E'.
     ELSEIF p_txt = abap_true AND lv_name NP '*.TXT'.
-      MESSAGE 'Text chosen - the file name must end in .txt' TYPE 'E'.
+      MESSAGE 'Text chosen - the file name must end in .txt'(020) TYPE 'E'.
     ENDIF.
   ENDMETHOD.
 

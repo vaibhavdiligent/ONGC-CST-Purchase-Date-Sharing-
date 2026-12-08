@@ -549,7 +549,7 @@ CLASS lcl_file IMPLEMENTATION.
       DATA lv_rc TYPE i.
       DATA lv_ua TYPE i.
       cl_gui_frontend_services=>file_open_dialog(
-        EXPORTING  window_title = 'Select the file to upload'
+        EXPORTING  window_title = 'Select the file to upload'(021)
                    file_filter  = lv_filter
         CHANGING   file_table   = lt_ft
                    rc           = lv_rc
@@ -558,7 +558,7 @@ CLASS lcl_file IMPLEMENTATION.
       IF sy-subrc = 0 AND lv_ua = cl_gui_frontend_services=>action_ok AND lv_rc >= 1.
         DATA(lv_pick) = lt_ft[ 1 ]-filename.
         IF strlen( lv_pick ) > 255.
-          MESSAGE 'That path is longer than 255 characters - move the file to a shorter path'
+          MESSAGE 'That path is longer than 255 characters - move the file to a shorter path'(022)
                   TYPE 'S' DISPLAY LIKE 'E'.
         ELSE.
           p_file = lv_pick.
@@ -583,7 +583,7 @@ CLASS lcl_file IMPLEMENTATION.
       EXCEPTIONS OTHERS            = 1 ).
     IF sy-subrc = 0 AND lv_full IS NOT INITIAL.
       IF strlen( lv_full ) > 255.
-        MESSAGE 'That path is longer than 255 characters - pick a shorter folder'
+        MESSAGE 'That path is longer than 255 characters - pick a shorter folder'(023)
                 TYPE 'S' DISPLAY LIKE 'E'.
       ELSE.
         p_file = lv_full.
@@ -767,7 +767,7 @@ CLASS lcl_log IMPLEMENTATION.
 
   METHOD show.
     IF mt_log IS INITIAL.
-      MESSAGE 'Nothing to report' TYPE 'S'.
+      MESSAGE 'Nothing to report'(024) TYPE 'S'.
       RETURN.
     ENDIF.
     TRY.
@@ -776,11 +776,12 @@ CLASS lcl_log IMPLEMENTATION.
         lo_alv->get_functions( )->set_all( abap_true ).
         lo_alv->get_columns( )->set_optimize( abap_true ).
         DATA(lo_cols) = lo_alv->get_columns( ).
-        DATA(lt_txt) = VALUE string_table( ( `STATUS` ) ( `Status` ) ( `ROW` ) ( `Row` )
-                                           ( `OBJ` ) ( `Number` ) ( `PART` ) ( `Part` )
-                                           ( `FIELD` ) ( `Field` ) ( `OLD` ) ( `Value in SAP` )
-                                           ( `NEW` ) ( `Value in file` ) ( `TYPE` ) ( `Type` )
-                                           ( `MSG` ) ( `Message` ) ).
+        DATA(lt_txt) = VALUE string_table(
+          ( `STATUS` ) ( CONV string( 'Status'(040) ) )        ( `ROW` )  ( CONV string( 'Row'(041) ) )
+          ( `OBJ` )    ( CONV string( 'Number'(042) ) )        ( `PART` ) ( CONV string( 'Part'(013) ) )
+          ( `FIELD` )  ( CONV string( 'Field'(014) ) )         ( `OLD` )  ( CONV string( 'Value in SAP'(043) ) )
+          ( `NEW` )    ( CONV string( 'Value in file'(044) ) ) ( `TYPE` ) ( CONV string( 'Type'(045) ) )
+          ( `MSG` )    ( CONV string( 'Message'(046) ) ) ).
         DATA lv_i TYPE i VALUE 1.
         WHILE lv_i < lines( lt_txt ).
           TRY.

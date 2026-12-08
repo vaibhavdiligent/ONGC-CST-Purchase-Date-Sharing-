@@ -91,6 +91,8 @@ def main():
             continue
         xml = open(xml_path, encoding='utf-8').read()
         used = set(re.findall(r'TEXT-(\d{3})', code))
+        # a literal with its text symbol - 'Choose fields'(008) - uses the symbol as well
+        used |= set(re.findall(r"'\((\d{3})\)", code))
         have = set(re.findall(r'<KEY>(\d{3})</KEY>', xml))
         for t in sorted(used - have):
             findings.append(f'{name}: TEXT-{t} is used but no text symbol defines it')

@@ -97,12 +97,12 @@ CLASS lcl_sel IMPLEMENTATION.
     ENDLOOP.
 
     DATA lt_fcat TYPE slis_t_fieldcat_alv.
-    lt_fcat = VALUE #( ( fieldname = 'PART' tabname = '1' seltext_l = 'Part'        outputlen = 26 )
-                       ( fieldname = 'NAME' tabname = '1' seltext_l = 'Field'       outputlen = 34 )
-                       ( fieldname = 'TEXT' tabname = '1' seltext_l = 'Description' outputlen = 80 ) ).
+    lt_fcat = VALUE #( ( fieldname = 'PART' tabname = '1' seltext_l = 'Part'(013)        outputlen = 26 )
+                       ( fieldname = 'NAME' tabname = '1' seltext_l = 'Field'(014)       outputlen = 34 )
+                       ( fieldname = 'TEXT' tabname = '1' seltext_l = 'Description'(015) outputlen = 80 ) ).
     DATA lv_exit TYPE c LENGTH 1.
     CALL FUNCTION 'REUSE_ALV_POPUP_TO_SELECT'
-      EXPORTING  i_title              = 'Choose the fields for the file'
+      EXPORTING  i_title              = 'Choose the fields for the file'(012)
                  i_selection          = 'X'
                  i_zebra              = 'X'
                  i_checkbox_fieldname = 'SEL'

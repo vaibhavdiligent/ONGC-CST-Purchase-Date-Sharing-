@@ -3958,7 +3958,7 @@ CLASS lcl_file IMPLEMENTATION.
       DATA lv_rc TYPE i.
       DATA lv_ua TYPE i.
       cl_gui_frontend_services=>file_open_dialog(
-        EXPORTING  window_title = 'Select the file to upload'
+        EXPORTING  window_title = 'Select the file to upload'(021)
                    file_filter  = lv_filter
         CHANGING   file_table   = lt_ft
                    rc           = lv_rc
@@ -3967,7 +3967,7 @@ CLASS lcl_file IMPLEMENTATION.
       IF sy-subrc = 0 AND lv_ua = cl_gui_frontend_services=>action_ok AND lv_rc >= 1.
         DATA(lv_pick) = lt_ft[ 1 ]-filename.
         IF strlen( lv_pick ) > 255.
-          MESSAGE 'That path is longer than 255 characters - move the file to a shorter path'
+          MESSAGE 'That path is longer than 255 characters - move the file to a shorter path'(022)
                   TYPE 'S' DISPLAY LIKE 'E'.
         ELSE.
           p_file = lv_pick.
@@ -3992,7 +3992,7 @@ CLASS lcl_file IMPLEMENTATION.
       EXCEPTIONS OTHERS            = 1 ).
     IF sy-subrc = 0 AND lv_full IS NOT INITIAL.
       IF strlen( lv_full ) > 255.
-        MESSAGE 'That path is longer than 255 characters - pick a shorter folder'
+        MESSAGE 'That path is longer than 255 characters - pick a shorter folder'(023)
                 TYPE 'S' DISPLAY LIKE 'E'.
       ELSE.
         p_file = lv_full.
@@ -4176,7 +4176,7 @@ CLASS lcl_log IMPLEMENTATION.
 
   METHOD show.
     IF mt_log IS INITIAL.
-      MESSAGE 'Nothing to report' TYPE 'S'.
+      MESSAGE 'Nothing to report'(024) TYPE 'S'.
       RETURN.
     ENDIF.
     TRY.
@@ -4185,11 +4185,12 @@ CLASS lcl_log IMPLEMENTATION.
         lo_alv->get_functions( )->set_all( abap_true ).
         lo_alv->get_columns( )->set_optimize( abap_true ).
         DATA(lo_cols) = lo_alv->get_columns( ).
-        DATA(lt_txt) = VALUE string_table( ( `STATUS` ) ( `Status` ) ( `ROW` ) ( `Row` )
-                                           ( `OBJ` ) ( `Number` ) ( `PART` ) ( `Part` )
-                                           ( `FIELD` ) ( `Field` ) ( `OLD` ) ( `Value in SAP` )
-                                           ( `NEW` ) ( `Value in file` ) ( `TYPE` ) ( `Type` )
-                                           ( `MSG` ) ( `Message` ) ).
+        DATA(lt_txt) = VALUE string_table(
+          ( `STATUS` ) ( CONV string( 'Status'(040) ) )        ( `ROW` )  ( CONV string( 'Row'(041) ) )
+          ( `OBJ` )    ( CONV string( 'Number'(042) ) )        ( `PART` ) ( CONV string( 'Part'(013) ) )
+          ( `FIELD` )  ( CONV string( 'Field'(014) ) )         ( `OLD` )  ( CONV string( 'Value in SAP'(043) ) )
+          ( `NEW` )    ( CONV string( 'Value in file'(044) ) ) ( `TYPE` ) ( CONV string( 'Type'(045) ) )
+          ( `MSG` )    ( CONV string( 'Message'(046) ) ) ).
         DATA lv_i TYPE i VALUE 1.
         WHILE lv_i < lines( lt_txt ).
           TRY.
@@ -4311,12 +4312,12 @@ CLASS lcl_sel IMPLEMENTATION.
     ENDLOOP.
 
     DATA lt_fcat TYPE slis_t_fieldcat_alv.
-    lt_fcat = VALUE #( ( fieldname = 'PART' tabname = '1' seltext_l = 'Part'        outputlen = 26 )
-                       ( fieldname = 'NAME' tabname = '1' seltext_l = 'Field'       outputlen = 34 )
-                       ( fieldname = 'TEXT' tabname = '1' seltext_l = 'Description' outputlen = 80 ) ).
+    lt_fcat = VALUE #( ( fieldname = 'PART' tabname = '1' seltext_l = 'Part'(013)        outputlen = 26 )
+                       ( fieldname = 'NAME' tabname = '1' seltext_l = 'Field'(014)       outputlen = 34 )
+                       ( fieldname = 'TEXT' tabname = '1' seltext_l = 'Description'(015) outputlen = 80 ) ).
     DATA lv_exit TYPE c LENGTH 1.
     CALL FUNCTION 'REUSE_ALV_POPUP_TO_SELECT'
-      EXPORTING  i_title              = 'Choose the fields for the file'
+      EXPORTING  i_title              = 'Choose the fields for the file'(012)
                  i_selection          = 'X'
                  i_zebra              = 'X'
                  i_checkbox_fieldname = 'SEL'
@@ -7498,20 +7499,20 @@ CLASS lcl_ul IMPLEMENTATION.
         RETURN.
     ENDTRY.
     IF lt_head IS INITIAL OR lt_rows IS INITIAL.
-      MESSAGE 'The file has no data rows - row 1 holds the field names, the data starts in row 2'
+      MESSAGE 'The file has no data rows - row 1 holds the field names, the data starts in row 2'(025)
               TYPE 'S' DISPLAY LIKE 'E'.
       RETURN.
     ENDIF.
 
     " ---- 0. several partners in one row, each to a row of its own
     IF split_partners( CHANGING ct_head = lt_head ct_rows = lt_rows ) = abap_false.
-      mo_log->show( 'The partner columns of the file cannot be read - nothing was posted' ).
+      mo_log->show( 'The partner columns of the file cannot be read - nothing was posted'(026) ).
       RETURN.
     ENDIF.
 
     " ---- 0. the fixed values of the selection screen, as columns
     IF add_const( CHANGING ct_head = lt_head ct_rows = lt_rows ) = abap_false.
-      mo_log->show( 'A fixed value of the selection screen cannot be used - nothing was posted' ).
+      mo_log->show( 'A fixed value of the selection screen cannot be used - nothing was posted'(027) ).
       RETURN.
     ENDIF.
 
@@ -7523,7 +7524,7 @@ CLASS lcl_ul IMPLEMENTATION.
       lv_cols = abap_false.
     ENDIF.
     IF lv_cols = abap_false.
-      mo_log->show( 'The file cannot be used as it is - nothing was posted. See what is missing or unknown below' ).
+      mo_log->show( 'The file cannot be used as it is - nothing was posted. See what is missing or unknown below'(028) ).
       RETURN.
     ENDIF.
 
@@ -7743,16 +7744,21 @@ ENDCLASS.
 CLASS lcl_app IMPLEMENTATION.
 
   METHOD init.
-    bt_fld = 'Choose fields'.
+    " Texts of the screen as text symbols, so they can be translated (CCBJI,
+    " logon in Japanese, 09.12.2026); the literal is what is shown where the
+    " symbol is not maintained.
+    bt_fld = 'Choose fields'(008).
   ENDMETHOD.
 
   METHOD output.
     " 56 characters at most (see the COMMENT on the screen).
-    cm_fld = COND #( WHEN p_crt = abap_false
-                     THEN |{ lines( s_fld ) } field(s) chosen - the keys are added automatically|
-                     WHEN s_fld[] IS INITIAL
-                     THEN `None chosen - the file gets what a new record needs`
-                     ELSE |{ lines( s_fld ) } chosen - keys and required fields are added| ).
+    DATA(lv_cm) = COND string( WHEN p_crt = abap_false
+                               THEN '&1 field(s) chosen - the keys are added automatically'(009)
+                               WHEN s_fld[] IS INITIAL
+                               THEN 'None chosen - the file gets what a new record needs'(010)
+                               ELSE '&1 chosen - keys and required fields are added'(011) ).
+    REPLACE '&1' IN lv_cm WITH |{ lines( s_fld ) }|.
+    cm_fld = lv_cm.
     LOOP AT SCREEN.
       " Account group and grouping: creation only.
       IF screen-name = 'P_KTOGR' OR screen-name = 'P_BPGRP'.
@@ -7792,7 +7798,7 @@ CLASS lcl_app IMPLEMENTATION.
 
     IF p_crt = abap_true.
       IF p_ktogr IS INITIAL.
-        MESSAGE 'Creation needs an account group' TYPE 'E'.
+        MESSAGE 'Creation needs an account group'(016) TYPE 'E'.
       ENDIF.
       IF lcl_cfg=>ok_ktogr( p_ktogr ) = abap_false.
         MESSAGE |Account group { p_ktogr } does not exist| TYPE 'E'.
@@ -7804,16 +7810,16 @@ CLASS lcl_app IMPLEMENTATION.
     " A change needs to know what to change. A creation does not: without
     " a choice the file holds what a new record needs (LCL_SEL=>MINIMUM).
     IF p_down = abap_true AND p_chg = abap_true AND s_fld[] IS INITIAL.
-      MESSAGE 'Choose the fields for the file first' TYPE 'E'.
+      MESSAGE 'Choose the fields for the file first'(017) TYPE 'E'.
     ENDIF.
     IF p_file IS INITIAL.
-      MESSAGE 'Give a file name - F4 opens the file dialog' TYPE 'E'.
+      MESSAGE 'Give a file name - F4 opens the file dialog'(018) TYPE 'E'.
     ENDIF.
     DATA(lv_name) = to_upper( CONV string( p_file ) ).
     IF p_xlsx = abap_true AND lv_name NP '*.XLSX'.
-      MESSAGE 'Excel chosen - the file name must end in .xlsx' TYPE 'E'.
+      MESSAGE 'Excel chosen - the file name must end in .xlsx'(019) TYPE 'E'.
     ELSEIF p_txt = abap_true AND lv_name NP '*.TXT'.
-      MESSAGE 'Text chosen - the file name must end in .txt' TYPE 'E'.
+      MESSAGE 'Text chosen - the file name must end in .txt'(020) TYPE 'E'.
     ENDIF.
   ENDMETHOD.
 

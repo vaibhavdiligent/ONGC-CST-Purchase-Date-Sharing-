@@ -59,27 +59,107 @@ def source(side):
     return out
 
 
+# ---- the text elements, English and Japanese ---------------------------------
+# CCBJI, 09.12.2026: "logged in JA - translations are not maintained". Every
+# text of the selection screen, of the field popup and of the log's headings
+# is a text element with its Japanese translation; the program's source has
+# the English text as a literal beside the symbol ('...'(008)), which is what
+# is shown where a symbol is not maintained. The messages of the log itself
+# are English text in the source and are not translated here.
+JA_SIDE = {'C': dict(TITLE='得意先マスタ - 動的ダウンロード／アップロード', NUMTEXT='得意先', ORGTEXT='販売組織',
+                     WHO='対象得意先（ダウンロード）', TTEXT='得意先マスタ ダウンロード／アップロード'),
+           'V': dict(TITLE='仕入先マスタ - 動的ダウンロード／アップロード', NUMTEXT='仕入先', ORGTEXT='購買組織',
+                     WHO='対象仕入先（ダウンロード）', TTEXT='仕入先マスタ ダウンロード／アップロード')}
+
+
+def texts(side):
+    """[(type, key, English, Japanese)] - type R title, I text symbol, S selection text."""
+    v, j = SIDES[side], JA_SIDE[side]
+    out = [('R', '', v['TITLE'], j['TITLE'])]
+    out += [('I', k, e, t) for k, e, t in (
+        ('001', 'Create or change', '登録または変更'),
+        ('002', 'Download or upload', 'ダウンロードまたはアップロード'),
+        ('003', 'New records (create only)', '新規レコード（登録時のみ）'),
+        ('004', 'Fields in the file', 'ファイルの項目'),
+        ('005', v['WHO'], j['WHO']),
+        ('006', 'Upload', 'アップロード'),
+        ('007', 'File', 'ファイル'),
+        ('008', 'Choose fields', '項目選択'),
+        ('009', '&1 field(s) chosen - the keys are added automatically', '&1 項目選択済み - キー項目は自動的に追加されます'),
+        ('010', 'None chosen - the file gets what a new record needs', '未選択 - 新規登録に必要な項目が出力されます'),
+        ('011', '&1 chosen - keys and required fields are added', '&1 項目選択済み - キー項目と必須項目が追加されます'),
+        ('012', 'Choose the fields for the file', 'ファイルに出力する項目の選択'),
+        ('013', 'Part', '区分'),
+        ('014', 'Field', '項目'),
+        ('015', 'Description', '説明'),
+        ('016', 'Creation needs an account group', '登録には勘定グループが必要です'),
+        ('017', 'Choose the fields for the file first', '先にファイルの項目を選択してください'),
+        ('018', 'Give a file name - F4 opens the file dialog', 'ファイル名を入力してください（F4 でファイル選択）'),
+        ('019', 'Excel chosen - the file name must end in .xlsx', 'Excel 選択時、ファイル名の拡張子は .xlsx にしてください'),
+        ('020', 'Text chosen - the file name must end in .txt', 'テキスト選択時、ファイル名の拡張子は .txt にしてください'),
+        ('021', 'Select the file to upload', 'アップロードするファイルの選択'),
+        ('022', 'That path is longer than 255 characters - move the file to a shorter path',
+         'パスが 255 文字を超えています - ファイルを短いパスに移動してください'),
+        ('023', 'That path is longer than 255 characters - pick a shorter folder',
+         'パスが 255 文字を超えています - 短いフォルダを選択してください'),
+        ('024', 'Nothing to report', '表示するメッセージはありません'),
+        ('025', 'The file has no data rows - row 1 holds the field names, the data starts in row 2',
+         'ファイルにデータ行がありません - 1 行目は項目名、データは 2 行目からです'),
+        ('026', 'The partner columns of the file cannot be read - nothing was posted',
+         'ファイルの取引先機能の列を読み込めません - 転記は行われていません'),
+        ('027', 'A fixed value of the selection screen cannot be used - nothing was posted',
+         '選択画面の固定値を使用できません - 転記は行われていません'),
+        ('028', 'The file cannot be used as it is - nothing was posted. See what is missing or unknown below',
+         'このファイルはそのままでは使用できません - 転記は行われていません。不足・不明な項目は下記を参照してください'),
+        ('040', 'Status', 'ステータス'),
+        ('041', 'Row', '行'),
+        ('042', 'Number', '番号'),
+        ('043', 'Value in SAP', 'SAP の値'),
+        ('044', 'Value in file', 'ファイルの値'),
+        ('045', 'Type', 'タイプ'),
+        ('046', 'Message', 'メッセージ'))]
+    out += [('S', k, e, t) for k, e, t in (
+        ('P_CRT', 'Create new records', '新規レコードを登録'),
+        ('P_CHG', 'Change existing records', '既存レコードを変更'),
+        ('P_DOWN', 'Download a file', 'ファイルをダウンロード'),
+        ('P_UP', 'Upload a filled file', '入力済みファイルをアップロード'),
+        ('P_KTOGR', 'Account group', '勘定グループ'),
+        ('P_BPGRP', 'BP grouping (optional)', 'BP グルーピング（任意）'),
+        ('S_FLD', 'Chosen fields', '選択済み項目'),
+        ('P_TLANG', 'Language of texts', 'テキストの言語'),
+        ('S_NUM', v['NUMTEXT'], j['NUMTEXT']),
+        ('S_BP', 'Business partner', 'ビジネスパートナ'),
+        ('S_BUKRS', 'Company code', '会社コード'),
+        ('S_ORG', v['ORGTEXT'], j['ORGTEXT']),
+        ('P_MAX', 'Records at most', '最大レコード数'),
+        ('P_TEST', 'Test run (nothing is posted)', 'テスト実行（転記なし）'),
+        ('S_CONST', 'Fixed values (FIELD=VALUE)', '固定値（項目=値）'),
+        ('P_FILE', 'File', 'ファイル'),
+        ('P_XLSX', 'Excel (.xlsx)', 'Excel 形式（.xlsx）'),
+        ('P_TXT', 'Text, tab-separated (.txt)', 'テキスト、タブ区切り（.txt）'))]
+    for typ, k, e, t in out:
+        assert len(e) <= (30 if typ == 'S' else 132) and len(t) <= (30 if typ == 'S' else 132), (k, e, t)
+    return out
+
+
+def _pool(side, lang):
+    """The text pool of one language as abapGit items. A translation may be as long as the original's
+    reserved length: that length is the longer of the two texts."""
+    items = []
+    for typ, k, e, t in texts(side):
+        txt = e if lang == 'E' else t
+        ln = max(len(e), len(t))
+        if typ == 'S':
+            txt, ln = 'D       .' + txt, ln + 9
+        key = f'     <KEY>{k}</KEY>\n' if k else ''
+        txt = txt.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+        items.append(f'    <item>\n     <ID>{typ}</ID>\n{key}     <ENTRY>{txt}</ENTRY>\n     <LENGTH>{ln}</LENGTH>\n    </item>')
+    return items
+
+
 def xml(side):
     v = SIDES[side]
-    syms = [('001', 'Create or change'), ('002', 'Download or upload'),
-            ('003', 'New records (create only)'), ('004', 'Fields in the file'),
-            ('005', v['WHO']), ('006', 'Upload'), ('007', 'File')]
-    sels = [('P_CRT', 'Create new records'), ('P_CHG', 'Change existing records'),
-            ('P_DOWN', 'Download a file'), ('P_UP', 'Upload a filled file'),
-            ('P_KTOGR', 'Account group'), ('P_BPGRP', 'BP grouping (optional)'),
-            ('S_FLD', 'Chosen fields'), ('P_TLANG', 'Language of texts'),
-            ('S_NUM', v['NUMTEXT']), ('S_BP', 'Business partner'), ('S_BUKRS', 'Company code'),
-            ('S_ORG', v['ORGTEXT']), ('P_MAX', 'Records at most'),
-            ('P_TEST', 'Test run (nothing is posted)'),
-            ('S_CONST', 'Fixed values (FIELD=VALUE)'), ('P_FILE', 'File'),
-            ('P_XLSX', 'Excel (.xlsx)'), ('P_TXT', 'Text, tab-separated (.txt)')]
-    items = [f'    <item>\n     <ID>R</ID>\n     <ENTRY>{v["TITLE"]}</ENTRY>\n     <LENGTH>{len(v["TITLE"])}</LENGTH>\n    </item>']
-    for k, t in syms:
-        items.append(f'    <item>\n     <ID>I</ID>\n     <KEY>{k}</KEY>\n     <ENTRY>{t}</ENTRY>\n     <LENGTH>{len(t)}</LENGTH>\n    </item>')
-    for k, t in sels:
-        assert len(t) <= 30, t
-        e = 'D       .' + t
-        items.append(f'    <item>\n     <ID>S</ID>\n     <KEY>{k}</KEY>\n     <ENTRY>{e}</ENTRY>\n     <LENGTH>{len(e)}</LENGTH>\n    </item>')
+    ja = '\n'.join('  ' + l for it in _pool(side, 'J') for l in it.split('\n'))
     return ('<?xml version="1.0" encoding="utf-8"?>\n'
             '<abapGit version="v1.0.0" serializer="LCL_OBJECT_PROG" serializer_version="v1.0.0">\n'
             ' <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">\n'
@@ -89,7 +169,9 @@ def xml(side):
             '    <STATE>A</STATE>\n    <DTEFPS>U</DTEFPS>\n    <UCCHECK>X</UCCHECK>\n'
             '    <SUBC>1</SUBC>\n    <RSTAT>K</RSTAT>\n    <FIXPT>X</FIXPT>\n'
             '   </PROGDIR>\n'
-            '   <TPOOL>\n' + '\n'.join(items) + '\n   </TPOOL>\n'
+            '   <TPOOL>\n' + '\n'.join(_pool(side, 'E')) + '\n   </TPOOL>\n'
+            '   <I18N_TPOOL>\n    <item>\n     <LANGUAGE>J</LANGUAGE>\n     <TEXTPOOL>\n' + ja +
+            '\n     </TEXTPOOL>\n    </item>\n   </I18N_TPOOL>\n'
             '  </asx:values>\n'
             ' </asx:abap>\n'
             '</abapGit>\n')

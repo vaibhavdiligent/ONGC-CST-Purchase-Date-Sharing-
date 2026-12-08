@@ -2755,20 +2755,20 @@ CLASS lcl_ul IMPLEMENTATION.
         RETURN.
     ENDTRY.
     IF lt_head IS INITIAL OR lt_rows IS INITIAL.
-      MESSAGE 'The file has no data rows - row 1 holds the field names, the data starts in row 2'
+      MESSAGE 'The file has no data rows - row 1 holds the field names, the data starts in row 2'(025)
               TYPE 'S' DISPLAY LIKE 'E'.
       RETURN.
     ENDIF.
 
     " ---- 0. several partners in one row, each to a row of its own
     IF split_partners( CHANGING ct_head = lt_head ct_rows = lt_rows ) = abap_false.
-      mo_log->show( 'The partner columns of the file cannot be read - nothing was posted' ).
+      mo_log->show( 'The partner columns of the file cannot be read - nothing was posted'(026) ).
       RETURN.
     ENDIF.
 
     " ---- 0. the fixed values of the selection screen, as columns
     IF add_const( CHANGING ct_head = lt_head ct_rows = lt_rows ) = abap_false.
-      mo_log->show( 'A fixed value of the selection screen cannot be used - nothing was posted' ).
+      mo_log->show( 'A fixed value of the selection screen cannot be used - nothing was posted'(027) ).
       RETURN.
     ENDIF.
 
@@ -2780,7 +2780,7 @@ CLASS lcl_ul IMPLEMENTATION.
       lv_cols = abap_false.
     ENDIF.
     IF lv_cols = abap_false.
-      mo_log->show( 'The file cannot be used as it is - nothing was posted. See what is missing or unknown below' ).
+      mo_log->show( 'The file cannot be used as it is - nothing was posted. See what is missing or unknown below'(028) ).
       RETURN.
     ENDIF.
 
