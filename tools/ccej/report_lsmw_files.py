@@ -70,6 +70,7 @@ for side, sname in (('C', 'Customer'), ('V', 'Vendor')):
         have = {g for g, _ in first.values() if g}
         n_read = n_skip = 0
         bad, got = [], {}
+        pfix = set()
         for r in rs:
             n = (r['LSMW field'] or '').strip()
             g, how = first[n]
@@ -84,6 +85,11 @@ for side, sname in (('C', 'Customer'), ('V', 'Vendor')):
                 n_skip += 1
             elif how.startswith('ambiguous'):
                 bad.append((n, r['Label'], 'Name the column', 'Two parts of the record fit this file: ' + how[10:]))
+            elif side == 'V' and n.startswith('GPARN_') and 'MULTI' in how:
+                # several partners in one row: SPLIT_PARTNERS reads each as an entry of its own, with
+                # the function from PARVW_nn - a column of the file or a fixed value
+                n_read += 1
+                pfix.add(f'PARVW_{n[-2:]} (partner function - unless the column is filled)')
             else:
                 code = how.split(' ')[1].split(':')[0] if ' ' in how else how
                 bad.append((n, r['Label'], {'MULTI': 'Reshape', 'TEXT': 'Rename', 'TWO': 'Rename', 'OPEN': 'Rename'}
@@ -102,7 +108,7 @@ for side, sname in (('C', 'Customer'), ('V', 'Vendor')):
             data = {n for n in data if not n.startswith('KNVK-')}
         grps = {grp_of(n, side) for n in data} - {None}
         need = [k for g in sorted(grps) for k in keynames(g, side)]
-        fixed = sorted({k for k in need if k not in names and k not in OPTKEY})
+        fixed = sorted({k for k in need if k not in names and k not in OPTKEY}) + sorted(pfix)
         nonum = num not in names
         isjp = any('IS-JP' in b[3] for b in bad)
         if leo:

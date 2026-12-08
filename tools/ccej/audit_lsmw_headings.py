@@ -45,10 +45,12 @@ ADRC = ['NAME1', 'NAME2', 'NAME3', 'NAME4', 'NAME_CO', 'SORT1', 'SORT2', 'TITLE'
         'TIME_ZONE', 'TAXJURCODE', 'DEFLT_COMM', 'EXTENSION1', 'EXTENSION2',
         'PO_BOX_LOC', 'PO_BOX_REG', 'PO_BOX_CTY', 'PO_BOX_NUM', 'POST_CODE3', 'HOME_CITY', 'DONT_USE_S',
         'DONT_USE_P', 'REGIOGROUP']
+NOTES = {'ADRC-REMARK': 'REMARK'}                       # the address notes (ADD_ADDR, from ADRCT)
 # Fields named by TABLE-FIELD only (LCL_CAT: QUAL) - their field name alone means another field.
 QUAL = {'ADR2-COUNTRY': 'COUNTRY', 'ADR2-FLGDEFAULT': 'FLGDEFAULT', 'ADR2-FLG_NOUSE': 'FLG_NOUSE',
         'ADR3-COUNTRY': 'COUNTRY', 'ADR3-FLGDEFAULT': 'FLGDEFAULT', 'ADR3-FLG_NOUSE': 'FLG_NOUSE',
-        'ADR6-FLGDEFAULT': 'FLGDEFAULT', 'ADR6-FLG_NOUSE': 'FLG_NOUSE'}
+        'ADR6-FLGDEFAULT': 'FLGDEFAULT', 'ADR6-FLG_NOUSE': 'FLG_NOUSE',
+        'ADR2-REMARK': 'REMARK', 'ADR3-REMARK': 'REMARK', 'ADR6-REMARK': 'REMARK'}
 # Keys that may be blank: their column need not be in the file (LCL_CAT=>KEY_OPTIONAL).
 OPTKEY = {'KNB5-MABER', 'LFB5-MABER', 'WYT3-LTSNR', 'WYT3-WERKS', 'KNVP-PARZA', 'WYT3-PARZA'}
 for _a in ADRC[-9:]:
@@ -56,8 +58,10 @@ for _a in ADRC[-9:]:
         fail.append(f'ADD_ADDR does not offer ADRC-{_a} - the XK01 general data object fills it')
 for _n in QUAL:
     _t, _f = _n.split('-')
-    if f"db = '{_f}'" not in CAT:
+    if (f"db = '{_f}'" if _f != 'REMARK' else "iv_api = 'COMM_NOTES'") not in CAT:
         fail.append(f'ADD_COMM does not offer {_n} - XK02_ADD_COMM fills it')
+if "iv_api = 'ADR_NOTES'" not in CAT:
+    fail.append('ADD_ADDR does not offer ADRC-REMARK - BIG_XK01_VENGEN fills the address notes')
 for _k in OPTKEY:
     if f'`{_k}`' not in CAT:
         fail.append(f'{_k} is not a key that may be left out of the file')
@@ -81,6 +85,7 @@ def catalogue(side):
     P.update({'ADR2-TEL_NUMBER': 'TEL_NUMBER', 'ADR2-MOB_NUMBER': 'TEL_NUMBER', 'ADR2-TEL_EXTENS': 'TEL_EXTENS',
               'ADR3-FAX_NUMBER': 'FAX_NUMBER', 'ADR3-FAX_EXTENS': 'FAX_EXTENS', 'ADR6-SMTP_ADDR': 'SMTP_ADDR'})
     P.update(QUAL)
+    P.update(NOTES)
     for t, ks in KEYS[side].items():
         for k in ks.split():
             P[f'{t}-{k}'] = k

@@ -285,8 +285,20 @@ for what, text, lit in (
     ('dunning data is created for every company code row although the file gives none', UL2,
      "DELETE cs_obj-ent INDEX lv_oi."),
     ('the country or a flag of a number is sent as the number itself', UL2,
-     "ELSEIF ls_c-fld-api = 'COUNTRY' OR ls_c-fld-api = 'STD_NO' OR ls_c-fld-api = 'FLG_NOUSE'.\n"
+     "ELSEIF ls_c-fld-api = 'COUNTRY' OR ls_c-fld-api = 'STD_NO' OR ls_c-fld-api = 'FLG_NOUSE'\n"
+     "                 OR ls_c-fld-api = 'COMM_NOTES'.\n"
      "            APPEND VALUE #( api = ls_c-fld-api val = <lv_new> chg = ls_c ) TO <ls_com>-att."),
+    # CCBJI, 08.12.2026: the notes columns of XK02_ADD_COMM / BIG_XK01_VENGEN and
+    # the four partners in one row of BIG_XK01_VEN_PU were not taken.
+    ('the notes on a number (REMARK_01 ... _03) are sent as a field of the number - SAP keeps them in a line of their own', UL2,
+     "IF ls_at-api = 'COMM_NOTES'.\n"
+     "          DATA(lr_cn) = new_line( sub( ir = lr_cl iv_path = `REMARK-REMARKS` ) )."),
+    ('the address notes (REMARK) are sent as a field of the postal address - SAP keeps them in a line of their own', UL2,
+     "IF ls_c-fld-api = 'ADR_NOTES'.\n"),
+    ('several partners in one row (GPARN_01 ... _04) are not read as entries of their own', UL2,
+     "IF split_partners( CHANGING ct_head = lt_head ct_rows = lt_rows ) = abap_false."),
+    ('a partner of a numbered column without its function is posted without one', UL2,
+     "iv_msg = |Partner { lv_par } has no partner function: fill column PARVW_{ ls_set-nn }, | &&"),
     ('the country or a flag of a number the record does not have is sent as an empty new number', UL2,
      "IF ls_cm-cons IS INITIAL AND ls_cm-xval = abap_false AND ls_cm-att IS NOT INITIAL."),
 ):

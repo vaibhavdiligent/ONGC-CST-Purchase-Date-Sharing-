@@ -308,6 +308,14 @@ CLASS lcl_db IMPLEMENTATION.
     SELECT * FROM adr6 FOR ALL ENTRIES IN @lt_nr
       WHERE addrnumber = @lt_nr-table_line
       INTO TABLE @DATA(lt_adr6).
+    " The notes on the address and on its numbers, in the logon language
+    " (ADRCT, ADRT) - kept as records of their own (NOTE).
+    SELECT * FROM adrct FOR ALL ENTRIES IN @lt_nr
+      WHERE addrnumber = @lt_nr-table_line AND nation = @space AND langu = @sy-langu
+      INTO TABLE @DATA(lt_adrct).
+    SELECT * FROM adrt FOR ALL ENTRIES IN @lt_nr
+      WHERE addrnumber = @lt_nr-table_line AND langu = @sy-langu
+      INTO TABLE @DATA(lt_adrt).
     " The standard entry first, so the first one found is the one shown.
     SORT lt_adr2 BY addrnumber flgdefault DESCENDING consnumber.
     SORT lt_adr3 BY addrnumber flgdefault DESCENDING consnumber.
@@ -319,12 +327,21 @@ CLASS lcl_db IMPLEMENTATION.
                                            AND date_from <= sy-datum
                                            AND date_to   >= sy-datum.
         put( iv_grp = 'ADDR' iv_num = ls_an-num iv_key = `` ir_rec = NEW adrc( ls_adrc ) ).
+        LOOP AT lt_adrct INTO DATA(ls_ct) WHERE addrnumber = ls_an-adrnr AND date_from = ls_adrc-date_from.
+          put( iv_grp = 'NOTE' iv_num = ls_an-num iv_key = `ADRC` ir_rec = NEW adrct( ls_ct ) ).
+          EXIT.
+        ENDLOOP.
         EXIT.
       ENDLOOP.
       " Landline: R_3_USER space or 1. Mobile: 2 or 3.
       LOOP AT lt_adr2 INTO DATA(ls_2) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
                                         AND ( r3_user = space OR r3_user = '1' ).
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `ADR2` ir_rec = NEW adr2( ls_2 ) ).
+        LOOP AT lt_adrt INTO DATA(ls_t) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
+                                          AND comm_type = 'TEL' AND consnumber = ls_2-consnumber.
+          put( iv_grp = 'NOTE' iv_num = ls_an-num iv_key = `ADR2` ir_rec = NEW adrt( ls_t ) ).
+          EXIT.
+        ENDLOOP.
         EXIT.
       ENDLOOP.
       LOOP AT lt_adr2 INTO ls_2 WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
@@ -334,10 +351,20 @@ CLASS lcl_db IMPLEMENTATION.
       ENDLOOP.
       LOOP AT lt_adr3 INTO DATA(ls_3) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers.
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `ADR3` ir_rec = NEW adr3( ls_3 ) ).
+        LOOP AT lt_adrt INTO ls_t WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
+                                    AND comm_type = 'FAX' AND consnumber = ls_3-consnumber.
+          put( iv_grp = 'NOTE' iv_num = ls_an-num iv_key = `ADR3` ir_rec = NEW adrt( ls_t ) ).
+          EXIT.
+        ENDLOOP.
         EXIT.
       ENDLOOP.
       LOOP AT lt_adr6 INTO DATA(ls_6) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers.
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `ADR6` ir_rec = NEW adr6( ls_6 ) ).
+        LOOP AT lt_adrt INTO ls_t WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
+                                    AND comm_type = 'INT' AND consnumber = ls_6-consnumber.
+          put( iv_grp = 'NOTE' iv_num = ls_an-num iv_key = `ADR6` ir_rec = NEW adrt( ls_t ) ).
+          EXIT.
+        ENDLOOP.
         EXIT.
       ENDLOOP.
     ENDLOOP.
@@ -401,6 +428,28 @@ CLASS lcl_db IMPLEMENTATION.
       rr = NEW string( text( iv_obj  = is_f-tdobj
                              iv_name = tdname( iv_obj = is_f-tdobj iv_num = iv_num iv_key = iv_key )
                              iv_id   = is_f-tdid ) ).
+      RETURN.
+    ENDIF.
+
+    " The notes on the address and on a number are kept beside them
+    " (ADRCT, ADRT): empty where the address / the number has none, no
+    " value where the record has no address / no such number.
+    IF ( is_f-grp = 'ADDR' AND is_f-api = 'ADR_NOTES' ) OR ( is_f-grp = 'COMM' AND is_f-api = 'COMM_NOTES' ).
+      DATA(lr_base) = COND #( WHEN is_f-grp = 'ADDR' THEN rec( iv_grp = 'ADDR' iv_num = iv_num iv_key = `` )
+                              ELSE rec( iv_grp = 'COMM' iv_num = iv_num iv_key = CONV string( is_f-tab ) ) ).
+      IF lr_base IS NOT BOUND.
+        RETURN.
+      ENDIF.
+      rr = lcl_val=>new_data( is_f ).
+      DATA(lr_nt) = rec( iv_grp = 'NOTE' iv_num = iv_num iv_key = CONV string( is_f-tab ) ).
+      IF lr_nt IS BOUND.
+        ASSIGN lr_nt->* TO FIELD-SYMBOL(<ls_nt>).
+        ASSIGN COMPONENT 'REMARK' OF STRUCTURE <ls_nt> TO FIELD-SYMBOL(<lv_nt>).
+        IF sy-subrc = 0.
+          ASSIGN rr->* TO FIELD-SYMBOL(<lv_no>).
+          <lv_no> = <lv_nt>.
+        ENDIF.
+      ENDIF.
       RETURN.
     ENDIF.
 

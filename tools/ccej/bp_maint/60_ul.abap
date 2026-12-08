@@ -106,6 +106,14 @@ CLASS lcl_ul DEFINITION FINAL.
       CHANGING  ct_head   TYPE tt_cell
                 ct_rows   TYPE tt_row
       RETURNING VALUE(rv) TYPE abap_bool.
+    "! Several partners in one row - GPARN_01 ... GPARN_04 with their
+    "! functions in PARVW_01 ... PARVW_04 (the LSMW object BIG_XK01_VEN_PU):
+    "! each filled pair becomes a row of its own. False: a partner has no
+    "! function, or the file names partners both ways.
+    CLASS-METHODS split_partners
+      CHANGING  ct_head   TYPE tt_cell
+                ct_rows   TYPE tt_row
+      RETURNING VALUE(rv) TYPE abap_bool.
     "! The key names no entry of this repeating part: the part's own keys
     "! that must be filled are all empty (a row without a partner function
     "! in a file that has partner function columns).
@@ -265,11 +273,180 @@ CLASS lcl_ul IMPLEMENTATION.
     ENDLOOP.
   ENDMETHOD.
 
+  METHOD split_partners.
+    rv = abap_true.
+    IF gc_side <> 'V'.
+      RETURN.
+    ENDIF.
+    " ---- the numbered columns: partner GPARN_nn, its function PARVW_nn
+    TYPES: BEGIN OF ty_set,
+             nn   TYPE string,
+             cpar TYPE i,
+             cfun TYPE i,
+             fix  TYPE string,
+           END OF ty_set.
+    DATA lt_set TYPE SORTED TABLE OF ty_set WITH UNIQUE KEY nn.
+    DATA ls_set TYPE ty_set.
+    DATA lv_any TYPE abap_bool.
+    CLEAR: lt_set, lv_any.
+    LOOP AT ct_head INTO DATA(lv_h).
+      DATA(lv_i) = sy-tabix.
+      DATA(lv_u) = to_upper( condense( lv_h ) ).
+      IF strlen( lv_u ) <> 8 OR NOT ( lv_u(6) = 'GPARN_' OR lv_u(6) = 'PARVW_' ) OR lv_u+6(2) CN '0123456789'.
+        CONTINUE.
+      ENDIF.
+      CLEAR ls_set.
+      READ TABLE lt_set INTO ls_set WITH TABLE KEY nn = lv_u+6(2).
+      IF sy-subrc <> 0.
+        CLEAR ls_set.
+        ls_set-nn = lv_u+6(2).
+        INSERT ls_set INTO TABLE lt_set.
+      ENDIF.
+      IF lv_u(6) = 'GPARN_'.
+        ls_set-cpar = lv_i.
+        IF col_empty( it_rows = ct_rows iv_idx = lv_i ) = abap_false.
+          lv_any = abap_true.
+        ENDIF.
+      ELSE.
+        ls_set-cfun = lv_i.
+      ENDIF.
+      MODIFY TABLE lt_set FROM ls_set.
+    ENDLOOP.
+    " No partner in any row: nothing to do - the columns are empty, or
+    " screen-control columns as before.
+    IF lv_any = abap_false.
+      RETURN.
+    ENDIF.
+    " ---- the function as a fixed value of the selection screen
+    " (PARVW_01=<function>): the LSMW recording held it as a constant.
+    LOOP AT s_const INTO DATA(ls_sc).
+      DATA(lv_cl) = condense( CONV string( ls_sc-low ) ).
+      DATA(lv_cn) = to_upper( condense( substring_before( val = lv_cl sub = `=` ) ) ).
+      IF strlen( lv_cn ) <> 8 OR lv_cn(6) <> 'PARVW_' OR lv_cn+6(2) CN '0123456789'.
+        CONTINUE.
+      ENDIF.
+      CLEAR ls_set.
+      READ TABLE lt_set INTO ls_set WITH TABLE KEY nn = lv_cn+6(2).
+      IF sy-subrc <> 0.
+        CONTINUE.                                " no partner column of that number
+      ENDIF.
+      ls_set-fix = to_upper( condense( substring_after( val = lv_cl sub = `=` ) ) ).
+      MODIFY TABLE lt_set FROM ls_set.
+    ENDLOOP.
+    " ---- not next to partner function columns of the program's own layout
+    DATA(lv_pvn) = |{ lcl_cat=>grp( 'PART' )-tab }-PARVW|.
+    LOOP AT ct_head INTO lv_h.
+      lv_i = sy-tabix.
+      DATA(lv_hu) = to_upper( condense( lv_h ) ).
+      IF lv_hu IS INITIAL OR lv_hu = gc_action.
+        CONTINUE.
+      ENDIF.
+      DATA ls_hf   TYPE ty_fld.
+      DATA lv_herr TYPE string.
+      CLEAR: ls_hf, lv_herr.
+      lcl_cat=>resolve( EXPORTING iv_head = lv_hu IMPORTING es_fld = ls_hf ev_err = lv_herr ).
+      IF ( ls_hf-name = lv_pvn OR ls_hf-name = lcl_cat=>partner_name( ) )
+         AND col_empty( it_rows = ct_rows iv_idx = lv_i ) = abap_false.
+        mo_log->add( iv_field = lv_h iv_type = 'E'
+                     iv_msg = |The file names partners in numbered columns (GPARN_01 ...) and in column | &&
+                              |{ lcl_util=>col_letter( lv_i ) } "{ lv_h }" - use one of the two layouts| ).
+        rv = abap_false.
+      ENDIF.
+    ENDLOOP.
+    IF rv = abap_false.
+      RETURN.
+    ENDIF.
+    " ---- one row per partner: the other columns repeated, the numbered
+    " ones taken out, function and partner as two new columns
+    DATA(lv_w) = lines( ct_head ).
+    DATA(lv_blank) = ``.
+    DATA lt_new TYPE tt_row.
+    DATA lv_cnt TYPE i.
+    CLEAR: lt_new, lv_cnt.
+    LOOP AT ct_rows INTO DATA(ls_r).
+      DATA ls_base TYPE ty_row.
+      CLEAR ls_base.
+      ls_base = ls_r.
+      WHILE lines( ls_base-cells ) < lv_w.
+        APPEND `` TO ls_base-cells.
+      ENDWHILE.
+      LOOP AT lt_set INTO ls_set.
+        IF ls_set-cpar > 0.
+          MODIFY ls_base-cells FROM lv_blank INDEX ls_set-cpar.
+        ENDIF.
+        IF ls_set-cfun > 0.
+          MODIFY ls_base-cells FROM lv_blank INDEX ls_set-cfun.
+        ENDIF.
+      ENDLOOP.
+      DATA lv_rows TYPE i.
+      CLEAR lv_rows.
+      LOOP AT lt_set INTO ls_set WHERE cpar > 0.
+        DATA(lv_par) = condense( cell( is_row = ls_r iv_idx = ls_set-cpar ) ).
+        IF lv_par IS INITIAL.
+          CONTINUE.
+        ENDIF.
+        DATA lv_fun TYPE string.
+        CLEAR lv_fun.
+        IF ls_set-cfun > 0.
+          lv_fun = condense( cell( is_row = ls_r iv_idx = ls_set-cfun ) ).
+        ENDIF.
+        IF lv_fun IS INITIAL.
+          lv_fun = ls_set-fix.
+        ENDIF.
+        IF lv_fun IS INITIAL.
+          mo_log->add( iv_row = ls_r-row iv_field = |GPARN_{ ls_set-nn }| iv_new = lv_par iv_type = 'E'
+                       iv_msg = |Partner { lv_par } has no partner function: fill column PARVW_{ ls_set-nn }, | &&
+                                |or give it as a fixed value on the selection screen (PARVW_{ ls_set-nn }=<function>) | &&
+                                |- the LSMW recording held the function as a constant| ).
+          rv = abap_false.
+          CONTINUE.
+        ENDIF.
+        DATA ls_out TYPE ty_row.
+        CLEAR ls_out.
+        ls_out = ls_base.
+        APPEND lv_fun TO ls_out-cells.
+        APPEND lv_par TO ls_out-cells.
+        APPEND ls_out TO lt_new.
+        lv_rows = lv_rows + 1.
+        lv_cnt  = lv_cnt + 1.
+      ENDLOOP.
+      IF lv_rows = 0.
+        " a row without a partner: once, as it is
+        APPEND `` TO ls_base-cells.
+        APPEND `` TO ls_base-cells.
+        APPEND ls_base TO lt_new.
+      ENDIF.
+    ENDLOOP.
+    IF rv = abap_false.
+      RETURN.
+    ENDIF.
+    LOOP AT lt_set INTO ls_set.
+      IF ls_set-cpar > 0.
+        MODIFY ct_head FROM lv_blank INDEX ls_set-cpar.
+      ENDIF.
+      IF ls_set-cfun > 0.
+        MODIFY ct_head FROM lv_blank INDEX ls_set-cfun.
+      ENDIF.
+    ENDLOOP.
+    APPEND lv_pvn TO ct_head.
+    APPEND lcl_cat=>partner_name( ) TO ct_head.
+    ct_rows = lt_new.
+    mo_log->add( iv_type = 'I'
+                 iv_msg = |Partners in numbered columns (GPARN_01 ...): { lv_cnt } partner(s) read, each as an | &&
+                          |entry of its own ({ lv_pvn }, { lcl_cat=>partner_name( ) })| ).
+  ENDMETHOD.
+
   METHOD add_const.
     rv = abap_true.
     LOOP AT s_const INTO DATA(ls_sc).
       DATA(lv_line) = condense( CONV string( ls_sc-low ) ).
       IF lv_line IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      " The function of a numbered partner column (PARVW_01=...) is taken
+      " by SPLIT_PARTNERS - it is no column of its own.
+      DATA(lv_pn) = to_upper( condense( substring_before( val = lv_line sub = `=` ) ) ).
+      IF gc_side = 'V' AND strlen( lv_pn ) = 8 AND lv_pn CP 'PARVW_++' AND lv_pn+6(2) CO '0123456789'.
         CONTINUE.
       ENDIF.
       DATA lv_name TYPE string.
@@ -1677,6 +1854,9 @@ CLASS lcl_ul IMPLEMENTATION.
              att  TYPE tt_catt,
            END OF ty_com.
     DATA lt_com TYPE STANDARD TABLE OF ty_com WITH EMPTY KEY.
+    " the address notes of this record, for the partner's address of a new record
+    DATA lv_anote TYPE string.
+    CLEAR lv_anote.
     TYPES: BEGIN OF ty_tax,
              digit TYPE string,
              chg   TYPE ty_chg,
@@ -1744,7 +1924,26 @@ CLASS lcl_ul IMPLEMENTATION.
           ENDIF.
 
         WHEN 'ADDR'.
-          set_field( ir_line = sub( ir = lr_obj iv_path = `CENTRAL_DATA-ADDRESS-POSTAL` ) is_chg = ls_c ).
+          IF ls_c-fld-api = 'ADR_NOTES'.
+            " The address notes: a line of their own beside the postal
+            " data, in the logon language.
+            DATA(lr_an) = new_line( sub( ir = lr_obj iv_path = `CENTRAL_DATA-ADDRESS-REMARK-REMARKS` ) ).
+            IF lr_an IS NOT BOUND.
+              skip( is_chg = ls_c iv_why = `SAP's interface has no place for the address notes here` ).
+              CONTINUE.
+            ENDIF.
+            put( ir = lr_an iv_path = `TASK`
+                 iv_val = COND string( WHEN ls_c-clear = abap_true   THEN gc_del
+                                       WHEN ls_c-oldx IS NOT INITIAL THEN gc_upd
+                                       ELSE gc_ins ) ).
+            put( ir = lr_an iv_path = `DATA-LANGU`      iv_val = sy-langu ).
+            put( ir = lr_an iv_path = `DATA-ADR_NOTES`  iv_val = <lv_new> ).
+            put( ir = lr_an iv_path = `DATAX-LANGU`     iv_val = abap_true ).
+            put( ir = lr_an iv_path = `DATAX-ADR_NOTES` iv_val = abap_true ).
+            lv_anote = <lv_new>.
+          ELSE.
+            set_field( ir_line = sub( ir = lr_obj iv_path = `CENTRAL_DATA-ADDRESS-POSTAL` ) is_chg = ls_c ).
+          ENDIF.
           lv_addr = abap_true.
 
         WHEN 'BPGN'.
@@ -1801,7 +2000,8 @@ CLASS lcl_ul IMPLEMENTATION.
           IF ls_c-fld-api = 'EXTENSION'.
             <ls_com>-ext  = <lv_new>.
             <ls_com>-xext = abap_true.
-          ELSEIF ls_c-fld-api = 'COUNTRY' OR ls_c-fld-api = 'STD_NO' OR ls_c-fld-api = 'FLG_NOUSE'.
+          ELSEIF ls_c-fld-api = 'COUNTRY' OR ls_c-fld-api = 'STD_NO' OR ls_c-fld-api = 'FLG_NOUSE'
+                 OR ls_c-fld-api = 'COMM_NOTES'.
             APPEND VALUE #( api = ls_c-fld-api val = <lv_new> chg = ls_c ) TO <ls_com>-att.
           ELSE.
             <ls_com>-val  = <lv_new>.
@@ -2008,6 +2208,24 @@ CLASS lcl_ul IMPLEMENTATION.
       " Country, "standard number", "do not use" - what the file says, also
       " over the standard flag set for a new number above.
       LOOP AT ls_cm-att INTO DATA(ls_at).
+        " The notes on the number: a line of their own beside it, in the
+        " logon language.
+        IF ls_at-api = 'COMM_NOTES'.
+          DATA(lr_cn) = new_line( sub( ir = lr_cl iv_path = `REMARK-REMARKS` ) ).
+          IF lr_cn IS NOT BOUND.
+            skip( is_chg = ls_at-chg iv_why = `SAP's interface has no place for the notes on this number` ).
+            CONTINUE.
+          ENDIF.
+          put( ir = lr_cn iv_path = `TASK`
+               iv_val = COND string( WHEN ls_at-chg-clear = abap_true   THEN gc_del
+                                     WHEN ls_at-chg-oldx IS NOT INITIAL THEN gc_upd
+                                     ELSE gc_ins ) ).
+          put( ir = lr_cn iv_path = `DATA-LANGU`       iv_val = sy-langu ).
+          put( ir = lr_cn iv_path = `DATA-COMM_NOTES`  iv_val = ls_at-val ).
+          put( ir = lr_cn iv_path = `DATAX-LANGU`      iv_val = abap_true ).
+          put( ir = lr_cn iv_path = `DATAX-COMM_NOTES` iv_val = abap_true ).
+          CONTINUE.
+        ENDIF.
         IF sub( ir = lr_cl iv_path = |CONTACT-DATA-{ ls_at-api }| ) IS NOT BOUND
            OR sub( ir = lr_cl iv_path = |CONTACT-DATAX-{ ls_at-api }| ) IS NOT BOUND.
           skip( is_chg = ls_at-chg
@@ -2249,6 +2467,15 @@ CLASS lcl_ul IMPLEMENTATION.
             ENDIF.
             lv_std = abap_false.
             LOOP AT ls_nc-att INTO DATA(ls_na) WHERE api <> 'STD_NO'.
+              IF ls_na-api = 'COMM_NOTES'.
+                IF ls_na-val IS NOT INITIAL.
+                  APPEND VALUE #( task  = gc_ins
+                                  data  = VALUE #( langu = sy-langu comm_notes = ls_na-val )
+                                  datax = VALUE #( langu = abap_true comm_notes = abap_true ) )
+                         TO ls_nph-remark-remarks.
+                ENDIF.
+                CONTINUE.
+              ENDIF.
               ASSIGN COMPONENT ls_na-api OF STRUCTURE ls_nph-contact-data TO FIELD-SYMBOL(<lv_na>).
               IF sy-subrc = 0.
                 <lv_na> = ls_na-val.
@@ -2262,6 +2489,15 @@ CLASS lcl_ul IMPLEMENTATION.
             ls_nfx-contact-data-fax    = ls_nc-val.
             ls_nfx-contact-data-std_no = abap_true.
             LOOP AT ls_nc-att INTO ls_na WHERE api <> 'STD_NO'.
+              IF ls_na-api = 'COMM_NOTES'.
+                IF ls_na-val IS NOT INITIAL.
+                  APPEND VALUE #( task  = gc_ins
+                                  data  = VALUE #( langu = sy-langu comm_notes = ls_na-val )
+                                  datax = VALUE #( langu = abap_true comm_notes = abap_true ) )
+                         TO ls_nfx-remark-remarks.
+                ENDIF.
+                CONTINUE.
+              ENDIF.
               ASSIGN COMPONENT ls_na-api OF STRUCTURE ls_nfx-contact-data TO FIELD-SYMBOL(<lv_nf>).
               IF sy-subrc = 0.
                 <lv_nf> = ls_na-val.
@@ -2275,6 +2511,15 @@ CLASS lcl_ul IMPLEMENTATION.
             ls_nsm-contact-data-e_mail = ls_nc-val.
             ls_nsm-contact-data-std_no = abap_true.
             LOOP AT ls_nc-att INTO ls_na WHERE api <> 'STD_NO'.
+              IF ls_na-api = 'COMM_NOTES'.
+                IF ls_na-val IS NOT INITIAL.
+                  APPEND VALUE #( task  = gc_ins
+                                  data  = VALUE #( langu = sy-langu comm_notes = ls_na-val )
+                                  datax = VALUE #( langu = abap_true comm_notes = abap_true ) )
+                         TO ls_nsm-remark-remarks.
+                ENDIF.
+                CONTINUE.
+              ENDIF.
               ASSIGN COMPONENT ls_na-api OF STRUCTURE ls_nsm-contact-data TO FIELD-SYMBOL(<lv_ns>).
               IF sy-subrc = 0.
                 <lv_ns> = ls_na-val.
@@ -2283,6 +2528,12 @@ CLASS lcl_ul IMPLEMENTATION.
             APPEND ls_nsm TO ls_adr-data-communication-smtp-smtp.
         ENDCASE.
       ENDLOOP.
+      IF lv_anote IS NOT INITIAL.
+        APPEND VALUE #( task  = gc_ins
+                        data  = VALUE #( langu = sy-langu adr_notes = lv_anote )
+                        datax = VALUE #( langu = abap_true adr_notes = abap_true ) )
+               TO ls_adr-data-remark-remarks.
+      ENDIF.
       IF ls_adr-data-postal-datax IS NOT INITIAL
          OR ls_adr-data-communication IS NOT INITIAL.
         APPEND ls_adr TO es_ext-partner-central_data-address-addresses.
@@ -2504,6 +2755,12 @@ CLASS lcl_ul IMPLEMENTATION.
     IF lt_head IS INITIAL OR lt_rows IS INITIAL.
       MESSAGE 'The file has no data rows - row 1 holds the field names, the data starts in row 2'
               TYPE 'S' DISPLAY LIKE 'E'.
+      RETURN.
+    ENDIF.
+
+    " ---- 0. several partners in one row, each to a row of its own
+    IF split_partners( CHANGING ct_head = lt_head ct_rows = lt_rows ) = abap_false.
+      mo_log->show( 'The partner columns of the file cannot be read - nothing was posted' ).
       RETURN.
     ENDIF.
 

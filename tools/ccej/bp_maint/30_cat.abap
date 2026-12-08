@@ -551,6 +551,20 @@ CLASS lcl_cat IMPLEMENTATION.
       ENDIF.
       add( from_dfies( is_d = ls_d iv_grp = 'ADDR' iv_api = ls_m-api ) ).
     ENDLOOP.
+    " The address notes (BIG_XK01_VENGEN: REMARK). SAP keeps them beside
+    " the address, one per language (ADRCT); here they are a field of the
+    " address, in the logon language. Until 08.12.2026 the column was
+    " refused as "not maintained".
+    DATA(lt_ct) = ddic( 'ADRCT' ).
+    READ TABLE lt_ct INTO DATA(ls_ctd) WITH KEY fieldname = 'REMARK'.
+    IF sy-subrc = 0.
+      DATA(ls_nf) = from_dfies( is_d = ls_ctd iv_grp = 'ADDR' iv_api = 'ADR_NOTES' ).
+      ls_nf-name  = `ADRC-REMARK`.
+      ls_nf-tab   = 'ADRC'.
+      ls_nf-lower = abap_true.
+      ls_nf-text  = `Address notes (logon language)`.
+      add( ls_nf ).
+    ENDIF.
   ENDMETHOD.
 
   METHOD add_comm.
@@ -602,6 +616,26 @@ CLASS lcl_cat IMPLEMENTATION.
         add( ls_cf ).
       ENDLOOP.
     ENDDO.
+    " The notes on a number (XK02_ADD_COMM: REMARK_01 ... REMARK_03). SAP
+    " keeps them beside the number, one per language (ADRT); here they are
+    " a field of the number, in the logon language. Named by table and
+    " field only: REMARK alone is the address's.
+    DATA(lt_rt) = ddic( 'ADRT' ).
+    READ TABLE lt_rt INTO DATA(ls_rtd) WITH KEY fieldname = 'REMARK'.
+    IF sy-subrc = 0.
+      DATA(lt_rtab) = VALUE string_table( ( `ADR2` ) ( `ADR3` ) ( `ADR6` ) ).
+      LOOP AT lt_rtab INTO DATA(lv_rtab).
+        DATA(ls_rf) = from_dfies( is_d = ls_rtd iv_grp = 'COMM' iv_api = 'COMM_NOTES' ).
+        ls_rf-name  = |{ lv_rtab }-REMARK|.
+        ls_rf-tab   = lv_rtab.
+        ls_rf-qual  = abap_true.
+        ls_rf-lower = abap_true.
+        ls_rf-text  = |Notes on the { SWITCH string( lv_rtab WHEN `ADR2` THEN `telephone number`
+                                                          WHEN `ADR3` THEN `fax number`
+                                                          ELSE `e-mail address` ) } (logon language)|.
+        add( ls_rf ).
+      ENDLOOP.
+    ENDIF.
   ENDMETHOD.
 
   METHOD add_text.
