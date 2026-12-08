@@ -1208,6 +1208,12 @@ CLASS lcl_cat DEFINITION FINAL.
     CLASS-METHODS by_name
       IMPORTING iv_name   TYPE string
       RETURNING VALUE(rs) TYPE ty_fld.
+    " The other TABLE-FIELD names a field is known by (LFA1-NAME1 for
+    " ADRC-NAME1, LFBK-DTAWS for LFA1-DTAWS): shown where the fields are
+    " chosen, so a field is found under the name the LSMW template has.
+    CLASS-METHODS also
+      IMPORTING iv_name   TYPE string
+      RETURNING VALUE(rv) TYPE string.
     " A heading from a file: TABLE-FIELD, a field name alone where it is
     " unique, or one of the names the LSMW files used.
     "   EV_NOTE  the heading was read through its meaning in the LSMW files
@@ -1225,6 +1231,8 @@ CLASS lcl_cat DEFINITION FINAL.
                 ev_lsmw TYPE string.
     " The number column: KNA1-KUNNR or LFA1-LIFNR.
     CLASS-METHODS num_name RETURNING VALUE(rv) TYPE string.
+    " The heading of a partner function's partner number.
+    CLASS-METHODS partner_name RETURNING VALUE(rv) TYPE string.
     " The headings that identify an entry of a group: its parent's keys
     " and its own (the number column is not included).
     CLASS-METHODS key_names
@@ -1393,6 +1401,10 @@ CLASS lcl_cat IMPLEMENTATION.
     rv = COND #( WHEN gc_side = 'C' THEN `KNA1-KUNNR` ELSE `LFA1-LIFNR` ).
   ENDMETHOD.
 
+  METHOD partner_name.
+    rv = COND #( WHEN gc_side = 'C' THEN `KNVP-PARTNER` ELSE `WYT3-PARTNER` ).
+  ENDMETHOD.
+
   METHOD key_optional.
     rv = xsdbool( iv_name = `KNB5-MABER` OR iv_name = `LFB5-MABER`
                OR iv_name = `WYT3-LTSNR` OR iv_name = `WYT3-WERKS`
@@ -1439,6 +1451,19 @@ CLASS lcl_cat IMPLEMENTATION.
       build( ).
     ENDIF.
     READ TABLE mt_fld INTO rs WITH KEY name = iv_name.
+  ENDMETHOD.
+
+  METHOD also.
+    CLEAR rv.
+    IF mt_fld IS INITIAL.
+      build( ).
+    ENDIF.
+    LOOP AT mt_alias INTO DATA(ls_a) WHERE name = iv_name.
+      IF ls_a-alias NS '-'.
+        CONTINUE.
+      ENDIF.
+      rv = COND #( WHEN rv IS INITIAL THEN ls_a-alias ELSE |{ rv }, { ls_a-alias }| ).
+    ENDLOOP.
   ENDMETHOD.
 
   METHOD add.
@@ -1664,10 +1689,16 @@ CLASS lcl_cat IMPLEMENTATION.
 
     " The customer's partner function names its partner in KUNN2, LIFNR,
     " PERNR or PARNR depending on the function; the API takes one number.
-    IF is_g-grp = 'PART' AND gc_side = 'C'.
-      DATA(ls_p) = VALUE ty_fld( name = `KNVP-PARTNER` grp = 'PART' tab = 'KNVP'
+    " The supplier's names it in LIFN2, PERNR or PARNR. Until 08.12.2026
+    " only the customer program had the field: a supplier's partner function
+    " could be named by its keys but not be given its partner (CCBJI:
+    " "WYT3-PARVW, WYT3-PARZA are missing" - with them, the partner).
+    IF is_g-grp = 'PART'.
+      DATA(ls_p) = VALUE ty_fld( name = partner_name( ) grp = 'PART' tab = is_g-tab
                                  api = 'PARTNER' rollname = 'GPANR' inttype = 'C' leng = 10
-                                 text = `Partner number (customer, supplier, personnel or contact)` ).
+                                 text = COND #( WHEN gc_side = 'C'
+                                                THEN `Partner number (customer, supplier, personnel or contact)`
+                                                ELSE `Partner number (supplier, personnel or contact)` ) ).
       add( ls_p ).
     ENDIF.
   ENDMETHOD.
@@ -1831,6 +1862,9 @@ CLASS lcl_cat IMPLEMENTATION.
       ( alias = |{ lv_g }-TELFX| name = `ADR3-FAX_NUMBER` )
       ( alias = `POST` name = `ADRC-POST_CODE1` ) ( alias = `POST_CODE` name = `ADRC-POST_CODE1` )
       ( alias = `POSTCODE2` name = `ADRC-POST_CODE2` )
+      " the PO box postal code by its third screen name in BIG_XK01_VENGEN -
+      " refused as "not maintained" until 08.12.2026
+      ( alias = `POSTCODE2C` name = `ADRC-POST_CODE2` )
       ( alias = `SUPPL2` name = `ADRC-STR_SUPPL2` ) ( alias = `SUPPL3` name = `ADRC-STR_SUPPL3` )
       ( alias = `TEL` name = `ADR2-TEL_NUMBER` ) ( alias = `FAX` name = `ADR3-FAX_NUMBER` )
       ( alias = `MOB_NUMBER` name = `ADR2-MOB_NUMBER` )
@@ -1842,6 +1876,13 @@ CLASS lcl_cat IMPLEMENTATION.
       ( alias = |{ lv_g }_LOEVM| name = |{ lv_g }-LOEVM| ) ( alias = |{ lv_b }_LOEVM| name = |{ lv_b }-LOEVM| ) ).
     IF gc_side = 'C'.
       APPEND VALUE #( alias = `KTONR` name = `KNVP-PARTNER` ) TO lt_a.
+      APPEND VALUE #( alias = `KNVP-KUNN2` name = `KNVP-PARTNER` ) TO lt_a.
+    ELSE.
+      " the partner of a supplier's partner function, by the table's and
+      " the LSMW recording's names
+      APPEND VALUE #( alias = `WYT3-LIFN2` name = `WYT3-PARTNER` ) TO lt_a.
+      APPEND VALUE #( alias = `WYT3-GPARN` name = `WYT3-PARTNER` ) TO lt_a.
+      APPEND VALUE #( alias = `GPARN` name = `WYT3-PARTNER` ) TO lt_a.
     ENDIF.
     " The instruction keys for data medium exchange stand on the payment
     " transactions screen of XK01 / XD01, next to the bank details, and the
@@ -2107,10 +2148,10 @@ CLASS lcl_cat IMPLEMENTATION.
     DATA(lt_n) = VALUE tt_lnote(
       ( name = `BEGRU` code = `TWO` tgt = `LFA1-BEGRU / LFB1-BEGRU` )
       ( name = `EIKTO` code = `TWO` tgt = `LFB1-EIKTO / LFM1-EIKTO` )
-      ( name = `GPARN_01` code = `MULTI` tgt = `WYT3-GPARN` )
-      ( name = `GPARN_02` code = `MULTI` tgt = `WYT3-GPARN` )
-      ( name = `GPARN_03` code = `MULTI` tgt = `WYT3-GPARN` )
-      ( name = `GPARN_04` code = `MULTI` tgt = `WYT3-GPARN` )
+      ( name = `GPARN_01` code = `MULTI` tgt = `WYT3-PARTNER` )
+      ( name = `GPARN_02` code = `MULTI` tgt = `WYT3-PARTNER` )
+      ( name = `GPARN_03` code = `MULTI` tgt = `WYT3-PARTNER` )
+      ( name = `GPARN_04` code = `MULTI` tgt = `WYT3-PARTNER` )
       ( name = `KUNNR` code = `OPEN` tgt = `` )
       ( name = `VKORG` code = `OPEN` tgt = `` )
       ( name = `ZTERM` code = `TWO` tgt = `LFB1-ZTERM / LFM1-ZTERM` ) ).
@@ -3742,10 +3783,13 @@ CLASS lcl_db IMPLEMENTATION.
     rr = lcl_val=>new_data( is_f ).
     ASSIGN rr->* TO FIELD-SYMBOL(<lv_out>).
 
-    " The customer's partner function holds its partner in the field its
-    " partner type uses.
-    IF is_f-name = `KNVP-PARTNER`.
-      DATA(lt_pf) = VALUE string_table( ( `KUNN2` ) ( `LIFNR` ) ( `PERNR` ) ( `PARNR` ) ).
+    " A partner function holds its partner in the field its partner type
+    " uses (KNVP: KUNN2, LIFNR, PERNR, PARNR; WYT3: LIFN2, PERNR, PARNR).
+    IF is_f-name = lcl_cat=>partner_name( ).
+      " WYT3-LIFNR is the supplier itself, not a partner: not asked there.
+      DATA(lt_pf) = COND string_table(
+        WHEN gc_side = 'C' THEN VALUE #( ( `KUNN2` ) ( `LIFNR` ) ( `PERNR` ) ( `PARNR` ) )
+        ELSE VALUE #( ( `LIFN2` ) ( `PERNR` ) ( `PARNR` ) ) ).
       LOOP AT lt_pf INTO DATA(lv_pf).
         ASSIGN COMPONENT lv_pf OF STRUCTURE <ls_rec> TO FIELD-SYMBOL(<lv_pv>).
         IF sy-subrc = 0 AND <lv_pv> IS NOT INITIAL.
@@ -4138,7 +4182,7 @@ CLASS lcl_sel IMPLEMENTATION.
              sel  TYPE c LENGTH 1,
              part TYPE c LENGTH 30,
              name TYPE c LENGTH 60,
-             text TYPE c LENGTH 70,
+             text TYPE c LENGTH 120,
            END OF ty_pick.
     DATA lt_pick TYPE STANDARD TABLE OF ty_pick WITH EMPTY KEY.
     DATA(lt_now) = chosen( ).
@@ -4154,18 +4198,25 @@ CLASS lcl_sel IMPLEMENTATION.
     " of the customer / supplier stays out: every file has it.
     DATA(lv_num) = lcl_cat=>num_name( ).
     LOOP AT lt_all INTO DATA(ls_f) WHERE name <> lv_num.
+      " The name the LSMW template or XK01 / XD01 has for the field, where
+      " it differs (LFA1-NAME1 is ADRC-NAME1 here, LFBK-DTAWS is LFA1-DTAWS).
+      DATA(lv_also) = lcl_cat=>also( ls_f-name ).
+      DATA(lv_text) = COND string( WHEN ls_f-key = abap_true AND ls_f-grp <> 'BPRL'
+                                   THEN |(key) { ls_f-text }|
+                                   ELSE ls_f-text ).
+      IF lv_also IS NOT INITIAL.
+        lv_text = |{ lv_text } - also { lv_also }|.
+      ENDIF.
       APPEND VALUE #( sel  = COND #( WHEN line_exists( lt_now[ table_line = ls_f-name ] ) THEN 'X' )
                       part = lcl_cat=>grp( ls_f-grp )-text
                       name = ls_f-name
-                      text = COND #( WHEN ls_f-key = abap_true AND ls_f-grp <> 'BPRL'
-                                     THEN |(key) { ls_f-text }|
-                                     ELSE ls_f-text ) ) TO lt_pick.
+                      text = lv_text ) TO lt_pick.
     ENDLOOP.
 
     DATA lt_fcat TYPE slis_t_fieldcat_alv.
     lt_fcat = VALUE #( ( fieldname = 'PART' tabname = '1' seltext_l = 'Part'        outputlen = 26 )
                        ( fieldname = 'NAME' tabname = '1' seltext_l = 'Field'       outputlen = 34 )
-                       ( fieldname = 'TEXT' tabname = '1' seltext_l = 'Description' outputlen = 50 ) ).
+                       ( fieldname = 'TEXT' tabname = '1' seltext_l = 'Description' outputlen = 80 ) ).
     DATA lv_exit TYPE c LENGTH 1.
     CALL FUNCTION 'REUSE_ALV_POPUP_TO_SELECT'
       EXPORTING  i_title              = 'Choose the fields for the file'
@@ -4984,8 +5035,8 @@ CLASS lcl_ul IMPLEMENTATION.
              partner TYPE string,
            END OF ty_pe.
     DATA lt_pe TYPE STANDARD TABLE OF ty_pe WITH EMPTY KEY.
-    " The partner number is a field of the customer's partner function only.
-    DATA(ls_pf) = lcl_cat=>by_name( `KNVP-PARTNER` ).
+    " The partner number of the entry (KNVP-PARTNER / WYT3-PARTNER).
+    DATA(ls_pf) = lcl_cat=>by_name( lcl_cat=>partner_name( ) ).
     LOOP AT mo_db->records( iv_grp = 'PART' iv_num = iv_num ) INTO DATA(ls_pr).
       IF substring_before( val = ls_pr-key sub = `|` occ = -1 ) <> lv_pre.
         CONTINUE.
@@ -6455,7 +6506,7 @@ CLASS lcl_ul IMPLEMENTATION.
                   iv_why = |SAP's interface has no place for { to_lower( lcl_cat=>grp( ls_c-fld-grp )-text ) } here| ).
             CONTINUE.
           ENDIF.
-          IF ls_c-fld-name = `KNVP-PARTNER`.
+          IF ls_c-fld-name = lcl_cat=>partner_name( ).
             " The partner number has the length its partner type uses:
             " a personnel number has 8 digits, the others 10.
             DATA(lv_parvw) = CONV parvw( segment( val = ls_c-key index = lines( lcl_cat=>key_names( ls_c-fld-grp ) ) - 1 sep = `|` ) ).

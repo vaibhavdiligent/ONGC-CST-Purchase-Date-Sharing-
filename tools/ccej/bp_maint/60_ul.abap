@@ -389,8 +389,8 @@ CLASS lcl_ul IMPLEMENTATION.
              partner TYPE string,
            END OF ty_pe.
     DATA lt_pe TYPE STANDARD TABLE OF ty_pe WITH EMPTY KEY.
-    " The partner number is a field of the customer's partner function only.
-    DATA(ls_pf) = lcl_cat=>by_name( `KNVP-PARTNER` ).
+    " The partner number of the entry (KNVP-PARTNER / WYT3-PARTNER).
+    DATA(ls_pf) = lcl_cat=>by_name( lcl_cat=>partner_name( ) ).
     LOOP AT mo_db->records( iv_grp = 'PART' iv_num = iv_num ) INTO DATA(ls_pr).
       IF substring_before( val = ls_pr-key sub = `|` occ = -1 ) <> lv_pre.
         CONTINUE.
@@ -1860,7 +1860,7 @@ CLASS lcl_ul IMPLEMENTATION.
                   iv_why = |SAP's interface has no place for { to_lower( lcl_cat=>grp( ls_c-fld-grp )-text ) } here| ).
             CONTINUE.
           ENDIF.
-          IF ls_c-fld-name = `KNVP-PARTNER`.
+          IF ls_c-fld-name = lcl_cat=>partner_name( ).
             " The partner number has the length its partner type uses:
             " a personnel number has 8 digits, the others 10.
             DATA(lv_parvw) = CONV parvw( segment( val = ls_c-key index = lines( lcl_cat=>key_names( ls_c-fld-grp ) ) - 1 sep = `|` ) ).

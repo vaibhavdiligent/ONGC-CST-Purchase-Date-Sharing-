@@ -15,6 +15,12 @@ CLASS lcl_cat DEFINITION FINAL.
     CLASS-METHODS by_name
       IMPORTING iv_name   TYPE string
       RETURNING VALUE(rs) TYPE ty_fld.
+    " The other TABLE-FIELD names a field is known by (LFA1-NAME1 for
+    " ADRC-NAME1, LFBK-DTAWS for LFA1-DTAWS): shown where the fields are
+    " chosen, so a field is found under the name the LSMW template has.
+    CLASS-METHODS also
+      IMPORTING iv_name   TYPE string
+      RETURNING VALUE(rv) TYPE string.
     " A heading from a file: TABLE-FIELD, a field name alone where it is
     " unique, or one of the names the LSMW files used.
     "   EV_NOTE  the heading was read through its meaning in the LSMW files
@@ -32,6 +38,8 @@ CLASS lcl_cat DEFINITION FINAL.
                 ev_lsmw TYPE string.
     " The number column: KNA1-KUNNR or LFA1-LIFNR.
     CLASS-METHODS num_name RETURNING VALUE(rv) TYPE string.
+    " The heading of a partner function's partner number.
+    CLASS-METHODS partner_name RETURNING VALUE(rv) TYPE string.
     " The headings that identify an entry of a group: its parent's keys
     " and its own (the number column is not included).
     CLASS-METHODS key_names
@@ -200,6 +208,10 @@ CLASS lcl_cat IMPLEMENTATION.
     rv = COND #( WHEN gc_side = 'C' THEN `KNA1-KUNNR` ELSE `LFA1-LIFNR` ).
   ENDMETHOD.
 
+  METHOD partner_name.
+    rv = COND #( WHEN gc_side = 'C' THEN `KNVP-PARTNER` ELSE `WYT3-PARTNER` ).
+  ENDMETHOD.
+
   METHOD key_optional.
     rv = xsdbool( iv_name = `KNB5-MABER` OR iv_name = `LFB5-MABER`
                OR iv_name = `WYT3-LTSNR` OR iv_name = `WYT3-WERKS`
@@ -246,6 +258,19 @@ CLASS lcl_cat IMPLEMENTATION.
       build( ).
     ENDIF.
     READ TABLE mt_fld INTO rs WITH KEY name = iv_name.
+  ENDMETHOD.
+
+  METHOD also.
+    CLEAR rv.
+    IF mt_fld IS INITIAL.
+      build( ).
+    ENDIF.
+    LOOP AT mt_alias INTO DATA(ls_a) WHERE name = iv_name.
+      IF ls_a-alias NS '-'.
+        CONTINUE.
+      ENDIF.
+      rv = COND #( WHEN rv IS INITIAL THEN ls_a-alias ELSE |{ rv }, { ls_a-alias }| ).
+    ENDLOOP.
   ENDMETHOD.
 
   METHOD add.
@@ -471,10 +496,16 @@ CLASS lcl_cat IMPLEMENTATION.
 
     " The customer's partner function names its partner in KUNN2, LIFNR,
     " PERNR or PARNR depending on the function; the API takes one number.
-    IF is_g-grp = 'PART' AND gc_side = 'C'.
-      DATA(ls_p) = VALUE ty_fld( name = `KNVP-PARTNER` grp = 'PART' tab = 'KNVP'
+    " The supplier's names it in LIFN2, PERNR or PARNR. Until 08.12.2026
+    " only the customer program had the field: a supplier's partner function
+    " could be named by its keys but not be given its partner (CCBJI:
+    " "WYT3-PARVW, WYT3-PARZA are missing" - with them, the partner).
+    IF is_g-grp = 'PART'.
+      DATA(ls_p) = VALUE ty_fld( name = partner_name( ) grp = 'PART' tab = is_g-tab
                                  api = 'PARTNER' rollname = 'GPANR' inttype = 'C' leng = 10
-                                 text = `Partner number (customer, supplier, personnel or contact)` ).
+                                 text = COND #( WHEN gc_side = 'C'
+                                                THEN `Partner number (customer, supplier, personnel or contact)`
+                                                ELSE `Partner number (supplier, personnel or contact)` ) ).
       add( ls_p ).
     ENDIF.
   ENDMETHOD.
@@ -638,6 +669,9 @@ CLASS lcl_cat IMPLEMENTATION.
       ( alias = |{ lv_g }-TELFX| name = `ADR3-FAX_NUMBER` )
       ( alias = `POST` name = `ADRC-POST_CODE1` ) ( alias = `POST_CODE` name = `ADRC-POST_CODE1` )
       ( alias = `POSTCODE2` name = `ADRC-POST_CODE2` )
+      " the PO box postal code by its third screen name in BIG_XK01_VENGEN -
+      " refused as "not maintained" until 08.12.2026
+      ( alias = `POSTCODE2C` name = `ADRC-POST_CODE2` )
       ( alias = `SUPPL2` name = `ADRC-STR_SUPPL2` ) ( alias = `SUPPL3` name = `ADRC-STR_SUPPL3` )
       ( alias = `TEL` name = `ADR2-TEL_NUMBER` ) ( alias = `FAX` name = `ADR3-FAX_NUMBER` )
       ( alias = `MOB_NUMBER` name = `ADR2-MOB_NUMBER` )
@@ -649,6 +683,13 @@ CLASS lcl_cat IMPLEMENTATION.
       ( alias = |{ lv_g }_LOEVM| name = |{ lv_g }-LOEVM| ) ( alias = |{ lv_b }_LOEVM| name = |{ lv_b }-LOEVM| ) ).
     IF gc_side = 'C'.
       APPEND VALUE #( alias = `KTONR` name = `KNVP-PARTNER` ) TO lt_a.
+      APPEND VALUE #( alias = `KNVP-KUNN2` name = `KNVP-PARTNER` ) TO lt_a.
+    ELSE.
+      " the partner of a supplier's partner function, by the table's and
+      " the LSMW recording's names
+      APPEND VALUE #( alias = `WYT3-LIFN2` name = `WYT3-PARTNER` ) TO lt_a.
+      APPEND VALUE #( alias = `WYT3-GPARN` name = `WYT3-PARTNER` ) TO lt_a.
+      APPEND VALUE #( alias = `GPARN` name = `WYT3-PARTNER` ) TO lt_a.
     ENDIF.
     " The instruction keys for data medium exchange stand on the payment
     " transactions screen of XK01 / XD01, next to the bank details, and the

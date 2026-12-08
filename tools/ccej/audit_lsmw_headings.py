@@ -84,6 +84,8 @@ def catalogue(side):
     for t, ks in KEYS[side].items():
         for k in ks.split():
             P[f'{t}-{k}'] = k
+    if side == 'V':
+        P['WYT3-PARTNER'] = 'PARTNER'
     if side == 'C':
         P['KNVP-PARTNER'] = 'PARTNER'
         for t, api in (('KNA1', 'CMDS_EI_VMD_CENTRAL_DATA'), ('KNB1', 'CMDS_EI_COMPANY_DATA'),
@@ -117,10 +119,15 @@ def own_alias(side):
     body = m.group(1).split('---- the column names of CCEJ')[0]
     A = {}
     for a, n in re.findall(r"\( alias = (.+?) name = (.+?) \)", body):
-        fix = lambda x: x.replace('{ lv_g }', g).replace('{ lv_b }', b).replace('{ lv_s }', s).strip('`|')
+        k = 'KNBK' if side == 'C' else 'LFBK'
+        fix = lambda x: x.replace('{ lv_g }', g).replace('{ lv_b }', b).replace('{ lv_s }', s) \
+                         .replace('{ lv_k }', k).strip('`|')
         A[fix(a)] = fix(n)
     if side == 'C':
         A['KTONR'] = 'KNVP-PARTNER'
+        A['KNVP-KUNN2'] = 'KNVP-PARTNER'
+    else:
+        A.update({'WYT3-LIFN2': 'WYT3-PARTNER', 'WYT3-GPARN': 'WYT3-PARTNER', 'GPARN': 'WYT3-PARTNER'})
     return A
 
 
@@ -214,7 +221,9 @@ def meant(r, side):
                 p = ('ADR2-' if 'TEL' in p else 'ADR3-') + p.split('-')[1]
             if p == 'KNVP-KUNN2':
                 p = 'KNVP-PARTNER'
-            if p == 'ADRC-POSTCODE2':                              # the PO box postal code, by its screen name
+            if p == 'WYT3-GPARN':
+                p = 'WYT3-PARTNER'
+            if p in ('ADRC-POSTCODE2', 'ADRC-POSTCODE2C'):         # the PO box postal code, by its screen names
                 p = 'ADRC-POST_CODE2'
             ok.add(p)
     return ok

@@ -422,10 +422,13 @@ CLASS lcl_db IMPLEMENTATION.
     rr = lcl_val=>new_data( is_f ).
     ASSIGN rr->* TO FIELD-SYMBOL(<lv_out>).
 
-    " The customer's partner function holds its partner in the field its
-    " partner type uses.
-    IF is_f-name = `KNVP-PARTNER`.
-      DATA(lt_pf) = VALUE string_table( ( `KUNN2` ) ( `LIFNR` ) ( `PERNR` ) ( `PARNR` ) ).
+    " A partner function holds its partner in the field its partner type
+    " uses (KNVP: KUNN2, LIFNR, PERNR, PARNR; WYT3: LIFN2, PERNR, PARNR).
+    IF is_f-name = lcl_cat=>partner_name( ).
+      " WYT3-LIFNR is the supplier itself, not a partner: not asked there.
+      DATA(lt_pf) = COND string_table(
+        WHEN gc_side = 'C' THEN VALUE #( ( `KUNN2` ) ( `LIFNR` ) ( `PERNR` ) ( `PARNR` ) )
+        ELSE VALUE #( ( `LIFN2` ) ( `PERNR` ) ( `PARNR` ) ) ).
       LOOP AT lt_pf INTO DATA(lv_pf).
         ASSIGN COMPONENT lv_pf OF STRUCTURE <ls_rec> TO FIELD-SYMBOL(<lv_pv>).
         IF sy-subrc = 0 AND <lv_pv> IS NOT INITIAL.

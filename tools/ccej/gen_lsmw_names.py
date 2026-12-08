@@ -57,6 +57,8 @@ def norm(tgt, key):
             p = ADDR[f]
         elif p == 'KNVP-KUNN2':
             p = 'KNVP-PARTNER'
+        elif p == 'WYT3-GPARN':
+            p = 'WYT3-PARTNER'
         if p.startswith(SIDE_TABS[key]) and p not in out:
             out.append(p)
     adrc = [p for p in out if p.startswith('ADRC-')]

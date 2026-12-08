@@ -201,6 +201,16 @@ need('an identification number Excel shortened (12345 for 0012345) is added as a
 # table in the template.
 need('the keys of a part (LFBK-BANKS, -BANKL, -BANKN; a role) cannot be chosen for the file - only the number stays out',
      r"DATA\(lv_num\) = lcl_cat=>num_name\( \)\.\s*\n\s*LOOP AT lt_all INTO DATA\(ls_f\) WHERE name <> lv_num\.")
+need('a field is not found in the list to choose from under the name the LSMW template has (LFA1-NAME1, LFBK-DTAWS)',
+     r"DATA\(lv_also\) = lcl_cat=>also\( ls_f-name \)\..*?lv_text = \|\{ lv_text \} - also \{ lv_also \}\|\.")
+need('the PO box postal code under its third LSMW name (POSTCODE2C, BIG_XK01_VENGEN) is refused as not maintained',
+     r"\( alias = `POSTCODE2C` name = `ADRC-POST_CODE2` \)")
+need('a supplier\'s partner function cannot be given its partner number (WYT3-PARTNER; KNVP-PARTNER on the customer)',
+     r"IF is_g-grp = 'PART'\.\s*\n\s*DATA\(ls_p\) = VALUE ty_fld\( name = partner_name\( \) grp = 'PART' tab = is_g-tab")
+need('the supplier\'s partner number is read from WYT3-LIFNR - the supplier itself',
+     r"ELSE VALUE #\( \( `LIFN2` \) \( `PERNR` \) \( `PARNR` \) \) \)\.")
+need('the partner number of a partner function is posted for the customer only',
+     r"IF ls_c-fld-name = lcl_cat=>partner_name\( \)\.")
 need('the instruction keys named with the bank table (LFBK-DTAWS, KNBK-DTAWS) are refused as unknown columns',
      r"\( alias = \|\{ lv_k \}-DTAWS\| name = \|\{ lv_g \}-DTAWS\| \)\s*\n\s*"
      r"\( alias = \|\{ lv_k \}-DTAMS\| name = \|\{ lv_g \}-DTAMS\| \) \) TO lt_a\.")

@@ -65,7 +65,7 @@ CLASS lcl_sel IMPLEMENTATION.
              sel  TYPE c LENGTH 1,
              part TYPE c LENGTH 30,
              name TYPE c LENGTH 60,
-             text TYPE c LENGTH 70,
+             text TYPE c LENGTH 120,
            END OF ty_pick.
     DATA lt_pick TYPE STANDARD TABLE OF ty_pick WITH EMPTY KEY.
     DATA(lt_now) = chosen( ).
@@ -81,18 +81,25 @@ CLASS lcl_sel IMPLEMENTATION.
     " of the customer / supplier stays out: every file has it.
     DATA(lv_num) = lcl_cat=>num_name( ).
     LOOP AT lt_all INTO DATA(ls_f) WHERE name <> lv_num.
+      " The name the LSMW template or XK01 / XD01 has for the field, where
+      " it differs (LFA1-NAME1 is ADRC-NAME1 here, LFBK-DTAWS is LFA1-DTAWS).
+      DATA(lv_also) = lcl_cat=>also( ls_f-name ).
+      DATA(lv_text) = COND string( WHEN ls_f-key = abap_true AND ls_f-grp <> 'BPRL'
+                                   THEN |(key) { ls_f-text }|
+                                   ELSE ls_f-text ).
+      IF lv_also IS NOT INITIAL.
+        lv_text = |{ lv_text } - also { lv_also }|.
+      ENDIF.
       APPEND VALUE #( sel  = COND #( WHEN line_exists( lt_now[ table_line = ls_f-name ] ) THEN 'X' )
                       part = lcl_cat=>grp( ls_f-grp )-text
                       name = ls_f-name
-                      text = COND #( WHEN ls_f-key = abap_true AND ls_f-grp <> 'BPRL'
-                                     THEN |(key) { ls_f-text }|
-                                     ELSE ls_f-text ) ) TO lt_pick.
+                      text = lv_text ) TO lt_pick.
     ENDLOOP.
 
     DATA lt_fcat TYPE slis_t_fieldcat_alv.
     lt_fcat = VALUE #( ( fieldname = 'PART' tabname = '1' seltext_l = 'Part'        outputlen = 26 )
                        ( fieldname = 'NAME' tabname = '1' seltext_l = 'Field'       outputlen = 34 )
-                       ( fieldname = 'TEXT' tabname = '1' seltext_l = 'Description' outputlen = 50 ) ).
+                       ( fieldname = 'TEXT' tabname = '1' seltext_l = 'Description' outputlen = 80 ) ).
     DATA lv_exit TYPE c LENGTH 1.
     CALL FUNCTION 'REUSE_ALV_POPUP_TO_SELECT'
       EXPORTING  i_title              = 'Choose the fields for the file'
