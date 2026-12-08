@@ -301,11 +301,57 @@ for what, text, lit in (
      "IF split_partners( CHANGING ct_head = lt_head ct_rows = lt_rows ) = abap_false."),
     ('a partner of a numbered column without its function is posted without one', UL2,
      "iv_msg = |Partner { lv_par } has no partner function: fill column PARVW_{ ls_set-nn }, | &&"),
+    # CCBJI, 09.12.2026: new contact persons (BIG_XK01_VENGEN, XD02_CRT_VISIT).
+    ('a new contact person is created without asking whether the record has one of that name - a file uploaded twice doubles it', UL2,
+     "          SELECT SINGLE parnr FROM knvk\n"
+     "            WHERE @@NUMTYPE@@ = @lv_n AND name1 = @lv_last AND namev = @lv_first\n"
+     "            INTO @lv_have.\n"
+     "          IF sy-subrc = 0 AND lv_have IS NOT INITIAL.\n"),
+    ('a test run creates the business partner of a contact person', UL2,
+     "        IF p_test = abap_true.\n"
+     "          mo_log->add( iv_row = <ls_cp>-row iv_obj = iv_obj iv_part = lv_part iv_new = lv_who iv_type = 'I'\n"
+     "                       iv_msg = |Contact person { lv_who } would be created as a business partner and linked | &&\n"
+     "                                |(test run)| ).\n"
+     "          CONTINUE.\n"),
+    ('the contact person is linked without the relationship category "has contact person"', UL2,
+     "put( ir = lr_rel iv_path = `HEADER-OBJECT_INSTANCE-RELAT_CATEGORY`           iv_val = gc_cprel )."),
+    ('the relationship category of a contact person is not BUR001', HD2,
+     "gc_cprel   TYPE c LENGTH 6 VALUE 'BUR001',"),
+    ('a person that could not be linked is reported as a contact person created', UL2,
+     "        IF post( is_ext = ls_x is_obj = ls_po ) = abap_false.\n"
+     "          mo_log->add( iv_row = <ls_cp>-row iv_obj = iv_obj iv_part = lv_part iv_new = lv_who iv_type = 'E'\n"
+     "                       iv_msg = |Business partner { lv_pbp ALPHA = OUT } ({ lv_who }) was created, but could NOT be | &&\n"),
+    ('"Contact person created" is said without reading the contact of the customer / supplier', UL2,
+     "        IF sy-subrc <> 0 OR lv_have IS INITIAL.\n"
+     "          mo_log->add( iv_row = <ls_cp>-row iv_obj = iv_obj iv_part = lv_part iv_new = lv_who iv_type = 'W'\n"),
+    ('a file with the number and contact persons only is refused as "key columns only"', UL2,
+     "IF p_chg = abap_true AND lt_names IS INITIAL AND rv = abap_true AND iv_known = abap_true\n"
+     "       AND mt_cp IS INITIAL.\n"),
+    ('the fixed value CONTACT_GROUPING is read as a column of the file', UL2,
+     "      IF lv_pn = `CONTACT_GROUPING`.\n        CONTINUE.\n      ENDIF.\n"),
+    ('the columns of a new contact person stay in the file - they are refused as fields SAP does not have', UL2,
+     "    LOOP AT lt_cols INTO lv_col.\n"
+     "      IF lv_col > 0.\n"
+     "        MODIFY ct_head FROM lv_blank INDEX lv_col.\n"),
+    ('an exception while a contact person is created is not caught - the run ends in a short dump and leaves the buffers filled', UL2,
+     "        CATCH cx_root INTO DATA(lx_cp).\n"
+     "          discard( ).\n"),
+    ('a contact person whose record was not posted is dropped without a word', UL2,
+     "LOOP AT mt_cp INTO DATA(ls_left) WHERE done = abap_false."),
+    ('a record that changes nothing but has new contact persons is left as "No change"', UL2,
+     "        IF has_contacts( ls_o ) = abap_true.\n"
+     "          IF add_contacts( is_obj = ls_o iv_num = ls_o-num iv_obj = lv_obj ) = abap_true.\n"),
+    ('contact data without a last name is dropped without a word', UL2,
+     "      ELSEIF ls_cp-first IS NOT INITIAL OR ls_cp-abtnr IS NOT INITIAL OR ls_cp-pafkt IS NOT INITIAL.\n"
+     "        mo_log->add( iv_row = <ls_r>-row iv_field = ct_head[ lv_cl ] iv_type = 'E'\n"),
     ('the country or a flag of a number the record does not have is sent as an empty new number', UL2,
      "IF ls_cm-cons IS INITIAL AND ls_cm-xval = abap_false AND ls_cm-att IS NOT INITIAL."),
 ):
     if lit not in text:
         fail.append(what)
+# KNVK-PARNR is NUMC: ALPHA in a string template takes character fields only
+if re.search(r'\{ lv_have ALPHA', UL2):
+    fail.append('the contact number (NUMC) is printed with ALPHA, which is for character fields - convert it to a string first')
 if re.search(r'p_lsmw', UL2 + HD2, re.I):
     fail.append('the upload still has the switch "File in LSMW layout" - one rule holds for every file (08.12.2026)')
 if re.search(r'confirm_clears|POPUP_TO_CONFIRM', UL2):

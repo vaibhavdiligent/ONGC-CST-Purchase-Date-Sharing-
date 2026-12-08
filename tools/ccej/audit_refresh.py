@@ -150,11 +150,38 @@ if not m or not kept <= {x.strip().lower() for x in m.group(1).split(',')}:
 # what MAP_COLS keeps of a file is emptied when the next file's headings are read
 if not re.match(r'\s*rv = abap_true\.\s*\n\s*CLEAR: mt_col, mv_act, mt_empty\.', body('map_cols')):
     fail.append('MAP_COLS does not start by clearing MT_COL, MV_ACT and MT_EMPTY - the columns of the file before stay')
+# the contact persons of a file are emptied when the next file is read
+if not re.match(r'\s*rv = abap_true\.\s*\n\s*CLEAR: mt_cp, mv_cpgrp\.', body('take_contacts')):
+    fail.append('TAKE_CONTACTS does not start by clearing MT_CP and MV_CPGRP - the contact persons of the file before stay')
+if 'take_contacts( CHANGING ct_head = lt_head ct_rows = lt_rows )' not in body('run'):
+    fail.append('RUN does not call TAKE_CONTACTS - MT_CP is never emptied and the contact columns are never read')
+# LV_NB exists only in the branch of a real run: asked after it, a test run
+# or a record with an exception reads the count of the record before
+tail_ = body('run').split('" ---- the record\'s new contact persons, now that it is saved')
+if len(tail_) != 2:
+    fail.append('RUN: the step "the record\'s new contact persons" is not found - update this audit')
+elif re.search(r'\blv_nb\b', tail_[1]):
+    fail.append('RUN reads LV_NB after the branch that sets it - it holds the count of the record before '
+                'in a test run; ask LT_BAD, which is cleared for every record')
+# per contact person nothing of the one before
+ac = body('add_contacts')
+for stmt, why in (('CLEAR: lv_last, lv_first, lv_have, lv_n.', 'the name and the number found'),
+                  ('CLEAR: lv_orgbp, lv_orggd.', "the record's partner"),
+                  ('CLEAR ls_po.', 'the object the messages are logged with'),
+                  ('CLEAR: ls_p, lv_pg.', 'the person and its GUID'),
+                  ('CLEAR ls_x.', 'the relationship'),
+                  ('CLEAR lr_rel.', 'the line of the relationship'),
+                  ('CLEAR lt_attr.', 'department and function'),
+                  ('CLEAR lt_seen.', 'the persons of the record before')):
+    if stmt not in ac:
+        fail.append(f'ADD_CONTACTS does not clear {why} for every contact person ({stmt})')
+if not re.search(r'CLEAR lv_have\.\s*\n\s*SELECT SINGLE parnr FROM knvk', ac):
+    fail.append('ADD_CONTACTS reads the contact number after the save without clearing it - a miss shows the number found before')
 # class data of LCL_UL that BUILD or the row loop must reset
 for cd in re.findall(r'CLASS-DATA\s+(\w+)\s+TYPE', re.search(r'CLASS lcl_ul DEFINITION.*?ENDCLASS\.', SRC, re.S).group(0)):
     cd = cd.lower()
-    if cd in ('mo_log', 'mo_db', 'mt_col', 'mv_act', 'mv_rep', 'mt_grp', 'mt_empty'):
-        continue                      # one per run: set in RUN / MAP_COLS / CHECK_COLS before the row loop
+    if cd in ('mo_log', 'mo_db', 'mt_col', 'mv_act', 'mv_rep', 'mt_grp', 'mt_empty', 'mt_cp', 'mv_cpgrp'):
+        continue                      # one per run: set in RUN / MAP_COLS / CHECK_COLS / TAKE_CONTACTS before the row loop
     if cd not in kept:
         fail.append(f'LCL_UL class data {cd.upper()} is neither per run nor cleared at the start of BUILD')
 for per_run, where in (('mo_log', 'run'), ('mo_db', 'run'), ('mt_grp', 'run'), ('mt_col', 'map_cols'),

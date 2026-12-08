@@ -187,6 +187,12 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>029</KEY>
+     <ENTRY>The contact person columns of the file cannot be read - nothing was posted</ENTRY>
+     <LENGTH>74</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>040</KEY>
      <ENTRY>Status</ENTRY>
      <LENGTH>6</LENGTH>
@@ -512,6 +518,12 @@
        <KEY>028</KEY>
        <ENTRY>このファイルはそのままでは使用できません - 転記は行われていません。不足・不明な項目は下記を参照してください</ENTRY>
        <LENGTH>91</LENGTH>
+      </item>
+      <item>
+       <ID>I</ID>
+       <KEY>029</KEY>
+       <ENTRY>ファイルの取引先担当者の列を読み込めません - 転記は行われていません</ENTRY>
+       <LENGTH>74</LENGTH>
       </item>
       <item>
        <ID>I</ID>

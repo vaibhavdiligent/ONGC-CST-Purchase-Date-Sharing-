@@ -37,6 +37,13 @@
 *&   for the partner the @@WHAT1@@ is linked to and written through the
 *&   same API call.
 *&
+*&   New contact persons (09.12.2026): a file with the last name of a
+*&   contact person (NAME1_01 or KNVK-NAME1; with it NAMEV_01, ABTNR_01,
+*&   PAFKT_01) and no contact number creates each as a business partner
+*&   of its own (person) and links it to the @@WHAT1@@'s partner by the
+*&   relationship "has contact person" (BUR001); SAP writes the contact
+*&   person from that. A name the record has already is not created again.
+*&
 *&   Every value is checked before anything is posted: type, length,
 *&   check table and fixed values from the ABAP Dictionary. Everything is
 *&   written through the Business Partner API (CL_MD_BP_MAINTAIN) - no
@@ -177,7 +184,14 @@ CONSTANTS:
   " anything but space, 1, 2 or 3 ends the transaction with a type X message.
   gc_mobile TYPE c LENGTH 1 VALUE '3',
   " Business partner category: organisation.
-  gc_org    TYPE bu_type VALUE '2'.
+  gc_org    TYPE bu_type VALUE '2',
+  " A contact person: a business partner of category person in the role
+  " "contact person", linked by the relationship "has contact person"
+  " without an end.
+  gc_person  TYPE bu_type VALUE '1',
+  gc_cprole  TYPE c LENGTH 6 VALUE 'BUP001',
+  gc_cprel   TYPE c LENGTH 6 VALUE 'BUR001',
+  gc_forever TYPE d VALUE '99991231'.
 
 " Data objects the SELECT-OPTIONS are built over.
 DATA: gv_num   TYPE @@NUMTYPE@@,

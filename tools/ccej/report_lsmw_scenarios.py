@@ -32,7 +32,15 @@ OWN = {'UPD_RSK_CLS': ('Customer', 'Not covered',
 # said in addition to what the replay finds
 ALSO = {'XD02_LFB1A': 'Replayed from the field mapping sent on 08.12.2026 (structure XK02_LFB1A)',
         'CRT_VEND': 'Supplier half (structure XK01_WD) replayed from the field mapping sent on 08.12.2026. The customer '
-                    'half (XD01_WD) is a file of its own for the customer program - its field mapping was not sent'}
+                    'half (XD01_WD) is a file of its own for the customer program - its field mapping was not sent',
+        'BIG_XK01_VENGEN': 'The contact person of a row (NAME1_01, NAMEV_01, ABTNR_01, PAFKT_01) is created as a business '
+                           'partner of its own (person, internal number) and linked by the relationship "has contact '
+                           'person", after the supplier is saved - built 09.12.2026 on the settings confirmed that day, '
+                           'to be tested in the system before use',
+        'XD02_CRT_VISIT': 'Each row creates a contact person of the customer: NAME1_01 as its last name, NAMEV_01 as its '
+                          'first name - a business partner of its own (person, internal number), linked by the '
+                          'relationship "has contact person". A row needs NAME1_01. Built 09.12.2026, to be tested in '
+                          'the system before use'}
 PROG = {'Customer': '/CCBJI/RUSDMDR_CUST_BP_MAINT', 'Vendor': '/CCBJI/RUMMMDR_VEND_BP_MAINT', 'Both': 'both programs'}
 ORDER = ['Covered - runs as it is', 'Covered - with fixed values / empty columns', 'Covered - file needs changes',
          'Not covered', 'Out of scope (LEO decommissioned)', 'Not impacted (stays LSMW)']

@@ -99,6 +99,15 @@ for side, sname in (('C', 'Customer'), ('V', 'Vendor')):
         # ---- the structure, as CHECK_COLS sees a file in LSMW layout: every part the file has data for
         # needs its key columns - from the file, or as fixed values of the selection screen. A key that
         # may be blank needs none. Any combination of parts is taken.
+        # new contact persons (LCL_UL=>TAKE_CONTACTS): a file with a last name column and no contact
+        # number - name, department and function are taken out of the file and each row's person is
+        # created as a business partner, linked as contact person
+        cont = {}
+        if 'KNVK-PARNR' not in got.values() and ({'NAME1_01', 'KNVK-NAME1'} & set(got)):
+            cont = {n: g for n, g in got.items()
+                    if n in ('NAME1_01', 'KNVK-NAME1', 'NAMEV_01', 'KNVK-NAMEV', 'NAMEV')
+                    or g in ('KNVK-ABTNR', 'KNVK-PAFKT')}
+            got = {n: g for n, g in got.items() if n not in cont}
         names = set(got.values())
         data = {n for n in names if n != num and n not in allkeys}
         # a contact person without its number cannot be addressed
@@ -131,6 +140,8 @@ for side, sname in (('C', 'Customer'), ('V', 'Vendor')):
             verdict = 'Out of scope - ORTEC LEO is decommissioned'
         elif isjp:
             verdict = 'Not supported - IS-JP invoice summary data'
+        elif not data and cont:
+            verdict = 'Runs as it is'
         elif not data:
             verdict = ('Not supported - contact persons without their number' if any(b[3] == WHY['CONT'] for b in bad)
                        else 'Needs changes - no column is read as a field' if bad

@@ -142,7 +142,10 @@ paths=['CUSTOMER-HEADER-OBJECT_TASK','CUSTOMER-HEADER-OBJECT_INSTANCE-KUNNR','CU
  'PARTNER-CENTRAL_DATA-ADDRESS-ADDRESSES-DATA-COMMUNICATION-FAX-FAX-CONTACT-DATA-FAX',
  'PARTNER-CENTRAL_DATA-ADDRESS-ADDRESSES-DATA-COMMUNICATION-SMTP-SMTP-CONTACT-DATA-E_MAIL',
  'PARTNER-CENTRAL_DATA-ADDRESS-ADDRESSES-DATA-COMMUNICATION-SMTP-SMTP-CONTACT-DATA-STD_NO',
- 'PARTNER-HEADER-OBJECT_INSTANCE-BPARTNER']
+ 'PARTNER-HEADER-OBJECT_INSTANCE-BPARTNER',
+ # the person a new contact person is (LCL_UL=>ADD_CONTACTS)
+ 'PARTNER-CENTRAL_DATA-COMMON-DATA-BP_PERSON-LASTNAME','PARTNER-CENTRAL_DATA-COMMON-DATAX-BP_PERSON-LASTNAME',
+ 'PARTNER-CENTRAL_DATA-COMMON-DATA-BP_PERSON-FIRSTNAME','PARTNER-CENTRAL_DATA-COMMON-DATAX-BP_PERSON-FIRSTNAME']
 for o in ('NAME1','NAME2','NAME3','NAME4'):
     paths += [f'PARTNER-CENTRAL_DATA-COMMON-DATA-BP_ORGANIZATION-{o}', f'PARTNER-CENTRAL_DATA-COMMON-DATAX-BP_ORGANIZATION-{o}']
 for o in ('SEARCHTERM1','SEARCHTERM2','TITLE_KEY'):
@@ -257,6 +260,33 @@ pb=0
 for p in paths:
     ok,msg,_=walk(ROOT,p)
     if not ok: print('FAIL',p,'->',msg); pb+=1
+# ---- the relationship of a new contact person ---------------------------
+# CVIS_EI_EXTERN has the table PARTNER_RELATION; its line type (BURS_EI_EXTERN)
+# is not in the dictionary extract. So the program must reach everything
+# below it by name at run time, with a guard - never as a static component,
+# which would be a syntax error on a release that names it otherwise.
+pr=children(ROOT).get('PARTNER_RELATION')
+if not pr or kind(pr)!='TABLE':
+    print('FAIL CVIS_EI_EXTERN has no table PARTNER_RELATION in the extract'); pb+=1
+ulc='\n'.join(l for l in UL.split('\n') if not l.lstrip().startswith('"'))
+if re.search(r'partner_relation\b',ulc):
+    print('FAIL 60_ul.abap names PARTNER_RELATION as a static component - its line type is not verified: '
+          'reach it with SUB / PUT and a guard'); pb+=1
+m=re.search(r'\n  METHOD add_contacts\.\n(.*?)\n  ENDMETHOD\.',UL,re.S)
+if not m:
+    print('FAIL LCL_UL has no ADD_CONTACTS any more - update this audit'); pb+=1
+else:
+    ac=m.group(1)
+    if 'DATA(lr_rels) = sub( ir = lr_x iv_path = `PARTNER_RELATION` ).' not in ac or 'IF lr_rels IS BOUND.' not in ac:
+        print('FAIL ADD_CONTACTS: the relationship table is not reached under a guard'); pb+=1
+    for need in ('HEADER-OBJECT_INSTANCE-PARTNER1-BPARTNER','HEADER-OBJECT_INSTANCE-PARTNER2-BPARTNER',
+                 'HEADER-OBJECT_INSTANCE-RELAT_CATEGORY','HEADER-OBJECT_TASK'):
+        if f'OR sub( ir = lr_rel iv_path = `{need}` ) IS NOT BOUND' not in ac:
+            print(f'FAIL ADD_CONTACTS: {need} of the relationship is filled without asking whether this release has it'); pb+=1
+    # every path written below the person / the organisation must be one of the checked ones
+    for p in re.findall(r'put\( ir = lr_[px] iv_path = `([A-Z0-9_-]+)`',ac):
+        ok,msg,_=walk(ROOT,p)
+        if not ok: print('FAIL ADD_CONTACTS',p,'->',msg); pb+=1
 if bad or pb:
     print(f'{bad+pb} problem(s)')
     sys.exit(1)

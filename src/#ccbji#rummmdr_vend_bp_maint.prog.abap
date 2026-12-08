@@ -37,6 +37,13 @@
 *&   for the partner the supplier is linked to and written through the
 *&   same API call.
 *&
+*&   New contact persons (09.12.2026): a file with the last name of a
+*&   contact person (NAME1_01 or KNVK-NAME1; with it NAMEV_01, ABTNR_01,
+*&   PAFKT_01) and no contact number creates each as a business partner
+*&   of its own (person) and links it to the supplier's partner by the
+*&   relationship "has contact person" (BUR001); SAP writes the contact
+*&   person from that. A name the record has already is not created again.
+*&
 *&   Every value is checked before anything is posted: type, length,
 *&   check table and fixed values from the ABAP Dictionary. Everything is
 *&   written through the Business Partner API (CL_MD_BP_MAINTAIN) - no
@@ -177,7 +184,14 @@ CONSTANTS:
   " anything but space, 1, 2 or 3 ends the transaction with a type X message.
   gc_mobile TYPE c LENGTH 1 VALUE '3',
   " Business partner category: organisation.
-  gc_org    TYPE bu_type VALUE '2'.
+  gc_org    TYPE bu_type VALUE '2',
+  " A contact person: a business partner of category person in the role
+  " "contact person", linked by the relationship "has contact person"
+  " without an end.
+  gc_person  TYPE bu_type VALUE '1',
+  gc_cprole  TYPE c LENGTH 6 VALUE 'BUP001',
+  gc_cprel   TYPE c LENGTH 6 VALUE 'BUR001',
+  gc_forever TYPE d VALUE '99991231'.
 
 " Data objects the SELECT-OPTIONS are built over.
 DATA: gv_num   TYPE lifnr,
@@ -4805,6 +4819,19 @@ CLASS lcl_ul DEFINITION FINAL.
     " Fields whose column is in the file without a value in any row: the
     " column is not read, and CHECK_COLS says so where it needs it.
     CLASS-DATA mt_empty TYPE string_table.
+    " New contact persons of the file: one per row, taken out of the file
+    " before its headings are read (TAKE_CONTACTS) and created after the
+    " row's record is saved (ADD_CONTACTS).
+    TYPES: BEGIN OF ty_cp,
+             row   TYPE i,
+             last  TYPE string,
+             first TYPE string,
+             abtnr TYPE string,
+             pafkt TYPE string,
+             done  TYPE abap_bool,
+           END OF ty_cp.
+    CLASS-DATA mt_cp    TYPE STANDARD TABLE OF ty_cp WITH EMPTY KEY.
+    CLASS-DATA mv_cpgrp TYPE string.
     CLASS-DATA mv_act  TYPE i.
     CLASS-DATA mv_rep  TYPE ty_grp.
     CLASS-DATA mo_db   TYPE REF TO lcl_db.
@@ -4852,6 +4879,28 @@ CLASS lcl_ul DEFINITION FINAL.
     CLASS-METHODS add_const
       CHANGING  ct_head   TYPE tt_cell
                 ct_rows   TYPE tt_row
+      RETURNING VALUE(rv) TYPE abap_bool.
+    "! New contact persons (BIG_XK01_VENGEN, XD02_CRT_VISIT: NAME1_01,
+    "! NAMEV_01, ABTNR_01, PAFKT_01 - no contact number): their columns are
+    "! taken out of the file and kept per row. False: a contact without a
+    "! last name, or contacts named by number and by name in one file.
+    CLASS-METHODS take_contacts
+      CHANGING  ct_head   TYPE tt_cell
+                ct_rows   TYPE tt_row
+      RETURNING VALUE(rv) TYPE abap_bool.
+    "! Creates the new contact persons of a record that is saved: each as a
+    "! business partner (person) of its own, linked to the record's partner
+    "! by the relationship "has contact person" (BUR001) - from which SAP
+    "! writes the contact person of the customer / supplier. False: one of
+    "! them could not be created.
+    CLASS-METHODS add_contacts
+      IMPORTING is_obj    TYPE ty_obj
+                iv_num    TYPE string
+                iv_obj    TYPE string
+      RETURNING VALUE(rv) TYPE abap_bool.
+    "! Whether the record has new contact persons in the file.
+    CLASS-METHODS has_contacts
+      IMPORTING is_obj    TYPE ty_obj
       RETURNING VALUE(rv) TYPE abap_bool.
     "! Several partners in one row - GPARN_01 ... GPARN_04 with their
     "! functions in PARVW_01 ... PARVW_04 (the LSMW object BIG_XK01_VEN_PU):
@@ -5017,6 +5066,358 @@ CLASS lcl_ul IMPLEMENTATION.
         rv = abap_false.
         RETURN.
       ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD has_contacts.
+    rv = abap_false.
+    LOOP AT mt_cp INTO DATA(ls_cp).
+      IF line_exists( is_obj-rows[ row = ls_cp-row ] ).
+        rv = abap_true.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD take_contacts.
+    rv = abap_true.
+    CLEAR: mt_cp, mv_cpgrp.
+    " ---- the columns of a contact person
+    DATA: lv_cl    TYPE i,
+          lv_cf    TYPE i,
+          lv_ca    TYPE i,
+          lv_cp    TYPE i,
+          lv_parnr TYPE abap_bool.
+    CLEAR: lv_cl, lv_cf, lv_ca, lv_cp, lv_parnr.
+    LOOP AT ct_head INTO DATA(lv_h).
+      DATA(lv_i) = sy-tabix.
+      DATA(lv_u) = to_upper( condense( lv_h ) ).
+      IF lv_u IS INITIAL OR lv_u = gc_action.
+        CONTINUE.
+      ENDIF.
+      " The name of the contact person: no field of the customer / supplier
+      " interface - it is the name of a business partner of its own.
+      IF lv_u = `KNVK-NAME1` OR lv_u = `NAME1_01`.
+        lv_cl = lv_i.
+        CONTINUE.
+      ENDIF.
+      IF lv_u = `KNVK-NAMEV` OR lv_u = `NAMEV_01` OR lv_u = `NAMEV`.
+        lv_cf = lv_i.
+        CONTINUE.
+      ENDIF.
+      DATA ls_hf   TYPE ty_fld.
+      DATA lv_herr TYPE string.
+      CLEAR: ls_hf, lv_herr.
+      lcl_cat=>resolve( EXPORTING iv_head = lv_u IMPORTING es_fld = ls_hf ev_err = lv_herr ).
+      CASE ls_hf-name.
+        WHEN `KNVK-ABTNR`.
+          lv_ca = lv_i.
+        WHEN `KNVK-PAFKT`.
+          lv_cp = lv_i.
+        WHEN `KNVK-PARNR`.
+          IF col_empty( it_rows = ct_rows iv_idx = lv_i ) = abap_false.
+            lv_parnr = abap_true.
+          ENDIF.
+      ENDCASE.
+    ENDLOOP.
+    " No last name in any row: the file has no new contact person.
+    IF lv_cl = 0.
+      RETURN.
+    ENDIF.
+    IF col_empty( it_rows = ct_rows iv_idx = lv_cl ) = abap_true.
+      RETURN.
+    ENDIF.
+    IF lv_parnr = abap_true.
+      mo_log->add( iv_field = ct_head[ lv_cl ] iv_type = 'E'
+                   iv_msg = |The file names contact persons by their number (KNVK-PARNR) and has a name column | &&
+                            |({ lcl_util=>col_letter( lv_cl ) }) for new ones - a new contact person has no number | &&
+                            |yet: put new contact persons in a file of their own| ).
+      rv = abap_false.
+      RETURN.
+    ENDIF.
+    " ---- the grouping of the new partners, if the screen gives one
+    " (CONTACT_GROUPING=0002); without it SAP takes its standard grouping
+    " for internal numbers.
+    LOOP AT s_const INTO DATA(ls_sc).
+      DATA(lv_cst) = condense( CONV string( ls_sc-low ) ).
+      IF to_upper( condense( substring_before( val = lv_cst sub = `=` ) ) ) = `CONTACT_GROUPING`.
+        mv_cpgrp = to_upper( condense( substring_after( val = lv_cst sub = `=` ) ) ).
+      ENDIF.
+    ENDLOOP.
+    " ---- one contact person per row; its columns leave the file
+    DATA(lv_blank) = ``.
+    DATA(lt_cols) = VALUE int4_table( ( lv_cl ) ( lv_cf ) ( lv_ca ) ( lv_cp ) ).
+    LOOP AT ct_rows ASSIGNING FIELD-SYMBOL(<ls_r>).
+      DATA ls_cp TYPE ty_cp.
+      CLEAR ls_cp.
+      ls_cp-row  = <ls_r>-row.
+      ls_cp-last = condense( cell( is_row = <ls_r> iv_idx = lv_cl ) ).
+      IF lv_cf > 0.
+        ls_cp-first = condense( cell( is_row = <ls_r> iv_idx = lv_cf ) ).
+      ENDIF.
+      IF lv_ca > 0.
+        ls_cp-abtnr = to_upper( condense( cell( is_row = <ls_r> iv_idx = lv_ca ) ) ).
+        " a code Excel shortened: 1 for 0001
+        IF ls_cp-abtnr IS NOT INITIAL AND ls_cp-abtnr CO '0123456789' AND strlen( ls_cp-abtnr ) < 4.
+          ls_cp-abtnr = |{ ls_cp-abtnr WIDTH = 4 ALIGN = RIGHT PAD = '0' }|.
+        ENDIF.
+      ENDIF.
+      IF lv_cp > 0.
+        ls_cp-pafkt = to_upper( condense( cell( is_row = <ls_r> iv_idx = lv_cp ) ) ).
+        IF ls_cp-pafkt IS NOT INITIAL AND ls_cp-pafkt CO '0123456789' AND strlen( ls_cp-pafkt ) < 2.
+          ls_cp-pafkt = |{ ls_cp-pafkt WIDTH = 2 ALIGN = RIGHT PAD = '0' }|.
+        ENDIF.
+      ENDIF.
+      IF ls_cp-last IS NOT INITIAL.
+        APPEND ls_cp TO mt_cp.
+      ELSEIF ls_cp-first IS NOT INITIAL OR ls_cp-abtnr IS NOT INITIAL OR ls_cp-pafkt IS NOT INITIAL.
+        mo_log->add( iv_row = <ls_r>-row iv_field = ct_head[ lv_cl ] iv_type = 'E'
+                     iv_msg = |This row has data of a contact person but no last name (column | &&
+                              |{ lcl_util=>col_letter( lv_cl ) }) - a contact person is a business partner of its | &&
+                              |own and needs one| ).
+        rv = abap_false.
+      ENDIF.
+      LOOP AT lt_cols INTO DATA(lv_col).
+        IF lv_col > 0 AND lv_col <= lines( <ls_r>-cells ).
+          MODIFY <ls_r>-cells FROM lv_blank INDEX lv_col.
+        ENDIF.
+      ENDLOOP.
+    ENDLOOP.
+    IF rv = abap_false.
+      CLEAR mt_cp.
+      RETURN.
+    ENDIF.
+    LOOP AT lt_cols INTO lv_col.
+      IF lv_col > 0.
+        MODIFY ct_head FROM lv_blank INDEX lv_col.
+      ENDIF.
+    ENDLOOP.
+    DATA(lv_whose) = COND string( WHEN gc_side = 'C' THEN `customer` ELSE `supplier` ).
+    mo_log->add( iv_type = 'I'
+                 iv_msg = |{ lines( mt_cp ) } new contact person(s) in the file: each is created as a business | &&
+                          |partner (person) and linked to its { lv_whose } as contact person, after the record | &&
+                          |itself is saved| ).
+  ENDMETHOD.
+
+  METHOD add_contacts.
+    rv = abap_true.
+    DATA(lv_part) = lcl_cat=>grp( 'CONT' )-text.
+    DATA(lv_side) = COND string( WHEN gc_side = 'C' THEN `customer` ELSE `supplier` ).
+    " The contact persons of this record the run has dealt with: a person
+    " repeated on the record's further rows is one person.
+    DATA lt_seen TYPE string_table.
+    CLEAR lt_seen.
+    LOOP AT mt_cp ASSIGNING FIELD-SYMBOL(<ls_cp>).
+      IF NOT line_exists( is_obj-rows[ row = <ls_cp>-row ] ).
+        CONTINUE.
+      ENDIF.
+      <ls_cp>-done = abap_true.
+      DATA(lv_who) = COND string( WHEN <ls_cp>-first IS NOT INITIAL THEN |{ <ls_cp>-last }, { <ls_cp>-first }|
+                                  ELSE <ls_cp>-last ).
+      DATA(lv_same) = to_upper( |{ <ls_cp>-last }\|{ <ls_cp>-first }| ).
+      IF line_exists( lt_seen[ table_line = lv_same ] ).
+        CONTINUE.
+      ENDIF.
+      APPEND lv_same TO lt_seen.
+      " One contact person that breaks stops nobody else: whatever goes wrong
+      " is caught, said, and what is not saved is discarded.
+      TRY.
+        " ---- a contact person of this name the record has already: a file
+        " uploaded twice must not create it twice
+        DATA lv_last  TYPE knvk-name1.
+        DATA lv_first TYPE knvk-namev.
+        DATA lv_have  TYPE knvk-parnr.
+        DATA lv_n     TYPE lifnr.
+        CLEAR: lv_last, lv_first, lv_have, lv_n.
+        lv_last  = <ls_cp>-last.
+        lv_first = <ls_cp>-first.
+        lv_n     = iv_num.
+        IF lv_n IS NOT INITIAL.
+          SELECT SINGLE parnr FROM knvk
+            WHERE lifnr = @lv_n AND name1 = @lv_last AND namev = @lv_first
+            INTO @lv_have.
+          IF sy-subrc = 0 AND lv_have IS NOT INITIAL.
+            DATA(lv_old) = CONV string( lv_have ).
+            SHIFT lv_old LEFT DELETING LEADING '0'.
+            mo_log->add( iv_row = <ls_cp>-row iv_obj = iv_obj iv_part = lv_part iv_new = lv_who iv_type = 'I'
+                         iv_msg = |Contact person { lv_who } exists already (contact { lv_old }) - | &&
+                                  |not created again| ).
+            CONTINUE.
+          ENDIF.
+        ENDIF.
+        IF p_test = abap_true.
+          mo_log->add( iv_row = <ls_cp>-row iv_obj = iv_obj iv_part = lv_part iv_new = lv_who iv_type = 'I'
+                       iv_msg = |Contact person { lv_who } would be created as a business partner and linked | &&
+                                |(test run)| ).
+          CONTINUE.
+        ENDIF.
+        DATA lv_orgbp  TYPE bu_partner.
+        DATA lv_orggd  TYPE bu_partner_guid.
+        CLEAR: lv_orgbp, lv_orggd.
+        IF lv_n IS NOT INITIAL.
+          lv_orgbp = lcl_cfg=>bp_of( lv_n ).
+          lv_orggd = lcl_cfg=>guid_of( lv_n ).
+        ENDIF.
+        IF lv_orgbp IS INITIAL OR lv_orggd IS INITIAL.
+          mo_log->add( iv_row = <ls_cp>-row iv_obj = iv_obj iv_part = lv_part iv_new = lv_who iv_type = 'E'
+                       iv_msg = |Contact person { lv_who } was NOT created - the record has no business partner | &&
+                                |to link it to| ).
+          rv = abap_false.
+          CONTINUE.
+        ENDIF.
+        " The messages of the two savings are logged with the contact's row;
+        " EXISTS keeps POST from asking for a customer / supplier of the
+        " person.
+        DATA ls_po TYPE ty_obj.
+        CLEAR ls_po.
+        ls_po-tag    = is_obj-tag.
+        ls_po-num    = iv_num.
+        ls_po-row    = <ls_cp>-row.
+        ls_po-exists = abap_true.
+
+        " ---- 1. the person: a business partner of its own
+        DATA ls_p  TYPE cvis_ei_extern.
+        DATA lv_pg TYPE bu_partner_guid.
+        CLEAR: ls_p, lv_pg.
+        TRY.
+            lv_pg = cl_system_uuid=>if_system_uuid_static~create_uuid_x16( ).
+          CATCH cx_uuid_error.
+            CLEAR lv_pg.
+        ENDTRY.
+        IF lv_pg IS INITIAL.
+          mo_log->add( iv_row = <ls_cp>-row iv_obj = iv_obj iv_part = lv_part iv_new = lv_who iv_type = 'E'
+                       iv_msg = |Contact person { lv_who } was NOT created - no GUID could be generated| ).
+          rv = abap_false.
+          CONTINUE.
+        ENDIF.
+        DATA lr_p TYPE REF TO data.
+        CLEAR lr_p.
+        GET REFERENCE OF ls_p INTO lr_p.
+        put( ir = lr_p iv_path = `PARTNER-HEADER-OBJECT_TASK`                  iv_val = gc_ins ).
+        put( ir = lr_p iv_path = `PARTNER-HEADER-OBJECT_INSTANCE-BPARTNERGUID` iv_val = lv_pg ).
+        put( ir = lr_p iv_path = `PARTNER-CENTRAL_DATA-COMMON-DATA-BP_CONTROL-CATEGORY` iv_val = gc_person ).
+        IF mv_cpgrp IS NOT INITIAL.
+          put( ir = lr_p iv_path = `PARTNER-CENTRAL_DATA-COMMON-DATA-BP_CONTROL-GROUPING` iv_val = mv_cpgrp ).
+        ENDIF.
+        put( ir = lr_p iv_path = `PARTNER-CENTRAL_DATA-COMMON-DATA-BP_PERSON-LASTNAME`  iv_val = <ls_cp>-last ).
+        put( ir = lr_p iv_path = `PARTNER-CENTRAL_DATA-COMMON-DATAX-BP_PERSON-LASTNAME` iv_val = abap_true ).
+        IF <ls_cp>-first IS NOT INITIAL.
+          put( ir = lr_p iv_path = `PARTNER-CENTRAL_DATA-COMMON-DATA-BP_PERSON-FIRSTNAME`  iv_val = <ls_cp>-first ).
+          put( ir = lr_p iv_path = `PARTNER-CENTRAL_DATA-COMMON-DATAX-BP_PERSON-FIRSTNAME` iv_val = abap_true ).
+        ENDIF.
+        APPEND VALUE bus_ei_bupa_roles( task = gc_ins data_key = gc_cprole ) TO ls_p-partner-central_data-role-roles.
+        IF post( is_ext = ls_p is_obj = ls_po ) = abap_false.
+          mo_log->add( iv_row = <ls_cp>-row iv_obj = iv_obj iv_part = lv_part iv_new = lv_who iv_type = 'E'
+                       iv_msg = |Contact person { lv_who } was NOT created - SAP refused its business partner for | &&
+                                |the reason(s) above (lines starting "SAP:")| ).
+          rv = abap_false.
+          CONTINUE.
+        ENDIF.
+        DATA(lv_pbp) = lcl_cfg=>bp_by_guid( lv_pg ).
+        IF lv_pbp IS INITIAL.
+          mo_log->add( iv_row = <ls_cp>-row iv_obj = iv_obj iv_part = lv_part iv_new = lv_who iv_type = 'E'
+                       iv_msg = |Contact person { lv_who } was NOT created - SAP shows no business partner for it | &&
+                                |after the save| ).
+          rv = abap_false.
+          CONTINUE.
+        ENDIF.
+
+        " ---- 2. the relationship "has contact person" (BUR001) between the
+        " record's partner and the person. The relationship part of SAP's
+        " interface is reached by its component names at run time: a name
+        " this release does not have is said in the log, not a syntax error.
+        DATA ls_x TYPE cvis_ei_extern.
+        CLEAR ls_x.
+        DATA lr_x TYPE REF TO data.
+        CLEAR lr_x.
+        GET REFERENCE OF ls_x INTO lr_x.
+        put( ir = lr_x iv_path = `PARTNER-HEADER-OBJECT_TASK`                  iv_val = gc_upd ).
+        put( ir = lr_x iv_path = `PARTNER-HEADER-OBJECT_INSTANCE-BPARTNER`     iv_val = lv_orgbp ).
+        put( ir = lr_x iv_path = `PARTNER-HEADER-OBJECT_INSTANCE-BPARTNERGUID` iv_val = lv_orggd ).
+        DATA lr_rel TYPE REF TO data.
+        CLEAR lr_rel.
+        DATA(lr_rels) = sub( ir = lr_x iv_path = `PARTNER_RELATION` ).
+        IF lr_rels IS BOUND.
+          lr_rel = new_line( lr_rels ).
+        ENDIF.
+        IF lr_rel IS NOT BOUND
+           OR sub( ir = lr_rel iv_path = `HEADER-OBJECT_INSTANCE-PARTNER1-BPARTNER` ) IS NOT BOUND
+           OR sub( ir = lr_rel iv_path = `HEADER-OBJECT_INSTANCE-PARTNER2-BPARTNER` ) IS NOT BOUND
+           OR sub( ir = lr_rel iv_path = `HEADER-OBJECT_INSTANCE-RELAT_CATEGORY` ) IS NOT BOUND
+           OR sub( ir = lr_rel iv_path = `HEADER-OBJECT_TASK` ) IS NOT BOUND.
+          mo_log->add( iv_row = <ls_cp>-row iv_obj = iv_obj iv_part = lv_part iv_new = lv_who iv_type = 'E'
+                       iv_msg = |Business partner { lv_pbp ALPHA = OUT } ({ lv_who }) was created, but SAP's | &&
+                                |interface has no place for the relationship here - link it in BP (relationship | &&
+                                |"has contact person")| ).
+          rv = abap_false.
+          CONTINUE.
+        ENDIF.
+        put( ir = lr_rel iv_path = `HEADER-OBJECT_TASK`                              iv_val = gc_ins ).
+        put( ir = lr_rel iv_path = `HEADER-OBJECT_INSTANCE-PARTNER1-BPARTNER`        iv_val = lv_orgbp ).
+        put( ir = lr_rel iv_path = `HEADER-OBJECT_INSTANCE-PARTNER1-BPARTNERGUID`    iv_val = lv_orggd ).
+        put( ir = lr_rel iv_path = `HEADER-OBJECT_INSTANCE-PARTNER2-BPARTNER`        iv_val = lv_pbp ).
+        put( ir = lr_rel iv_path = `HEADER-OBJECT_INSTANCE-PARTNER2-BPARTNERGUID`    iv_val = lv_pg ).
+        put( ir = lr_rel iv_path = `HEADER-OBJECT_INSTANCE-RELAT_CATEGORY`           iv_val = gc_cprel ).
+        put( ir = lr_rel iv_path = `HEADER-OBJECT_INSTANCE-DATE_TO`                  iv_val = gc_forever ).
+        put( ir = lr_rel iv_path = `CENTRAL_DATA-MAIN-TASK`                          iv_val = gc_ins ).
+        put( ir = lr_rel iv_path = `CENTRAL_DATA-MAIN-DATA-DATE_FROM`                iv_val = sy-datum ).
+        put( ir = lr_rel iv_path = `CENTRAL_DATA-MAIN-DATAX-DATE_FROM`               iv_val = abap_true ).
+        " Department and function: the business partner's codes. CCBJI's CVI
+        " assignment maps them 1:1 to the customer's / supplier's (CVIC_CP1_LINK,
+        " CVIC_CP2_LINK, 09.12.2026), so the file's code is the partner's.
+        DATA lt_attr TYPE string_table.
+        CLEAR lt_attr.
+        IF <ls_cp>-abtnr IS NOT INITIAL.
+          APPEND |DEPARTMENT={ <ls_cp>-abtnr }| TO lt_attr.
+        ENDIF.
+        IF <ls_cp>-pafkt IS NOT INITIAL.
+          APPEND |FUNCTION={ <ls_cp>-pafkt }| TO lt_attr.
+        ENDIF.
+        LOOP AT lt_attr INTO DATA(lv_attr).
+          SPLIT lv_attr AT `=` INTO DATA(lv_an) DATA(lv_av).
+          IF sub( ir = lr_rel iv_path = |CENTRAL_DATA-CONTACT-CENTRAL_DATA-DATA-{ lv_an }| ) IS NOT BOUND
+             OR sub( ir = lr_rel iv_path = |CENTRAL_DATA-CONTACT-CENTRAL_DATA-DATAX-{ lv_an }| ) IS NOT BOUND.
+            mo_log->add( iv_row = <ls_cp>-row iv_obj = iv_obj iv_part = lv_part iv_new = lv_av iv_type = 'W'
+                         iv_msg = |{ to_lower( lv_an ) } { lv_av } of contact person { lv_who } was not set - SAP's | &&
+                                  |interface has no place for it here| ).
+            CONTINUE.
+          ENDIF.
+          put( ir = lr_rel iv_path = |CENTRAL_DATA-CONTACT-CENTRAL_DATA-DATA-{ lv_an }|  iv_val = lv_av ).
+          put( ir = lr_rel iv_path = |CENTRAL_DATA-CONTACT-CENTRAL_DATA-DATAX-{ lv_an }| iv_val = abap_true ).
+        ENDLOOP.
+        IF post( is_ext = ls_x is_obj = ls_po ) = abap_false.
+          mo_log->add( iv_row = <ls_cp>-row iv_obj = iv_obj iv_part = lv_part iv_new = lv_who iv_type = 'E'
+                       iv_msg = |Business partner { lv_pbp ALPHA = OUT } ({ lv_who }) was created, but could NOT be | &&
+                                |linked as contact person - see the reason(s) above; link it in BP (relationship | &&
+                                |"has contact person") or delete it| ).
+          rv = abap_false.
+          CONTINUE.
+        ENDIF.
+        " ---- 3. what the customer / supplier shows now
+        CLEAR lv_have.
+        SELECT SINGLE parnr FROM knvk
+          WHERE lifnr = @lv_n AND name1 = @lv_last AND namev = @lv_first
+          INTO @lv_have.
+        IF sy-subrc <> 0 OR lv_have IS INITIAL.
+          mo_log->add( iv_row = <ls_cp>-row iv_obj = iv_obj iv_part = lv_part iv_new = lv_who iv_type = 'W'
+                       iv_msg = |Business partner { lv_pbp ALPHA = OUT } ({ lv_who }) was created and linked, but the | &&
+                                |{ lv_side } shows no contact person of that name - check the relationship in BP | &&
+                                |and MDS_PPO2| ).
+          rv = abap_false.
+        ELSE.
+          DATA(lv_cno) = CONV string( lv_have ).
+          SHIFT lv_cno LEFT DELETING LEADING '0'.
+          mo_log->add( iv_row = <ls_cp>-row iv_obj = iv_obj iv_part = lv_part iv_new = lv_who iv_type = 'S'
+                       iv_msg = |Contact person { lv_who } created: business partner { lv_pbp ALPHA = OUT }, | &&
+                                |contact { lv_cno }| ).
+        ENDIF.
+        CATCH cx_root INTO DATA(lx_cp).
+          discard( ).
+          mo_log->add( iv_row = <ls_cp>-row iv_obj = iv_obj iv_part = lv_part iv_new = lv_who iv_type = 'E'
+                       iv_msg = |Unexpected error while contact person { lv_who } was created: { lx_cp->get_text( ) } | &&
+                                |- check in BP whether a business partner of that name was saved| ).
+          rv = abap_false.
+      ENDTRY.
     ENDLOOP.
   ENDMETHOD.
 
@@ -5194,6 +5595,10 @@ CLASS lcl_ul IMPLEMENTATION.
       " by SPLIT_PARTNERS - it is no column of its own.
       DATA(lv_pn) = to_upper( condense( substring_before( val = lv_line sub = `=` ) ) ).
       IF gc_side = 'V' AND strlen( lv_pn ) = 8 AND lv_pn CP 'PARVW_++' AND lv_pn+6(2) CO '0123456789'.
+        CONTINUE.
+      ENDIF.
+      " The grouping of new contact persons is taken by TAKE_CONTACTS.
+      IF lv_pn = `CONTACT_GROUPING`.
         CONTINUE.
       ENDIF.
       DATA lv_name TYPE string.
@@ -5649,7 +6054,8 @@ CLASS lcl_ul IMPLEMENTATION.
     ENDIF.
     " A change with key columns only has nothing to change. Not said while
     " a heading is unknown: that column may be the one to change.
-    IF p_chg = abap_true AND lt_names IS INITIAL AND rv = abap_true AND iv_known = abap_true.
+    IF p_chg = abap_true AND lt_names IS INITIAL AND rv = abap_true AND iv_known = abap_true
+       AND mt_cp IS INITIAL.
       mo_log->add( iv_type = 'E'
                    iv_msg = 'The file has key columns only - add the columns of the fields to change' ).
       rv = abap_false.
@@ -7507,6 +7913,12 @@ CLASS lcl_ul IMPLEMENTATION.
       RETURN.
     ENDIF.
 
+    " ---- 0. new contact persons: their columns out of the file
+    IF take_contacts( CHANGING ct_head = lt_head ct_rows = lt_rows ) = abap_false.
+      mo_log->show( 'The contact person columns of the file cannot be read - nothing was posted'(029) ).
+      RETURN.
+    ENDIF.
+
     " ---- 0. several partners in one row, each to a row of its own
     IF split_partners( CHANGING ct_head = lt_head ct_rows = lt_rows ) = abap_false.
       mo_log->show( 'The partner columns of the file cannot be read - nothing was posted'(026) ).
@@ -7598,6 +8010,16 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
       IF ls_o-chg IS INITIAL AND NOT line_exists( ls_o-ent[ task = gc_del ] )
          AND NOT line_exists( ls_o-ent[ task = gc_ins ] ) AND ls_o-exists = abap_true.
+        " Nothing of the record itself changes - its new contact persons
+        " are created all the same.
+        IF has_contacts( ls_o ) = abap_true.
+          IF add_contacts( is_obj = ls_o iv_num = ls_o-num iv_obj = lv_obj ) = abap_true.
+            lv_ok = lv_ok + 1.
+          ELSE.
+            lv_bad = lv_bad + 1.
+          ENDIF.
+          CONTINUE.
+        ENDIF.
         mo_log->add( iv_row = ls_o-row iv_obj = lv_obj iv_type = 'I' iv_msg = 'No change - the file matches SAP' ).
         lv_none = lv_none + 1.
         CONTINUE.
@@ -7722,6 +8144,21 @@ CLASS lcl_ul IMPLEMENTATION.
                        iv_msg = |Saved{ lv_rest }| ).
         ENDIF.
       ENDIF.
+      " ---- the record's new contact persons, now that it is saved
+      IF has_contacts( ls_o ) = abap_true.
+        IF add_contacts( is_obj = ls_o iv_num = lv_saved iv_obj = COND string( WHEN lv_saved IS NOT INITIAL
+                                                                                THEN lv_saved ELSE lv_obj ) ) = abap_false
+           AND lt_bad IS INITIAL.
+          " (a record with values not taken over is counted already)
+          lv_part = lv_part + 1.
+        ENDIF.
+      ENDIF.
+    ENDLOOP.
+    " A contact person whose record was not posted: said, not dropped.
+    LOOP AT mt_cp INTO DATA(ls_left) WHERE done = abap_false.
+      mo_log->add( iv_row = ls_left-row iv_part = lcl_cat=>grp( 'CONT' )-text iv_new = ls_left-last iv_type = 'W'
+                   iv_msg = |Contact person { ls_left-last } was not created - its record was not posted (see the | &&
+                            |lines of row { ls_left-row } above)| ).
     ENDLOOP.
 
     mo_log->show( |{ COND string( WHEN p_test = abap_true THEN `TEST RUN - ` ) }| &&

@@ -111,6 +111,8 @@ def texts(side):
          '選択画面の固定値を使用できません - 転記は行われていません'),
         ('028', 'The file cannot be used as it is - nothing was posted. See what is missing or unknown below',
          'このファイルはそのままでは使用できません - 転記は行われていません。不足・不明な項目は下記を参照してください'),
+        ('029', 'The contact person columns of the file cannot be read - nothing was posted',
+         'ファイルの取引先担当者の列を読み込めません - 転記は行われていません'),
         ('040', 'Status', 'ステータス'),
         ('041', 'Row', '行'),
         ('042', 'Number', '番号'),
