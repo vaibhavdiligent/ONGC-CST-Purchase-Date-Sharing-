@@ -214,6 +214,18 @@ CLASS lcl_cimmra_bp DEFINITION FINAL.
                 iv_skip TYPE string OPTIONAL
       CHANGING  ct_diff TYPE string_table.
 
+    "! The standard industry system (TB038, the one flagged), initial when
+    "! it cannot be told. As in ZFI_VEND_HONC.
+    CLASS-METHODS std_system
+      RETURNING VALUE(rv) TYPE bu_istype.
+
+    "! Whether a customizing table has a row that holds both values.
+    CLASS-METHODS row_has
+      IMPORTING iv_tab    TYPE tabname
+                iv_a      TYPE clike
+                iv_b      TYPE clike
+      RETURNING VALUE(rv) TYPE abap_bool.
+
     CLASS-METHODS change_head
       IMPORTING iv_lifnr  TYPE lifnr
       EXPORTING ev_bp     TYPE bu_partner
@@ -559,6 +571,91 @@ CLASS lcl_cimmra_bp IMPLEMENTATION.
       RETURN.
     ENDIF.
     rv = abap_true.
+  ENDMETHOD.
+
+  METHOD std_system.
+    " TB038 is read without relying on the name of its flag: the standard
+    " industry system is the one row with a one-character field set to X.
+    DATA lr_tab TYPE REF TO data.
+    FIELD-SYMBOLS: <lt_any> TYPE STANDARD TABLE,
+                   <ls_any> TYPE any,
+                   <lv_any> TYPE any,
+                   <lv_sys> TYPE any.
+    CLEAR rv.
+    DATA(lv_n) = 0.
+    TRY.
+        CREATE DATA lr_tab TYPE STANDARD TABLE OF ('TB038').
+        ASSIGN lr_tab->* TO <lt_any>.
+        SELECT * FROM ('TB038') INTO TABLE @<lt_any>.
+        LOOP AT <lt_any> ASSIGNING <ls_any>.
+          ASSIGN COMPONENT 'ISTYPE' OF STRUCTURE <ls_any> TO <lv_sys>.
+          IF sy-subrc <> 0.
+            RETURN.
+          ENDIF.
+          DATA(lv_flag) = abap_false.
+          DO.
+            ASSIGN COMPONENT sy-index OF STRUCTURE <ls_any> TO <lv_any>.
+            IF sy-subrc <> 0.
+              EXIT.
+            ENDIF.
+            DATA(lo_td) = cl_abap_typedescr=>describe_by_data( <lv_any> ).
+            IF lo_td->type_kind = cl_abap_typedescr=>typekind_char
+            AND lo_td->length = cl_abap_char_utilities=>charsize.
+              IF <lv_any> = 'X'.
+                lv_flag = abap_true.
+              ENDIF.
+            ENDIF.
+          ENDDO.
+          IF lv_flag = abap_true.
+            lv_n = lv_n + 1.
+            rv = <lv_sys>.
+          ENDIF.
+        ENDLOOP.
+      CATCH cx_root.
+        CLEAR rv.
+        RETURN.
+    ENDTRY.
+    IF lv_n <> 1.
+      CLEAR rv.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD row_has.
+    DATA lr_tab TYPE REF TO data.
+    FIELD-SYMBOLS: <lt_any> TYPE STANDARD TABLE,
+                   <ls_any> TYPE any,
+                   <lv_any> TYPE any.
+    rv = abap_false.
+    TRY.
+        CREATE DATA lr_tab TYPE STANDARD TABLE OF (iv_tab).
+        ASSIGN lr_tab->* TO <lt_any>.
+        SELECT * FROM (iv_tab) INTO TABLE @<lt_any> UP TO 20000 ROWS.
+        LOOP AT <lt_any> ASSIGNING <ls_any>.
+          DATA(lv_ha) = abap_false.
+          DATA(lv_hb) = abap_false.
+          DO.
+            ASSIGN COMPONENT sy-index OF STRUCTURE <ls_any> TO <lv_any>.
+            IF sy-subrc <> 0.
+              EXIT.
+            ENDIF.
+            IF sy-index = 1.
+              CONTINUE.
+            ENDIF.
+            DATA(lv_val) = condense( CONV string( <lv_any> ) ).
+            IF lv_val = iv_a AND lv_ha = abap_false.
+              lv_ha = abap_true.
+            ELSEIF lv_val = iv_b.
+              lv_hb = abap_true.
+            ENDIF.
+          ENDDO.
+          IF lv_ha = abap_true AND lv_hb = abap_true.
+            rv = abap_true.
+            RETURN.
+          ENDIF.
+        ENDLOOP.
+      CATCH cx_root.
+        rv = abap_false.
+    ENDTRY.
   ENDMETHOD.
 
   METHOD change_head.
@@ -1094,6 +1191,117 @@ CLASS lcl_cimmra_bp IMPLEMENTATION.
                     iv_only = `J_1IPANNO,VEN_CLASS,J_1ISSIST`
           CHANGING  cs_data  = ls_vc-data
                     cs_datax = ls_vc-datax ).
+    " ---- industry key ----------------------------------------------------
+    " CIMMRA QA, 08.12.2026: "Industry key is not getting populated". ECC
+    " kept it in LFA1-BRSCH. In S/4HANA the supplier's industry key is
+    " derived from the business partner's standard industry (CVI, Assign
+    " Industries); sent on the supplier alone it does not stay (SAP KBA
+    " 3581473). The rules are those of ZFI_VEND_HONC, learnt on this system
+    " (CRS, 19./20.11.2026):
+    "   - the key goes to the partner as its industry, under the industry
+    "     system that holds it (TB038A; of several, the standard system or
+    "     the one CVI has an assignment for), as the standard industry;
+    "   - it stays on the supplier as BRSCH only on a creation and when T016
+    "     has it;
+    "   - a partner that has an industry keeps it on a change, and an
+    "     unchanged key is not sent on a change: CVI would assign the
+    "     partner's industry again and refuse the whole change (CVI_MAPPING
+    "     002 "Industry ... could not be assigned").
+    DATA(lv_ind) = to_upper( condense( CONV string( is_central-data-brsch ) ) ).
+    ASSIGN COMPONENT 'BRSCH' OF STRUCTURE ls_vc-data  TO FIELD-SYMBOL(<lv_brv>).
+    ASSIGN COMPONENT 'BRSCH' OF STRUCTURE ls_vc-datax TO FIELD-SYMBOL(<lv_brx>).
+    DATA lv_bp_has_ind TYPE abap_bool.
+    CLEAR lv_bp_has_ind.
+    IF lv_ind IS NOT INITIAL AND iv_change = abap_true AND lv_bp IS NOT INITIAL.
+      SELECT SINGLE @abap_true FROM but0is
+        WHERE partner = @lv_bp INTO @lv_bp_has_ind.
+      IF lv_bp_has_ind = abap_true.
+        CLEAR lv_ind.
+      ENDIF.
+    ENDIF.
+    IF lv_ind IS NOT INITIAL.
+      DATA lv_brsch TYPE brsch.
+      lv_brsch = lv_ind.
+      DATA lv_t016 TYPE abap_bool.
+      CLEAR lv_t016.
+      SELECT SINGLE @abap_true FROM t016 WHERE brsch = @lv_brsch INTO @lv_t016.
+      " Not an industry key of T016: not sent on the supplier.
+      IF lv_t016 = abap_false AND <lv_brv> IS ASSIGNED AND <lv_brx> IS ASSIGNED.
+        CLEAR: <lv_brv>, <lv_brx>.
+      ENDIF.
+      DATA lv_sec TYPE bu_indsect.
+      lv_sec = lv_ind.
+      SELECT istype FROM tb038a WHERE ind_sector = @lv_sec
+        ORDER BY istype INTO TABLE @DATA(lt_istype).
+      " An industry filed under no industry system is not one a partner can
+      " have (Cipla's TB038A holds some industries under a blank system too).
+      DELETE lt_istype WHERE istype IS INITIAL.
+      DATA lv_istype TYPE bu_istype.
+      CLEAR lv_istype.
+      IF lines( lt_istype ) = 1.
+        lv_istype = lt_istype[ 1 ]-istype.
+      ELSEIF lines( lt_istype ) > 1.
+        DATA(lv_stdsys) = std_system( ).
+        IF lv_stdsys IS NOT INITIAL AND line_exists( lt_istype[ istype = lv_stdsys ] ).
+          lv_istype = lv_stdsys.
+        ELSE.
+          " Else the one system for which CVI has the industry assigned.
+          DATA(lv_nmap) = 0.
+          LOOP AT lt_istype INTO DATA(ls_cand).
+            IF row_has( iv_tab = 'TP038M1' iv_a = ls_cand-istype iv_b = lv_sec ) = abap_true
+            OR row_has( iv_tab = 'TP038M2' iv_a = ls_cand-istype iv_b = lv_sec ) = abap_true.
+              lv_nmap   = lv_nmap + 1.
+              lv_istype = ls_cand-istype.
+            ENDIF.
+          ENDLOOP.
+          IF lv_nmap <> 1.
+            CLEAR lv_istype.
+          ENDIF.
+        ENDIF.
+      ENDIF.
+      IF lv_istype IS NOT INITIAL.
+        DATA lv_ihave TYPE abap_bool.
+        CLEAR lv_ihave.
+        IF lv_bp IS NOT INITIAL.
+          SELECT SINGLE @abap_true FROM but0is
+            WHERE partner = @lv_bp AND istype = @lv_istype AND ind_sector = @lv_sec
+            INTO @lv_ihave.
+        ENDIF.
+        IF lv_ihave = abap_false.
+          DATA ls_is TYPE bus_ei_bupa_industrysector.
+          CLEAR ls_is.
+          ls_is-task                = c_insert.
+          ls_is-data_key-keysystem  = lv_istype.
+          ls_is-data_key-ind_sector = lv_sec.
+          " The partner's first industry: its standard one.
+          ls_is-data-ind_default  = abap_true.
+          ls_is-datax-ind_default = abap_true.
+          APPEND ls_is TO ls_data-partner-central_data-industry-industries.
+        ENDIF.
+      ELSE.
+        " Not left unsaid: the vendor is saved, without an industry - the
+        " response file says why (a line of type W beside "created").
+        add( EXPORTING iv_type = 'W'
+                       iv_text = |Industry key { lv_ind } was not set: | &&
+                                 |{ COND string( WHEN lt_istype IS INITIAL
+                                                 THEN `it is in no industry system of the business partner ` &&
+                                                      `(BP customizing, Industries - TB038A)`
+                                                 ELSE |it is in { lines( lt_istype ) } industry systems and none of | &&
+                                                      |them is the standard one or has a CVI assignment| ) }| &&
+                                 |{ COND string( WHEN lv_t016 = abap_false THEN `, and it is no industry key of T016` ) }|
+             CHANGING  ct      = et_error ).
+      ENDIF.
+    ENDIF.
+    " An unchanged industry key is not sent on a change (see above).
+    IF iv_change = abap_true AND <lv_brv> IS ASSIGNED AND <lv_brx> IS ASSIGNED AND <lv_brx> = abap_true.
+      DATA lv_brsch_now TYPE brsch.
+      CLEAR lv_brsch_now.
+      SELECT SINGLE brsch FROM lfa1 WHERE lifnr = @lv_lifnr INTO @lv_brsch_now.
+      IF lv_brsch_now = <lv_brv> OR lv_bp_has_ind = abap_true.
+        CLEAR: <lv_brv>, <lv_brx>.
+      ENDIF.
+    ENDIF.
+
     " The trading partner has an ALPHA domain (RCOMP, 6).
     DATA(lv_vbund) = comp( is_any = ls_vc-data iv_comp = 'VBUND' ).
     IF lv_vbund IS NOT INITIAL AND lv_vbund CO '0123456789'.

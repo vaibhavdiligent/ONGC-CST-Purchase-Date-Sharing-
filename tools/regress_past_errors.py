@@ -343,6 +343,13 @@ CASES = [
       ('src/zfi_cimmra_vendor_create.prog.abap', '    CLEAR: ls_central,ls_postal_addr,ls_company_data,ls_cin,ls_purchasing_data,lt_mobile_addr,lt_smtp_addr,lt_bank.\n', '    CLEAR: ls_central,ls_postal_addr,ls_cin,ls_purchasing_data,lt_mobile_addr,lt_smtp_addr,lt_bank.\n')]),
     ('HONC vendor log: WA_HONC not cleared - UNIQUE_ID of the record before on a PAN that is not found (07.12.2026)', 'src/zfi_vend_honc_fd.prog.abap', 'audit_row_refresh.py',
      [('src/zfi_vend_honc_fd.prog.abap', '        CLEAR wa_honc.\n        CLEAR wa_data1.\n', '        CLEAR wa_data1.\n')]),
+    # ---- CIMMRA, QA 08.12.2026
+    ('CIMMRA create: bank account posted with the leading "B" of CIMMRA\'s file (QA, 08.12.2026)', 'src/zfi_cimmra_vendor_create.prog.abap', 'cipla/audit_cimmra.py',
+     [('src/zfi_cimmra_vendor_create.prog.abap', "      ls_bank-bankn = lv_acct.   \"wa_al11-bankn.\n", "      ls_bank-bankn = <fs_string>.   \"wa_al11-bankn.\n")]),
+    ('CIMMRA create: SSI status 0 ("No") posted instead of blank (QA, 08.12.2026)', 'src/zfi_cimmra_vendor_create.prog.abap', 'cipla/audit_cimmra.py',
+     [('src/zfi_cimmra_vendor_create.prog.abap', "    IF condense( CONV string( wa_al11-msme ) ) = '0'.\n      CLEAR ls_cin-j_1issist.\n    ENDIF.\n", "")]),
+    ('CIMMRA create: industry key not populated - sent on the supplier only, not as the partner\'s industry (QA, 08.12.2026)', 'src/zfi_cimmra_bp.prog.abap', 'cipla/audit_cimmra.py',
+     [('src/zfi_cimmra_bp.prog.abap', "          APPEND ls_is TO ls_data-partner-central_data-industry-industries.\n", "")]),
     # ---- CIMMRA, QA 28.11.2026
     ('CIMMRA create: exemption number and period of the file not on the supplier (QA, BP 100170902, 02.12.2026)', 'src/zfi_cimmra_vendor_create.prog.abap', 'cipla/audit_cimmra.py',
      [('src/zfi_cimmra_vendor_create.prog.abap', '      ls_with_holding_tax-wt_exnr = condense( CONV string( wa_al11-exemptionnumber ) ).\n', '')]),

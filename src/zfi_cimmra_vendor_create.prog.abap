@@ -49,6 +49,18 @@
 *                    now starts and ends with its tables and work areas
 *                    empty.
 *----------------------------------------------------------------------*
+* Modification Information
+* Date             : 08.12.2026
+* Author           :
+* Change request   :
+* Transport number :
+* Description      : CIMMRA QA: (1) the leading "B" CIMMRA writes in front of
+*                    every bank account number is taken off; (2) the industry
+*                    key is set as the business partner's industry (include
+*                    ZFI_CIMMRA_BP), from which S/4HANA derives the supplier's
+*                    industry key; (3) SSI status 0 ("No") is left blank in
+*                    SAP, any other value is taken.
+*----------------------------------------------------------------------*
 REPORT zfi_cimmra_vendor_create.
 
 TYPES: BEGIN OF ty_data,
@@ -980,7 +992,12 @@ FORM call_rfc_vendor .
     ls_cin-j_1ipanno = wa_al11-pan.
 ***SOC by Uday Reddy CR#8000004921 on 13.03.2026.
 *    ls_cin-j_1issist = wa_al11-gststatus.
+    " CIMMRA QA, 08.12.2026: SSI status "No" comes as 0 from CIMMRA and has
+    " to be blank in SAP; any other value is taken as it is.
     ls_cin-j_1issist = wa_al11-msme.
+    IF condense( CONV string( wa_al11-msme ) ) = '0'.
+      CLEAR ls_cin-j_1issist.
+    ENDIF.
 ***EOC by Uday Reddy CR#8000004921 on 13.03.2026.
 ***SOC by Uday Reddy CR#8000004921 on 13.04.2026.
 *    ls_cin-ven_class = wa_al11-i_have_gst.
@@ -1087,7 +1104,15 @@ FORM call_rfc_vendor .
       IF sy-subrc EQ 0.
         ls_bank-koinh = lwa_string22.  "wa_al11-name.
       ENDIF.
-      ls_bank-bankn = <fs_string>.   "wa_al11-bankn.
+      " CIMMRA QA, 08.12.2026: "a B is put in front of the bank account - it
+      " should not come". CIMMRA's file has every account number with a
+      " leading "B" (B50200116238163), and it went to SAP as it stood. One
+      " leading "B" is taken off; the rest is the account number.
+      DATA(lv_acct) = condense( CONV string( <fs_string> ) ).
+      IF strlen( lv_acct ) > 1 AND lv_acct(1) = 'B'.
+        lv_acct = lv_acct+1.
+      ENDIF.
+      ls_bank-bankn = lv_acct.   "wa_al11-bankn.
       APPEND ls_bank TO lt_bank.
     ENDLOOP.
 

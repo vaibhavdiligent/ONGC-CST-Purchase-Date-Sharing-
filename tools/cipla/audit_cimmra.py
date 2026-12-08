@@ -138,6 +138,23 @@ for what, pat in (
     if not re.search(pat, inc):
         fail.append(f'ZFI_CIMMRA_BP does not read back {what} after the save - a field SAP dropped is reported as created')
 
+# CIMMRA QA, 08.12.2026: bank account with a leading "B", industry key not
+# populated, SSI status 0 instead of blank.
+if not re.search(r"IF strlen\( lv_acct \) > 1 AND lv_acct\(1\) = 'B'\.\s*\n\s*lv_acct = lv_acct\+1\.\s*\n\s*ENDIF\.\s*\n\s*ls_bank-bankn = lv_acct\.", _vcc):
+    fail.append('ZFI_CIMMRA_VENDOR_CREATE sends the bank account number with the leading "B" CIMMRA writes in front of it')
+if not re.search(r"ls_cin-j_1issist = wa_al11-msme\.\s*\n\s*IF condense\( CONV string\( wa_al11-msme \) \) = '0'\.\s*\n\s*CLEAR ls_cin-j_1issist\.", _vcc):
+    fail.append('ZFI_CIMMRA_VENDOR_CREATE sends SSI status 0 ("No") - it has to be blank in SAP')
+for what, pat in (
+        ('puts the industry key on the business partner as its industry (S/4HANA derives the supplier\'s key from it)',
+         r"ls_is-data_key-keysystem  = lv_istype\.\s*\n\s*ls_is-data_key-ind_sector = lv_sec\..*?"
+         r"APPEND ls_is TO ls_data-partner-central_data-industry-industries\."),
+        ('says in the response file when the industry key could not be set',
+         r"iv_text = \|Industry key \{ lv_ind \} was not set: \|"),
+        ('leaves a partner that has an industry alone on a change, and does not send an unchanged key',
+         r"IF lv_brsch_now = <lv_brv> OR lv_bp_has_ind = abap_true\.\s*\n\s*CLEAR: <lv_brv>, <lv_brx>\.")):
+    if not re.search(pat, inc, re.S):
+        fail.append(f'ZFI_CIMMRA_BP no longer {what}')
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:
