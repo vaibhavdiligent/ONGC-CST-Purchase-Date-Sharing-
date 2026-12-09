@@ -69,7 +69,25 @@
 *&   - A table that cannot be read is said with SAP's reason and stops the
 *&     run; it is never taken for "the record does not exist". The numbers
 *&     go to the database as a selection table of the number's own type
-*&     (09.12.2026: an existing customer was reported as not existing).
+*&     (09.12.2026: an existing customer was reported as not existing,
+*&     and the download left every field of the general, company code and
+*&     purchasing data empty).
+*&   - Nothing fails without a word: whatever could not be read, checked
+*&     or reset (a check table, the number range of the BP grouping, the
+*&     industry assignment, the buffers between two records) is shown once
+*&     in the result list.
+*&   - An amount stands in the file as the screen shows it, in its own
+*&     currency: 10,000 JPY is 10000 in the file and 100.00 in the table
+*&     and in SAP's interface. The currency is the one the field refers
+*&     to (LFM1-WAERS, the company code's); its decimal places come from
+*&     TCURX. An amount with more decimal places than its currency has is
+*&     refused.
+*&   - Download with a repeating part (withholding tax, dunning, partner
+*&     functions): a company code / sales area / purchasing organisation
+*&     without such an entry gets a row of its own, so its fields are in
+*&     the file.
+*&   - A person's telephone, fax and e-mail are read on the partner's own
+*&     standard address - the address a change is sent to.
 *&   - A change of address, telephone, fax or e-mail goes to the business
 *&     partner's standard address, keyed by its GUID (BUT020): SAP takes
 *&     the address of a customer / supplier from its partner.
@@ -133,6 +151,8 @@ TYPES: BEGIN OF ty_fld,
          checktab TYPE tabname,
          domname  TYPE domname,
          valexi   TYPE abap_bool,
+         curtab   TYPE tabname,    " an amount only: the table and field of
+         curfld   TYPE fieldname,  " the currency it is kept in (LFM1-WAERS)
          tdobj    TYPE tdobject,   " texts only
          tdid     TYPE tdid,       " texts only
          sub      TYPE fieldname,  " business partner general data only: the

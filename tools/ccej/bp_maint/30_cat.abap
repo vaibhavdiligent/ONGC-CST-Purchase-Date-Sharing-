@@ -404,6 +404,13 @@ CLASS lcl_cat IMPLEMENTATION.
     rs-checktab = is_d-checktable.
     rs-domname  = is_d-domname.
     rs-valexi   = xsdbool( is_d-valexi IS NOT INITIAL ).
+    " An amount is stored with the decimal places of its field, whatever
+    " its currency has: 10,000 JPY stands in the table as 100.00. The
+    " currency it belongs to is named by the field's reference.
+    IF is_d-datatype = 'CURR'.
+      rs-curtab = is_d-reftable.
+      rs-curfld = is_d-reffield.
+    ENDIF.
   ENDMETHOD.
 
   METHOD add_table.
@@ -1184,7 +1191,37 @@ CLASS lcl_val DEFINITION FINAL.
       IMPORTING is_f      TYPE ty_fld
                 iv_val    TYPE any
       RETURNING VALUE(rv) TYPE string.
+    " ---- amounts. The file shows an amount as the screen does (10000 for
+    " 10,000 JPY); the table and SAP's interface hold it with the decimal
+    " places of the field (100.00). Written as stored, every yen amount
+    " was a hundredth in the download and a hundredfold after an upload.
+    " What a stored amount is multiplied by to give the amount of the
+    " screen: 100 for JPY in a field with two decimal places, 1 for a
+    " currency with two - and 1 when the currency is not known.
+    CLASS-METHODS cur_factor
+      IMPORTING is_f      TYPE ty_fld
+                iv_waers  TYPE clike
+      RETURNING VALUE(rv) TYPE i.
+    " Stored value -> file text, an amount in its currency's own format.
+    CLASS-METHODS amount_ext
+      IMPORTING is_f      TYPE ty_fld
+                iv_val    TYPE any
+                iv_waers  TYPE clike
+      RETURNING VALUE(rv) TYPE string.
+    " The currency of a company code - blank when it has none.
+    CLASS-METHODS cc_currency
+      IMPORTING iv_bukrs  TYPE clike
+      RETURNING VALUE(rv) TYPE waers.
   PRIVATE SECTION.
+    TYPES: BEGIN OF ty_cdec,
+             waers TYPE waers,
+             dec   TYPE i,
+           END OF ty_cdec.
+    CLASS-DATA mt_cdec TYPE HASHED TABLE OF ty_cdec WITH UNIQUE KEY waers.
+    " The decimal places of a currency: TCURX, and 2 for one not listed.
+    CLASS-METHODS cur_dec
+      IMPORTING iv_waers  TYPE clike
+      RETURNING VALUE(rv) TYPE i.
     CLASS-METHODS to_time
       IMPORTING iv_in     TYPE string
       RETURNING VALUE(rv) TYPE string.
@@ -1192,6 +1229,56 @@ ENDCLASS.
 
 
 CLASS lcl_val IMPLEMENTATION.
+
+  METHOD cur_dec.
+    DATA(lv_w) = CONV waers( to_upper( condense( CONV string( iv_waers ) ) ) ).
+    READ TABLE mt_cdec INTO DATA(ls_cd) WITH TABLE KEY waers = lv_w.
+    IF sy-subrc <> 0.
+      CLEAR ls_cd.
+      ls_cd-waers = lv_w.
+      ls_cd-dec   = 2.
+      SELECT SINGLE currdec FROM tcurx WHERE currkey = @lv_w INTO @DATA(lv_cd).
+      IF sy-subrc = 0.
+        ls_cd-dec = lv_cd.
+      ENDIF.
+      INSERT ls_cd INTO TABLE mt_cdec.
+    ENDIF.
+    rv = ls_cd-dec.
+  ENDMETHOD.
+
+  METHOD cur_factor.
+    rv = 1.
+    IF is_f-curfld IS INITIAL OR iv_waers IS INITIAL.
+      RETURN.
+    ENDIF.
+    " Only a currency with fewer decimal places than the field is moved; one
+    " with more (three) does not fit the field's own format and stays as it
+    " is stored, in both directions.
+    DATA(lv_dec) = cur_dec( iv_waers ).
+    IF lv_dec < is_f-decimals.
+      rv = ipow( base = 10 exp = is_f-decimals - lv_dec ).
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD amount_ext.
+    DATA(lv_fac) = cur_factor( is_f = is_f iv_waers = iv_waers ).
+    IF lv_fac = 1 OR iv_val IS INITIAL.
+      rv = to_ext( is_f = is_f iv_val = iv_val ).
+      RETURN.
+    ENDIF.
+    DATA lv_num TYPE decfloat34.
+    lv_num = iv_val.
+    lv_num = round( val = lv_num * lv_fac dec = cur_dec( iv_waers ) ).
+    rv = |{ lv_num NUMBER = RAW }|.
+  ENDMETHOD.
+
+  METHOD cc_currency.
+    DATA(lv_b) = CONV bukrs( to_upper( condense( CONV string( iv_bukrs ) ) ) ).
+    SELECT SINGLE waers FROM t001 WHERE bukrs = @lv_b INTO @rv.
+    IF sy-subrc <> 0.
+      CLEAR rv.
+    ENDIF.
+  ENDMETHOD.
 
   METHOD new_data.
     TRY.
@@ -1674,8 +1761,12 @@ CLASS lcl_chk IMPLEMENTATION.
       ls_hit-key = lv_key.
       TRY.
           SELECT SINGLE @abap_true FROM (lv_tab) WHERE (lv_cond) INTO @ls_hit-ok.
-        CATCH cx_sy_dynamic_osql_error.
+        CATCH cx_root INTO DATA(lx_ct).
+          " The value is not refused for a check that could not be made -
+          " SAP checks it when the record is posted - but it is said.
           ls_hit-ok = abap_true.
+          lcl_note=>add( |Check table { lv_tab } could not be read ({ lx_ct->get_text( ) }) - the values of | &&
+                         |{ is_f-name } are not checked before posting; SAP checks them when the record is posted| ).
       ENDTRY.
       INSERT ls_hit INTO TABLE mt_hit.
     ENDIF.
@@ -1716,6 +1807,10 @@ CLASS lcl_cfg DEFINITION FINAL.
     CLASS-METHODS std_addr_guid
       IMPORTING VALUE(iv_num) TYPE @@NUMTYPE@@
       RETURNING VALUE(rv)     TYPE bu_address_guid.
+    " The number of that address - the one STD_ADDR_GUID names by its GUID.
+    CLASS-METHODS std_addr_no
+      IMPORTING VALUE(iv_num) TYPE @@NUMTYPE@@
+      RETURNING VALUE(rv)     TYPE ad_addrnum.
     CLASS-METHODS ok_ktogr
       IMPORTING iv            TYPE clike
       RETURNING VALUE(rv)     TYPE abap_bool.
@@ -1891,6 +1986,34 @@ CLASS lcl_cfg IMPLEMENTATION.
     ENDIF.
   ENDMETHOD.
 
+  METHOD std_addr_no.
+    CLEAR rv.
+    DATA(lv_bp) = bp_of( iv_num ).
+    IF lv_bp IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA lv_adrnr TYPE ad_addrnum.
+    IF gc_side = 'C'.
+      SELECT SINGLE adrnr FROM kna1 WHERE kunnr = @iv_num INTO @lv_adrnr.
+    ELSE.
+      SELECT SINGLE adrnr FROM lfa1 WHERE lifnr = @iv_num INTO @lv_adrnr.
+    ENDIF.
+    IF sy-subrc = 0 AND lv_adrnr IS NOT INITIAL.
+      SELECT SINGLE addrnumber FROM but020
+        WHERE partner = @lv_bp AND addrnumber = @lv_adrnr INTO @rv.
+      IF sy-subrc <> 0.
+        CLEAR rv.
+      ENDIF.
+    ENDIF.
+    IF rv IS INITIAL.
+      SELECT SINGLE addrnumber FROM but021_fs
+        WHERE partner = @lv_bp AND adr_kind = 'XXDEFAULT' INTO @rv.
+      IF sy-subrc <> 0.
+        CLEAR rv.
+      ENDIF.
+    ENDIF.
+  ENDMETHOD.
+
   METHOD std_addr_guid.
     DATA(lv_bp) = bp_of( iv_num ).
     IF lv_bp IS INITIAL.
@@ -1997,7 +2120,10 @@ CLASS lcl_cfg IMPLEMENTATION.
     DATA(lv_grp) = CONV bu_group( iv_group ).
     TRY.
         SELECT SINGLE ('NRRNG') FROM tb001 WHERE bu_group = @lv_grp INTO @lv_nr.
-      CATCH cx_sy_dynamic_osql_error.
+      CATCH cx_root INTO DATA(lx_nr).
+        lcl_note=>add( |The number range of BP grouping { lv_grp } could not be read from TB001 | &&
+                       |({ lx_nr->get_text( ) }) - the number of the file is not handed to the business | &&
+                       |partner; SAP assigns or asks for the number| ).
         RETURN.
     ENDTRY.
     IF lv_nr IS INITIAL.
@@ -2051,7 +2177,10 @@ CLASS lcl_cfg IMPLEMENTATION.
         CREATE DATA lr_tab TYPE STANDARD TABLE OF (iv_tab).
         ASSIGN lr_tab->* TO <lt_any>.
         SELECT * FROM (iv_tab) INTO TABLE @<lt_any> UP TO 20000 ROWS.
-      CATCH cx_sy_create_data_error cx_sy_dynamic_osql_error.
+      CATCH cx_root INTO DATA(lx_im).
+        lcl_note=>add( |The assignment of industry keys to industries ({ iv_tab }) could not be read | &&
+                       |({ lx_im->get_text( ) }) - an industry key of the file is sent as it is, without | &&
+                       |the partner's industry| ).
         RETURN.
     ENDTRY.
     LOOP AT <lt_any> ASSIGNING <ls_any>.

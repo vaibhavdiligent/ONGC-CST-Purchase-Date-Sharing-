@@ -64,6 +64,8 @@ KNOWN = {
     'ADRCT', 'ADRT',
     # BP groupings and their number range intervals (is the partner number given from outside?)
     'TB001', 'NRIV',
+    # decimal places of currencies (CURRKEY, CURRDEC INT1 - sapdatasheet.org, 09.12.2026)
+    'TCURX',
     # sets (GS01) and region texts, read by the CIMMRA vendor interface
     'SETLEAF', 'T005U',
     # the partner's industry sectors (PARTNER, ISTYPE, IND_SECTOR, ISDEF) and

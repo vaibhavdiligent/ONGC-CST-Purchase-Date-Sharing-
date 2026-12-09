@@ -169,6 +169,15 @@ CLASS lcl_ul DEFINITION FINAL.
       IMPORTING is_row    TYPE ty_row
                 iv_idx    TYPE i
       RETURNING VALUE(rv) TYPE string.
+    " The currency an amount of this row is meant in: the row's own
+    " currency cell when it has one, else the record's, else the company
+    " code's.
+    CLASS-METHODS row_currency
+      IMPORTING is_row    TYPE ty_row
+                is_f      TYPE ty_fld
+                iv_num    TYPE string
+                iv_key    TYPE string
+      RETURNING VALUE(rv) TYPE waers.
     " The key of part IV_GRP in this row, as LCL_DB files it. With IV_NUM a
     " bank account Excel shortened is matched to the record's own account.
     CLASS-METHODS row_key
@@ -286,6 +295,29 @@ CLASS lcl_ul IMPLEMENTATION.
     READ TABLE is_row-cells INTO rv INDEX iv_idx.
     IF sy-subrc <> 0.
       CLEAR rv.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD row_currency.
+    CLEAR rv.
+    IF is_f-curfld IS INITIAL.
+      RETURN.
+    ENDIF.
+    IF is_f-curtab = is_f-tab.
+      DATA(lv_ci) = col_of( |{ is_f-curtab }-{ is_f-curfld }| ).
+      IF lv_ci > 0.
+        DATA(lv_cc) = to_upper( condense( cell( is_row = is_row iv_idx = lv_ci ) ) ).
+        IF lv_cc IS NOT INITIAL AND lv_cc <> gc_keep AND lv_cc <> gc_wipe.
+          rv = lv_cc.
+          RETURN.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+    IF mo_db IS BOUND.
+      rv = mo_db->currency( is_f = is_f iv_num = iv_num iv_key = iv_key ).
+    ENDIF.
+    IF rv IS INITIAL AND ( is_f-curtab = 'T001' OR lcl_cat=>root_of( is_f-grp ) = 'COMP' ).
+      rv = lcl_val=>cc_currency( substring_before( val = |{ iv_key }\|| sub = `|` ) ).
     ENDIF.
   ENDMETHOD.
 
@@ -1620,6 +1652,30 @@ CLASS lcl_ul IMPLEMENTATION.
           CONTINUE.
         ENDIF.
         ASSIGN lr_new->* TO FIELD-SYMBOL(<lv_new>).
+        " ---- an amount stands in the file as the screen shows it (10000
+        " for 10,000 JPY) and goes to SAP as the table holds it (100.00).
+        " Taken as it stood, a yen amount of an LSMW file was posted a
+        " hundredfold.
+        DATA lv_waers TYPE waers.
+        CLEAR lv_waers.
+        IF ls_f-curfld IS NOT INITIAL.
+          lv_waers = row_currency( is_row = ls_r is_f = ls_f iv_num = cs_obj-num iv_key = lv_key ).
+          DATA(lv_fac) = lcl_val=>cur_factor( is_f = ls_f iv_waers = lv_waers ).
+          IF lv_fac > 1 AND <lv_new> IS NOT INITIAL.
+            DATA: lv_amt  TYPE decfloat34,
+                  lv_back TYPE decfloat34.
+            lv_amt   = <lv_new>.
+            <lv_new> = lv_amt / lv_fac.
+            lv_back  = <lv_new>.
+            IF lv_back * lv_fac <> lv_amt.
+              mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_field = ls_f-name iv_new = lv_raw
+                           iv_type = 'E'
+                           iv_msg = |"{ lv_raw }" has more decimal places than the currency { lv_waers } has| ).
+              cs_obj-err = abap_true.
+              CONTINUE.
+            ENDIF.
+          ENDIF.
+        ENDIF.
         " A code Excel shortened (8 for 0008) is read as the system has it,
         " before it is compared: left short it was "not in the check table",
         " and filled up later it went to SAP as a change that was none.
@@ -1640,7 +1696,8 @@ CLASS lcl_ul IMPLEMENTATION.
         DATA(lv_same) = abap_false.
         IF lr_cur IS BOUND.
           ASSIGN lr_cur->* TO FIELD-SYMBOL(<lv_cur>).
-          lv_oldx = lcl_val=>to_ext( is_f = ls_f iv_val = <lv_cur> ).
+          lv_oldx = lcl_val=>amount_ext( is_f = ls_f iv_val = <lv_cur>
+                                         iv_waers = mo_db->currency( is_f = ls_f iv_num = cs_obj-num iv_key = lv_key ) ).
           lv_same = xsdbool( <lv_new> = <lv_cur> ).
         ELSE.
           lv_same = xsdbool( <lv_new> IS INITIAL ).
@@ -1649,7 +1706,8 @@ CLASS lcl_ul IMPLEMENTATION.
           CONTINUE.
         ENDIF.
         add_chg( EXPORTING is_chg = VALUE #( row = ls_r-row grp = ls_f-grp key = lv_key fld = ls_f new = lr_new
-                                             oldx = lv_oldx newx = lcl_val=>to_ext( is_f = ls_f iv_val = <lv_new> )
+                                             oldx = lv_oldx
+                                             newx = lcl_val=>amount_ext( is_f = ls_f iv_val = <lv_new> iv_waers = lv_waers )
                                              clear = xsdbool( <lv_new> IS INITIAL ) )
                  CHANGING  cs_obj = cs_obj ).
       ENDLOOP.
@@ -2711,8 +2769,12 @@ CLASS lcl_ul IMPLEMENTATION.
     IF lv_create = abap_true.
       TRY.
           ev_guid = cl_system_uuid=>if_system_uuid_static~create_uuid_x16( ).
-        CATCH cx_uuid_error.
+        CATCH cx_uuid_error INTO DATA(lx_uu).
+          " Without a GUID nothing can be created: the record is not sent.
           CLEAR ev_guid.
+          APPEND VALUE #( row = is_obj-row type = 'E'
+                          msg = |No GUID could be generated for the new business partner ({ lx_uu->get_text( ) })| )
+                 TO mt_skip.
       ENDTRY.
     ELSE.
       ev_guid = lcl_cfg=>guid_of( CONV @@NUMTYPE@@( is_obj-num ) ).
@@ -3026,7 +3088,9 @@ CLASS lcl_ul IMPLEMENTATION.
     " Without this the next record is refused with "Parameter IV_X_SAVE".
     TRY.
         CALL FUNCTION 'BUP_MEMORY_CENTRAL_INIT'.
-      CATCH cx_sy_dyn_call_illegal_func ##NO_HANDLER.
+      CATCH cx_sy_dyn_call_illegal_func INTO DATA(lx_r1).
+        lcl_note=>add( |The business partner's memory could not be reset between records (BUP_MEMORY_CENTRAL_INIT: | &&
+                       |{ lx_r1->get_text( ) }) - a record after the first may be refused for it| ).
     ENDTRY.
     " The customer and the supplier API keep a buffer of their own, which
     " neither BAPI_TRANSACTION_COMMIT nor BAPI_TRANSACTION_ROLLBACK empties.
@@ -3038,11 +3102,15 @@ CLASS lcl_ul IMPLEMENTATION.
     " method skips it.
     TRY.
         CALL METHOD ('CMD_EI_API')=>('INITIALIZE').
-      CATCH cx_sy_dyn_call_error ##NO_HANDLER.
+      CATCH cx_sy_dyn_call_error INTO DATA(lx_r2).
+        lcl_note=>add( |The customer API's buffer could not be reset between records (CMD_EI_API=>INITIALIZE: | &&
+                       |{ lx_r2->get_text( ) }) - a new record after the first may be refused for it| ).
     ENDTRY.
     TRY.
         CALL METHOD ('VMD_EI_API')=>('INITIALIZE').
-      CATCH cx_sy_dyn_call_error ##NO_HANDLER.
+      CATCH cx_sy_dyn_call_error INTO DATA(lx_r3).
+        lcl_note=>add( |The supplier API's buffer could not be reset between records (VMD_EI_API=>INITIALIZE: | &&
+                       |{ lx_r3->get_text( ) }) - a new record after the first may be refused for it| ).
     ENDTRY.
   ENDMETHOD.
 
@@ -3341,6 +3409,9 @@ CLASS lcl_ul IMPLEMENTATION.
     IF lv_chknote IS NOT INITIAL.
       mo_log->add( iv_type = 'W' iv_msg = lv_chknote ).
     ENDIF.
+    LOOP AT lcl_note=>take( ) INTO DATA(lv_note1).
+      mo_log->add( iv_type = 'W' iv_msg = lv_note1 ).
+    ENDLOOP.
 
     " ---- 4. post
     DATA lv_ok TYPE i.
@@ -3508,6 +3579,11 @@ CLASS lcl_ul IMPLEMENTATION.
       mo_log->add( iv_row = ls_left-row iv_part = lcl_cat=>grp( 'CONT' )-text iv_new = ls_left-last iv_type = 'W'
                    iv_msg = |Contact person { ls_left-last } was not created - its record was not posted (see the | &&
                             |lines of row { ls_left-row } above)| ).
+    ENDLOOP.
+
+    " What could not be read, checked or reset while the records were posted.
+    LOOP AT lcl_note=>take( ) INTO DATA(lv_note2).
+      mo_log->add( iv_type = 'W' iv_msg = lv_note2 ).
     ENDLOOP.
 
     mo_log->show( |{ COND string( WHEN p_test = abap_true THEN `TEST RUN - ` ) }| &&

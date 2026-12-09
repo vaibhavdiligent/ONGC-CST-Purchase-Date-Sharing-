@@ -39,6 +39,14 @@ CLASS lcl_db DEFINITION FINAL.
                 iv_num    TYPE string
                 iv_key    TYPE string
       RETURNING VALUE(rr) TYPE REF TO data.
+    " The currency an amount of this record is kept in (LFM1-WAERS for the
+    " minimum order value, the company code's for a company code amount).
+    " Blank when the field is no amount or the currency is not known.
+    METHODS currency
+      IMPORTING is_f      TYPE ty_fld
+                iv_num    TYPE string
+                iv_key    TYPE string
+      RETURNING VALUE(rv) TYPE waers.
     " The consecutive number of the communication entry a value lives in -
     " a change has to name it.
     METHODS consnumber
@@ -291,6 +299,7 @@ CLASS lcl_db IMPLEMENTATION.
              num   TYPE string,
              adrnr TYPE ad_addrnum,
              pers  TYPE ad_persnum,
+             cadr  TYPE ad_addrnum,   " the address the numbers hang on
            END OF ty_an.
     DATA lt_an TYPE STANDARD TABLE OF ty_an WITH EMPTY KEY.
     DATA lt_nr TYPE STANDARD TABLE OF ad_addrnum WITH EMPTY KEY.
@@ -339,8 +348,28 @@ CLASS lcl_db IMPLEMENTATION.
         <ls_anp>-pers = ls_pp-pers.
       ENDIF.
     ENDLOOP.
+    " An organisation's telephone, fax and e-mail hang on the address the
+    " customer / supplier shares with its partner. A person's hang on the
+    " partner's own standard address, under the person number - the customer
+    " / supplier of a person has an address of its own beside it (Cipla,
+    " HONC 11.2026). Read on the customer's / supplier's address only, a
+    " person's numbers were not found: empty cells in the download, and an
+    " upload that added the number again. The address is the one a change
+    " is sent to (LCL_CFG=>STD_ADDR_GUID).
+    LOOP AT lt_an ASSIGNING <ls_anp>.
+      <ls_anp>-cadr = <ls_anp>-adrnr.
+      IF <ls_anp>-pers IS NOT INITIAL.
+        DATA(lv_sadr) = lcl_cfg=>std_addr_no( CONV @@NUMTYPE@@( <ls_anp>-num ) ).
+        IF lv_sadr IS NOT INITIAL.
+          <ls_anp>-cadr = lv_sadr.
+        ENDIF.
+      ENDIF.
+    ENDLOOP.
     LOOP AT lt_an INTO DATA(ls_an).
       APPEND ls_an-adrnr TO lt_nr.
+      IF ls_an-cadr <> ls_an-adrnr.
+        APPEND ls_an-cadr TO lt_nr.
+      ENDIF.
     ENDLOOP.
 
     SELECT * FROM adrc FOR ALL ENTRIES IN @lt_nr
@@ -384,33 +413,33 @@ CLASS lcl_db IMPLEMENTATION.
         EXIT.
       ENDLOOP.
       " Landline: R_3_USER space or 1. Mobile: 2 or 3.
-      LOOP AT lt_adr2 INTO DATA(ls_2) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
+      LOOP AT lt_adr2 INTO DATA(ls_2) WHERE addrnumber = ls_an-cadr AND persnumber = ls_an-pers
                                         AND ( r3_user = space OR r3_user = '1' ).
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `ADR2` ir_rec = NEW adr2( ls_2 ) ).
-        LOOP AT lt_adrt INTO DATA(ls_t) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
+        LOOP AT lt_adrt INTO DATA(ls_t) WHERE addrnumber = ls_an-cadr AND persnumber = ls_an-pers
                                           AND comm_type = 'TEL' AND consnumber = ls_2-consnumber.
           put( iv_grp = 'NOTE' iv_num = ls_an-num iv_key = `ADR2` ir_rec = NEW adrt( ls_t ) ).
           EXIT.
         ENDLOOP.
         EXIT.
       ENDLOOP.
-      LOOP AT lt_adr2 INTO ls_2 WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
+      LOOP AT lt_adr2 INTO ls_2 WHERE addrnumber = ls_an-cadr AND persnumber = ls_an-pers
                                   AND ( r3_user = '2' OR r3_user = '3' ).
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `MOB` ir_rec = NEW adr2( ls_2 ) ).
         EXIT.
       ENDLOOP.
-      LOOP AT lt_adr3 INTO DATA(ls_3) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers.
+      LOOP AT lt_adr3 INTO DATA(ls_3) WHERE addrnumber = ls_an-cadr AND persnumber = ls_an-pers.
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `ADR3` ir_rec = NEW adr3( ls_3 ) ).
-        LOOP AT lt_adrt INTO ls_t WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
+        LOOP AT lt_adrt INTO ls_t WHERE addrnumber = ls_an-cadr AND persnumber = ls_an-pers
                                     AND comm_type = 'FAX' AND consnumber = ls_3-consnumber.
           put( iv_grp = 'NOTE' iv_num = ls_an-num iv_key = `ADR3` ir_rec = NEW adrt( ls_t ) ).
           EXIT.
         ENDLOOP.
         EXIT.
       ENDLOOP.
-      LOOP AT lt_adr6 INTO DATA(ls_6) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers.
+      LOOP AT lt_adr6 INTO DATA(ls_6) WHERE addrnumber = ls_an-cadr AND persnumber = ls_an-pers.
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `ADR6` ir_rec = NEW adr6( ls_6 ) ).
-        LOOP AT lt_adrt INTO ls_t WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
+        LOOP AT lt_adrt INTO ls_t WHERE addrnumber = ls_an-cadr AND persnumber = ls_an-pers
                                     AND comm_type = 'INT' AND consnumber = ls_6-consnumber.
           put( iv_grp = 'NOTE' iv_num = ls_an-num iv_key = `ADR6` ir_rec = NEW adrt( ls_t ) ).
           EXIT.
@@ -541,6 +570,27 @@ CLASS lcl_db IMPLEMENTATION.
     ASSIGN COMPONENT lv_fld OF STRUCTURE <ls_rec> TO FIELD-SYMBOL(<lv_in>).
     IF sy-subrc = 0.
       <lv_out> = <lv_in>.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD currency.
+    CLEAR rv.
+    IF is_f-curfld IS INITIAL.
+      RETURN.
+    ENDIF.
+    IF is_f-curtab = is_f-tab.
+      " The currency stands in the same record.
+      DATA(lr_own) = rec( iv_grp = is_f-grp iv_num = iv_num iv_key = iv_key ).
+      IF lr_own IS BOUND.
+        ASSIGN lr_own->* TO FIELD-SYMBOL(<ls_own>).
+        ASSIGN COMPONENT is_f-curfld OF STRUCTURE <ls_own> TO FIELD-SYMBOL(<lv_w>).
+        IF sy-subrc = 0.
+          rv = <lv_w>.
+        ENDIF.
+      ENDIF.
+    ELSEIF is_f-curtab = 'T001' OR lcl_cat=>root_of( is_f-grp ) = 'COMP'.
+      " The company code's currency; the company code leads the key.
+      rv = lcl_val=>cc_currency( substring_before( val = |{ iv_key }\|| sub = `|` ) ).
     ENDIF.
   ENDMETHOD.
 

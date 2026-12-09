@@ -133,7 +133,32 @@ need('an account of the record that differs from the file\'s only by leading zer
      r"IF iv_grp = 'BANK' AND iv_num IS NOT INITIAL AND mo_db IS BOUND")
 need('a person partner\'s telephone / e-mail is not seen (read under "no person" only) - the file\'s number is '
      'added again at every upload (AM 605)',
-     r"LOOP AT lt_adr6 INTO DATA\(ls_6\) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers\.")
+     r"LOOP AT lt_adr6 INTO DATA\(ls_6\) WHERE addrnumber = ls_an-cadr AND persnumber = ls_an-pers\.")
+need('a person partner\'s telephone / fax / e-mail is looked for on the customer\'s / supplier\'s own address - '
+     'it hangs on the partner\'s standard address (the one a change is sent to): empty cells in the download',
+     r"IF <ls_anp>-pers IS NOT INITIAL\.\s*\n\s*DATA\(lv_sadr\) = lcl_cfg=>std_addr_no\(.*?<ls_anp>-cadr = lv_sadr\.")
+if re.search(r"LOOP AT lt_adr[236] INTO [^.]*WHERE addrnumber = ls_an-adrnr", SRC):
+    fail.append('telephone / fax / e-mail are read on the address number of the customer / supplier, not on the '
+                'address the numbers hang on (LS_AN-CADR)')
+# ---- the download shows what the tables hold, for every field (09.12.2026)
+need('what could not be read, checked or reset (LCL_NOTE) is not shown in the result list',
+     r"LOOP AT lcl_note=>take\( \) INTO DATA\(lv_note1\)\.\s*\n\s*mo_log->add\(.*"
+     r"LOOP AT lcl_note=>take\( \) INTO DATA\(lv_note2\)\.\s*\n\s*mo_log->add\(")
+need('an amount is written to the file as it is stored - 10,000 JPY stands in the table as 100.00, so every yen '
+     'amount was a hundredth in the download',
+     r"lv_cell = lcl_val=>amount_ext\( is_f\s*= ls_f\s*\n\s*iv_val\s*= <lv_v>\s*\n\s*iv_waers = lo_db->currency\(")
+need('an amount of the file is sent to SAP as it stands - a yen amount of an LSMW file is posted a hundredfold',
+     r"lv_waers = row_currency\(.*?DATA\(lv_fac\) = lcl_val=>cur_factor\( is_f = ls_f iv_waers = lv_waers \)\..*?"
+     r"<lv_new> = lv_amt / lv_fac\.")
+need('an amount with more decimal places than its currency has is rounded without a word',
+     r"IF lv_back \* lv_fac <> lv_amt\.\s*\n\s*mo_log->add\(")
+need('the currency of an amount is not taken from the field\'s own reference (DFIES-REFTABLE / REFFIELD)',
+     r"IF is_d-datatype = 'CURR'\.\s*\n\s*rs-curtab = is_d-reftable\.\s*\n\s*rs-curfld = is_d-reffield\.")
+need('the decimal places of a currency are not read from TCURX (2 when it is not listed)',
+     r"ls_cd-dec\s*= 2\.\s*\n\s*SELECT SINGLE currdec FROM tcurx WHERE currkey = @lv_w INTO @DATA\(lv_cd\)\.\s*\n\s*IF sy-subrc = 0\.")
+need('a company code / purchasing organisation / sales area without an entry of the repeating part gets no row - '
+     'its own fields are empty or missing in the download although the table has them',
+     r"IF lv_pgrp IS NOT INITIAL AND lv_pdata = abap_true\.\s*\n\s*LOOP AT lo_db->records\( iv_grp = lv_pgrp iv_num = lv_n \)")
 if re.search(r"FROM adr[236] FOR ALL ENTRIES IN @lt_nr\s*\n\s*WHERE addrnumber = @lt_nr-table_line AND persnumber = @space", SRC):
     fail.append('telephone / fax / e-mail are read for "no person" only - a person partner\'s are not seen')
 need('eight digits that are no date year-first are refused instead of read day-first (31122026)',

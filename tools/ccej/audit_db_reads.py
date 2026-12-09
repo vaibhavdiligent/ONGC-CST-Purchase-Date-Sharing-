@@ -23,7 +23,14 @@ from:
   3. no table used after FOR ALL ENTRIES IN is a table of STRING;
   4. in LCL_DB every CATCH puts its reason into MT_ERR - no read fails in
      silence;
-  5. whoever creates an LCL_DB asks it for its errors before using it.
+  5. whoever creates an LCL_DB asks it for its errors before using it;
+  6. in the whole program no CATCH passes without a word: its handler puts
+     the reason where the user sees it (LCL_NOTE, MT_ERR, the log, an error
+     of the record or of the value) - or it is one of the few named below,
+     each with the reason why nothing is lost there. The same failing read
+     had been repaired where it was reported; five more handlers that said
+     nothing were still in the program (bp_ext, ind_map, the check-table
+     read, the three buffer resets) - 09.12.2026.
 
     python3 tools/ccej/audit_db_reads.py
 """
@@ -118,10 +125,60 @@ for path in sorted(glob.glob(os.path.join(ROOT, 'tools/ccej/bp_maint/*.abap'))):
         if f'{var}->errors( )' not in nxt:
             fail.append(f'{name} line {i + 1}: {var.upper()} is used without asking {var.upper()}->ERRORS( ) first')
 
+# 6 - no handler anywhere says nothing
+LOUD = re.compile(r'lcl_note=>add\(|TO mt_err|mv_note\s*=|ev_err\s*=|cv_err\s*=|lv_err\s*=|mo_log->add\(|TO mt_skip|'
+                  r'TO et_unknown|\bskip\(|\bMESSAGE\b|\bRAISE\b|log->add\(|\badd\( EXPORTING|\brv\s*=\s*\||ev_\w+\s*=\s*\|', re.I)
+# method, exception -> why nothing is lost there
+QUIET_OK = {
+    ('to_dec', 'cx_sy_conversion_error'): 'hands back 0; the caller has checked the text is a number',
+    ('to_time', 'cx_sy_conversion_error'): 'hands back no time; the caller refuses the value ("is not a time")',
+    ('new_data', 'cx_sy_create_data_error'): 'the value is kept as text instead',
+    ('to_int', 'cx_sy_dyn_call_illegal_func'): 'a field without a conversion exit: the value is taken as it is',
+    ('to_ext', 'cx_sy_dyn_call_error'): 'the stored value is written unconverted, not left out',
+    ('show', 'cx_salv_not_found'): 'a column heading of the result list only',
+    ('add_contacts', 'cx_uuid_error'): 'the empty GUID is an error of that contact in the next statement',
+}
+n_catch = 0
+for path in sorted(glob.glob(os.path.join(ROOT, 'tools/ccej/bp_maint/*.abap'))):
+    name = os.path.basename(path)
+    lines = code(open(path, encoding='utf-8').read()).split('\n')
+    meth = ''
+    for i, l in enumerate(lines):
+        t = l.strip()
+        mm = re.match(r'METHOD ([\w~]+)\.', t)
+        if mm:
+            meth = mm.group(1)
+        if not re.match(r'CATCH\b', t):
+            continue
+        n_catch += 1
+        head = t
+        j = i
+        while not head.rstrip().endswith('.') and j + 1 < len(lines):
+            j += 1
+            head += ' ' + lines[j].strip()
+        body, depth, j = [], 0, j + 1
+        while j < len(lines):
+            u = lines[j].strip()
+            if re.match(r'TRY\.', u):
+                depth += 1
+            if depth == 0 and re.match(r'(CATCH\b|ENDTRY\.|CLEANUP\b)', u):
+                break
+            if re.match(r'ENDTRY\.', u):
+                depth -= 1
+            body.append(u)
+            j += 1
+        if LOUD.search(head + ' ' + ' '.join(body)):
+            continue
+        exc = re.sub(r'\s*##\w+', '', re.sub(r'\s+INTO\s+.*$', '', head[5:].rstrip('.'))).strip().lower()
+        if not all((meth.lower(), e) in QUIET_OK for e in exc.split()):
+            fail.append(f'{name} line {i + 1}, {meth.upper()}: CATCH {exc} passes without a word - put the reason '
+                        f'into LCL_NOTE, the log or the record\'s error, so a failure is never taken for "nothing there"')
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:
         print('  -', f)
     sys.exit(1)
-print('clean - no FOR ALL ENTRIES in a dynamic condition, every table of a dynamic condition is a typed '
-      'selection table and never empty, no read of LCL_DB fails in silence, and every LCL_DB is asked for its errors')
+print(f'clean - no FOR ALL ENTRIES in a dynamic condition, every table of a dynamic condition is a typed '
+      f'selection table and never empty, no read of LCL_DB fails in silence, every LCL_DB is asked for its errors, '
+      f'and none of the {n_catch} CATCH handlers of the program passes without a word')

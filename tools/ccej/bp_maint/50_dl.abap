@@ -441,6 +441,19 @@ CLASS lcl_dl IMPLEMENTATION.
         ENDIF.
       ENDLOOP.
 
+      " Whether the file has a data field of the part a repeating part hangs
+      " on (a company code field next to the withholding tax entries).
+      DATA(lv_pdata) = abap_false.
+      IF lv_rep IS NOT INITIAL AND lcl_cat=>grp( lv_rep )-parent IS NOT INITIAL.
+        LOOP AT lt_fld INTO ls_f WHERE key = abap_false.
+          IF lcl_cat=>grp( ls_f-grp )-rep = abap_false
+             AND lcl_cat=>root_of( ls_f-grp ) = lcl_cat=>grp( lv_rep )-parent.
+            lv_pdata = abap_true.
+            EXIT.
+          ENDIF.
+        ENDLOOP.
+      ENDIF.
+
       LOOP AT lt_nums INTO DATA(lv_n).
         " The entries one row stands for.
         TYPES: BEGIN OF ty_slot,
@@ -461,6 +474,22 @@ CLASS lcl_dl IMPLEMENTATION.
                             skey = COND #( WHEN lv_sgrp IS NOT INITIAL THEN lv_pk )
                             rkey = ls_e-key ) TO lt_slot.
           ENDLOOP.
+          " A company code / sales area / purchasing organisation without an
+          " entry of the repeating part still has its own data. Until
+          " 09.12.2026 it got no row: its fields were empty in the file, or
+          " missing, although the table has them. It gets a row of its own
+          " when the file has a field of it; the entry's cells stay empty.
+          DATA(lv_pgrp) = lcl_cat=>grp( lv_rep )-parent.
+          IF lv_pgrp IS NOT INITIAL AND lv_pdata = abap_true.
+            LOOP AT lo_db->records( iv_grp = lv_pgrp iv_num = lv_n ) INTO DATA(ls_pe).
+              IF in_scope( iv_grp = lv_pgrp iv_key = ls_pe-key ) = abap_false
+                 OR line_exists( lt_slot[ ckey = ls_pe-key ] ) OR line_exists( lt_slot[ skey = ls_pe-key ] ).
+                CONTINUE.
+              ENDIF.
+              APPEND VALUE #( ckey = COND #( WHEN lv_cgrp IS NOT INITIAL THEN ls_pe-key )
+                              skey = COND #( WHEN lv_sgrp IS NOT INITIAL THEN ls_pe-key ) ) TO lt_slot.
+            ENDLOOP.
+          ENDIF.
         ELSE.
           DATA lt_ck TYPE string_table.
           DATA lt_sk TYPE string_table.
@@ -516,7 +545,10 @@ CLASS lcl_dl IMPLEMENTATION.
               DATA(lr_v) = lo_db->value( is_f = ls_f iv_num = lv_n iv_key = lv_key ).
               IF lr_v IS BOUND.
                 ASSIGN lr_v->* TO FIELD-SYMBOL(<lv_v>).
-                lv_cell = lcl_val=>to_ext( is_f = ls_f iv_val = <lv_v> ).
+                " An amount as the screen shows it, in its currency.
+                lv_cell = lcl_val=>amount_ext( is_f     = ls_f
+                                               iv_val   = <lv_v>
+                                               iv_waers = lo_db->currency( is_f = ls_f iv_num = lv_n iv_key = lv_key ) ).
               ENDIF.
             ENDIF.
             APPEND lv_cell TO ls_row-cells.

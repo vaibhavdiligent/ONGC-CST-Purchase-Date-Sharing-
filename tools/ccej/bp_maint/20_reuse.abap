@@ -6,6 +6,39 @@
 *   LCL_EXCEL  reads an .xlsx through CL_FDT_XL_SPREADSHEET
 *----------------------------------------------------------------------*
 *----------------------------------------------------------------------*
+* LCL_NOTE - what the program could not do, said once
+*   A read, a check or a reset that fails must never pass without a word:
+*   the place it fails at puts its reason here, and the run shows every
+*   reason once in the result list. (CCBJI, 09.12.2026: a read that failed
+*   in silence made every record "not exist" and left the download's cells
+*   empty.)
+*----------------------------------------------------------------------*
+CLASS lcl_note DEFINITION FINAL.
+  PUBLIC SECTION.
+    CLASS-METHODS add IMPORTING iv_text TYPE string.
+    "! The reasons not handed out yet - each is shown once.
+    CLASS-METHODS take RETURNING VALUE(rt) TYPE string_table.
+  PRIVATE SECTION.
+    CLASS-DATA mt_all  TYPE SORTED TABLE OF string WITH UNIQUE KEY table_line.
+    CLASS-DATA mt_open TYPE string_table.
+ENDCLASS.
+
+CLASS lcl_note IMPLEMENTATION.
+  METHOD add.
+    IF iv_text IS INITIAL OR line_exists( mt_all[ table_line = iv_text ] ).
+      RETURN.
+    ENDIF.
+    INSERT iv_text INTO TABLE mt_all.
+    APPEND iv_text TO mt_open.
+  ENDMETHOD.
+
+  METHOD take.
+    rt = mt_open.
+    CLEAR mt_open.
+  ENDMETHOD.
+ENDCLASS.
+
+*----------------------------------------------------------------------*
 * LCL_UTIL - writing a stored value the way the upload reads it back
 *----------------------------------------------------------------------*
 CLASS lcl_util DEFINITION FINAL.

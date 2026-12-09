@@ -69,7 +69,25 @@
 *&   - A table that cannot be read is said with SAP's reason and stops the
 *&     run; it is never taken for "the record does not exist". The numbers
 *&     go to the database as a selection table of the number's own type
-*&     (09.12.2026: an existing customer was reported as not existing).
+*&     (09.12.2026: an existing customer was reported as not existing,
+*&     and the download left every field of the general, company code and
+*&     purchasing data empty).
+*&   - Nothing fails without a word: whatever could not be read, checked
+*&     or reset (a check table, the number range of the BP grouping, the
+*&     industry assignment, the buffers between two records) is shown once
+*&     in the result list.
+*&   - An amount stands in the file as the screen shows it, in its own
+*&     currency: 10,000 JPY is 10000 in the file and 100.00 in the table
+*&     and in SAP's interface. The currency is the one the field refers
+*&     to (LFM1-WAERS, the company code's); its decimal places come from
+*&     TCURX. An amount with more decimal places than its currency has is
+*&     refused.
+*&   - Download with a repeating part (withholding tax, dunning, partner
+*&     functions): a company code / sales area / purchasing organisation
+*&     without such an entry gets a row of its own, so its fields are in
+*&     the file.
+*&   - A person's telephone, fax and e-mail are read on the partner's own
+*&     standard address - the address a change is sent to.
 *&   - A change of address, telephone, fax or e-mail goes to the business
 *&     partner's standard address, keyed by its GUID (BUT020): SAP takes
 *&     the address of a customer / supplier from its partner.
@@ -133,6 +151,8 @@ TYPES: BEGIN OF ty_fld,
          checktab TYPE tabname,
          domname  TYPE domname,
          valexi   TYPE abap_bool,
+         curtab   TYPE tabname,    " an amount only: the table and field of
+         curfld   TYPE fieldname,  " the currency it is kept in (LFM1-WAERS)
          tdobj    TYPE tdobject,   " texts only
          tdid     TYPE tdid,       " texts only
          sub      TYPE fieldname,  " business partner general data only: the
@@ -308,6 +328,39 @@ ENDCLASS.
 *   LCL_XLSX   writes an .xlsx (OpenXML parts zipped with CL_ABAP_ZIP)
 *   LCL_EXCEL  reads an .xlsx through CL_FDT_XL_SPREADSHEET
 *----------------------------------------------------------------------*
+*----------------------------------------------------------------------*
+* LCL_NOTE - what the program could not do, said once
+*   A read, a check or a reset that fails must never pass without a word:
+*   the place it fails at puts its reason here, and the run shows every
+*   reason once in the result list. (CCBJI, 09.12.2026: a read that failed
+*   in silence made every record "not exist" and left the download's cells
+*   empty.)
+*----------------------------------------------------------------------*
+CLASS lcl_note DEFINITION FINAL.
+  PUBLIC SECTION.
+    CLASS-METHODS add IMPORTING iv_text TYPE string.
+    "! The reasons not handed out yet - each is shown once.
+    CLASS-METHODS take RETURNING VALUE(rt) TYPE string_table.
+  PRIVATE SECTION.
+    CLASS-DATA mt_all  TYPE SORTED TABLE OF string WITH UNIQUE KEY table_line.
+    CLASS-DATA mt_open TYPE string_table.
+ENDCLASS.
+
+CLASS lcl_note IMPLEMENTATION.
+  METHOD add.
+    IF iv_text IS INITIAL OR line_exists( mt_all[ table_line = iv_text ] ).
+      RETURN.
+    ENDIF.
+    INSERT iv_text INTO TABLE mt_all.
+    APPEND iv_text TO mt_open.
+  ENDMETHOD.
+
+  METHOD take.
+    rt = mt_open.
+    CLEAR mt_open.
+  ENDMETHOD.
+ENDCLASS.
+
 *----------------------------------------------------------------------*
 * LCL_UTIL - writing a stored value the way the upload reads it back
 *----------------------------------------------------------------------*
@@ -1626,6 +1679,13 @@ CLASS lcl_cat IMPLEMENTATION.
     rs-checktab = is_d-checktable.
     rs-domname  = is_d-domname.
     rs-valexi   = xsdbool( is_d-valexi IS NOT INITIAL ).
+    " An amount is stored with the decimal places of its field, whatever
+    " its currency has: 10,000 JPY stands in the table as 100.00. The
+    " currency it belongs to is named by the field's reference.
+    IF is_d-datatype = 'CURR'.
+      rs-curtab = is_d-reftable.
+      rs-curfld = is_d-reffield.
+    ENDIF.
   ENDMETHOD.
 
   METHOD add_table.
@@ -2643,7 +2703,37 @@ CLASS lcl_val DEFINITION FINAL.
       IMPORTING is_f      TYPE ty_fld
                 iv_val    TYPE any
       RETURNING VALUE(rv) TYPE string.
+    " ---- amounts. The file shows an amount as the screen does (10000 for
+    " 10,000 JPY); the table and SAP's interface hold it with the decimal
+    " places of the field (100.00). Written as stored, every yen amount
+    " was a hundredth in the download and a hundredfold after an upload.
+    " What a stored amount is multiplied by to give the amount of the
+    " screen: 100 for JPY in a field with two decimal places, 1 for a
+    " currency with two - and 1 when the currency is not known.
+    CLASS-METHODS cur_factor
+      IMPORTING is_f      TYPE ty_fld
+                iv_waers  TYPE clike
+      RETURNING VALUE(rv) TYPE i.
+    " Stored value -> file text, an amount in its currency's own format.
+    CLASS-METHODS amount_ext
+      IMPORTING is_f      TYPE ty_fld
+                iv_val    TYPE any
+                iv_waers  TYPE clike
+      RETURNING VALUE(rv) TYPE string.
+    " The currency of a company code - blank when it has none.
+    CLASS-METHODS cc_currency
+      IMPORTING iv_bukrs  TYPE clike
+      RETURNING VALUE(rv) TYPE waers.
   PRIVATE SECTION.
+    TYPES: BEGIN OF ty_cdec,
+             waers TYPE waers,
+             dec   TYPE i,
+           END OF ty_cdec.
+    CLASS-DATA mt_cdec TYPE HASHED TABLE OF ty_cdec WITH UNIQUE KEY waers.
+    " The decimal places of a currency: TCURX, and 2 for one not listed.
+    CLASS-METHODS cur_dec
+      IMPORTING iv_waers  TYPE clike
+      RETURNING VALUE(rv) TYPE i.
     CLASS-METHODS to_time
       IMPORTING iv_in     TYPE string
       RETURNING VALUE(rv) TYPE string.
@@ -2651,6 +2741,56 @@ ENDCLASS.
 
 
 CLASS lcl_val IMPLEMENTATION.
+
+  METHOD cur_dec.
+    DATA(lv_w) = CONV waers( to_upper( condense( CONV string( iv_waers ) ) ) ).
+    READ TABLE mt_cdec INTO DATA(ls_cd) WITH TABLE KEY waers = lv_w.
+    IF sy-subrc <> 0.
+      CLEAR ls_cd.
+      ls_cd-waers = lv_w.
+      ls_cd-dec   = 2.
+      SELECT SINGLE currdec FROM tcurx WHERE currkey = @lv_w INTO @DATA(lv_cd).
+      IF sy-subrc = 0.
+        ls_cd-dec = lv_cd.
+      ENDIF.
+      INSERT ls_cd INTO TABLE mt_cdec.
+    ENDIF.
+    rv = ls_cd-dec.
+  ENDMETHOD.
+
+  METHOD cur_factor.
+    rv = 1.
+    IF is_f-curfld IS INITIAL OR iv_waers IS INITIAL.
+      RETURN.
+    ENDIF.
+    " Only a currency with fewer decimal places than the field is moved; one
+    " with more (three) does not fit the field's own format and stays as it
+    " is stored, in both directions.
+    DATA(lv_dec) = cur_dec( iv_waers ).
+    IF lv_dec < is_f-decimals.
+      rv = ipow( base = 10 exp = is_f-decimals - lv_dec ).
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD amount_ext.
+    DATA(lv_fac) = cur_factor( is_f = is_f iv_waers = iv_waers ).
+    IF lv_fac = 1 OR iv_val IS INITIAL.
+      rv = to_ext( is_f = is_f iv_val = iv_val ).
+      RETURN.
+    ENDIF.
+    DATA lv_num TYPE decfloat34.
+    lv_num = iv_val.
+    lv_num = round( val = lv_num * lv_fac dec = cur_dec( iv_waers ) ).
+    rv = |{ lv_num NUMBER = RAW }|.
+  ENDMETHOD.
+
+  METHOD cc_currency.
+    DATA(lv_b) = CONV bukrs( to_upper( condense( CONV string( iv_bukrs ) ) ) ).
+    SELECT SINGLE waers FROM t001 WHERE bukrs = @lv_b INTO @rv.
+    IF sy-subrc <> 0.
+      CLEAR rv.
+    ENDIF.
+  ENDMETHOD.
 
   METHOD new_data.
     TRY.
@@ -3133,8 +3273,12 @@ CLASS lcl_chk IMPLEMENTATION.
       ls_hit-key = lv_key.
       TRY.
           SELECT SINGLE @abap_true FROM (lv_tab) WHERE (lv_cond) INTO @ls_hit-ok.
-        CATCH cx_sy_dynamic_osql_error.
+        CATCH cx_root INTO DATA(lx_ct).
+          " The value is not refused for a check that could not be made -
+          " SAP checks it when the record is posted - but it is said.
           ls_hit-ok = abap_true.
+          lcl_note=>add( |Check table { lv_tab } could not be read ({ lx_ct->get_text( ) }) - the values of | &&
+                         |{ is_f-name } are not checked before posting; SAP checks them when the record is posted| ).
       ENDTRY.
       INSERT ls_hit INTO TABLE mt_hit.
     ENDIF.
@@ -3175,6 +3319,10 @@ CLASS lcl_cfg DEFINITION FINAL.
     CLASS-METHODS std_addr_guid
       IMPORTING VALUE(iv_num) TYPE lifnr
       RETURNING VALUE(rv)     TYPE bu_address_guid.
+    " The number of that address - the one STD_ADDR_GUID names by its GUID.
+    CLASS-METHODS std_addr_no
+      IMPORTING VALUE(iv_num) TYPE lifnr
+      RETURNING VALUE(rv)     TYPE ad_addrnum.
     CLASS-METHODS ok_ktogr
       IMPORTING iv            TYPE clike
       RETURNING VALUE(rv)     TYPE abap_bool.
@@ -3350,6 +3498,34 @@ CLASS lcl_cfg IMPLEMENTATION.
     ENDIF.
   ENDMETHOD.
 
+  METHOD std_addr_no.
+    CLEAR rv.
+    DATA(lv_bp) = bp_of( iv_num ).
+    IF lv_bp IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA lv_adrnr TYPE ad_addrnum.
+    IF gc_side = 'C'.
+      SELECT SINGLE adrnr FROM kna1 WHERE kunnr = @iv_num INTO @lv_adrnr.
+    ELSE.
+      SELECT SINGLE adrnr FROM lfa1 WHERE lifnr = @iv_num INTO @lv_adrnr.
+    ENDIF.
+    IF sy-subrc = 0 AND lv_adrnr IS NOT INITIAL.
+      SELECT SINGLE addrnumber FROM but020
+        WHERE partner = @lv_bp AND addrnumber = @lv_adrnr INTO @rv.
+      IF sy-subrc <> 0.
+        CLEAR rv.
+      ENDIF.
+    ENDIF.
+    IF rv IS INITIAL.
+      SELECT SINGLE addrnumber FROM but021_fs
+        WHERE partner = @lv_bp AND adr_kind = 'XXDEFAULT' INTO @rv.
+      IF sy-subrc <> 0.
+        CLEAR rv.
+      ENDIF.
+    ENDIF.
+  ENDMETHOD.
+
   METHOD std_addr_guid.
     DATA(lv_bp) = bp_of( iv_num ).
     IF lv_bp IS INITIAL.
@@ -3456,7 +3632,10 @@ CLASS lcl_cfg IMPLEMENTATION.
     DATA(lv_grp) = CONV bu_group( iv_group ).
     TRY.
         SELECT SINGLE ('NRRNG') FROM tb001 WHERE bu_group = @lv_grp INTO @lv_nr.
-      CATCH cx_sy_dynamic_osql_error.
+      CATCH cx_root INTO DATA(lx_nr).
+        lcl_note=>add( |The number range of BP grouping { lv_grp } could not be read from TB001 | &&
+                       |({ lx_nr->get_text( ) }) - the number of the file is not handed to the business | &&
+                       |partner; SAP assigns or asks for the number| ).
         RETURN.
     ENDTRY.
     IF lv_nr IS INITIAL.
@@ -3510,7 +3689,10 @@ CLASS lcl_cfg IMPLEMENTATION.
         CREATE DATA lr_tab TYPE STANDARD TABLE OF (iv_tab).
         ASSIGN lr_tab->* TO <lt_any>.
         SELECT * FROM (iv_tab) INTO TABLE @<lt_any> UP TO 20000 ROWS.
-      CATCH cx_sy_create_data_error cx_sy_dynamic_osql_error.
+      CATCH cx_root INTO DATA(lx_im).
+        lcl_note=>add( |The assignment of industry keys to industries ({ iv_tab }) could not be read | &&
+                       |({ lx_im->get_text( ) }) - an industry key of the file is sent as it is, without | &&
+                       |the partner's industry| ).
         RETURN.
     ENDTRY.
     LOOP AT <lt_any> ASSIGNING <ls_any>.
@@ -3598,6 +3780,14 @@ CLASS lcl_db DEFINITION FINAL.
                 iv_num    TYPE string
                 iv_key    TYPE string
       RETURNING VALUE(rr) TYPE REF TO data.
+    " The currency an amount of this record is kept in (LFM1-WAERS for the
+    " minimum order value, the company code's for a company code amount).
+    " Blank when the field is no amount or the currency is not known.
+    METHODS currency
+      IMPORTING is_f      TYPE ty_fld
+                iv_num    TYPE string
+                iv_key    TYPE string
+      RETURNING VALUE(rv) TYPE waers.
     " The consecutive number of the communication entry a value lives in -
     " a change has to name it.
     METHODS consnumber
@@ -3850,6 +4040,7 @@ CLASS lcl_db IMPLEMENTATION.
              num   TYPE string,
              adrnr TYPE ad_addrnum,
              pers  TYPE ad_persnum,
+             cadr  TYPE ad_addrnum,   " the address the numbers hang on
            END OF ty_an.
     DATA lt_an TYPE STANDARD TABLE OF ty_an WITH EMPTY KEY.
     DATA lt_nr TYPE STANDARD TABLE OF ad_addrnum WITH EMPTY KEY.
@@ -3898,8 +4089,28 @@ CLASS lcl_db IMPLEMENTATION.
         <ls_anp>-pers = ls_pp-pers.
       ENDIF.
     ENDLOOP.
+    " An organisation's telephone, fax and e-mail hang on the address the
+    " customer / supplier shares with its partner. A person's hang on the
+    " partner's own standard address, under the person number - the customer
+    " / supplier of a person has an address of its own beside it (Cipla,
+    " HONC 11.2026). Read on the customer's / supplier's address only, a
+    " person's numbers were not found: empty cells in the download, and an
+    " upload that added the number again. The address is the one a change
+    " is sent to (LCL_CFG=>STD_ADDR_GUID).
+    LOOP AT lt_an ASSIGNING <ls_anp>.
+      <ls_anp>-cadr = <ls_anp>-adrnr.
+      IF <ls_anp>-pers IS NOT INITIAL.
+        DATA(lv_sadr) = lcl_cfg=>std_addr_no( CONV lifnr( <ls_anp>-num ) ).
+        IF lv_sadr IS NOT INITIAL.
+          <ls_anp>-cadr = lv_sadr.
+        ENDIF.
+      ENDIF.
+    ENDLOOP.
     LOOP AT lt_an INTO DATA(ls_an).
       APPEND ls_an-adrnr TO lt_nr.
+      IF ls_an-cadr <> ls_an-adrnr.
+        APPEND ls_an-cadr TO lt_nr.
+      ENDIF.
     ENDLOOP.
 
     SELECT * FROM adrc FOR ALL ENTRIES IN @lt_nr
@@ -3943,33 +4154,33 @@ CLASS lcl_db IMPLEMENTATION.
         EXIT.
       ENDLOOP.
       " Landline: R_3_USER space or 1. Mobile: 2 or 3.
-      LOOP AT lt_adr2 INTO DATA(ls_2) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
+      LOOP AT lt_adr2 INTO DATA(ls_2) WHERE addrnumber = ls_an-cadr AND persnumber = ls_an-pers
                                         AND ( r3_user = space OR r3_user = '1' ).
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `ADR2` ir_rec = NEW adr2( ls_2 ) ).
-        LOOP AT lt_adrt INTO DATA(ls_t) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
+        LOOP AT lt_adrt INTO DATA(ls_t) WHERE addrnumber = ls_an-cadr AND persnumber = ls_an-pers
                                           AND comm_type = 'TEL' AND consnumber = ls_2-consnumber.
           put( iv_grp = 'NOTE' iv_num = ls_an-num iv_key = `ADR2` ir_rec = NEW adrt( ls_t ) ).
           EXIT.
         ENDLOOP.
         EXIT.
       ENDLOOP.
-      LOOP AT lt_adr2 INTO ls_2 WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
+      LOOP AT lt_adr2 INTO ls_2 WHERE addrnumber = ls_an-cadr AND persnumber = ls_an-pers
                                   AND ( r3_user = '2' OR r3_user = '3' ).
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `MOB` ir_rec = NEW adr2( ls_2 ) ).
         EXIT.
       ENDLOOP.
-      LOOP AT lt_adr3 INTO DATA(ls_3) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers.
+      LOOP AT lt_adr3 INTO DATA(ls_3) WHERE addrnumber = ls_an-cadr AND persnumber = ls_an-pers.
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `ADR3` ir_rec = NEW adr3( ls_3 ) ).
-        LOOP AT lt_adrt INTO ls_t WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
+        LOOP AT lt_adrt INTO ls_t WHERE addrnumber = ls_an-cadr AND persnumber = ls_an-pers
                                     AND comm_type = 'FAX' AND consnumber = ls_3-consnumber.
           put( iv_grp = 'NOTE' iv_num = ls_an-num iv_key = `ADR3` ir_rec = NEW adrt( ls_t ) ).
           EXIT.
         ENDLOOP.
         EXIT.
       ENDLOOP.
-      LOOP AT lt_adr6 INTO DATA(ls_6) WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers.
+      LOOP AT lt_adr6 INTO DATA(ls_6) WHERE addrnumber = ls_an-cadr AND persnumber = ls_an-pers.
         put( iv_grp = 'COMM' iv_num = ls_an-num iv_key = `ADR6` ir_rec = NEW adr6( ls_6 ) ).
-        LOOP AT lt_adrt INTO ls_t WHERE addrnumber = ls_an-adrnr AND persnumber = ls_an-pers
+        LOOP AT lt_adrt INTO ls_t WHERE addrnumber = ls_an-cadr AND persnumber = ls_an-pers
                                     AND comm_type = 'INT' AND consnumber = ls_6-consnumber.
           put( iv_grp = 'NOTE' iv_num = ls_an-num iv_key = `ADR6` ir_rec = NEW adrt( ls_t ) ).
           EXIT.
@@ -4100,6 +4311,27 @@ CLASS lcl_db IMPLEMENTATION.
     ASSIGN COMPONENT lv_fld OF STRUCTURE <ls_rec> TO FIELD-SYMBOL(<lv_in>).
     IF sy-subrc = 0.
       <lv_out> = <lv_in>.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD currency.
+    CLEAR rv.
+    IF is_f-curfld IS INITIAL.
+      RETURN.
+    ENDIF.
+    IF is_f-curtab = is_f-tab.
+      " The currency stands in the same record.
+      DATA(lr_own) = rec( iv_grp = is_f-grp iv_num = iv_num iv_key = iv_key ).
+      IF lr_own IS BOUND.
+        ASSIGN lr_own->* TO FIELD-SYMBOL(<ls_own>).
+        ASSIGN COMPONENT is_f-curfld OF STRUCTURE <ls_own> TO FIELD-SYMBOL(<lv_w>).
+        IF sy-subrc = 0.
+          rv = <lv_w>.
+        ENDIF.
+      ENDIF.
+    ELSEIF is_f-curtab = 'T001' OR lcl_cat=>root_of( is_f-grp ) = 'COMP'.
+      " The company code's currency; the company code leads the key.
+      rv = lcl_val=>cc_currency( substring_before( val = |{ iv_key }\|| sub = `|` ) ).
     ENDIF.
   ENDMETHOD.
 
@@ -4859,6 +5091,19 @@ CLASS lcl_dl IMPLEMENTATION.
         ENDIF.
       ENDLOOP.
 
+      " Whether the file has a data field of the part a repeating part hangs
+      " on (a company code field next to the withholding tax entries).
+      DATA(lv_pdata) = abap_false.
+      IF lv_rep IS NOT INITIAL AND lcl_cat=>grp( lv_rep )-parent IS NOT INITIAL.
+        LOOP AT lt_fld INTO ls_f WHERE key = abap_false.
+          IF lcl_cat=>grp( ls_f-grp )-rep = abap_false
+             AND lcl_cat=>root_of( ls_f-grp ) = lcl_cat=>grp( lv_rep )-parent.
+            lv_pdata = abap_true.
+            EXIT.
+          ENDIF.
+        ENDLOOP.
+      ENDIF.
+
       LOOP AT lt_nums INTO DATA(lv_n).
         " The entries one row stands for.
         TYPES: BEGIN OF ty_slot,
@@ -4879,6 +5124,22 @@ CLASS lcl_dl IMPLEMENTATION.
                             skey = COND #( WHEN lv_sgrp IS NOT INITIAL THEN lv_pk )
                             rkey = ls_e-key ) TO lt_slot.
           ENDLOOP.
+          " A company code / sales area / purchasing organisation without an
+          " entry of the repeating part still has its own data. Until
+          " 09.12.2026 it got no row: its fields were empty in the file, or
+          " missing, although the table has them. It gets a row of its own
+          " when the file has a field of it; the entry's cells stay empty.
+          DATA(lv_pgrp) = lcl_cat=>grp( lv_rep )-parent.
+          IF lv_pgrp IS NOT INITIAL AND lv_pdata = abap_true.
+            LOOP AT lo_db->records( iv_grp = lv_pgrp iv_num = lv_n ) INTO DATA(ls_pe).
+              IF in_scope( iv_grp = lv_pgrp iv_key = ls_pe-key ) = abap_false
+                 OR line_exists( lt_slot[ ckey = ls_pe-key ] ) OR line_exists( lt_slot[ skey = ls_pe-key ] ).
+                CONTINUE.
+              ENDIF.
+              APPEND VALUE #( ckey = COND #( WHEN lv_cgrp IS NOT INITIAL THEN ls_pe-key )
+                              skey = COND #( WHEN lv_sgrp IS NOT INITIAL THEN ls_pe-key ) ) TO lt_slot.
+            ENDLOOP.
+          ENDIF.
         ELSE.
           DATA lt_ck TYPE string_table.
           DATA lt_sk TYPE string_table.
@@ -4934,7 +5195,10 @@ CLASS lcl_dl IMPLEMENTATION.
               DATA(lr_v) = lo_db->value( is_f = ls_f iv_num = lv_n iv_key = lv_key ).
               IF lr_v IS BOUND.
                 ASSIGN lr_v->* TO FIELD-SYMBOL(<lv_v>).
-                lv_cell = lcl_val=>to_ext( is_f = ls_f iv_val = <lv_v> ).
+                " An amount as the screen shows it, in its currency.
+                lv_cell = lcl_val=>amount_ext( is_f     = ls_f
+                                               iv_val   = <lv_v>
+                                               iv_waers = lo_db->currency( is_f = ls_f iv_num = lv_n iv_key = lv_key ) ).
               ENDIF.
             ENDIF.
             APPEND lv_cell TO ls_row-cells.
@@ -5162,6 +5426,15 @@ CLASS lcl_ul DEFINITION FINAL.
       IMPORTING is_row    TYPE ty_row
                 iv_idx    TYPE i
       RETURNING VALUE(rv) TYPE string.
+    " The currency an amount of this row is meant in: the row's own
+    " currency cell when it has one, else the record's, else the company
+    " code's.
+    CLASS-METHODS row_currency
+      IMPORTING is_row    TYPE ty_row
+                is_f      TYPE ty_fld
+                iv_num    TYPE string
+                iv_key    TYPE string
+      RETURNING VALUE(rv) TYPE waers.
     " The key of part IV_GRP in this row, as LCL_DB files it. With IV_NUM a
     " bank account Excel shortened is matched to the record's own account.
     CLASS-METHODS row_key
@@ -5279,6 +5552,29 @@ CLASS lcl_ul IMPLEMENTATION.
     READ TABLE is_row-cells INTO rv INDEX iv_idx.
     IF sy-subrc <> 0.
       CLEAR rv.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD row_currency.
+    CLEAR rv.
+    IF is_f-curfld IS INITIAL.
+      RETURN.
+    ENDIF.
+    IF is_f-curtab = is_f-tab.
+      DATA(lv_ci) = col_of( |{ is_f-curtab }-{ is_f-curfld }| ).
+      IF lv_ci > 0.
+        DATA(lv_cc) = to_upper( condense( cell( is_row = is_row iv_idx = lv_ci ) ) ).
+        IF lv_cc IS NOT INITIAL AND lv_cc <> gc_keep AND lv_cc <> gc_wipe.
+          rv = lv_cc.
+          RETURN.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+    IF mo_db IS BOUND.
+      rv = mo_db->currency( is_f = is_f iv_num = iv_num iv_key = iv_key ).
+    ENDIF.
+    IF rv IS INITIAL AND ( is_f-curtab = 'T001' OR lcl_cat=>root_of( is_f-grp ) = 'COMP' ).
+      rv = lcl_val=>cc_currency( substring_before( val = |{ iv_key }\|| sub = `|` ) ).
     ENDIF.
   ENDMETHOD.
 
@@ -6613,6 +6909,30 @@ CLASS lcl_ul IMPLEMENTATION.
           CONTINUE.
         ENDIF.
         ASSIGN lr_new->* TO FIELD-SYMBOL(<lv_new>).
+        " ---- an amount stands in the file as the screen shows it (10000
+        " for 10,000 JPY) and goes to SAP as the table holds it (100.00).
+        " Taken as it stood, a yen amount of an LSMW file was posted a
+        " hundredfold.
+        DATA lv_waers TYPE waers.
+        CLEAR lv_waers.
+        IF ls_f-curfld IS NOT INITIAL.
+          lv_waers = row_currency( is_row = ls_r is_f = ls_f iv_num = cs_obj-num iv_key = lv_key ).
+          DATA(lv_fac) = lcl_val=>cur_factor( is_f = ls_f iv_waers = lv_waers ).
+          IF lv_fac > 1 AND <lv_new> IS NOT INITIAL.
+            DATA: lv_amt  TYPE decfloat34,
+                  lv_back TYPE decfloat34.
+            lv_amt   = <lv_new>.
+            <lv_new> = lv_amt / lv_fac.
+            lv_back  = <lv_new>.
+            IF lv_back * lv_fac <> lv_amt.
+              mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_field = ls_f-name iv_new = lv_raw
+                           iv_type = 'E'
+                           iv_msg = |"{ lv_raw }" has more decimal places than the currency { lv_waers } has| ).
+              cs_obj-err = abap_true.
+              CONTINUE.
+            ENDIF.
+          ENDIF.
+        ENDIF.
         " A code Excel shortened (8 for 0008) is read as the system has it,
         " before it is compared: left short it was "not in the check table",
         " and filled up later it went to SAP as a change that was none.
@@ -6633,7 +6953,8 @@ CLASS lcl_ul IMPLEMENTATION.
         DATA(lv_same) = abap_false.
         IF lr_cur IS BOUND.
           ASSIGN lr_cur->* TO FIELD-SYMBOL(<lv_cur>).
-          lv_oldx = lcl_val=>to_ext( is_f = ls_f iv_val = <lv_cur> ).
+          lv_oldx = lcl_val=>amount_ext( is_f = ls_f iv_val = <lv_cur>
+                                         iv_waers = mo_db->currency( is_f = ls_f iv_num = cs_obj-num iv_key = lv_key ) ).
           lv_same = xsdbool( <lv_new> = <lv_cur> ).
         ELSE.
           lv_same = xsdbool( <lv_new> IS INITIAL ).
@@ -6642,7 +6963,8 @@ CLASS lcl_ul IMPLEMENTATION.
           CONTINUE.
         ENDIF.
         add_chg( EXPORTING is_chg = VALUE #( row = ls_r-row grp = ls_f-grp key = lv_key fld = ls_f new = lr_new
-                                             oldx = lv_oldx newx = lcl_val=>to_ext( is_f = ls_f iv_val = <lv_new> )
+                                             oldx = lv_oldx
+                                             newx = lcl_val=>amount_ext( is_f = ls_f iv_val = <lv_new> iv_waers = lv_waers )
                                              clear = xsdbool( <lv_new> IS INITIAL ) )
                  CHANGING  cs_obj = cs_obj ).
       ENDLOOP.
@@ -7704,8 +8026,12 @@ CLASS lcl_ul IMPLEMENTATION.
     IF lv_create = abap_true.
       TRY.
           ev_guid = cl_system_uuid=>if_system_uuid_static~create_uuid_x16( ).
-        CATCH cx_uuid_error.
+        CATCH cx_uuid_error INTO DATA(lx_uu).
+          " Without a GUID nothing can be created: the record is not sent.
           CLEAR ev_guid.
+          APPEND VALUE #( row = is_obj-row type = 'E'
+                          msg = |No GUID could be generated for the new business partner ({ lx_uu->get_text( ) })| )
+                 TO mt_skip.
       ENDTRY.
     ELSE.
       ev_guid = lcl_cfg=>guid_of( CONV lifnr( is_obj-num ) ).
@@ -8019,7 +8345,9 @@ CLASS lcl_ul IMPLEMENTATION.
     " Without this the next record is refused with "Parameter IV_X_SAVE".
     TRY.
         CALL FUNCTION 'BUP_MEMORY_CENTRAL_INIT'.
-      CATCH cx_sy_dyn_call_illegal_func ##NO_HANDLER.
+      CATCH cx_sy_dyn_call_illegal_func INTO DATA(lx_r1).
+        lcl_note=>add( |The business partner's memory could not be reset between records (BUP_MEMORY_CENTRAL_INIT: | &&
+                       |{ lx_r1->get_text( ) }) - a record after the first may be refused for it| ).
     ENDTRY.
     " The customer and the supplier API keep a buffer of their own, which
     " neither BAPI_TRANSACTION_COMMIT nor BAPI_TRANSACTION_ROLLBACK empties.
@@ -8031,11 +8359,15 @@ CLASS lcl_ul IMPLEMENTATION.
     " method skips it.
     TRY.
         CALL METHOD ('CMD_EI_API')=>('INITIALIZE').
-      CATCH cx_sy_dyn_call_error ##NO_HANDLER.
+      CATCH cx_sy_dyn_call_error INTO DATA(lx_r2).
+        lcl_note=>add( |The customer API's buffer could not be reset between records (CMD_EI_API=>INITIALIZE: | &&
+                       |{ lx_r2->get_text( ) }) - a new record after the first may be refused for it| ).
     ENDTRY.
     TRY.
         CALL METHOD ('VMD_EI_API')=>('INITIALIZE').
-      CATCH cx_sy_dyn_call_error ##NO_HANDLER.
+      CATCH cx_sy_dyn_call_error INTO DATA(lx_r3).
+        lcl_note=>add( |The supplier API's buffer could not be reset between records (VMD_EI_API=>INITIALIZE: | &&
+                       |{ lx_r3->get_text( ) }) - a new record after the first may be refused for it| ).
     ENDTRY.
   ENDMETHOD.
 
@@ -8334,6 +8666,9 @@ CLASS lcl_ul IMPLEMENTATION.
     IF lv_chknote IS NOT INITIAL.
       mo_log->add( iv_type = 'W' iv_msg = lv_chknote ).
     ENDIF.
+    LOOP AT lcl_note=>take( ) INTO DATA(lv_note1).
+      mo_log->add( iv_type = 'W' iv_msg = lv_note1 ).
+    ENDLOOP.
 
     " ---- 4. post
     DATA lv_ok TYPE i.
@@ -8501,6 +8836,11 @@ CLASS lcl_ul IMPLEMENTATION.
       mo_log->add( iv_row = ls_left-row iv_part = lcl_cat=>grp( 'CONT' )-text iv_new = ls_left-last iv_type = 'W'
                    iv_msg = |Contact person { ls_left-last } was not created - its record was not posted (see the | &&
                             |lines of row { ls_left-row } above)| ).
+    ENDLOOP.
+
+    " What could not be read, checked or reset while the records were posted.
+    LOOP AT lcl_note=>take( ) INTO DATA(lv_note2).
+      mo_log->add( iv_type = 'W' iv_msg = lv_note2 ).
     ENDLOOP.
 
     mo_log->show( |{ COND string( WHEN p_test = abap_true THEN `TEST RUN - ` ) }| &&
