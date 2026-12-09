@@ -186,7 +186,25 @@ for what, pat in (
         ('keys an address change by the address GUID (BUT020) - without it BP refuses the change '
          'with R11 130 "An address with GUID ... does not exist"',
          r'SELECT SINGLE address_guid FROM but020.*ls_adr-data_key-guid = lv_aguid\.'),
-        ('passes the telephone extension', r'ls_tel-contact-data-extension = lv_ext\.')):
+        ('passes the telephone extension', r'ls_tel-contact-data-extension = lv_ext\.'),
+        ('saves the row without a new telephone number SAP refuses with AM 605 - bank account, e-mail and '
+         'address were lost with it (vendor 100070780, 09.12.2026)',
+         r"IF lv_only_tel = abap_true\..*"
+         r"DELETE ls_adr3-data-communication-phone-phone WHERE contact-task = c_insert\..*"
+         r"lv_saved = save\( EXPORTING is_data\s*= ls_notel"),
+        ('tries without the telephone number only when AM 605 is all SAP has against the change',
+         r"IF NOT \( \( ls_e3-id = 'AM' AND ls_e3-number = '605' \)\s*\n\s*OR ls_e3-message CS 'Assignment of usage' \)\.\s*\n"
+         r"\s*lv_only_tel = abap_false\."),
+        ('names in the log the telephone number that was not added',
+         r"Telephone number \{ lv_dropped \} NOT added to business partner.*TO lt_note\."),
+        ('keeps the telephone refusal in the log of a row that could not be saved without the number either',
+         r"IF lv_saved = abap_false\.\s*\n(?:\s*\n)*\s*INSERT LINES OF lt_err_tel INTO et_error INDEX 1\."),
+        ('empties SAP\'s address memory with the partner\'s buffers (ADDR_MEMORY_CLEAR) - a number the '
+         'validation put there must not be met again by the posting (AM 605)',
+         r"METHOD discard\.(?:(?!ENDMETHOD).)*CALL FUNCTION 'ADDR_MEMORY_CLEAR'\s*\n\s*EXPORTING\s+force\s*= abap_true"),
+        ('says in the log when the address memory could not be emptied, and at which step SAP refused',
+         r"IF sy-subrc <> 0\.\s*\n\s*gv_addr_kept = abap_true\..*refused at the \{ gv_stage \}.*"
+         r"CLEAR: et_error, et_success, gv_stage, gv_addr_kept\.")):
     if not re.search(pat, INC, re.I | re.S):
         fail.append(f'LCL_HONC_BP no longer {what}')
 

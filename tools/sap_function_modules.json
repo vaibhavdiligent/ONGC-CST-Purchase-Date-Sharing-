@@ -149,6 +149,21 @@
    "source": "https://www.sapdatasheet.org/abap/func/bup_memory_central_init.html",
    "checked": "2026-12-09"
   },
+  "ADDR_MEMORY_CLEAR": {
+   "group": "SZA0",
+   "importing": [
+    "FORCE"
+   ],
+   "exporting": [],
+   "changing": [],
+   "tables": [],
+   "exceptions": [
+    "UNSAVED_DATA_EXIST",
+    "INTERNAL_ERROR"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/addr_memory_clear.html",
+   "checked": "2026-12-09"
+  },
   "REUSE_ALV_POPUP_TO_SELECT": {
    "group": "SALV",
    "importing": [

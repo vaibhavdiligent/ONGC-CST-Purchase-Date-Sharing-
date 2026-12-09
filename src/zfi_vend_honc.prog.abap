@@ -71,6 +71,25 @@
 *                     The file from AL11, the checks, ZFI_HONC_VEND, the
 *                     mails and the archive are unchanged.
 *-----------------------------------------------------------------------*
+******Modification log
+* Change Date       : 09.12.2026
+* Transaction       : ZFI_VEND_HONC
+* Description       : Vendor 100070780 (file SMC_Vendor_01122026_160457):
+*                     the change was refused with AM 605 "Assignment of
+*                     usage AD_MBDEFAU to communication type TEL not
+*                     unique" - the partner had one landline number and
+*                     the file brought its first mobile number. The bank
+*                     account, e-mail and address of the row were lost
+*                     with it.
+*                     - A new telephone number SAP refuses no longer
+*                       costs the row: the rest is saved, and the log
+*                       names the number that has to be entered in BP.
+*                     - SAP's address memory (function group SZA0) is
+*                       emptied together with the partner's buffers
+*                       between validation and posting.
+*                     - The log says whether SAP refused at the
+*                       validation or at the posting.
+*-----------------------------------------------------------------------*
 
 REPORT zfi_vend_honc.
 
@@ -168,6 +187,11 @@ CLASS lcl_honc_bp DEFINITION FINAL.
     CONSTANTS: c_insert TYPE c LENGTH 1 VALUE 'I',
                c_update TYPE c LENGTH 1 VALUE 'U'.
 
+    "! Where the last save stopped - 'validation' or 'posting' - for the log.
+    CLASS-DATA gv_stage TYPE string.
+    "! Set when SAP's address memory could not be emptied (ADDR_MEMORY_CLEAR).
+    CLASS-DATA gv_addr_kept TYPE abap_bool.
+
     CLASS-METHODS post
       IMPORTING iv_change  TYPE abap_bool
                 iv_lifnr   TYPE lifnr
@@ -233,7 +257,8 @@ CLASS lcl_honc_bp DEFINITION FINAL.
       CHANGING  ct_error    TYPE bapiret2_t
       RETURNING VALUE(rv)   TYPE abap_bool.
 
-    "! Undo what is not committed and refresh the partner's buffers.
+    "! Undo what is not committed and refresh the partner's buffers and
+    "! SAP's address memory.
     CLASS-METHODS discard.
 
     "! What the partner looks like where SAP refused the change: its bank
@@ -415,6 +440,7 @@ CLASS lcl_honc_bp IMPLEMENTATION.
     " UNCAUGHT_EXCEPTION CX_FSBP_PARTNER_INCONSISTENT "Data for business
     " partner 100071023 contains errors" (CRS, 20.11.2026, when changes were
     " posted without validation). VALIDATE_SINGLE finds it and returns it.
+    gv_stage = `validation`.
     TRY.
         cl_md_bp_maintain=>validate_single(
           EXPORTING i_data        = is_data
@@ -440,6 +466,7 @@ CLASS lcl_honc_bp IMPLEMENTATION.
 
     DATA: lt_in  TYPE cvis_ei_extern_t,
           lt_ret TYPE bapiretm.
+    gv_stage = `posting`.
     APPEND is_data TO lt_in.
     TRY.
         cl_md_bp_maintain=>maintain(
@@ -501,6 +528,26 @@ CLASS lcl_honc_bp IMPLEMENTATION.
     " does not.
     CALL FUNCTION 'BAPI_TRANSACTION_ROLLBACK'.
     reset_bp( ).
+    " The address and its telephone numbers are kept by address management
+    " (function group SZA0) in a memory of its own, which the two calls above
+    " are not known to empty. A number the validation inserted there must not
+    " be met again by the posting: two default mobile numbers are refused with
+    " AM 605 "Assignment of usage AD_MBDEFAU to communication type TEL not
+    " unique" (vendor 100070780, 09.12.2026). FORCE: nothing in that memory is
+    " wanted after a rollback. When it cannot be emptied the log says so.
+    TRY.
+        CALL FUNCTION 'ADDR_MEMORY_CLEAR'
+          EXPORTING  force              = abap_true
+          EXCEPTIONS unsaved_data_exist = 1
+                     internal_error     = 2
+                     error_message      = 3
+                     OTHERS             = 4.
+        IF sy-subrc <> 0.
+          gv_addr_kept = abap_true.
+        ENDIF.
+      CATCH cx_sy_dyn_call_illegal_func.
+        gv_addr_kept = abap_true.
+    ENDTRY.
   ENDMETHOD.
 
   METHOD std_system.
@@ -701,14 +748,22 @@ CLASS lcl_honc_bp IMPLEMENTATION.
                   |{ ls_tel-consnumber } { ls_tel-tel_number } type "{ ls_tel-r3_user }"| &&
                   |{ COND string( WHEN ls_tel-flgdefault = abap_true THEN ` default` ) }|.
       ENDLOOP.
+      DATA lv_tmore TYPE string.
+      CLEAR lv_tmore.
+      IF gv_stage IS NOT INITIAL.
+        lv_tmore = | - refused at the { gv_stage }|.
+      ENDIF.
+      IF gv_addr_kept = abap_true.
+        lv_tmore = |{ lv_tmore } (SAP's address memory could not be emptied before it)|.
+      ENDIF.
       APPEND VALUE bapiret2( type = 'E'
         message = |Telephone numbers of business partner { iv_bp ALPHA = OUT } now: | &&
-                  |{ COND string( WHEN lv_ttxt IS INITIAL THEN `none` ELSE lv_ttxt ) }| ) TO ct_error.
+                  |{ COND string( WHEN lv_ttxt IS INITIAL THEN `none` ELSE lv_ttxt ) }{ lv_tmore }| ) TO ct_error.
     ENDIF.
   ENDMETHOD.
 
   METHOD post.
-    CLEAR: et_error, et_success.
+    CLEAR: et_error, et_success, gv_stage, gv_addr_kept.
 
     DATA: ls_data  TYPE cvis_ei_extern,
           lv_guid  TYPE bu_partner_guid,
@@ -1509,6 +1564,63 @@ CLASS lcl_honc_bp IMPLEMENTATION.
     DATA(lv_saved) = save( EXPORTING is_data  = ls_data
                            CHANGING  ct_error = et_error ).
 
+    " ---- a new telephone number SAP refuses does not cost the row --------
+    " Vendor 100070780, 09.12.2026: the partner had one landline number, the
+    " file brought its first mobile number, and SAP refused the change with
+    " AM 605 "Assignment of usage AD_MBDEFAU to communication type TEL not
+    " unique" - the new bank account, the e-mail and the address of the row
+    " went with it. When that message is all SAP has against the change, the
+    " change is posted without the numbers it was to add, and the log names
+    " them. A number that overwrites an existing one stays in the request.
+    DATA: lt_err_tel TYPE bapiret2_t,
+          ls_notel   TYPE cvis_ei_extern,
+          lv_dropped TYPE string.
+    CLEAR: lt_err_tel, ls_notel, lv_dropped.
+    IF lv_saved = abap_false AND iv_change = abap_true AND et_error IS NOT INITIAL.
+      DATA(lv_only_tel) = abap_true.
+      LOOP AT et_error INTO DATA(ls_e3).
+        IF NOT ( ( ls_e3-id = 'AM' AND ls_e3-number = '605' )
+              OR ls_e3-message CS 'Assignment of usage' ).
+          lv_only_tel = abap_false.
+        ENDIF.
+      ENDLOOP.
+      IF lv_only_tel = abap_true.
+        ls_notel = ls_data.
+        CLEAR ls_notel-partner-central_data-address-addresses.
+        LOOP AT ls_data-partner-central_data-address-addresses INTO DATA(ls_adr3).
+          LOOP AT ls_adr3-data-communication-phone-phone INTO DATA(ls_ph3)
+               WHERE contact-task = c_insert.
+            lv_dropped = |{ lv_dropped }{ COND string( WHEN lv_dropped IS NOT INITIAL THEN `, ` ) }| &&
+                         |{ ls_ph3-contact-data-telephone }|.
+          ENDLOOP.
+          DELETE ls_adr3-data-communication-phone-phone WHERE contact-task = c_insert.
+          " An address with nothing left to change is not sent at all.
+          IF ls_adr3-data-postal-datax IS NOT INITIAL
+          OR ls_adr3-data-communication-phone-phone IS NOT INITIAL
+          OR ls_adr3-data-communication-fax-fax IS NOT INITIAL
+          OR ls_adr3-data-communication-smtp-smtp IS NOT INITIAL.
+            APPEND ls_adr3 TO ls_notel-partner-central_data-address-addresses.
+          ENDIF.
+          CLEAR ls_adr3.
+        ENDLOOP.
+        IF lv_dropped IS NOT INITIAL.
+          DATA(lv_tel_stage) = gv_stage.
+          lt_err_tel = et_error.
+          CLEAR et_error.
+          lv_saved = save( EXPORTING is_data  = ls_notel
+                           CHANGING  ct_error = et_error ).
+          " Whatever follows works on the request without the number.
+          ls_data = ls_notel.
+          APPEND VALUE bapiret2(
+            type    = 'W'
+            message = |Telephone number { lv_dropped } NOT added to business partner | &&
+                      |{ lv_bp ALPHA = OUT }: SAP refused it at the { lv_tel_stage } (AM 605, usage of | &&
+                      |the number not unique). The rest of the row is saved - enter the number in BP| )
+            TO lt_note.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+
     " ---- the partner's standard industry has no vendor industry key ------
     " SAP derives the supplier's industry key from the partner's STANDARD
     " industry at every save (CVI, Assign Industries). A partner whose
@@ -1610,6 +1722,9 @@ CLASS lcl_honc_bp IMPLEMENTATION.
     ENDIF.
 
     IF lv_saved = abap_false.
+      " The refusal of the telephone number stays in the log of a row that
+      " could not be saved without it either.
+      INSERT LINES OF lt_err_tel INTO et_error INDEX 1.
       IF iv_change = abap_true.
         diagnose( EXPORTING iv_bp    = lv_bp
                             iv_lifnr = lv_lifnr
