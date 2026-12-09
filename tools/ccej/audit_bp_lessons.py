@@ -177,7 +177,14 @@ need('the country of a telephone number takes the name COUNTRY from the address 
 need('the partner\'s own parts are read by customer / supplier number - they are keyed by the partner',
      r"WHEN 'BPGN' OR 'BPID' OR 'BPRL'\.\s*\n\s*load_bp\( is_g = ls_g it_num = it_num \)\.")
 need('the partner\'s parts are not filed under the customer / supplier the partner is linked to',
-     r"METHOD load_bp\..*?cvi_cust_link.*?cvi_vend_link.*?`PARTNER = @LT_NP-PARTNER`.*?ENDMETHOD\.")
+     r"METHOD load_bp\..*?cvi_cust_link.*?cvi_vend_link.*?`PARTNER IN @LT_PACK`.*?iv_num = CONV string\( ls_np-num \).*?ENDMETHOD\.")
+# CCBJI, 09.12.2026: the BP grouping is mandatory for a creation, in both programs
+need('a creation is accepted without a BP grouping - it is mandatory (CCBJI, 09.12.2026)',
+     r"IF p_crt = abap_true\..*?IF p_bpgrp IS INITIAL\.\s*\n\s*MESSAGE 'Creation needs a BP grouping'\(031\) TYPE 'E'\.")
+need('a BP grouping that does not exist is accepted on the selection screen',
+     r"IF lcl_cfg=>ok_bpgrp\( p_bpgrp \) = abap_false\.\s*\n\s*MESSAGE")
+need('a new partner is created with another grouping than the one of the selection screen',
+     r"bp_control-grouping =\s*\n\s*COND #\( WHEN p_bpgrp IS NOT INITIAL THEN p_bpgrp")
 need('a field of the partner\'s general data is offered without a change flag in the API - SAP would ignore it',
      r"METHOD add_bp_gen\..*?OR NOT line_exists\( lt_x\[ table_line = CONV string\( ls_a-fieldname \) \] \)\.\s*\n\s*CONTINUE\.")
 need('a field of the partner\'s general data is paired with BUT000 although several fields have its data element',

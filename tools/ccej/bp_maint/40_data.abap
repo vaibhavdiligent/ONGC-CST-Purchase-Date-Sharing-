@@ -19,6 +19,10 @@ CLASS lcl_db DEFINITION FINAL.
     METHODS constructor
       IMPORTING it_num TYPE string_table
                 it_grp TYPE string_table.
+    "! What could not be read. A table that cannot be read is not a record
+    "! that does not exist: the caller says so and stops, instead of taking
+    "! every record for a new one (CCBJI, 09.12.2026).
+    METHODS errors RETURNING VALUE(rt) TYPE string_table.
     METHODS records
       IMPORTING iv_grp    TYPE ty_grp
                 iv_num    TYPE string
@@ -61,6 +65,7 @@ CLASS lcl_db DEFINITION FINAL.
              text TYPE string,
            END OF ty_txt.
     DATA mt_txt TYPE HASHED TABLE OF ty_txt WITH UNIQUE KEY obj name id.
+    DATA mt_err TYPE string_table.
     METHODS load_tab
       IMPORTING is_g   TYPE ty_gdef
                 it_num TYPE string_table.
@@ -112,6 +117,10 @@ CLASS lcl_db IMPLEMENTATION.
     INSERT VALUE #( grp = iv_grp num = iv_num key = iv_key rec = ir_rec ) INTO TABLE mt_rec.
   ENDMETHOD.
 
+  METHOD errors.
+    rt = mt_err.
+  ENDMETHOD.
+
   METHOD key_of.
     DATA(lt_k) = lcl_cat=>key_names( iv_grp ).
     DATA lv_n TYPE i.
@@ -125,14 +134,21 @@ CLASS lcl_db IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD load_tab.
-    " Read in packages of numbers: FOR ALL ENTRIES with a few thousand
-    " entries is split by the database interface anyway, and a package
-    " keeps one statement from holding too much in memory.
+    " Read in packages of numbers, so one statement does not grow with the
+    " file.
+    "
+    " The numbers go to the database as a selection table of the number's
+    " own type. Until 09.12.2026 they went as a table of STRING in FOR ALL
+    " ENTRIES: a comparison there needs a component compatible with the
+    " column, a STRING is not compatible with a CHAR 10 number, and the read
+    " ended in an exception that was caught without a word. Nothing was
+    " loaded, and every record of an upload "did not exist" although it was
+    " in the table (CCBJI, customer 0M41000460).
     CONSTANTS lc_pack TYPE i VALUE 500.
     DATA lr_tab TYPE REF TO data.
     FIELD-SYMBOLS <lt_tab> TYPE STANDARD TABLE.
-    DATA lt_pack TYPE STANDARD TABLE OF string WITH EMPTY KEY.
-    DATA(lv_cond) = |{ is_g-numfld } = @LT_PACK-TABLE_LINE|.
+    DATA lt_pack TYPE RANGE OF @@NUMTYPE@@.
+    DATA(lv_cond) = |{ is_g-numfld } IN @LT_PACK|.
 
     DATA lv_from TYPE i.
     DATA lv_to   TYPE i.
@@ -142,18 +158,27 @@ CLASS lcl_db IMPLEMENTATION.
       lv_from = lv_i + 1.
       lv_to   = lv_i + lc_pack.
       LOOP AT it_num INTO DATA(lv_n) FROM lv_from TO lv_to.
-        APPEND lv_n TO lt_pack.
+        IF lv_n IS INITIAL.
+          CONTINUE.
+        ENDIF.
+        APPEND VALUE #( sign = 'I' option = 'EQ' low = CONV @@NUMTYPE@@( lv_n ) ) TO lt_pack.
       ENDLOOP.
       lv_i = lv_to.
+      " An empty selection table selects every record of the table.
+      IF lt_pack IS INITIAL.
+        CONTINUE.
+      ENDIF.
 
-      CREATE DATA lr_tab TYPE STANDARD TABLE OF (is_g-tab).
-      ASSIGN lr_tab->* TO <lt_tab>.
+      " A read that fails is said, with SAP's own reason - never taken for
+      " "no record".
       TRY.
+          CREATE DATA lr_tab TYPE STANDARD TABLE OF (is_g-tab).
+          ASSIGN lr_tab->* TO <lt_tab>.
           SELECT * FROM (is_g-tab)
-            FOR ALL ENTRIES IN @lt_pack
             WHERE (lv_cond)
             INTO TABLE @<lt_tab>.
-        CATCH cx_sy_dynamic_osql_error.
+        CATCH cx_root INTO DATA(lx_sql).
+          APPEND |Table { is_g-tab } ({ is_g-text }) could not be read: { lx_sql->get_text( ) }| TO mt_err.
           RETURN.
       ENDTRY.
       LOOP AT <lt_tab> ASSIGNING FIELD-SYMBOL(<ls_r>).
@@ -162,6 +187,7 @@ CLASS lcl_db IMPLEMENTATION.
           CONTINUE.
         ENDIF.
         DATA lr_r TYPE REF TO data.
+        CLEAR lr_r.
         CREATE DATA lr_r LIKE <ls_r>.
         ASSIGN lr_r->* TO FIELD-SYMBOL(<ls_copy>).
         <ls_copy> = <ls_r>.
@@ -204,34 +230,58 @@ CLASS lcl_db IMPLEMENTATION.
       RETURN.
     ENDIF.
 
+    " The partners in packages, as a selection table of the partner's own
+    " type - the same rule as LOAD_TAB: no FOR ALL ENTRIES in a dynamic
+    " condition, and a read that fails is said.
+    CONSTANTS lc_pack TYPE i VALUE 500.
     DATA lr_tab TYPE REF TO data.
     FIELD-SYMBOLS <lt_tab> TYPE STANDARD TABLE.
-    CREATE DATA lr_tab TYPE STANDARD TABLE OF (is_g-tab).
-    ASSIGN lr_tab->* TO <lt_tab>.
-    DATA(lv_cond) = `PARTNER = @LT_NP-PARTNER`.
-    TRY.
-        SELECT * FROM (is_g-tab)
-          FOR ALL ENTRIES IN @lt_np
-          WHERE (lv_cond)
-          INTO TABLE @<lt_tab>.
-      CATCH cx_sy_dynamic_osql_error.
-        RETURN.
-    ENDTRY.
-    LOOP AT <lt_tab> ASSIGNING FIELD-SYMBOL(<ls_r>).
-      ASSIGN COMPONENT 'PARTNER' OF STRUCTURE <ls_r> TO FIELD-SYMBOL(<lv_bp>).
-      IF sy-subrc <> 0 OR <lv_bp> IS INITIAL.
+    DATA lt_pack TYPE RANGE OF bu_partner.
+    DATA(lv_cond) = `PARTNER IN @LT_PACK`.
+    DATA lv_from TYPE i.
+    DATA lv_to   TYPE i.
+    DATA(lv_i) = 0.
+    WHILE lv_i < lines( lt_np ).
+      CLEAR lt_pack.
+      lv_from = lv_i + 1.
+      lv_to   = lv_i + lc_pack.
+      LOOP AT lt_np INTO DATA(ls_pk) FROM lv_from TO lv_to.
+        IF ls_pk-partner IS INITIAL.
+          CONTINUE.
+        ENDIF.
+        APPEND VALUE #( sign = 'I' option = 'EQ' low = ls_pk-partner ) TO lt_pack.
+      ENDLOOP.
+      lv_i = lv_to.
+      " An empty selection table selects every record of the table.
+      IF lt_pack IS INITIAL.
         CONTINUE.
       ENDIF.
-      LOOP AT lt_np INTO DATA(ls_np) WHERE partner = <lv_bp>.
-        DATA lr_r TYPE REF TO data.
-        CLEAR lr_r.
-        CREATE DATA lr_r LIKE <ls_r>.
-        ASSIGN lr_r->* TO FIELD-SYMBOL(<ls_copy>).
-        <ls_copy> = <ls_r>.
-        put( iv_grp = is_g-grp iv_num = CONV string( ls_np-num )
-             iv_key = key_of( iv_grp = is_g-grp is_rec = <ls_r> ) ir_rec = lr_r ).
+      TRY.
+          CREATE DATA lr_tab TYPE STANDARD TABLE OF (is_g-tab).
+          ASSIGN lr_tab->* TO <lt_tab>.
+          SELECT * FROM (is_g-tab)
+            WHERE (lv_cond)
+            INTO TABLE @<lt_tab>.
+        CATCH cx_root INTO DATA(lx_sql).
+          APPEND |Table { is_g-tab } ({ is_g-text }) could not be read: { lx_sql->get_text( ) }| TO mt_err.
+          RETURN.
+      ENDTRY.
+      LOOP AT <lt_tab> ASSIGNING FIELD-SYMBOL(<ls_r>).
+        ASSIGN COMPONENT 'PARTNER' OF STRUCTURE <ls_r> TO FIELD-SYMBOL(<lv_bp>).
+        IF sy-subrc <> 0 OR <lv_bp> IS INITIAL.
+          CONTINUE.
+        ENDIF.
+        LOOP AT lt_np INTO DATA(ls_np) WHERE partner = <lv_bp>.
+          DATA lr_r TYPE REF TO data.
+          CLEAR lr_r.
+          CREATE DATA lr_r LIKE <ls_r>.
+          ASSIGN lr_r->* TO FIELD-SYMBOL(<ls_copy>).
+          <ls_copy> = <ls_r>.
+          put( iv_grp = is_g-grp iv_num = CONV string( ls_np-num )
+               iv_key = key_of( iv_grp = is_g-grp is_rec = <ls_r> ) ir_rec = lr_r ).
+        ENDLOOP.
       ENDLOOP.
-    ENDLOOP.
+    ENDWHILE.
   ENDMETHOD.
 
   METHOD load_addr.

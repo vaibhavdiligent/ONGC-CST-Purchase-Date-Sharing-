@@ -66,6 +66,10 @@
 *&     the system has them; an existing bank account that differs only by
 *&     leading zeros is recognised.
 *&   - Warnings of the API are shown, known messages with their cure.
+*&   - A table that cannot be read is said with SAP's reason and stops the
+*&     run; it is never taken for "the record does not exist". The numbers
+*&     go to the database as a selection table of the number's own type
+*&     (09.12.2026: an existing customer was reported as not existing).
 *&
 *& Clean core positioning (SAP S/4HANA 2025 / ABAP_CLOUD_READINESS)
 *&   Classic ABAP, deliberately: CL_MD_BP_MAINTAIN is not released for

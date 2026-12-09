@@ -193,6 +193,18 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>030</KEY>
+     <ENTRY>The master data could not be read - nothing was posted</ENTRY>
+     <LENGTH>54</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>031</KEY>
+     <ENTRY>Creation needs a BP grouping</ENTRY>
+     <LENGTH>28</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>040</KEY>
      <ENTRY>Status</ENTRY>
      <LENGTH>6</LENGTH>
@@ -266,8 +278,8 @@
     <item>
      <ID>S</ID>
      <KEY>P_BPGRP</KEY>
-     <ENTRY>BP grouping (optional)</ENTRY>
-     <LENGTH>30</LENGTH>
+     <ENTRY>BP grouping</ENTRY>
+     <LENGTH>19</LENGTH>
     </item>
     <item>
      <ID>S</ID>
@@ -527,6 +539,18 @@
       </item>
       <item>
        <ID>I</ID>
+       <KEY>030</KEY>
+       <ENTRY>マスタデータを読み込めません - 転記は行われていません</ENTRY>
+       <LENGTH>54</LENGTH>
+      </item>
+      <item>
+       <ID>I</ID>
+       <KEY>031</KEY>
+       <ENTRY>登録には BP グルーピングが必要です</ENTRY>
+       <LENGTH>28</LENGTH>
+      </item>
+      <item>
+       <ID>I</ID>
        <KEY>040</KEY>
        <ENTRY>ステータス</ENTRY>
        <LENGTH>6</LENGTH>
@@ -600,8 +624,8 @@
       <item>
        <ID>S</ID>
        <KEY>P_BPGRP</KEY>
-       <ENTRY>BP グルーピング（任意）</ENTRY>
-       <LENGTH>30</LENGTH>
+       <ENTRY>BP グルーピング</ENTRY>
+       <LENGTH>19</LENGTH>
       </item>
       <item>
        <ID>S</ID>

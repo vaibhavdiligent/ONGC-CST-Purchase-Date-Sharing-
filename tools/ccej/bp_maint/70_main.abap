@@ -32,6 +32,9 @@ CLASS lcl_app IMPLEMENTATION.
       " Account group and grouping: creation only.
       IF screen-name = 'P_KTOGR' OR screen-name = 'P_BPGRP'.
         screen-input = COND #( WHEN p_crt = abap_true THEN '1' ELSE '0' ).
+        " Both are needed for a creation. Shown as required fields; checked
+        " on execution (PAI), so a radio button click is not stopped.
+        screen-required = COND #( WHEN p_crt = abap_true THEN '2' ELSE '0' ).
         MODIFY SCREEN.
       ENDIF.
       " Which fields and which records: download only. An upload takes its
@@ -72,8 +75,14 @@ CLASS lcl_app IMPLEMENTATION.
       IF lcl_cfg=>ok_ktogr( p_ktogr ) = abap_false.
         MESSAGE |Account group { p_ktogr } does not exist| TYPE 'E'.
       ENDIF.
-      IF p_bpgrp IS INITIAL AND lcl_cfg=>bp_group( p_ktogr ) IS INITIAL AND p_up = abap_true.
-        MESSAGE |Account group { p_ktogr } has no business partner grouping in CVI customising - give one| TYPE 'E'.
+      " The BP grouping is mandatory for a creation (CCBJI, 09.12.2026): it
+      " decides the number range of the new partner, and is no longer left
+      " to what CVI customising assigns to the account group.
+      IF p_bpgrp IS INITIAL.
+        MESSAGE 'Creation needs a BP grouping'(031) TYPE 'E'.
+      ENDIF.
+      IF lcl_cfg=>ok_bpgrp( p_bpgrp ) = abap_false.
+        MESSAGE |BP grouping { p_bpgrp } does not exist| TYPE 'E'.
       ENDIF.
     ENDIF.
     " A change needs to know what to change. A creation does not: without

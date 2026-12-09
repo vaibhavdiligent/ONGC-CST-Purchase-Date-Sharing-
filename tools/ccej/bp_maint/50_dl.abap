@@ -397,6 +397,14 @@ CLASS lcl_dl IMPLEMENTATION.
         ENDIF.
       ENDLOOP.
       DATA(lo_db) = NEW lcl_db( it_num = lt_nums it_grp = lt_g ).
+      " A table that could not be read gives no file with empty cells: the
+      " reason is said and nothing is written.
+      DATA(lt_dberr) = lo_db->errors( ).
+      IF lt_dberr IS NOT INITIAL.
+        DATA(lv_dberr) = |Nothing was written. { lt_dberr[ 1 ] }|.
+        MESSAGE lv_dberr TYPE 'S' DISPLAY LIKE 'E'.
+        RETURN.
+      ENDIF.
 
       " Which parts carry keys: a company code part, a sales part.
       DATA(lv_cgrp) = VALUE ty_grp( ).

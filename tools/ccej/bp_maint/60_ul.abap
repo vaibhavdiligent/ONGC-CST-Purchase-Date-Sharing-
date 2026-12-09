@@ -2979,6 +2979,15 @@ CLASS lcl_ul IMPLEMENTATION.
       RETURN.
     ENDIF.
     DATA(lo_db) = NEW lcl_db( it_num = VALUE #( ( iv_num ) ) it_grp = mt_grp ).
+    " Not read again is not "not taken over": said as it is.
+    DATA(lt_vderr) = lo_db->errors( ).
+    IF lt_vderr IS NOT INITIAL.
+      LOOP AT lt_vderr INTO DATA(lv_vderr).
+        mo_log->add( iv_row = is_obj-row iv_obj = iv_num iv_type = 'W'
+                     iv_msg = |The record could not be read again after the save - check it in BP. { lv_vderr }| ).
+      ENDLOOP.
+      RETURN.
+    ENDIF.
     LOOP AT is_obj-chg INTO DATA(ls_c).
       " Long texts come back in lines; the bank details ID may be another
       " than the file asked for (the next free one). Neither is compared.
@@ -3207,6 +3216,16 @@ CLASS lcl_ul IMPLEMENTATION.
     mt_grp = lt_g.
     IF lt_num IS NOT INITIAL.
       mo_db = NEW lcl_db( it_num = lt_num it_grp = lt_g ).
+      " A table that could not be read is not "the record does not exist":
+      " the reason is said and nothing is posted.
+      DATA(lt_dberr) = mo_db->errors( ).
+      IF lt_dberr IS NOT INITIAL.
+        LOOP AT lt_dberr INTO DATA(lv_dberr).
+          mo_log->add( iv_type = 'E' iv_msg = lv_dberr ).
+        ENDLOOP.
+        mo_log->show( 'The master data could not be read - nothing was posted'(030) ).
+        RETURN.
+      ENDIF.
     ENDIF.
 
     LOOP AT lt_obj ASSIGNING FIELD-SYMBOL(<ls_o>).

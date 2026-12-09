@@ -754,6 +754,24 @@ CASES = [
      [('tools/ccej/bp_maint/60_ul.abap', '`PARTNER-CENTRAL_DATA-COMMON-DATA-BP_PERSON-LASTNAME`  iv_val = <ls_cp>-last', '`PARTNER-CENTRAL_DATA-COMMON-DATA-BP_PERSON-NAME_LAST`  iv_val = <ls_cp>-last')]),
     ('CCBJI contacts: an exception while one contact person is created ends the whole run (short dump)', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py',
      [('tools/ccej/bp_maint/60_ul.abap', '        CATCH cx_root INTO DATA(lx_cp).\n          discard( ).\n', '        CATCH cx_uuid_error INTO DATA(lx_cp).\n')]),
+    # ---- CCBJI, 09.12.2026: reads that fail must not look like "no record" --------
+    ('CCBJI: existing customer 0M41000460 "does not exist" - numbers handed to FOR ALL ENTRIES as a table of STRING in a dynamic condition (test run in SAP, 09.12.2026)', 'tools/ccej/bp_maint/40_data.abap', 'ccej/audit_db_reads.py',
+     [('tools/ccej/bp_maint/40_data.abap', '    DATA lt_pack TYPE RANGE OF @@NUMTYPE@@.\n    DATA(lv_cond) = |{ is_g-numfld } IN @LT_PACK|.\n', '    DATA lt_pack TYPE STANDARD TABLE OF string WITH EMPTY KEY.\n    DATA(lv_cond) = |{ is_g-numfld } = @LT_PACK-TABLE_LINE|.\n'),
+      ('tools/ccej/bp_maint/40_data.abap', '          SELECT * FROM (is_g-tab)\n            WHERE (lv_cond)\n            INTO TABLE @<lt_tab>.\n        CATCH cx_root INTO DATA(lx_sql).\n          APPEND |Table { is_g-tab } ({ is_g-text }) could not be read: { lx_sql->get_text( ) }| TO mt_err.\n          RETURN.\n      ENDTRY.\n      LOOP AT <lt_tab> ASSIGNING FIELD-SYMBOL(<ls_r>).\n        ASSIGN COMPONENT is_g-numfld', '          SELECT * FROM (is_g-tab)\n            FOR ALL ENTRIES IN @lt_pack\n            WHERE (lv_cond)\n            INTO TABLE @<lt_tab>.\n        CATCH cx_root INTO DATA(lx_sql).\n          APPEND |Table { is_g-tab } ({ is_g-text }) could not be read: { lx_sql->get_text( ) }| TO mt_err.\n          RETURN.\n      ENDTRY.\n      LOOP AT <lt_tab> ASSIGNING FIELD-SYMBOL(<ls_r>).\n        ASSIGN COMPONENT is_g-numfld')]),
+    ('CCBJI: a table that cannot be read taken for "the record does not exist" - exception of the read caught without a word', 'tools/ccej/bp_maint/40_data.abap', 'ccej/audit_db_reads.py',
+     [('tools/ccej/bp_maint/40_data.abap', '          APPEND |Table { is_g-tab } ({ is_g-text }) could not be read: { lx_sql->get_text( ) }| TO mt_err.\n          RETURN.\n      ENDTRY.\n      LOOP AT <lt_tab> ASSIGNING FIELD-SYMBOL(<ls_r>).\n        ASSIGN COMPONENT is_g-numfld', '          RETURN.\n      ENDTRY.\n      LOOP AT <lt_tab> ASSIGNING FIELD-SYMBOL(<ls_r>).\n        ASSIGN COMPONENT is_g-numfld')]),
+    ("CCBJI: the business partner's own tables read with FOR ALL ENTRIES in a dynamic condition", 'tools/ccej/bp_maint/40_data.abap', 'ccej/audit_db_reads.py',
+     [('tools/ccej/bp_maint/40_data.abap', '    DATA(lv_cond) = `PARTNER IN @LT_PACK`.\n', '    DATA(lv_cond) = `PARTNER = @LT_NP-PARTNER`.\n')]),
+    ('CCBJI: an empty selection table reads the whole table', 'tools/ccej/bp_maint/40_data.abap', 'ccej/audit_db_reads.py',
+     [('tools/ccej/bp_maint/40_data.abap', '      lv_i = lv_to.\n      " An empty selection table selects every record of the table.\n      IF lt_pack IS INITIAL.\n        CONTINUE.\n      ENDIF.\n\n      " A read that fails is said', '      lv_i = lv_to.\n\n      " A read that fails is said')]),
+    ('CCBJI: upload goes on after the master data could not be read - every record "does not exist"', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_db_reads.py',
+     [('tools/ccej/bp_maint/60_ul.abap', '      DATA(lt_dberr) = mo_db->errors( ).\n      IF lt_dberr IS NOT INITIAL.\n', '      DATA(lt_dberr) = VALUE string_table( ).\n      IF lt_dberr IS NOT INITIAL.\n')]),
+    ('CCBJI: download writes a file of empty cells after the master data could not be read', 'tools/ccej/bp_maint/50_dl.abap', 'ccej/audit_db_reads.py',
+     [('tools/ccej/bp_maint/50_dl.abap', '      DATA(lt_dberr) = lo_db->errors( ).\n', '      DATA(lt_dberr) = VALUE string_table( ).\n')]),
+    ('CCBJI: record not read again after the save reported as "values not taken over"', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_db_reads.py',
+     [('tools/ccej/bp_maint/60_ul.abap', '    DATA(lt_vderr) = lo_db->errors( ).\n', '    DATA(lt_vderr) = VALUE string_table( ).\n')]),
+    ('CCBJI: creation accepted without a BP grouping - mandatory in both programs (09.12.2026)', 'tools/ccej/bp_maint/70_main.abap', 'ccej/audit_bp_lessons.py',
+     [('tools/ccej/bp_maint/70_main.abap', "      IF p_bpgrp IS INITIAL.\n        MESSAGE 'Creation needs a BP grouping'(031) TYPE 'E'.\n      ENDIF.\n", '')]),
 ]
 
 

@@ -1639,6 +1639,10 @@ CLASS lcl_cfg DEFINITION FINAL.
     CLASS-METHODS ok_ktogr
       IMPORTING iv            TYPE clike
       RETURNING VALUE(rv)     TYPE abap_bool.
+    " The BP grouping of the selection screen exists (TB001).
+    CLASS-METHODS ok_bpgrp
+      IMPORTING iv            TYPE clike
+      RETURNING VALUE(rv)     TYPE abap_bool.
     " CVI customising: the grouping and the roles an account group creates.
     CLASS-METHODS bp_group
       IMPORTING iv_ktogr      TYPE clike
@@ -1805,6 +1809,11 @@ CLASS lcl_cfg IMPLEMENTATION.
     ELSE.
       SELECT SINGLE @abap_true FROM t077k WHERE ktokk = @iv INTO @rv.
     ENDIF.
+  ENDMETHOD.
+
+  METHOD ok_bpgrp.
+    DATA(lv_grp) = CONV bu_group( iv ).
+    SELECT SINGLE @abap_true FROM tb001 WHERE bu_group = @lv_grp INTO @rv.
   ENDMETHOD.
 
   METHOD bp_group.

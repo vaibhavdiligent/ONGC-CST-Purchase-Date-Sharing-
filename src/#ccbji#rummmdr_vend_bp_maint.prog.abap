@@ -66,6 +66,10 @@
 *&     the system has them; an existing bank account that differs only by
 *&     leading zeros is recognised.
 *&   - Warnings of the API are shown, known messages with their cure.
+*&   - A table that cannot be read is said with SAP's reason and stops the
+*&     run; it is never taken for "the record does not exist". The numbers
+*&     go to the database as a selection table of the number's own type
+*&     (09.12.2026: an existing customer was reported as not existing).
 *&
 *& Clean core positioning (SAP S/4HANA 2025 / ABAP_CLOUD_READINESS)
 *&   Classic ABAP, deliberately: CL_MD_BP_MAINTAIN is not released for
@@ -3083,6 +3087,10 @@ CLASS lcl_cfg DEFINITION FINAL.
     CLASS-METHODS ok_ktogr
       IMPORTING iv            TYPE clike
       RETURNING VALUE(rv)     TYPE abap_bool.
+    " The BP grouping of the selection screen exists (TB001).
+    CLASS-METHODS ok_bpgrp
+      IMPORTING iv            TYPE clike
+      RETURNING VALUE(rv)     TYPE abap_bool.
     " CVI customising: the grouping and the roles an account group creates.
     CLASS-METHODS bp_group
       IMPORTING iv_ktogr      TYPE clike
@@ -3249,6 +3257,11 @@ CLASS lcl_cfg IMPLEMENTATION.
     ELSE.
       SELECT SINGLE @abap_true FROM t077k WHERE ktokk = @iv INTO @rv.
     ENDIF.
+  ENDMETHOD.
+
+  METHOD ok_bpgrp.
+    DATA(lv_grp) = CONV bu_group( iv ).
+    SELECT SINGLE @abap_true FROM tb001 WHERE bu_group = @lv_grp INTO @rv.
   ENDMETHOD.
 
   METHOD bp_group.
@@ -3442,6 +3455,10 @@ CLASS lcl_db DEFINITION FINAL.
     METHODS constructor
       IMPORTING it_num TYPE string_table
                 it_grp TYPE string_table.
+    "! What could not be read. A table that cannot be read is not a record
+    "! that does not exist: the caller says so and stops, instead of taking
+    "! every record for a new one (CCBJI, 09.12.2026).
+    METHODS errors RETURNING VALUE(rt) TYPE string_table.
     METHODS records
       IMPORTING iv_grp    TYPE ty_grp
                 iv_num    TYPE string
@@ -3484,6 +3501,7 @@ CLASS lcl_db DEFINITION FINAL.
              text TYPE string,
            END OF ty_txt.
     DATA mt_txt TYPE HASHED TABLE OF ty_txt WITH UNIQUE KEY obj name id.
+    DATA mt_err TYPE string_table.
     METHODS load_tab
       IMPORTING is_g   TYPE ty_gdef
                 it_num TYPE string_table.
@@ -3535,6 +3553,10 @@ CLASS lcl_db IMPLEMENTATION.
     INSERT VALUE #( grp = iv_grp num = iv_num key = iv_key rec = ir_rec ) INTO TABLE mt_rec.
   ENDMETHOD.
 
+  METHOD errors.
+    rt = mt_err.
+  ENDMETHOD.
+
   METHOD key_of.
     DATA(lt_k) = lcl_cat=>key_names( iv_grp ).
     DATA lv_n TYPE i.
@@ -3548,14 +3570,21 @@ CLASS lcl_db IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD load_tab.
-    " Read in packages of numbers: FOR ALL ENTRIES with a few thousand
-    " entries is split by the database interface anyway, and a package
-    " keeps one statement from holding too much in memory.
+    " Read in packages of numbers, so one statement does not grow with the
+    " file.
+    "
+    " The numbers go to the database as a selection table of the number's
+    " own type. Until 09.12.2026 they went as a table of STRING in FOR ALL
+    " ENTRIES: a comparison there needs a component compatible with the
+    " column, a STRING is not compatible with a CHAR 10 number, and the read
+    " ended in an exception that was caught without a word. Nothing was
+    " loaded, and every record of an upload "did not exist" although it was
+    " in the table (CCBJI, customer 0M41000460).
     CONSTANTS lc_pack TYPE i VALUE 500.
     DATA lr_tab TYPE REF TO data.
     FIELD-SYMBOLS <lt_tab> TYPE STANDARD TABLE.
-    DATA lt_pack TYPE STANDARD TABLE OF string WITH EMPTY KEY.
-    DATA(lv_cond) = |{ is_g-numfld } = @LT_PACK-TABLE_LINE|.
+    DATA lt_pack TYPE RANGE OF lifnr.
+    DATA(lv_cond) = |{ is_g-numfld } IN @LT_PACK|.
 
     DATA lv_from TYPE i.
     DATA lv_to   TYPE i.
@@ -3565,18 +3594,27 @@ CLASS lcl_db IMPLEMENTATION.
       lv_from = lv_i + 1.
       lv_to   = lv_i + lc_pack.
       LOOP AT it_num INTO DATA(lv_n) FROM lv_from TO lv_to.
-        APPEND lv_n TO lt_pack.
+        IF lv_n IS INITIAL.
+          CONTINUE.
+        ENDIF.
+        APPEND VALUE #( sign = 'I' option = 'EQ' low = CONV lifnr( lv_n ) ) TO lt_pack.
       ENDLOOP.
       lv_i = lv_to.
+      " An empty selection table selects every record of the table.
+      IF lt_pack IS INITIAL.
+        CONTINUE.
+      ENDIF.
 
-      CREATE DATA lr_tab TYPE STANDARD TABLE OF (is_g-tab).
-      ASSIGN lr_tab->* TO <lt_tab>.
+      " A read that fails is said, with SAP's own reason - never taken for
+      " "no record".
       TRY.
+          CREATE DATA lr_tab TYPE STANDARD TABLE OF (is_g-tab).
+          ASSIGN lr_tab->* TO <lt_tab>.
           SELECT * FROM (is_g-tab)
-            FOR ALL ENTRIES IN @lt_pack
             WHERE (lv_cond)
             INTO TABLE @<lt_tab>.
-        CATCH cx_sy_dynamic_osql_error.
+        CATCH cx_root INTO DATA(lx_sql).
+          APPEND |Table { is_g-tab } ({ is_g-text }) could not be read: { lx_sql->get_text( ) }| TO mt_err.
           RETURN.
       ENDTRY.
       LOOP AT <lt_tab> ASSIGNING FIELD-SYMBOL(<ls_r>).
@@ -3585,6 +3623,7 @@ CLASS lcl_db IMPLEMENTATION.
           CONTINUE.
         ENDIF.
         DATA lr_r TYPE REF TO data.
+        CLEAR lr_r.
         CREATE DATA lr_r LIKE <ls_r>.
         ASSIGN lr_r->* TO FIELD-SYMBOL(<ls_copy>).
         <ls_copy> = <ls_r>.
@@ -3627,34 +3666,58 @@ CLASS lcl_db IMPLEMENTATION.
       RETURN.
     ENDIF.
 
+    " The partners in packages, as a selection table of the partner's own
+    " type - the same rule as LOAD_TAB: no FOR ALL ENTRIES in a dynamic
+    " condition, and a read that fails is said.
+    CONSTANTS lc_pack TYPE i VALUE 500.
     DATA lr_tab TYPE REF TO data.
     FIELD-SYMBOLS <lt_tab> TYPE STANDARD TABLE.
-    CREATE DATA lr_tab TYPE STANDARD TABLE OF (is_g-tab).
-    ASSIGN lr_tab->* TO <lt_tab>.
-    DATA(lv_cond) = `PARTNER = @LT_NP-PARTNER`.
-    TRY.
-        SELECT * FROM (is_g-tab)
-          FOR ALL ENTRIES IN @lt_np
-          WHERE (lv_cond)
-          INTO TABLE @<lt_tab>.
-      CATCH cx_sy_dynamic_osql_error.
-        RETURN.
-    ENDTRY.
-    LOOP AT <lt_tab> ASSIGNING FIELD-SYMBOL(<ls_r>).
-      ASSIGN COMPONENT 'PARTNER' OF STRUCTURE <ls_r> TO FIELD-SYMBOL(<lv_bp>).
-      IF sy-subrc <> 0 OR <lv_bp> IS INITIAL.
+    DATA lt_pack TYPE RANGE OF bu_partner.
+    DATA(lv_cond) = `PARTNER IN @LT_PACK`.
+    DATA lv_from TYPE i.
+    DATA lv_to   TYPE i.
+    DATA(lv_i) = 0.
+    WHILE lv_i < lines( lt_np ).
+      CLEAR lt_pack.
+      lv_from = lv_i + 1.
+      lv_to   = lv_i + lc_pack.
+      LOOP AT lt_np INTO DATA(ls_pk) FROM lv_from TO lv_to.
+        IF ls_pk-partner IS INITIAL.
+          CONTINUE.
+        ENDIF.
+        APPEND VALUE #( sign = 'I' option = 'EQ' low = ls_pk-partner ) TO lt_pack.
+      ENDLOOP.
+      lv_i = lv_to.
+      " An empty selection table selects every record of the table.
+      IF lt_pack IS INITIAL.
         CONTINUE.
       ENDIF.
-      LOOP AT lt_np INTO DATA(ls_np) WHERE partner = <lv_bp>.
-        DATA lr_r TYPE REF TO data.
-        CLEAR lr_r.
-        CREATE DATA lr_r LIKE <ls_r>.
-        ASSIGN lr_r->* TO FIELD-SYMBOL(<ls_copy>).
-        <ls_copy> = <ls_r>.
-        put( iv_grp = is_g-grp iv_num = CONV string( ls_np-num )
-             iv_key = key_of( iv_grp = is_g-grp is_rec = <ls_r> ) ir_rec = lr_r ).
+      TRY.
+          CREATE DATA lr_tab TYPE STANDARD TABLE OF (is_g-tab).
+          ASSIGN lr_tab->* TO <lt_tab>.
+          SELECT * FROM (is_g-tab)
+            WHERE (lv_cond)
+            INTO TABLE @<lt_tab>.
+        CATCH cx_root INTO DATA(lx_sql).
+          APPEND |Table { is_g-tab } ({ is_g-text }) could not be read: { lx_sql->get_text( ) }| TO mt_err.
+          RETURN.
+      ENDTRY.
+      LOOP AT <lt_tab> ASSIGNING FIELD-SYMBOL(<ls_r>).
+        ASSIGN COMPONENT 'PARTNER' OF STRUCTURE <ls_r> TO FIELD-SYMBOL(<lv_bp>).
+        IF sy-subrc <> 0 OR <lv_bp> IS INITIAL.
+          CONTINUE.
+        ENDIF.
+        LOOP AT lt_np INTO DATA(ls_np) WHERE partner = <lv_bp>.
+          DATA lr_r TYPE REF TO data.
+          CLEAR lr_r.
+          CREATE DATA lr_r LIKE <ls_r>.
+          ASSIGN lr_r->* TO FIELD-SYMBOL(<ls_copy>).
+          <ls_copy> = <ls_r>.
+          put( iv_grp = is_g-grp iv_num = CONV string( ls_np-num )
+               iv_key = key_of( iv_grp = is_g-grp is_rec = <ls_r> ) ir_rec = lr_r ).
+        ENDLOOP.
       ENDLOOP.
-    ENDLOOP.
+    ENDWHILE.
   ENDMETHOD.
 
   METHOD load_addr.
@@ -4629,6 +4692,14 @@ CLASS lcl_dl IMPLEMENTATION.
         ENDIF.
       ENDLOOP.
       DATA(lo_db) = NEW lcl_db( it_num = lt_nums it_grp = lt_g ).
+      " A table that could not be read gives no file with empty cells: the
+      " reason is said and nothing is written.
+      DATA(lt_dberr) = lo_db->errors( ).
+      IF lt_dberr IS NOT INITIAL.
+        DATA(lv_dberr) = |Nothing was written. { lt_dberr[ 1 ] }|.
+        MESSAGE lv_dberr TYPE 'S' DISPLAY LIKE 'E'.
+        RETURN.
+      ENDIF.
 
       " Which parts carry keys: a company code part, a sales part.
       DATA(lv_cgrp) = VALUE ty_grp( ).
@@ -7740,6 +7811,15 @@ CLASS lcl_ul IMPLEMENTATION.
       RETURN.
     ENDIF.
     DATA(lo_db) = NEW lcl_db( it_num = VALUE #( ( iv_num ) ) it_grp = mt_grp ).
+    " Not read again is not "not taken over": said as it is.
+    DATA(lt_vderr) = lo_db->errors( ).
+    IF lt_vderr IS NOT INITIAL.
+      LOOP AT lt_vderr INTO DATA(lv_vderr).
+        mo_log->add( iv_row = is_obj-row iv_obj = iv_num iv_type = 'W'
+                     iv_msg = |The record could not be read again after the save - check it in BP. { lv_vderr }| ).
+      ENDLOOP.
+      RETURN.
+    ENDIF.
     LOOP AT is_obj-chg INTO DATA(ls_c).
       " Long texts come back in lines; the bank details ID may be another
       " than the file asked for (the next free one). Neither is compared.
@@ -7968,6 +8048,16 @@ CLASS lcl_ul IMPLEMENTATION.
     mt_grp = lt_g.
     IF lt_num IS NOT INITIAL.
       mo_db = NEW lcl_db( it_num = lt_num it_grp = lt_g ).
+      " A table that could not be read is not "the record does not exist":
+      " the reason is said and nothing is posted.
+      DATA(lt_dberr) = mo_db->errors( ).
+      IF lt_dberr IS NOT INITIAL.
+        LOOP AT lt_dberr INTO DATA(lv_dberr).
+          mo_log->add( iv_type = 'E' iv_msg = lv_dberr ).
+        ENDLOOP.
+        mo_log->show( 'The master data could not be read - nothing was posted'(030) ).
+        RETURN.
+      ENDIF.
     ENDIF.
 
     LOOP AT lt_obj ASSIGNING FIELD-SYMBOL(<ls_o>).
@@ -8203,6 +8293,9 @@ CLASS lcl_app IMPLEMENTATION.
       " Account group and grouping: creation only.
       IF screen-name = 'P_KTOGR' OR screen-name = 'P_BPGRP'.
         screen-input = COND #( WHEN p_crt = abap_true THEN '1' ELSE '0' ).
+        " Both are needed for a creation. Shown as required fields; checked
+        " on execution (PAI), so a radio button click is not stopped.
+        screen-required = COND #( WHEN p_crt = abap_true THEN '2' ELSE '0' ).
         MODIFY SCREEN.
       ENDIF.
       " Which fields and which records: download only. An upload takes its
@@ -8243,8 +8336,14 @@ CLASS lcl_app IMPLEMENTATION.
       IF lcl_cfg=>ok_ktogr( p_ktogr ) = abap_false.
         MESSAGE |Account group { p_ktogr } does not exist| TYPE 'E'.
       ENDIF.
-      IF p_bpgrp IS INITIAL AND lcl_cfg=>bp_group( p_ktogr ) IS INITIAL AND p_up = abap_true.
-        MESSAGE |Account group { p_ktogr } has no business partner grouping in CVI customising - give one| TYPE 'E'.
+      " The BP grouping is mandatory for a creation (CCBJI, 09.12.2026): it
+      " decides the number range of the new partner, and is no longer left
+      " to what CVI customising assigns to the account group.
+      IF p_bpgrp IS INITIAL.
+        MESSAGE 'Creation needs a BP grouping'(031) TYPE 'E'.
+      ENDIF.
+      IF lcl_cfg=>ok_bpgrp( p_bpgrp ) = abap_false.
+        MESSAGE |BP grouping { p_bpgrp } does not exist| TYPE 'E'.
       ENDIF.
     ENDIF.
     " A change needs to know what to change. A creation does not: without
