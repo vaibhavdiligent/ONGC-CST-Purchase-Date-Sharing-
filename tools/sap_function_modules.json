@@ -726,10 +726,12 @@
   "TP038M1 / TP038M2": "transparent tables, exist (ISTYPE, IND_SECTOR, BRSCH)",
   "TB001-NRRNG": "field exists (MANDT, BU_GROUP, NRRNG, XINST, XEXST, XSUPPRESS)",
   "BUT020": "exists (PARTNER, ADDRNUMBER, ADDRESS_GUID RAW 16)",
-  "BUT021_FS": "exists (PARTNER, VALID_TO, ADR_KIND, ADDRNUMBER, VALID_FROM, XDFADU)",
+  "BUT021_FS": "exists (PARTNER, VALID_TO DEC 15 time stamp, ADR_KIND, ADDRNUMBER, VALID_FROM DEC 15 time stamp, XDFADU) - time-dependent: read with the period",
   "BUS_EI_BUPA_ADDRESS_KEY": "structure, exists (GUID CHAR 32, OPERATION CHAR 6)",
   "DD05M": "structure, exists (TABNAME, FIELDNAME, FORTABLE, FORKEY, CHECKTABLE, CHECKFIELD, PRIMPOS, DOMNAME, DATATYPE, LENG, FORSTRING)",
   "CMD_EI_API=>INITIALIZE / VMD_EI_API=>INITIALIZE": "public static methods, exist; called by name under TRY ... CATCH",
-  "CONVERSION_EXIT_PARVW_INPUT": "exists; called by name under TRY ... CATCH like every conversion exit"
+  "CONVERSION_EXIT_PARVW_INPUT": "exists; called by name under TRY ... CATCH like every conversion exit",
+  "TCURX": "transparent table, exists (CURRKEY CUKY 5, CURRDEC INT1) - looked up 09.12.2026",
+  "DFIES": "structure, has DATATYPE CHAR 4, REFTABLE CHAR 30, REFFIELD CHAR 30, DECIMALS NUMC 6, INTTYPE CHAR 1 - looked up 09.12.2026"
  }
 }

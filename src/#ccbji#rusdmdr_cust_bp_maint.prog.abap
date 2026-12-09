@@ -3246,6 +3246,12 @@ CLASS lcl_cfg DEFINITION FINAL.
     CLASS-METHODS std_addr_no
       IMPORTING VALUE(iv_num) TYPE kunnr
       RETURNING VALUE(rv)     TYPE ad_addrnum.
+    " The partner's standard address of today. BUT021_FS is kept by time:
+    " a partner whose standard address was changed has one line per period,
+    " and a read without the period may hand back the address of last year.
+    CLASS-METHODS std_addr_bp
+      IMPORTING iv_bp     TYPE bu_partner
+      RETURNING VALUE(rv) TYPE ad_addrnum.
     CLASS-METHODS ok_ktogr
       IMPORTING iv            TYPE clike
       RETURNING VALUE(rv)     TYPE abap_bool.
@@ -3421,6 +3427,33 @@ CLASS lcl_cfg IMPLEMENTATION.
     ENDIF.
   ENDMETHOD.
 
+  METHOD std_addr_bp.
+    CLEAR rv.
+    IF iv_bp IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA lv_now TYPE timestamp.
+    GET TIME STAMP FIELD lv_now.
+    SELECT addrnumber FROM but021_fs
+      WHERE partner = @iv_bp AND adr_kind = 'XXDEFAULT'
+        AND valid_from <= @lv_now AND valid_to >= @lv_now
+      ORDER BY valid_to DESCENDING
+      INTO @rv UP TO 1 ROWS.
+    ENDSELECT.
+    IF sy-subrc <> 0.
+      " No usage valid today: the one that was valid last.
+      CLEAR rv.
+      SELECT addrnumber FROM but021_fs
+        WHERE partner = @iv_bp AND adr_kind = 'XXDEFAULT'
+        ORDER BY valid_to DESCENDING
+        INTO @rv UP TO 1 ROWS.
+      ENDSELECT.
+      IF sy-subrc <> 0.
+        CLEAR rv.
+      ENDIF.
+    ENDIF.
+  ENDMETHOD.
+
   METHOD std_addr_no.
     CLEAR rv.
     DATA(lv_bp) = bp_of( iv_num ).
@@ -3441,11 +3474,7 @@ CLASS lcl_cfg IMPLEMENTATION.
       ENDIF.
     ENDIF.
     IF rv IS INITIAL.
-      SELECT SINGLE addrnumber FROM but021_fs
-        WHERE partner = @lv_bp AND adr_kind = 'XXDEFAULT' INTO @rv.
-      IF sy-subrc <> 0.
-        CLEAR rv.
-      ENDIF.
+      rv = std_addr_bp( lv_bp ).
     ENDIF.
   ENDMETHOD.
 
@@ -3468,10 +3497,8 @@ CLASS lcl_cfg IMPLEMENTATION.
       ENDIF.
     ENDIF.
     IF rv IS INITIAL.
-      DATA lv_std TYPE ad_addrnum.
-      SELECT SINGLE addrnumber FROM but021_fs
-        WHERE partner = @lv_bp AND adr_kind = 'XXDEFAULT' INTO @lv_std.
-      IF sy-subrc = 0 AND lv_std IS NOT INITIAL.
+      DATA(lv_std) = std_addr_bp( lv_bp ).
+      IF lv_std IS NOT INITIAL.
         SELECT SINGLE address_guid FROM but020
           WHERE partner = @lv_bp AND addrnumber = @lv_std INTO @rv.
         IF sy-subrc <> 0.
@@ -4822,7 +4849,12 @@ CLASS lcl_sel IMPLEMENTATION.
       ENDIF.
     ENDLOOP.
     LOOP AT lt_names INTO lv_n.
+      CLEAR ls_f.
       READ TABLE lt_all INTO ls_f WITH KEY name = lv_n.
+      IF sy-subrc <> 0.
+        " never a column with the field before it
+        CONTINUE.
+      ENDIF.
       IF line_exists( lt_need[ table_line = lv_n ] ).
         ls_f-must = abap_true.
       ENDIF.
@@ -6844,6 +6876,7 @@ CLASS lcl_ul IMPLEMENTATION.
           IF lv_fac > 1 AND <lv_new> IS NOT INITIAL.
             DATA: lv_amt  TYPE decfloat34,
                   lv_back TYPE decfloat34.
+            CLEAR: lv_amt, lv_back.
             lv_amt   = <lv_new>.
             <lv_new> = lv_amt / lv_fac.
             lv_back  = <lv_new>.
@@ -8339,7 +8372,9 @@ CLASS lcl_ul IMPLEMENTATION.
       IF lr_cur IS BOUND.
         ASSIGN lr_cur->* TO FIELD-SYMBOL(<lv_cur>).
         lv_ok  = xsdbool( <lv_cur> = <lv_new> OR alike( iv_a = <lv_cur> iv_b = <lv_new> ) = abap_true ).
-        lv_now = lcl_val=>to_ext( is_f = ls_c-fld iv_val = <lv_cur> ).
+        " an amount as the file has it, in its currency
+        lv_now = lcl_val=>amount_ext( is_f = ls_c-fld iv_val = <lv_cur>
+                                      iv_waers = lo_db->currency( is_f = ls_c-fld iv_num = iv_num iv_key = ls_c-key ) ).
       ELSE.
         lv_ok = xsdbool( <lv_new> IS INITIAL ).
       ENDIF.

@@ -249,7 +249,12 @@ CLASS lcl_sel IMPLEMENTATION.
       ENDIF.
     ENDLOOP.
     LOOP AT lt_names INTO lv_n.
+      CLEAR ls_f.
       READ TABLE lt_all INTO ls_f WITH KEY name = lv_n.
+      IF sy-subrc <> 0.
+        " never a column with the field before it
+        CONTINUE.
+      ENDIF.
       IF line_exists( lt_need[ table_line = lv_n ] ).
         ls_f-must = abap_true.
       ENDIF.

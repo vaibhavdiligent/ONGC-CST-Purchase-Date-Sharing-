@@ -1664,6 +1664,7 @@ CLASS lcl_ul IMPLEMENTATION.
           IF lv_fac > 1 AND <lv_new> IS NOT INITIAL.
             DATA: lv_amt  TYPE decfloat34,
                   lv_back TYPE decfloat34.
+            CLEAR: lv_amt, lv_back.
             lv_amt   = <lv_new>.
             <lv_new> = lv_amt / lv_fac.
             lv_back  = <lv_new>.
@@ -3159,7 +3160,9 @@ CLASS lcl_ul IMPLEMENTATION.
       IF lr_cur IS BOUND.
         ASSIGN lr_cur->* TO FIELD-SYMBOL(<lv_cur>).
         lv_ok  = xsdbool( <lv_cur> = <lv_new> OR alike( iv_a = <lv_cur> iv_b = <lv_new> ) = abap_true ).
-        lv_now = lcl_val=>to_ext( is_f = ls_c-fld iv_val = <lv_cur> ).
+        " an amount as the file has it, in its currency
+        lv_now = lcl_val=>amount_ext( is_f = ls_c-fld iv_val = <lv_cur>
+                                      iv_waers = lo_db->currency( is_f = ls_c-fld iv_num = iv_num iv_key = ls_c-key ) ).
       ELSE.
         lv_ok = xsdbool( <lv_new> IS INITIAL ).
       ENDIF.

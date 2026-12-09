@@ -141,6 +141,17 @@ if re.search(r"LOOP AT lt_adr[236] INTO [^.]*WHERE addrnumber = ls_an-adrnr", SR
     fail.append('telephone / fax / e-mail are read on the address number of the customer / supplier, not on the '
                 'address the numbers hang on (LS_AN-CADR)')
 # ---- the download shows what the tables hold, for every field (09.12.2026)
+need('a column of the download whose field is not found takes the field of the column before it',
+     r"CLEAR ls_f\.\s*\n\s*READ TABLE lt_all INTO ls_f WITH KEY name = lv_n\.\s*\n\s*IF sy-subrc <> 0\.\s*\n\s*CONTINUE\.")
+need('the partner\'s standard address is read without its period - BUT021_FS is kept by time (VALID_FROM / VALID_TO, '
+     'time stamps), and a partner whose standard address was changed may be answered with last year\'s',
+     r"METHOD std_addr_bp\..*?GET TIME STAMP FIELD lv_now\.\s*\n\s*SELECT addrnumber FROM but021_fs\s*\n"
+     r"\s*WHERE partner = @iv_bp AND adr_kind = 'XXDEFAULT'\s*\n\s*AND valid_from <= @lv_now AND valid_to >= @lv_now")
+if re.search(r"SELECT SINGLE addrnumber FROM but021_fs", SRC):
+    fail.append('BUT021_FS is read with SELECT SINGLE - which period\'s standard address comes back is left to chance; '
+                'use LCL_CFG=>STD_ADDR_BP')
+need('an amount a save did not take is shown as stored, not as the file has it',
+     r"lv_now = lcl_val=>amount_ext\( is_f = ls_c-fld iv_val = <lv_cur>")
 need('what could not be read, checked or reset (LCL_NOTE) is not shown in the result list',
      r"LOOP AT lcl_note=>take\( \) INTO DATA\(lv_note1\)\.\s*\n\s*mo_log->add\(.*"
      r"LOOP AT lcl_note=>take\( \) INTO DATA\(lv_note2\)\.\s*\n\s*mo_log->add\(")
@@ -212,7 +223,8 @@ need('telephone, fax and e-mail of a change are sent on the partner AND on the c
      'could be added twice',
      r"MOVE-CORRESPONDING <ls_cc> TO ls_pa-data-communication EXPANDING NESTED TABLES\.\s*\n\s*CLEAR <ls_cc>\.")
 need('the key of the partner\'s standard address is not the address GUID of BUT020',
-     r"METHOD std_addr_guid\..*?FROM but020.*?FROM but021_fs.*?adr_kind = 'XXDEFAULT'.*?ENDMETHOD\.")
+     r"METHOD std_addr_guid\.(?:(?!ENDMETHOD).)*?FROM but020(?:(?!ENDMETHOD).)*?std_addr_bp\( lv_bp \)"
+     r"(?:(?!ENDMETHOD).)*?SELECT SINGLE address_guid FROM but020")
 need('the operation that names the standard address is not XXDFLT', r"gc_stdadr TYPE c LENGTH 6 VALUE 'XXDFLT'")
 if re.search(r"CATCH cx_sy_dyn_call_error\.\s*\n\s*<lv> = lv_c\.", SRC):
     fail.append('a conversion exit that cannot be called leaves the value unconverted without a word '
