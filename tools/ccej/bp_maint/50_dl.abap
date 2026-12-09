@@ -26,9 +26,11 @@ CLASS lcl_sel DEFINITION FINAL.
       IMPORTING it_names  TYPE string_table
                 iv_create TYPE abap_bool
                 iv_free   TYPE abap_bool DEFAULT abap_false
-      EXPORTING et_fld    TYPE tt_fld
-                ev_action TYPE abap_bool
-                ev_err    TYPE string.
+      EXPORTING et_fld     TYPE tt_fld
+                ev_action  TYPE abap_bool
+                ev_err     TYPE string
+                " names the catalogue does not have - they are not in ET_FLD
+                et_unknown TYPE string_table.
     " The one repeating part among these fields, if there is one.
     CLASS-METHODS rep_of
       IMPORTING it_fld    TYPE tt_fld
@@ -146,7 +148,7 @@ CLASS lcl_sel IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD complete.
-    CLEAR: et_fld, ev_action, ev_err.
+    CLEAR: et_fld, ev_action, ev_err, et_unknown.
     DATA(lt_all) = lcl_cat=>all( ).
     DATA lt_pick TYPE tt_fld.
     DATA lv_rerr TYPE string.
@@ -158,6 +160,8 @@ CLASS lcl_sel IMPLEMENTATION.
         CLEAR lv_rerr.
         lcl_cat=>resolve( EXPORTING iv_head = lv_n IMPORTING es_fld = ls_f ev_err = lv_rerr ).
         IF lv_rerr IS NOT INITIAL OR ls_f-name IS INITIAL.
+          " Left out - and said: the caller decides what that means.
+          APPEND lv_n TO et_unknown.
           CONTINUE.
         ENDIF.
       ENDIF.
@@ -263,7 +267,11 @@ CLASS lcl_dl DEFINITION FINAL.
   PUBLIC SECTION.
     CLASS-METHODS run.
   PRIVATE SECTION.
-    CLASS-METHODS numbers RETURNING VALUE(rt) TYPE string_table.
+    "! EV_NOLINK: business partners of the selection that have no customer /
+    "! supplier - they are not in the file, and the run says how many.
+    CLASS-METHODS numbers
+      EXPORTING ev_nolink TYPE i
+      RETURNING VALUE(rt) TYPE string_table.
     " The first N parts of a key: "0801|Z1|Z0|ZR|000", 3 -> "0801|Z1|Z0".
     CLASS-METHODS prefix
       IMPORTING iv_key    TYPE string
@@ -279,6 +287,7 @@ ENDCLASS.
 CLASS lcl_dl IMPLEMENTATION.
 
   METHOD numbers.
+    CLEAR ev_nolink.
     DATA lt_k TYPE SORTED TABLE OF string WITH UNIQUE KEY table_line.
     IF s_num[] IS NOT INITIAL.
       IF gc_side = 'C'.
@@ -307,6 +316,9 @@ CLASS lcl_dl IMPLEMENTATION.
       LOOP AT lt_n INTO DATA(lv_n).
         INSERT lv_n INTO TABLE lt_k.
       ENDLOOP.
+      IF lines( lt_bp ) > lines( lt_n ).
+        ev_nolink = lines( lt_bp ) - lines( lt_n ).
+      ENDIF.
     ENDIF.
     LOOP AT lt_k INTO DATA(lv_k).
       IF lines( rt ) >= p_max.
@@ -354,13 +366,23 @@ CLASS lcl_dl IMPLEMENTATION.
     DATA lt_fld TYPE tt_fld.
     DATA lv_act TYPE abap_bool.
     DATA lv_err TYPE string.
-    lcl_sel=>complete( EXPORTING it_names  = lcl_sel=>names( )
-                                 iv_create = p_crt
-                       IMPORTING et_fld    = lt_fld
-                                 ev_action = lv_act
-                                 ev_err    = lv_err ).
+    DATA lt_unk TYPE string_table.
+    lcl_sel=>complete( EXPORTING it_names   = lcl_sel=>names( )
+                                 iv_create  = p_crt
+                       IMPORTING et_fld     = lt_fld
+                                 ev_action  = lv_act
+                                 ev_err     = lv_err
+                                 et_unknown = lt_unk ).
     IF lv_err IS NOT INITIAL.
       MESSAGE lv_err TYPE 'S' DISPLAY LIKE 'E'.
+      RETURN.
+    ENDIF.
+    " A field of the choice the program does not know (a variant saved with
+    " an earlier version): the file is not written without it in silence.
+    IF lt_unk IS NOT INITIAL.
+      DATA(lv_unk) = |{ lines( lt_unk ) } chosen field(s) are not known (first: { lt_unk[ 1 ] }) - choose the | &&
+                     |fields again. Nothing was written|.
+      MESSAGE lv_unk TYPE 'S' DISPLAY LIKE 'E'.
       RETURN.
     ENDIF.
 
@@ -384,7 +406,8 @@ CLASS lcl_dl IMPLEMENTATION.
 
     " ---- rows: none without numbers, the records of each number otherwise
     DATA lt_rows TYPE tt_row.
-    DATA(lt_nums) = numbers( ).
+    DATA lv_nolink TYPE i.
+    DATA(lt_nums) = numbers( IMPORTING ev_nolink = lv_nolink ).
     IF lt_nums IS NOT INITIAL.
       DATA lt_g TYPE string_table.
       LOOP AT lt_fld INTO ls_f.
@@ -526,10 +549,25 @@ CLASS lcl_dl IMPLEMENTATION.
     DATA(lv_added) = COND string( WHEN lv_auto > 0
                                   THEN | ({ lv_auto } added automatically: keys{ COND string( WHEN p_crt = abap_true
                                          THEN ` and the fields a new record needs` ) })| ).
-    IF lt_rows IS INITIAL.
+    DATA(lv_what) = COND string( WHEN gc_side = 'C' THEN `customer` ELSE `supplier` ).
+    DATA(lv_nl) = COND string( WHEN lv_nolink > 0
+                               THEN | - { lv_nolink } business partner(s) of the selection have no { lv_what } | &&
+                                    |and are not in the file| ).
+    IF lt_rows IS INITIAL AND ( s_num[] IS NOT INITIAL OR s_bp[] IS NOT INITIAL ).
+      " A selection that finds nothing is not a template that was asked for.
+      DATA(lv_none) = |No { lv_what } found for the selection - the file written to { p_file } has the | &&
+                      |headings only{ lv_nl }|.
+      MESSAGE lv_none TYPE 'S' DISPLAY LIKE 'W'.
+    ELSEIF lt_rows IS INITIAL.
       MESSAGE |Template with { lines( lt_head ) } columns{ lv_added } written to { p_file }| TYPE 'S'.
     ELSE.
-      MESSAGE |{ lines( lt_rows ) } rows, { lines( lt_head ) } columns{ lv_added } written to { p_file }| TYPE 'S'.
+      DATA(lv_done) = |{ lines( lt_rows ) } rows, { lines( lt_head ) } columns{ lv_added } written to | &&
+                      |{ p_file }{ lv_nl }|.
+      IF lv_nolink > 0.
+        MESSAGE lv_done TYPE 'S' DISPLAY LIKE 'W'.
+      ELSE.
+        MESSAGE lv_done TYPE 'S'.
+      ENDIF.
     ENDIF.
   ENDMETHOD.
 

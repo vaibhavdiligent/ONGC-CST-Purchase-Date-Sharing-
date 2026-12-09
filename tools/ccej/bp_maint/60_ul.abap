@@ -2799,8 +2799,9 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
     ENDLOOP.
 
-    " A new partner needs its name and address of its own; on a change CVI
-    " keeps the partner in step with the customer / supplier.
+    " A new partner needs its name and address of its own. On a change the
+    " address goes to the partner's standard address as well - see the end
+    " of this method.
     IF lv_create = abap_true.
       DATA(lr_pd) = sub( ir = lr_obj iv_path = `CENTRAL_DATA-ADDRESS-POSTAL-DATA` ).
       DATA(lr_pdx) = sub( ir = lr_obj iv_path = `CENTRAL_DATA-ADDRESS-POSTAL-DATAX` ).
@@ -2931,6 +2932,90 @@ CLASS lcl_ul IMPLEMENTATION.
       IF ls_adr-data-postal-datax IS NOT INITIAL
          OR ls_adr-data-communication IS NOT INITIAL.
         APPEND ls_adr TO es_ext-partner-central_data-address-addresses.
+      ENDIF.
+    ENDIF.
+
+    " ---- a change: address, telephone, fax and e-mail are the partner's ----
+    " SAP takes the address of a customer / supplier from its business
+    " partner. A creation has always sent it there (above). A change sent it
+    " on the customer / supplier alone, in the belief that CVI keeps the two
+    " in step - it does so from the partner to the customer / supplier, not
+    " back (Cipla: ZFI_VEND_HONC changes the partner's standard address since
+    " 11.2026; ZSD_MMS_SF_UPLD, 09.12.2026: "address, phone number and e-mail
+    " not updated in BP"). The change now goes to the partner's standard
+    " address, keyed by its GUID (BUT020):
+    "   - the postal fields are sent there as well (and stay where they were);
+    "   - telephone, mobile, fax, e-mail and the notes are MOVED there: sent
+    "     twice, a new number could be added twice.
+    IF lv_create = abap_false.
+      FIELD-SYMBOLS: <ls_ca>  TYPE any,
+                     <ls_cpd> TYPE any,
+                     <ls_cpx> TYPE any,
+                     <ls_cc>  TYPE any,
+                     <ls_cr>  TYPE any.
+      UNASSIGN: <ls_ca>, <ls_cpd>, <ls_cpx>, <ls_cc>, <ls_cr>.
+      DATA(lr_ca)  = sub( ir = lr_obj iv_path = `CENTRAL_DATA-ADDRESS` ).
+      DATA(lr_cpd) = sub( ir = lr_obj iv_path = `CENTRAL_DATA-ADDRESS-POSTAL-DATA` ).
+      DATA(lr_cpx) = sub( ir = lr_obj iv_path = `CENTRAL_DATA-ADDRESS-POSTAL-DATAX` ).
+      DATA(lr_cc)  = sub( ir = lr_obj iv_path = `CENTRAL_DATA-ADDRESS-COMMUNICATION` ).
+      DATA(lr_cr)  = sub( ir = lr_obj iv_path = `CENTRAL_DATA-ADDRESS-REMARK` ).
+      IF lr_ca IS BOUND.
+        ASSIGN lr_ca->* TO <ls_ca>.
+      ENDIF.
+      IF lr_cpd IS BOUND.
+        ASSIGN lr_cpd->* TO <ls_cpd>.
+      ENDIF.
+      IF lr_cpx IS BOUND.
+        ASSIGN lr_cpx->* TO <ls_cpx>.
+      ENDIF.
+      IF lr_cc IS BOUND.
+        ASSIGN lr_cc->* TO <ls_cc>.
+      ENDIF.
+      IF lr_cr IS BOUND.
+        ASSIGN lr_cr->* TO <ls_cr>.
+      ENDIF.
+      IF <ls_ca> IS ASSIGNED AND <ls_ca> IS NOT INITIAL.
+        DATA lv_aguid TYPE bu_address_guid.
+        CLEAR lv_aguid.
+        lv_aguid = lcl_cfg=>std_addr_guid( CONV @@NUMTYPE@@( is_obj-num ) ).
+        IF lv_aguid IS INITIAL.
+          " Nothing to key the change by: it stays on the customer /
+          " supplier, and the check after the save says what SAP took.
+          DATA(lv_onlyon) = COND string( WHEN gc_side = 'C' THEN `customer` ELSE `supplier` ).
+          mo_log->add( iv_row = is_obj-row iv_obj = is_obj-num iv_part = lcl_cat=>grp( 'ADDR' )-text iv_type = 'W'
+                       iv_msg = |The business partner has no standard address (BUT020) - address, telephone | &&
+                                |and e-mail are sent on the { lv_onlyon } only| ).
+        ELSE.
+          DATA ls_pa TYPE bus_ei_bupa_address.
+          CLEAR ls_pa.
+          ls_pa-task               = gc_upd.
+          ls_pa-data_key-operation = gc_stdadr.
+          ls_pa-data_key-guid      = lv_aguid.
+          IF <ls_cpd> IS ASSIGNED AND <ls_cpx> IS ASSIGNED.
+            lcl_util=>copy_like( EXPORTING is_from  = <ls_cpd>
+                                           is_fromx = <ls_cpx>
+                                 CHANGING  cs_to    = ls_pa-data-postal-data
+                                           cs_tox   = ls_pa-data-postal-datax ).
+          ENDIF.
+          IF <ls_cc> IS ASSIGNED AND <ls_cc> IS NOT INITIAL.
+            MOVE-CORRESPONDING <ls_cc> TO ls_pa-data-communication EXPANDING NESTED TABLES.
+            CLEAR <ls_cc>.
+          ENDIF.
+          IF <ls_cr> IS ASSIGNED AND <ls_cr> IS NOT INITIAL.
+            MOVE-CORRESPONDING <ls_cr> TO ls_pa-data-remark EXPANDING NESTED TABLES.
+            CLEAR <ls_cr>.
+          ENDIF.
+          IF ls_pa-data-postal-datax IS NOT INITIAL
+             OR ls_pa-data-communication IS NOT INITIAL
+             OR ls_pa-data-remark IS NOT INITIAL.
+            APPEND ls_pa TO es_ext-partner-central_data-address-addresses.
+          ENDIF.
+          " Nothing postal in this row: the customer / supplier gets no
+          " address at all - an address task without fields changes nothing.
+          IF <ls_cpx> IS ASSIGNED AND <ls_cpx> IS INITIAL.
+            CLEAR <ls_ca>.
+          ENDIF.
+        ENDIF.
       ENDIF.
     ENDIF.
   ENDMETHOD.

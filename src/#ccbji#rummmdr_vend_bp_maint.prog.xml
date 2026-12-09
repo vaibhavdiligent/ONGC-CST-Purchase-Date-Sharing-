@@ -205,6 +205,18 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>032</KEY>
+     <ENTRY>Records at most must be 1 or more</ENTRY>
+     <LENGTH>33</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>033</KEY>
+     <ENTRY>Give the numbers or business partners too - company code and organization only limit their entries</ENTRY>
+     <LENGTH>98</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>040</KEY>
      <ENTRY>Status</ENTRY>
      <LENGTH>6</LENGTH>
@@ -548,6 +560,18 @@
        <KEY>031</KEY>
        <ENTRY>登録には BP グルーピングが必要です</ENTRY>
        <LENGTH>28</LENGTH>
+      </item>
+      <item>
+       <ID>I</ID>
+       <KEY>032</KEY>
+       <ENTRY>最大レコード数は 1 以上にしてください</ENTRY>
+       <LENGTH>33</LENGTH>
+      </item>
+      <item>
+       <ID>I</ID>
+       <KEY>033</KEY>
+       <ENTRY>番号またはビジネスパートナも指定してください - 会社コードと組織は出力する明細を絞り込むだけです</ENTRY>
+       <LENGTH>98</LENGTH>
       </item>
       <item>
        <ID>I</ID>

@@ -70,6 +70,15 @@
 *&     run; it is never taken for "the record does not exist". The numbers
 *&     go to the database as a selection table of the number's own type
 *&     (09.12.2026: an existing customer was reported as not existing).
+*&   - A change of address, telephone, fax or e-mail goes to the business
+*&     partner's standard address, keyed by its GUID (BUT020): SAP takes
+*&     the address of a customer / supplier from its partner.
+*&   - A value whose conversion exit cannot be called is refused with the
+*&     reason, a number longer than its field as well; neither goes on
+*&     changed without a word.
+*&   - The selection screen refuses "Records at most" below 1 and a company
+*&     code / organization without numbers; a selection that finds nothing
+*&     and partners without a supplier are said.
 *&
 *& Clean core positioning (SAP S/4HANA 2025 / ABAP_CLOUD_READINESS)
 *&   Classic ABAP, deliberately: CL_MD_BP_MAINTAIN is not released for
@@ -189,6 +198,8 @@ CONSTANTS:
   gc_mobile TYPE c LENGTH 1 VALUE '3',
   " Business partner category: organisation.
   gc_org    TYPE bu_type VALUE '2',
+  " The operation that names the partner's standard address in a change.
+  gc_stdadr TYPE c LENGTH 6 VALUE 'XXDFLT',
   " A contact person: a business partner of category person in the role
   " "contact person", linked by the relationship "has contact person"
   " without an end.
@@ -2759,7 +2770,21 @@ CLASS lcl_val IMPLEMENTATION.
               lv_c = to_upper( lv_c ).
             ENDIF.
             IF is_f-convexit IS NOT INITIAL.
+              " A number longer than its field: ALPHA cuts it off without a
+              " word, and the row would name another record.
+              IF is_f-convexit = 'ALPHA' AND is_f-leng > 0 AND strlen( lv_c ) > is_f-leng.
+                ev_err = |"{ lv_in }" is longer than the { is_f-leng } characters { is_f-name } holds|.
+                RETURN.
+              ENDIF.
               DATA(lv_fm) = |CONVERSION_EXIT_{ is_f-convexit }_INPUT|.
+              " The exit is called by name, so what it takes is only known
+              " when it runs. One that does not take a string is asked again
+              " with a character field; one that cannot be called at all is
+              " said - until 09.12.2026 the value then went on unconverted
+              " without a word (EN as the language key E, SP as a partner
+              " function SAP does not have).
+              DATA lv_cin TYPE c LENGTH 255.
+              lv_cin = lv_c.
               TRY.
                   CALL FUNCTION lv_fm
                     EXPORTING  input  = lv_c
@@ -2769,8 +2794,25 @@ CLASS lcl_val IMPLEMENTATION.
                     ev_err = |"{ lv_in }" is not a valid value for { is_f-name }|.
                     RETURN.
                   ENDIF.
-                CATCH cx_sy_dyn_call_error.
+                CATCH cx_sy_dyn_call_illegal_func.
+                  " The domain names an exit the system does not have: there
+                  " is nothing to convert.
                   <lv> = lv_c.
+                CATCH cx_sy_dyn_call_error.
+                  TRY.
+                      CALL FUNCTION lv_fm
+                        EXPORTING  input  = lv_cin
+                        IMPORTING  output = <lv>
+                        EXCEPTIONS OTHERS = 1.
+                      IF sy-subrc <> 0.
+                        ev_err = |"{ lv_in }" is not a valid value for { is_f-name }|.
+                        RETURN.
+                      ENDIF.
+                    CATCH cx_sy_dyn_call_error INTO DATA(lx_cv).
+                      ev_err = |"{ lv_in }" could not be converted for { is_f-name } (conversion exit | &&
+                               |{ is_f-convexit }): { lx_cv->get_text( ) }|.
+                      RETURN.
+                  ENDTRY.
               ENDTRY.
             ELSE.
               IF is_f-leng > 0 AND strlen( lv_c ) > is_f-leng.
@@ -3084,6 +3126,13 @@ CLASS lcl_cfg DEFINITION FINAL.
     CLASS-METHODS bp_by_guid
       IMPORTING VALUE(iv_guid) TYPE bu_partner_guid
       RETURNING VALUE(rv)      TYPE bu_partner.
+    " The GUID of the partner's standard address (BUT020) - the key a change
+    " of the address needs: the address the customer / supplier itself
+    " uses, else the one with the usage XXDEFAULT. As ZFI_VEND_HONC reads
+    " it (Cipla, productive since 11.2026).
+    CLASS-METHODS std_addr_guid
+      IMPORTING VALUE(iv_num) TYPE lifnr
+      RETURNING VALUE(rv)     TYPE bu_address_guid.
     CLASS-METHODS ok_ktogr
       IMPORTING iv            TYPE clike
       RETURNING VALUE(rv)     TYPE abap_bool.
@@ -3256,6 +3305,38 @@ CLASS lcl_cfg IMPLEMENTATION.
       SELECT SINGLE @abap_true FROM t077d WHERE ktokd = @iv INTO @rv.
     ELSE.
       SELECT SINGLE @abap_true FROM t077k WHERE ktokk = @iv INTO @rv.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD std_addr_guid.
+    DATA(lv_bp) = bp_of( iv_num ).
+    IF lv_bp IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA lv_adrnr TYPE ad_addrnum.
+    IF gc_side = 'C'.
+      SELECT SINGLE adrnr FROM kna1 WHERE kunnr = @iv_num INTO @lv_adrnr.
+    ELSE.
+      SELECT SINGLE adrnr FROM lfa1 WHERE lifnr = @iv_num INTO @lv_adrnr.
+    ENDIF.
+    IF sy-subrc = 0 AND lv_adrnr IS NOT INITIAL.
+      SELECT SINGLE address_guid FROM but020
+        WHERE partner = @lv_bp AND addrnumber = @lv_adrnr INTO @rv.
+      IF sy-subrc <> 0.
+        CLEAR rv.
+      ENDIF.
+    ENDIF.
+    IF rv IS INITIAL.
+      DATA lv_std TYPE ad_addrnum.
+      SELECT SINGLE addrnumber FROM but021_fs
+        WHERE partner = @lv_bp AND adr_kind = 'XXDEFAULT' INTO @lv_std.
+      IF sy-subrc = 0 AND lv_std IS NOT INITIAL.
+        SELECT SINGLE address_guid FROM but020
+          WHERE partner = @lv_bp AND addrnumber = @lv_std INTO @rv.
+        IF sy-subrc <> 0.
+          CLEAR rv.
+        ENDIF.
+      ENDIF.
     ENDIF.
   ENDMETHOD.
 
@@ -4321,9 +4402,11 @@ CLASS lcl_sel DEFINITION FINAL.
       IMPORTING it_names  TYPE string_table
                 iv_create TYPE abap_bool
                 iv_free   TYPE abap_bool DEFAULT abap_false
-      EXPORTING et_fld    TYPE tt_fld
-                ev_action TYPE abap_bool
-                ev_err    TYPE string.
+      EXPORTING et_fld     TYPE tt_fld
+                ev_action  TYPE abap_bool
+                ev_err     TYPE string
+                " names the catalogue does not have - they are not in ET_FLD
+                et_unknown TYPE string_table.
     " The one repeating part among these fields, if there is one.
     CLASS-METHODS rep_of
       IMPORTING it_fld    TYPE tt_fld
@@ -4441,7 +4524,7 @@ CLASS lcl_sel IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD complete.
-    CLEAR: et_fld, ev_action, ev_err.
+    CLEAR: et_fld, ev_action, ev_err, et_unknown.
     DATA(lt_all) = lcl_cat=>all( ).
     DATA lt_pick TYPE tt_fld.
     DATA lv_rerr TYPE string.
@@ -4453,6 +4536,8 @@ CLASS lcl_sel IMPLEMENTATION.
         CLEAR lv_rerr.
         lcl_cat=>resolve( EXPORTING iv_head = lv_n IMPORTING es_fld = ls_f ev_err = lv_rerr ).
         IF lv_rerr IS NOT INITIAL OR ls_f-name IS INITIAL.
+          " Left out - and said: the caller decides what that means.
+          APPEND lv_n TO et_unknown.
           CONTINUE.
         ENDIF.
       ENDIF.
@@ -4558,7 +4643,11 @@ CLASS lcl_dl DEFINITION FINAL.
   PUBLIC SECTION.
     CLASS-METHODS run.
   PRIVATE SECTION.
-    CLASS-METHODS numbers RETURNING VALUE(rt) TYPE string_table.
+    "! EV_NOLINK: business partners of the selection that have no customer /
+    "! supplier - they are not in the file, and the run says how many.
+    CLASS-METHODS numbers
+      EXPORTING ev_nolink TYPE i
+      RETURNING VALUE(rt) TYPE string_table.
     " The first N parts of a key: "0801|Z1|Z0|ZR|000", 3 -> "0801|Z1|Z0".
     CLASS-METHODS prefix
       IMPORTING iv_key    TYPE string
@@ -4574,6 +4663,7 @@ ENDCLASS.
 CLASS lcl_dl IMPLEMENTATION.
 
   METHOD numbers.
+    CLEAR ev_nolink.
     DATA lt_k TYPE SORTED TABLE OF string WITH UNIQUE KEY table_line.
     IF s_num[] IS NOT INITIAL.
       IF gc_side = 'C'.
@@ -4602,6 +4692,9 @@ CLASS lcl_dl IMPLEMENTATION.
       LOOP AT lt_n INTO DATA(lv_n).
         INSERT lv_n INTO TABLE lt_k.
       ENDLOOP.
+      IF lines( lt_bp ) > lines( lt_n ).
+        ev_nolink = lines( lt_bp ) - lines( lt_n ).
+      ENDIF.
     ENDIF.
     LOOP AT lt_k INTO DATA(lv_k).
       IF lines( rt ) >= p_max.
@@ -4649,13 +4742,23 @@ CLASS lcl_dl IMPLEMENTATION.
     DATA lt_fld TYPE tt_fld.
     DATA lv_act TYPE abap_bool.
     DATA lv_err TYPE string.
-    lcl_sel=>complete( EXPORTING it_names  = lcl_sel=>names( )
-                                 iv_create = p_crt
-                       IMPORTING et_fld    = lt_fld
-                                 ev_action = lv_act
-                                 ev_err    = lv_err ).
+    DATA lt_unk TYPE string_table.
+    lcl_sel=>complete( EXPORTING it_names   = lcl_sel=>names( )
+                                 iv_create  = p_crt
+                       IMPORTING et_fld     = lt_fld
+                                 ev_action  = lv_act
+                                 ev_err     = lv_err
+                                 et_unknown = lt_unk ).
     IF lv_err IS NOT INITIAL.
       MESSAGE lv_err TYPE 'S' DISPLAY LIKE 'E'.
+      RETURN.
+    ENDIF.
+    " A field of the choice the program does not know (a variant saved with
+    " an earlier version): the file is not written without it in silence.
+    IF lt_unk IS NOT INITIAL.
+      DATA(lv_unk) = |{ lines( lt_unk ) } chosen field(s) are not known (first: { lt_unk[ 1 ] }) - choose the | &&
+                     |fields again. Nothing was written|.
+      MESSAGE lv_unk TYPE 'S' DISPLAY LIKE 'E'.
       RETURN.
     ENDIF.
 
@@ -4679,7 +4782,8 @@ CLASS lcl_dl IMPLEMENTATION.
 
     " ---- rows: none without numbers, the records of each number otherwise
     DATA lt_rows TYPE tt_row.
-    DATA(lt_nums) = numbers( ).
+    DATA lv_nolink TYPE i.
+    DATA(lt_nums) = numbers( IMPORTING ev_nolink = lv_nolink ).
     IF lt_nums IS NOT INITIAL.
       DATA lt_g TYPE string_table.
       LOOP AT lt_fld INTO ls_f.
@@ -4821,10 +4925,25 @@ CLASS lcl_dl IMPLEMENTATION.
     DATA(lv_added) = COND string( WHEN lv_auto > 0
                                   THEN | ({ lv_auto } added automatically: keys{ COND string( WHEN p_crt = abap_true
                                          THEN ` and the fields a new record needs` ) })| ).
-    IF lt_rows IS INITIAL.
+    DATA(lv_what) = COND string( WHEN gc_side = 'C' THEN `customer` ELSE `supplier` ).
+    DATA(lv_nl) = COND string( WHEN lv_nolink > 0
+                               THEN | - { lv_nolink } business partner(s) of the selection have no { lv_what } | &&
+                                    |and are not in the file| ).
+    IF lt_rows IS INITIAL AND ( s_num[] IS NOT INITIAL OR s_bp[] IS NOT INITIAL ).
+      " A selection that finds nothing is not a template that was asked for.
+      DATA(lv_none) = |No { lv_what } found for the selection - the file written to { p_file } has the | &&
+                      |headings only{ lv_nl }|.
+      MESSAGE lv_none TYPE 'S' DISPLAY LIKE 'W'.
+    ELSEIF lt_rows IS INITIAL.
       MESSAGE |Template with { lines( lt_head ) } columns{ lv_added } written to { p_file }| TYPE 'S'.
     ELSE.
-      MESSAGE |{ lines( lt_rows ) } rows, { lines( lt_head ) } columns{ lv_added } written to { p_file }| TYPE 'S'.
+      DATA(lv_done) = |{ lines( lt_rows ) } rows, { lines( lt_head ) } columns{ lv_added } written to | &&
+                      |{ p_file }{ lv_nl }|.
+      IF lv_nolink > 0.
+        MESSAGE lv_done TYPE 'S' DISPLAY LIKE 'W'.
+      ELSE.
+        MESSAGE lv_done TYPE 'S'.
+      ENDIF.
     ENDIF.
   ENDMETHOD.
 
@@ -7631,8 +7750,9 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
     ENDLOOP.
 
-    " A new partner needs its name and address of its own; on a change CVI
-    " keeps the partner in step with the customer / supplier.
+    " A new partner needs its name and address of its own. On a change the
+    " address goes to the partner's standard address as well - see the end
+    " of this method.
     IF lv_create = abap_true.
       DATA(lr_pd) = sub( ir = lr_obj iv_path = `CENTRAL_DATA-ADDRESS-POSTAL-DATA` ).
       DATA(lr_pdx) = sub( ir = lr_obj iv_path = `CENTRAL_DATA-ADDRESS-POSTAL-DATAX` ).
@@ -7763,6 +7883,90 @@ CLASS lcl_ul IMPLEMENTATION.
       IF ls_adr-data-postal-datax IS NOT INITIAL
          OR ls_adr-data-communication IS NOT INITIAL.
         APPEND ls_adr TO es_ext-partner-central_data-address-addresses.
+      ENDIF.
+    ENDIF.
+
+    " ---- a change: address, telephone, fax and e-mail are the partner's ----
+    " SAP takes the address of a customer / supplier from its business
+    " partner. A creation has always sent it there (above). A change sent it
+    " on the customer / supplier alone, in the belief that CVI keeps the two
+    " in step - it does so from the partner to the customer / supplier, not
+    " back (Cipla: ZFI_VEND_HONC changes the partner's standard address since
+    " 11.2026; ZSD_MMS_SF_UPLD, 09.12.2026: "address, phone number and e-mail
+    " not updated in BP"). The change now goes to the partner's standard
+    " address, keyed by its GUID (BUT020):
+    "   - the postal fields are sent there as well (and stay where they were);
+    "   - telephone, mobile, fax, e-mail and the notes are MOVED there: sent
+    "     twice, a new number could be added twice.
+    IF lv_create = abap_false.
+      FIELD-SYMBOLS: <ls_ca>  TYPE any,
+                     <ls_cpd> TYPE any,
+                     <ls_cpx> TYPE any,
+                     <ls_cc>  TYPE any,
+                     <ls_cr>  TYPE any.
+      UNASSIGN: <ls_ca>, <ls_cpd>, <ls_cpx>, <ls_cc>, <ls_cr>.
+      DATA(lr_ca)  = sub( ir = lr_obj iv_path = `CENTRAL_DATA-ADDRESS` ).
+      DATA(lr_cpd) = sub( ir = lr_obj iv_path = `CENTRAL_DATA-ADDRESS-POSTAL-DATA` ).
+      DATA(lr_cpx) = sub( ir = lr_obj iv_path = `CENTRAL_DATA-ADDRESS-POSTAL-DATAX` ).
+      DATA(lr_cc)  = sub( ir = lr_obj iv_path = `CENTRAL_DATA-ADDRESS-COMMUNICATION` ).
+      DATA(lr_cr)  = sub( ir = lr_obj iv_path = `CENTRAL_DATA-ADDRESS-REMARK` ).
+      IF lr_ca IS BOUND.
+        ASSIGN lr_ca->* TO <ls_ca>.
+      ENDIF.
+      IF lr_cpd IS BOUND.
+        ASSIGN lr_cpd->* TO <ls_cpd>.
+      ENDIF.
+      IF lr_cpx IS BOUND.
+        ASSIGN lr_cpx->* TO <ls_cpx>.
+      ENDIF.
+      IF lr_cc IS BOUND.
+        ASSIGN lr_cc->* TO <ls_cc>.
+      ENDIF.
+      IF lr_cr IS BOUND.
+        ASSIGN lr_cr->* TO <ls_cr>.
+      ENDIF.
+      IF <ls_ca> IS ASSIGNED AND <ls_ca> IS NOT INITIAL.
+        DATA lv_aguid TYPE bu_address_guid.
+        CLEAR lv_aguid.
+        lv_aguid = lcl_cfg=>std_addr_guid( CONV lifnr( is_obj-num ) ).
+        IF lv_aguid IS INITIAL.
+          " Nothing to key the change by: it stays on the customer /
+          " supplier, and the check after the save says what SAP took.
+          DATA(lv_onlyon) = COND string( WHEN gc_side = 'C' THEN `customer` ELSE `supplier` ).
+          mo_log->add( iv_row = is_obj-row iv_obj = is_obj-num iv_part = lcl_cat=>grp( 'ADDR' )-text iv_type = 'W'
+                       iv_msg = |The business partner has no standard address (BUT020) - address, telephone | &&
+                                |and e-mail are sent on the { lv_onlyon } only| ).
+        ELSE.
+          DATA ls_pa TYPE bus_ei_bupa_address.
+          CLEAR ls_pa.
+          ls_pa-task               = gc_upd.
+          ls_pa-data_key-operation = gc_stdadr.
+          ls_pa-data_key-guid      = lv_aguid.
+          IF <ls_cpd> IS ASSIGNED AND <ls_cpx> IS ASSIGNED.
+            lcl_util=>copy_like( EXPORTING is_from  = <ls_cpd>
+                                           is_fromx = <ls_cpx>
+                                 CHANGING  cs_to    = ls_pa-data-postal-data
+                                           cs_tox   = ls_pa-data-postal-datax ).
+          ENDIF.
+          IF <ls_cc> IS ASSIGNED AND <ls_cc> IS NOT INITIAL.
+            MOVE-CORRESPONDING <ls_cc> TO ls_pa-data-communication EXPANDING NESTED TABLES.
+            CLEAR <ls_cc>.
+          ENDIF.
+          IF <ls_cr> IS ASSIGNED AND <ls_cr> IS NOT INITIAL.
+            MOVE-CORRESPONDING <ls_cr> TO ls_pa-data-remark EXPANDING NESTED TABLES.
+            CLEAR <ls_cr>.
+          ENDIF.
+          IF ls_pa-data-postal-datax IS NOT INITIAL
+             OR ls_pa-data-communication IS NOT INITIAL
+             OR ls_pa-data-remark IS NOT INITIAL.
+            APPEND ls_pa TO es_ext-partner-central_data-address-addresses.
+          ENDIF.
+          " Nothing postal in this row: the customer / supplier gets no
+          " address at all - an address task without fields changes nothing.
+          IF <ls_cpx> IS ASSIGNED AND <ls_cpx> IS INITIAL.
+            CLEAR <ls_ca>.
+          ENDIF.
+        ENDIF.
       ENDIF.
     ENDIF.
   ENDMETHOD.
@@ -8350,6 +8554,21 @@ CLASS lcl_app IMPLEMENTATION.
     " a choice the file holds what a new record needs (LCL_SEL=>MINIMUM).
     IF p_down = abap_true AND p_chg = abap_true AND s_fld[] IS INITIAL.
       MESSAGE 'Choose the fields for the file first'(017) TYPE 'E'.
+    ENDIF.
+    IF p_down = abap_true.
+      " 0 reads without a limit and then writes nothing; a negative number
+      " ends the read in a short dump.
+      IF p_max < 1.
+        MESSAGE 'Records at most must be 1 or more'(032) TYPE 'E'.
+      ENDIF.
+      " Company code and organization limit which entries of a record are
+      " written; they do not choose the records. Given alone, the file came
+      " back with its headings only and nothing said.
+      IF ( s_bukrs[] IS NOT INITIAL OR s_org[] IS NOT INITIAL )
+         AND s_num[] IS INITIAL AND s_bp[] IS INITIAL.
+        MESSAGE 'Give the numbers or business partners too - company code and organization only limit their entries'(033)
+                TYPE 'E'.
+      ENDIF.
     ENDIF.
     IF p_file IS INITIAL.
       MESSAGE 'Give a file name - F4 opens the file dialog'(018) TYPE 'E'.

@@ -178,6 +178,34 @@ need('the partner\'s own parts are read by customer / supplier number - they are
      r"WHEN 'BPGN' OR 'BPID' OR 'BPRL'\.\s*\n\s*load_bp\( is_g = ls_g it_num = it_num \)\.")
 need('the partner\'s parts are not filed under the customer / supplier the partner is linked to',
      r"METHOD load_bp\..*?cvi_cust_link.*?cvi_vend_link.*?`PARTNER IN @LT_PACK`.*?iv_num = CONV string\( ls_np-num \).*?ENDMETHOD\.")
+# CCBJI, 09.12.2026 - recheck of everything that can fail without a word
+need('a change of address, telephone, fax or e-mail is sent on the customer / supplier alone - SAP takes the '
+     'address from the business partner (ZFI_VEND_HONC; ZSD_MMS_SF_UPLD "not updated in BP")',
+     r"IF lv_create = abap_false\..*?ls_pa-task\s+= gc_upd\.\s*\n\s*ls_pa-data_key-operation = gc_stdadr\.\s*\n\s*"
+     r"ls_pa-data_key-guid\s+= lv_aguid\..*?APPEND ls_pa TO es_ext-partner-central_data-address-addresses\.")
+need('telephone, fax and e-mail of a change are sent on the partner AND on the customer / supplier - a new number '
+     'could be added twice',
+     r"MOVE-CORRESPONDING <ls_cc> TO ls_pa-data-communication EXPANDING NESTED TABLES\.\s*\n\s*CLEAR <ls_cc>\.")
+need('the key of the partner\'s standard address is not the address GUID of BUT020',
+     r"METHOD std_addr_guid\..*?FROM but020.*?FROM but021_fs.*?adr_kind = 'XXDEFAULT'.*?ENDMETHOD\.")
+need('the operation that names the standard address is not XXDFLT', r"gc_stdadr TYPE c LENGTH 6 VALUE 'XXDFLT'")
+if re.search(r"CATCH cx_sy_dyn_call_error\.\s*\n\s*<lv> = lv_c\.", SRC):
+    fail.append('a conversion exit that cannot be called leaves the value unconverted without a word '
+                '(EN as language key E, SP as a partner function SAP does not have)')
+need('a conversion exit that cannot be called is not said',
+     r"CATCH cx_sy_dyn_call_error INTO DATA\(lx_cv\)\.\s*\n\s*ev_err = ")
+need('a number longer than its field is cut off by ALPHA without a word - the row names another record',
+     r"IF is_f-convexit = 'ALPHA' AND is_f-leng > 0 AND strlen\( lv_c \) > is_f-leng\.\s*\n\s*ev_err = ")
+need('"Records at most" 0 or below is accepted: 0 reads everything and writes nothing, a negative number dumps',
+     r"IF p_max < 1\.\s*\n\s*MESSAGE 'Records at most must be 1 or more'\(032\) TYPE 'E'\.")
+need('company code / organization given alone: the file comes back with headings only and nothing said',
+     r"IF \( s_bukrs\[\] IS NOT INITIAL OR s_org\[\] IS NOT INITIAL \)\s*\n\s*AND s_num\[\] IS INITIAL AND s_bp\[\] IS INITIAL\.\s*\n\s*MESSAGE")
+need('a chosen field the program does not know (variant of an earlier version) is left out of the file in silence',
+     r"APPEND lv_n TO et_unknown\..*?IF lt_unk IS NOT INITIAL\.")
+need('a selection that finds no record is reported as "template written"',
+     r"IF lt_rows IS INITIAL AND \( s_num\[\] IS NOT INITIAL OR s_bp\[\] IS NOT INITIAL \)\.")
+need('business partners of the selection without a customer / supplier are left out of the file in silence',
+     r"ev_nolink = lines\( lt_bp \) - lines\( lt_n \)\.")
 # CCBJI, 09.12.2026: the BP grouping is mandatory for a creation, in both programs
 need('a creation is accepted without a BP grouping - it is mandatory (CCBJI, 09.12.2026)',
      r"IF p_crt = abap_true\..*?IF p_bpgrp IS INITIAL\.\s*\n\s*MESSAGE 'Creation needs a BP grouping'\(031\) TYPE 'E'\.")
@@ -234,7 +262,7 @@ need('a creation download insists on a choice of fields - it has to give the min
 need('the minimum creation file has no company code / reconciliation account or no sales area / purchasing currency',
      r"METHOD minimum\..*?`KNB1-AKONT` ELSE `LFB1-AKONT`.*?`KNVV-WAERS` ELSE `LFM1-WAERS`.*?ENDMETHOD\.")
 need('the download is built from the bare choice - a creation without one gets an empty file',
-     r"lcl_sel=>complete\( EXPORTING it_names  = lcl_sel=>names\( \)")
+     r"lcl_sel=>complete\( EXPORTING it_names\s+= lcl_sel=>names\( \)")
 need('a new record needs name, search term, country and language - they are not added to the file',
      r"IF iv_create = abap_true\.\s*\n\s*APPEND LINES OF VALUE string_table\( \( `ADRC-NAME1` \) \( `ADRC-SORT1` \)\s*\n\s*"
      r"\( `ADRC-COUNTRY` \) \( `ADRC-LANGU` \) \) TO lt_need\.")

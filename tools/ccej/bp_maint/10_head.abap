@@ -70,6 +70,15 @@
 *&     run; it is never taken for "the record does not exist". The numbers
 *&     go to the database as a selection table of the number's own type
 *&     (09.12.2026: an existing customer was reported as not existing).
+*&   - A change of address, telephone, fax or e-mail goes to the business
+*&     partner's standard address, keyed by its GUID (BUT020): SAP takes
+*&     the address of a customer / supplier from its partner.
+*&   - A value whose conversion exit cannot be called is refused with the
+*&     reason, a number longer than its field as well; neither goes on
+*&     changed without a word.
+*&   - The selection screen refuses "Records at most" below 1 and a company
+*&     code / organization without numbers; a selection that finds nothing
+*&     and partners without a @@WHAT1@@ are said.
 *&
 *& Clean core positioning (SAP S/4HANA 2025 / ABAP_CLOUD_READINESS)
 *&   Classic ABAP, deliberately: CL_MD_BP_MAINTAIN is not released for
@@ -189,6 +198,8 @@ CONSTANTS:
   gc_mobile TYPE c LENGTH 1 VALUE '3',
   " Business partner category: organisation.
   gc_org    TYPE bu_type VALUE '2',
+  " The operation that names the partner's standard address in a change.
+  gc_stdadr TYPE c LENGTH 6 VALUE 'XXDFLT',
   " A contact person: a business partner of category person in the role
   " "contact person", linked by the relationship "has contact person"
   " without an end.

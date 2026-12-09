@@ -90,6 +90,21 @@ CLASS lcl_app IMPLEMENTATION.
     IF p_down = abap_true AND p_chg = abap_true AND s_fld[] IS INITIAL.
       MESSAGE 'Choose the fields for the file first'(017) TYPE 'E'.
     ENDIF.
+    IF p_down = abap_true.
+      " 0 reads without a limit and then writes nothing; a negative number
+      " ends the read in a short dump.
+      IF p_max < 1.
+        MESSAGE 'Records at most must be 1 or more'(032) TYPE 'E'.
+      ENDIF.
+      " Company code and organization limit which entries of a record are
+      " written; they do not choose the records. Given alone, the file came
+      " back with its headings only and nothing said.
+      IF ( s_bukrs[] IS NOT INITIAL OR s_org[] IS NOT INITIAL )
+         AND s_num[] IS INITIAL AND s_bp[] IS INITIAL.
+        MESSAGE 'Give the numbers or business partners too - company code and organization only limit their entries'(033)
+                TYPE 'E'.
+      ENDIF.
+    ENDIF.
     IF p_file IS INITIAL.
       MESSAGE 'Give a file name - F4 opens the file dialog'(018) TYPE 'E'.
     ENDIF.

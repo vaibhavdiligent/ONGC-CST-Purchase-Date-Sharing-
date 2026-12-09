@@ -1311,7 +1311,21 @@ CLASS lcl_val IMPLEMENTATION.
               lv_c = to_upper( lv_c ).
             ENDIF.
             IF is_f-convexit IS NOT INITIAL.
+              " A number longer than its field: ALPHA cuts it off without a
+              " word, and the row would name another record.
+              IF is_f-convexit = 'ALPHA' AND is_f-leng > 0 AND strlen( lv_c ) > is_f-leng.
+                ev_err = |"{ lv_in }" is longer than the { is_f-leng } characters { is_f-name } holds|.
+                RETURN.
+              ENDIF.
               DATA(lv_fm) = |CONVERSION_EXIT_{ is_f-convexit }_INPUT|.
+              " The exit is called by name, so what it takes is only known
+              " when it runs. One that does not take a string is asked again
+              " with a character field; one that cannot be called at all is
+              " said - until 09.12.2026 the value then went on unconverted
+              " without a word (EN as the language key E, SP as a partner
+              " function SAP does not have).
+              DATA lv_cin TYPE c LENGTH 255.
+              lv_cin = lv_c.
               TRY.
                   CALL FUNCTION lv_fm
                     EXPORTING  input  = lv_c
@@ -1321,8 +1335,25 @@ CLASS lcl_val IMPLEMENTATION.
                     ev_err = |"{ lv_in }" is not a valid value for { is_f-name }|.
                     RETURN.
                   ENDIF.
-                CATCH cx_sy_dyn_call_error.
+                CATCH cx_sy_dyn_call_illegal_func.
+                  " The domain names an exit the system does not have: there
+                  " is nothing to convert.
                   <lv> = lv_c.
+                CATCH cx_sy_dyn_call_error.
+                  TRY.
+                      CALL FUNCTION lv_fm
+                        EXPORTING  input  = lv_cin
+                        IMPORTING  output = <lv>
+                        EXCEPTIONS OTHERS = 1.
+                      IF sy-subrc <> 0.
+                        ev_err = |"{ lv_in }" is not a valid value for { is_f-name }|.
+                        RETURN.
+                      ENDIF.
+                    CATCH cx_sy_dyn_call_error INTO DATA(lx_cv).
+                      ev_err = |"{ lv_in }" could not be converted for { is_f-name } (conversion exit | &&
+                               |{ is_f-convexit }): { lx_cv->get_text( ) }|.
+                      RETURN.
+                  ENDTRY.
               ENDTRY.
             ELSE.
               IF is_f-leng > 0 AND strlen( lv_c ) > is_f-leng.
@@ -1636,6 +1667,13 @@ CLASS lcl_cfg DEFINITION FINAL.
     CLASS-METHODS bp_by_guid
       IMPORTING VALUE(iv_guid) TYPE bu_partner_guid
       RETURNING VALUE(rv)      TYPE bu_partner.
+    " The GUID of the partner's standard address (BUT020) - the key a change
+    " of the address needs: the address the customer / supplier itself
+    " uses, else the one with the usage XXDEFAULT. As ZFI_VEND_HONC reads
+    " it (Cipla, productive since 11.2026).
+    CLASS-METHODS std_addr_guid
+      IMPORTING VALUE(iv_num) TYPE @@NUMTYPE@@
+      RETURNING VALUE(rv)     TYPE bu_address_guid.
     CLASS-METHODS ok_ktogr
       IMPORTING iv            TYPE clike
       RETURNING VALUE(rv)     TYPE abap_bool.
@@ -1808,6 +1846,38 @@ CLASS lcl_cfg IMPLEMENTATION.
       SELECT SINGLE @abap_true FROM t077d WHERE ktokd = @iv INTO @rv.
     ELSE.
       SELECT SINGLE @abap_true FROM t077k WHERE ktokk = @iv INTO @rv.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD std_addr_guid.
+    DATA(lv_bp) = bp_of( iv_num ).
+    IF lv_bp IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA lv_adrnr TYPE ad_addrnum.
+    IF gc_side = 'C'.
+      SELECT SINGLE adrnr FROM kna1 WHERE kunnr = @iv_num INTO @lv_adrnr.
+    ELSE.
+      SELECT SINGLE adrnr FROM lfa1 WHERE lifnr = @iv_num INTO @lv_adrnr.
+    ENDIF.
+    IF sy-subrc = 0 AND lv_adrnr IS NOT INITIAL.
+      SELECT SINGLE address_guid FROM but020
+        WHERE partner = @lv_bp AND addrnumber = @lv_adrnr INTO @rv.
+      IF sy-subrc <> 0.
+        CLEAR rv.
+      ENDIF.
+    ENDIF.
+    IF rv IS INITIAL.
+      DATA lv_std TYPE ad_addrnum.
+      SELECT SINGLE addrnumber FROM but021_fs
+        WHERE partner = @lv_bp AND adr_kind = 'XXDEFAULT' INTO @lv_std.
+      IF sy-subrc = 0 AND lv_std IS NOT INITIAL.
+        SELECT SINGLE address_guid FROM but020
+          WHERE partner = @lv_bp AND addrnumber = @lv_std INTO @rv.
+        IF sy-subrc <> 0.
+          CLEAR rv.
+        ENDIF.
+      ENDIF.
     ENDIF.
   ENDMETHOD.
 

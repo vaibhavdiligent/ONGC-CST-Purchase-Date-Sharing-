@@ -772,6 +772,23 @@ CASES = [
      [('tools/ccej/bp_maint/60_ul.abap', '    DATA(lt_vderr) = lo_db->errors( ).\n', '    DATA(lt_vderr) = VALUE string_table( ).\n')]),
     ('CCBJI: creation accepted without a BP grouping - mandatory in both programs (09.12.2026)', 'tools/ccej/bp_maint/70_main.abap', 'ccej/audit_bp_lessons.py',
      [('tools/ccej/bp_maint/70_main.abap', "      IF p_bpgrp IS INITIAL.\n        MESSAGE 'Creation needs a BP grouping'(031) TYPE 'E'.\n      ENDIF.\n", '')]),
+    # ---- CCBJI, 09.12.2026: recheck of what can fail without a word ------------
+    ('CCBJI: change of address / e-mail sent on the customer / supplier alone - not on the business partner (recheck 09.12.2026; Cipla ZSD_MMS_SF_UPLD "not updated in BP")', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py',
+     [('tools/ccej/bp_maint/60_ul.abap', '          IF ls_pa-data-postal-datax IS NOT INITIAL\n             OR ls_pa-data-communication IS NOT INITIAL\n             OR ls_pa-data-remark IS NOT INITIAL.\n            APPEND ls_pa TO es_ext-partner-central_data-address-addresses.\n          ENDIF.\n', '')]),
+    ('CCBJI: telephone / e-mail of a change sent on both sides - could be added twice', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py',
+     [('tools/ccej/bp_maint/60_ul.abap', '            MOVE-CORRESPONDING <ls_cc> TO ls_pa-data-communication EXPANDING NESTED TABLES.\n            CLEAR <ls_cc>.\n', '            MOVE-CORRESPONDING <ls_cc> TO ls_pa-data-communication EXPANDING NESTED TABLES.\n')]),
+    ('CCBJI: conversion exit that cannot be called leaves the value unconverted without a word', 'tools/ccej/bp_maint/30_cat.abap', 'ccej/audit_bp_lessons.py',
+     [('tools/ccej/bp_maint/30_cat.abap', '                    CATCH cx_sy_dyn_call_error INTO DATA(lx_cv).\n                      ev_err = |"{ lv_in }" could not be converted for { is_f-name } (conversion exit | &&\n                               |{ is_f-convexit }): { lx_cv->get_text( ) }|.\n                      RETURN.\n', '                    CATCH cx_sy_dyn_call_error.\n                      <lv> = lv_c.\n')]),
+    ('CCBJI: number longer than its field cut off by ALPHA - the row names another record', 'tools/ccej/bp_maint/30_cat.abap', 'ccej/audit_bp_lessons.py',
+     [('tools/ccej/bp_maint/30_cat.abap', "              IF is_f-convexit = 'ALPHA' AND is_f-leng > 0 AND strlen( lv_c ) > is_f-leng.\n", '              IF 1 = 2.\n')]),
+    ('CCBJI: "Records at most" 0 writes an empty file, a negative number dumps', 'tools/ccej/bp_maint/70_main.abap', 'ccej/audit_bp_lessons.py',
+     [('tools/ccej/bp_maint/70_main.abap', "      IF p_max < 1.\n        MESSAGE 'Records at most must be 1 or more'(032) TYPE 'E'.\n      ENDIF.\n", '')]),
+    ('CCBJI: company code given alone on a download - headings only, nothing said', 'tools/ccej/bp_maint/70_main.abap', 'ccej/audit_bp_lessons.py',
+     [('tools/ccej/bp_maint/70_main.abap', '         AND s_num[] IS INITIAL AND s_bp[] IS INITIAL.\n', '         AND s_num[] IS INITIAL AND s_bp[] IS INITIAL AND 1 = 2.\n')]),
+    ('CCBJI: chosen field of an old variant left out of the file in silence', 'tools/ccej/bp_maint/50_dl.abap', 'ccej/audit_bp_lessons.py',
+     [('tools/ccej/bp_maint/50_dl.abap', '          APPEND lv_n TO et_unknown.\n', '')]),
+    ('CCBJI: selection that finds no record reported as "template written"', 'tools/ccej/bp_maint/50_dl.abap', 'ccej/audit_bp_lessons.py',
+     [('tools/ccej/bp_maint/50_dl.abap', '    IF lt_rows IS INITIAL AND ( s_num[] IS NOT INITIAL OR s_bp[] IS NOT INITIAL ).\n', '    IF lt_rows IS INITIAL AND 1 = 2.\n')]),
 ]
 
 
