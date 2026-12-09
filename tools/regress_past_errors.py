@@ -173,10 +173,10 @@ CASES = [
     # ---- /CCBJI/RUSDMDR_CUST_BP_MAINT, first activation in Q4R ----------
     ('Unknown column name "CHECKTABLE" - SELECT on DD05S', K,
      'audit_release_syntax.py',
-     [(K, "    CALL FUNCTION 'DDIF_FK_GET'\n",
-          "    SELECT checktable, checkfield, fortable, forkey FROM dd05s\n"
-          "      WHERE tabname = @iv_tab AND fieldname = @iv_fld INTO TABLE @rt.\n"
-          "    CALL FUNCTION 'DDIF_FK_GET'\n")]),
+     [(K, "          CALL FUNCTION 'DDIF_TABL_GET'\n",
+          "          SELECT checktable, checkfield, fortable, forkey FROM dd05s\n"
+          "            WHERE tabname = @iv_tab AND fieldname = @iv_fld INTO TABLE @rt.\n"
+          "          CALL FUNCTION 'DDIF_TABL_GET'\n")]),
     ('"LV_CUST" cannot be converted to a character-like value - one column into @DATA( )', K,
      'audit_release_syntax.py',
      [(K, "      DATA lt_c TYPE STANDARD TABLE OF kunnr WITH EMPTY KEY.\n"
@@ -789,6 +789,15 @@ CASES = [
      [('tools/ccej/bp_maint/50_dl.abap', '          APPEND lv_n TO et_unknown.\n', '')]),
     ('CCBJI: selection that finds no record reported as "template written"', 'tools/ccej/bp_maint/50_dl.abap', 'ccej/audit_bp_lessons.py',
      [('tools/ccej/bp_maint/50_dl.abap', '    IF lt_rows IS INITIAL AND ( s_num[] IS NOT INITIAL OR s_bp[] IS NOT INITIAL ).\n', '    IF lt_rows IS INITIAL AND 1 = 2.\n')]),
+    # ---- 09.12.2026: names SAP does not check when a program is activated -----
+    ('CCBJI: short dump CALL_FUNCTION_NOT_FOUND - function module DDIF_FK_GET does not exist (supplier creation, test run in Q4R, 09.12.2026)', 'tools/ccej/bp_maint/30_cat.abap', 'audit_function_modules.py',
+     [('tools/ccej/bp_maint/30_cat.abap', "          CALL FUNCTION 'DDIF_TABL_GET'\n", "          CALL FUNCTION 'DDIF_FK_GET'\n")]),
+    ('CCBJI: function module called with a parameter it does not have - CALL_FUNCTION_PARM_UNKNOWN', 'tools/ccej/bp_maint/30_cat.abap', 'audit_function_modules.py',
+     [('tools/ccej/bp_maint/30_cat.abap', '              name          = lv_name\n', '              tabname       = lv_name\n')]),
+    ('CCBJI: function module written from memory, never looked up (not in the register)', 'tools/ccej/bp_maint/20_reuse.abap', 'audit_function_modules.py',
+     [('tools/ccej/bp_maint/20_reuse.abap', "CALL FUNCTION 'SCMS_BINARY_TO_XSTRING'", "CALL FUNCTION 'SCMS_BIN_TO_XSTRING'")]),
+    ('ZMMS: BAPI_BANK_CREATE given I_NO_OVERWRITE, a parameter not every release has, without a net', 'src/zmms_bp_mass_upload.prog.abap', 'audit_function_modules.py',
+     [('src/zmms_bp_mass_upload.prog.abap', '          CATCH cx_sy_dyn_call_param_not_found.\n            CLEAR ls_ret.\n', '          CATCH cx_sy_conversion_error.\n            CLEAR ls_ret.\n')]),
 ]
 
 

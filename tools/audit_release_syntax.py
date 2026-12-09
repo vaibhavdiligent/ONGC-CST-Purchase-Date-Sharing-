@@ -11,7 +11,8 @@ All three were reported by the editor on /CCBJI/RUSDMDR_CUST_BP_MAINT:
      string template or a character operand cannot take it. Fine where
      the line is used as the structure it is (lv_v-lifnr).
   3. "Unknown column name CHECKTABLE" - a SELECT on DD05S. The dictionary
-     tables change with the release; foreign keys are read with DDIF_FK_GET.
+     tables change with the release; foreign keys are read with DDIF_TABL_GET
+     (DD05M_TAB). DDIF_FK_GET, named here until 09.12.2026, does not exist.
 
 And reported by the editor on ZSD_MMS_SUCC_FACT_UPLD (QA, 02.12.2026):
 
@@ -115,7 +116,7 @@ for path in FILES:
     for m in re.finditer(r'\bFROM\s+dd05s\b', src, re.I):
         no = src[:m.start()].count('\n') + 1
         fail.append(f'{name}:{no}: SELECT on DD05S - its columns differ by release '
-                    f'("Unknown column name CHECKTABLE"); use DDIF_FK_GET')
+                    f'("Unknown column name CHECKTABLE"); use DDIF_TABL_GET (DD05M_TAB)')
 
     # ---- 4. table type written out after a constructor operator ---------
     for m in re.finditer(r'\b(VALUE|NEW|CONV|CORRESPONDING|REDUCE|FILTER|COND|SWITCH|EXACT|CAST|REF)'

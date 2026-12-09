@@ -84,7 +84,7 @@
 *&   Classic ABAP, deliberately: CL_MD_BP_MAINTAIN is not released for
 *&   ABAP Cloud and no released API maintains the customer and supplier
 *&   parts of a business partner from a GUI mass upload. Reads of the
-*&   master tables, the ABAP Dictionary (DDIF_FK_GET, DD07L) and the text IDs
+*&   master tables, the ABAP Dictionary (DDIF_TABL_GET, DD07L) and the text IDs
 *&   (TTXID) are confined to LCL_CAT, LCL_CHK, LCL_CFG and LCL_DB.
 *&
 *& Generated - do not edit. Source: tools/ccej/bp_maint/*.abap,
@@ -2905,6 +2905,10 @@ CLASS lcl_chk DEFINITION FINAL.
                 VALUE(iv_val) TYPE string
                 it_ctx        TYPE tt_ctx OPTIONAL
       RETURNING VALUE(rv) TYPE string.
+    "! What the checks could not do - empty when nothing went wrong. Said
+    "! once in the result list, so a check left out is never left out in
+    "! silence.
+    CLASS-METHODS note RETURNING VALUE(rv) TYPE string.
   PRIVATE SECTION.
     TYPES: BEGIN OF ty_fk,
              checktable TYPE tabname,
@@ -2919,6 +2923,13 @@ CLASS lcl_chk DEFINITION FINAL.
              fk  TYPE tt_fk,
            END OF ty_fkc.
     CLASS-DATA mt_fkc TYPE HASHED TABLE OF ty_fkc WITH UNIQUE KEY tab fld.
+    " The foreign key fields of a table, as DDIF_TABL_GET hands them back.
+    TYPES: BEGIN OF ty_fkt,
+             tab   TYPE tabname,
+             dd05m TYPE STANDARD TABLE OF dd05m WITH EMPTY KEY,
+           END OF ty_fkt.
+    CLASS-DATA mt_fkt  TYPE HASHED TABLE OF ty_fkt WITH UNIQUE KEY tab.
+    CLASS-DATA mv_note TYPE string.
     TYPES: BEGIN OF ty_hit,
              key TYPE string,
              ok  TYPE abap_bool,
@@ -2976,35 +2987,66 @@ CLASS lcl_chk IMPLEMENTATION.
       rt = ls_c-fk.
       RETURN.
     ENDIF.
-    " Through the dictionary's own API, not a SELECT on DD05S: the check
-    " table is not a column of DD05S on S/4HANA 2025 ("Unknown column name
-    " CHECKTABLE"). DD05M, which DDIF_FK_GET fills, carries both sides of
-    " every key field pair together with the check table.
-    DATA: lv_tab TYPE ddobjname,
-          lv_fld TYPE dfies-fieldname,
-          lt_05m TYPE STANDARD TABLE OF dd05m,
-          lt_08v TYPE STANDARD TABLE OF dd08v.
-    lv_tab = iv_tab.
-    lv_fld = iv_fld.
-    CALL FUNCTION 'DDIF_FK_GET'
-      EXPORTING
-        tabname       = lv_tab
-        fieldname     = lv_fld
-        state         = 'A'
-      TABLES
-        dd08v_tab     = lt_08v
-        dd05m_tab     = lt_05m
-      EXCEPTIONS
-        illegal_input = 1
-        OTHERS        = 2.
-    IF sy-subrc = 0.
-      SORT lt_05m BY primpos.
-      LOOP AT lt_05m INTO DATA(ls_05m).
-        APPEND VALUE #( checktable = ls_05m-checktable checkfield = ls_05m-checkfield
-                        fortable   = ls_05m-fortable   forkey     = ls_05m-forkey ) TO rt.
-      ENDLOOP.
+    " The foreign keys of the table, read once per table through the
+    " dictionary's own interface DDIF_TABL_GET - not a SELECT on DD05S,
+    " whose columns differ by release ("Unknown column name CHECKTABLE",
+    " S/4HANA 2025). DD05M carries both sides of every key field pair
+    " together with the check table.
+    "
+    " Until 09.12.2026 this called DDIF_FK_GET, a function module SAP does
+    " not have: short dump CALL_FUNCTION_NOT_FOUND at the first value with
+    " a check table (CCBJI, creation of a supplier, test run). The name of
+    " a function module is not checked when a program is activated - so
+    " every one is looked up and registered now (tools/sap_function_modules.json;
+    " DDIF_TABL_GET: function group SDIF, importing NAME / STATE / LANGU,
+    " tables DD05M_TAB, exception ILLEGAL_INPUT), and called so that a
+    " module that cannot be called ends in a message, not in a dump.
+    READ TABLE mt_fkt ASSIGNING FIELD-SYMBOL(<ls_t>) WITH TABLE KEY tab = iv_tab.
+    IF sy-subrc <> 0.
+      DATA ls_t    TYPE ty_fkt.
+      DATA lv_name TYPE ddobjname.
+      DATA lv_rc   TYPE sy-subrc.
+      CLEAR: ls_t, lv_name, lv_rc.
+      ls_t-tab = iv_tab.
+      lv_name  = iv_tab.
+      TRY.
+          CALL FUNCTION 'DDIF_TABL_GET'
+            EXPORTING
+              name          = lv_name
+              state         = 'A'
+            TABLES
+              dd05m_tab     = ls_t-dd05m
+            EXCEPTIONS
+              illegal_input = 1
+              OTHERS        = 2.
+          lv_rc = sy-subrc.
+          IF lv_rc <> 0.
+            CLEAR ls_t-dd05m.
+            mv_note = |The check tables of { iv_tab } could not be read (DDIF_TABL_GET, return code { lv_rc }) - | &&
+                      |values are checked by SAP when the record is posted|.
+          ENDIF.
+        CATCH cx_root INTO DATA(lx_fk).
+          CLEAR ls_t-dd05m.
+          mv_note = |The check tables of { iv_tab } could not be read ({ lx_fk->get_text( ) }) - values are | &&
+                    |checked by SAP when the record is posted|.
+      ENDTRY.
+      INSERT ls_t INTO TABLE mt_fkt ASSIGNING <ls_t>.
     ENDIF.
+    DATA lt_05m TYPE STANDARD TABLE OF dd05m WITH EMPTY KEY.
+    CLEAR lt_05m.
+    LOOP AT <ls_t>-dd05m INTO DATA(ls_one) WHERE fieldname = iv_fld.
+      APPEND ls_one TO lt_05m.
+    ENDLOOP.
+    SORT lt_05m BY primpos.
+    LOOP AT lt_05m INTO DATA(ls_05m).
+      APPEND VALUE #( checktable = ls_05m-checktable checkfield = ls_05m-checkfield
+                      fortable   = ls_05m-fortable   forkey     = ls_05m-forkey ) TO rt.
+    ENDLOOP.
     INSERT VALUE #( tab = iv_tab fld = iv_fld fk = rt ) INTO TABLE mt_fkc.
+  ENDMETHOD.
+
+  METHOD note.
+    rv = mv_note.
   ENDMETHOD.
 
   METHOD check.
@@ -8286,6 +8328,12 @@ CLASS lcl_ul IMPLEMENTATION.
 
     " ---- 3. (no question for cleared fields any more: a field is emptied
     " only by a cell that says #CLEAR, and the list shows it as "Cleared")
+
+    " A check that could not be made is said, once.
+    DATA(lv_chknote) = lcl_chk=>note( ).
+    IF lv_chknote IS NOT INITIAL.
+      mo_log->add( iv_type = 'W' iv_msg = lv_chknote ).
+    ENDIF.
 
     " ---- 4. post
     DATA lv_ok TYPE i.

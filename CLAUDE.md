@@ -30,6 +30,27 @@ record's data. A file with one record never shows it.
 - Test every upload program with a file of at least two records that differ
   (one with, one without each optional block).
 
+## Names SAP does not check when a program is activated
+
+Defect of 09.12.2026 (/CCBJI/RUMMMDR_VEND_BP_MAINT): short dump
+CALL_FUNCTION_NOT_FOUND - `DDIF_FK_GET` does not exist. It was written from
+memory. Activation finds a class, method, table or type that does not exist;
+it does not check the name of a function module or its parameter names, nor
+anything named in a string (dynamic SQL, `CREATE DATA ... TYPE (name)`,
+`CALL METHOD (name)`).
+
+- A function module is looked up online (existence, parameter names,
+  exceptions) before it is used, and registered in
+  `tools/sap_function_modules.json` with the page read. Never from memory.
+- `python3 tools/audit_function_modules.py` holds every `CALL FUNCTION` of the
+  master data programs to that register; it is part of the regression suite.
+- A name built at run time is used under `TRY ... CATCH` or with a checked
+  `sy-subrc`, and the failure is reported - never swallowed
+  (`tools/ccej/audit_db_reads.py`).
+- A parameter that only some releases have is passed only inside
+  `TRY ... CATCH cx_sy_dyn_call_param_not_found`, with the call repeated
+  without it.
+
 ## Standing constraints
 
 - Master data is written through the BP API (CL_MD_BP_MAINTAIN) only; no

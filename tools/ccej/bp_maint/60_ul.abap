@@ -3336,6 +3336,12 @@ CLASS lcl_ul IMPLEMENTATION.
     " ---- 3. (no question for cleared fields any more: a field is emptied
     " only by a cell that says #CLEAR, and the list shows it as "Cleared")
 
+    " A check that could not be made is said, once.
+    DATA(lv_chknote) = lcl_chk=>note( ).
+    IF lv_chknote IS NOT INITIAL.
+      mo_log->add( iv_type = 'W' iv_msg = lv_chknote ).
+    ENDIF.
+
     " ---- 4. post
     DATA lv_ok TYPE i.
     DATA lv_bad TYPE i.

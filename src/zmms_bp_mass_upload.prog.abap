@@ -3725,14 +3725,31 @@ CLASS lcl_h_bkey IMPLEMENTATION.
                     i_check_before_save = p_test
           IMPORTING return              = ls_ret.
       ELSE.
-        " BAPI_BANK_CREATE uses BANK_CTRY / BANK_KEY - different names
-        CALL FUNCTION 'BAPI_BANK_CREATE'
-          EXPORTING bank_ctry           = lv_banks
-                    bank_key            = lv_bankl
-                    bank_address        = ls_adr
-                    i_check_before_save = p_test
-                    i_no_overwrite      = abap_true
-          IMPORTING return              = ls_ret.
+        " BAPI_BANK_CREATE uses BANK_CTRY / BANK_KEY - different names.
+        " I_NO_OVERWRITE is not part of the function module in every release
+        " (it is not in the published interface; SAP KBA 3785855 names it),
+        " and a parameter a function module does not have is a short dump,
+        " CALL_FUNCTION_PARM_UNKNOWN. So it is asked for with the parameter
+        " and, where the system does not know it, without: the bank is only
+        " created when it does not exist (LV_EXISTS above), so nothing is
+        " overwritten either way.
+        TRY.
+            CALL FUNCTION 'BAPI_BANK_CREATE'
+              EXPORTING bank_ctry           = lv_banks
+                        bank_key            = lv_bankl
+                        bank_address        = ls_adr
+                        i_check_before_save = p_test
+                        i_no_overwrite      = abap_true
+              IMPORTING return              = ls_ret.
+          CATCH cx_sy_dyn_call_param_not_found.
+            CLEAR ls_ret.
+            CALL FUNCTION 'BAPI_BANK_CREATE'
+              EXPORTING bank_ctry           = lv_banks
+                        bank_key            = lv_bankl
+                        bank_address        = ls_adr
+                        i_check_before_save = p_test
+              IMPORTING return              = ls_ret.
+        ENDTRY.
       ENDIF.
 
       IF ls_ret-type CA 'EAX'.

@@ -1,0 +1,720 @@
+{
+ "_about": "Function modules the master data programs call, each looked up before use: the name of a function module and the names of its parameters are NOT checked when a program is activated - a wrong one is a short dump at run time (CCBJI, 09.12.2026: DDIF_FK_GET does not exist). Parameter names as the function module declares them: IMPORTING is what the caller passes with EXPORTING. Add a function module here only after looking it up; give the page read. \"by_release\": importing parameters that exist only in some releases - a call may pass one only inside TRY ... CATCH cx_sy_dyn_call_param_not_found.",
+ "_not_existing": {
+  "DDIF_FK_GET": "not on sapdatasheet.org (09.12.2026) and not found in system Q4R: CALL_FUNCTION_NOT_FOUND. Foreign keys are read with DDIF_TABL_GET (DD05M_TAB)."
+ },
+ "function_modules": {
+  "DDIF_TABL_GET": {
+   "group": "SDIF",
+   "importing": [
+    "NAME",
+    "STATE",
+    "LANGU"
+   ],
+   "exporting": [
+    "GOTSTATE",
+    "DD02V_WA",
+    "DD09L_WA"
+   ],
+   "changing": [],
+   "tables": [
+    "DD03P_TAB",
+    "DD05M_TAB",
+    "DD08V_TAB",
+    "DD12V_TAB",
+    "DD17V_TAB",
+    "DD35V_TAB",
+    "DD36M_TAB"
+   ],
+   "exceptions": [
+    "ILLEGAL_INPUT"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/ddif_tabl_get.html",
+   "checked": "2026-12-09"
+  },
+  "DDIF_FIELDINFO_GET": {
+   "group": "SDIFRUNTIME",
+   "importing": [
+    "TABNAME",
+    "FIELDNAME",
+    "LANGU",
+    "LFIELDNAME",
+    "ALL_TYPES",
+    "GROUP_NAMES",
+    "UCLEN",
+    "DO_NOT_WRITE"
+   ],
+   "exporting": [
+    "X030L_WA",
+    "DDOBJTYPE",
+    "DFIES_WA",
+    "LINES_DESCR"
+   ],
+   "changing": [],
+   "tables": [
+    "DFIES_TAB",
+    "FIXED_VALUES"
+   ],
+   "exceptions": [
+    "NOT_FOUND",
+    "INTERNAL_ERROR"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/ddif_fieldinfo_get.html",
+   "checked": "2026-12-09"
+  },
+  "READ_TEXT": {
+   "group": "STXD",
+   "importing": [
+    "CLIENT",
+    "ID",
+    "LANGUAGE",
+    "NAME",
+    "OBJECT",
+    "ARCHIVE_HANDLE",
+    "LOCAL_CAT"
+   ],
+   "exporting": [
+    "HEADER",
+    "OLD_LINE_COUNTER"
+   ],
+   "changing": [],
+   "tables": [
+    "LINES"
+   ],
+   "exceptions": [
+    "ID",
+    "LANGUAGE",
+    "NAME",
+    "NOT_FOUND",
+    "OBJECT",
+    "REFERENCE_CHECK",
+    "WRONG_ACCESS_TO_ARCHIVE"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/read_text.html",
+   "checked": "2026-12-09"
+  },
+  "SCMS_BINARY_TO_XSTRING": {
+   "group": "SCMS_CONV",
+   "importing": [
+    "INPUT_LENGTH",
+    "FIRST_LINE",
+    "LAST_LINE"
+   ],
+   "exporting": [
+    "BUFFER"
+   ],
+   "changing": [],
+   "tables": [
+    "BINARY_TAB"
+   ],
+   "exceptions": [
+    "FAILED"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/scms_binary_to_xstring.html",
+   "checked": "2026-12-09"
+  },
+  "BAPI_TRANSACTION_COMMIT": {
+   "group": "BAPT",
+   "importing": [
+    "WAIT"
+   ],
+   "exporting": [
+    "RETURN"
+   ],
+   "changing": [],
+   "tables": [],
+   "exceptions": [],
+   "source": "https://www.sapdatasheet.org/abap/func/bapi_transaction_commit.html",
+   "checked": "2026-12-09"
+  },
+  "BAPI_TRANSACTION_ROLLBACK": {
+   "group": "BAPT",
+   "importing": [],
+   "exporting": [
+    "RETURN"
+   ],
+   "changing": [],
+   "tables": [],
+   "exceptions": [],
+   "source": "https://www.sapdatasheet.org/abap/func/bapi_transaction_rollback.html",
+   "checked": "2026-12-09"
+  },
+  "BUP_MEMORY_CENTRAL_INIT": {
+   "group": "BUD_MEM",
+   "importing": [],
+   "exporting": [],
+   "changing": [],
+   "tables": [],
+   "exceptions": [],
+   "source": "https://www.sapdatasheet.org/abap/func/bup_memory_central_init.html",
+   "checked": "2026-12-09"
+  },
+  "REUSE_ALV_POPUP_TO_SELECT": {
+   "group": "SALV",
+   "importing": [
+    "I_TITLE",
+    "I_SELECTION",
+    "I_ALLOW_NO_SELECTION",
+    "I_ZEBRA",
+    "I_SCREEN_START_COLUMN",
+    "I_SCREEN_START_LINE",
+    "I_SCREEN_END_COLUMN",
+    "I_SCREEN_END_LINE",
+    "I_CHECKBOX_FIELDNAME",
+    "I_LINEMARK_FIELDNAME",
+    "I_SCROLL_TO_SEL_LINE",
+    "I_TABNAME",
+    "I_STRUCTURE_NAME",
+    "IT_FIELDCAT",
+    "IT_EXCLUDING",
+    "I_CALLBACK_PROGRAM",
+    "I_CALLBACK_USER_COMMAND",
+    "IS_PRIVATE"
+   ],
+   "exporting": [
+    "ES_SELFIELD",
+    "E_EXIT"
+   ],
+   "changing": [],
+   "tables": [
+    "T_OUTTAB"
+   ],
+   "exceptions": [
+    "PROGRAM_ERROR"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/reuse_alv_popup_to_select.html",
+   "checked": "2026-12-09"
+  },
+  "CONVERSION_EXIT_ALPHA_INPUT": {
+   "group": "ALFA",
+   "importing": [
+    "INPUT"
+   ],
+   "exporting": [
+    "OUTPUT"
+   ],
+   "changing": [],
+   "tables": [],
+   "exceptions": [],
+   "source": "https://www.sapdatasheet.org/abap/func/conversion_exit_alpha_input.html",
+   "checked": "2026-12-09"
+  },
+  "CONVERSION_EXIT_ALPHA_OUTPUT": {
+   "group": "ALFA",
+   "importing": [
+    "INPUT"
+   ],
+   "exporting": [
+    "OUTPUT"
+   ],
+   "changing": [],
+   "tables": [],
+   "exceptions": [],
+   "source": "https://www.sapdatasheet.org/abap/func/conversion_exit_alpha_output.html",
+   "checked": "2026-12-09"
+  },
+  "CONVERSION_EXIT_ISOLA_INPUT": {
+   "group": "LANG",
+   "importing": [
+    "INPUT"
+   ],
+   "exporting": [
+    "OUTPUT"
+   ],
+   "changing": [],
+   "tables": [],
+   "exceptions": [
+    "UNKNOWN_LANGUAGE"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/conversion_exit_isola_input.html",
+   "checked": "2026-12-09"
+  },
+  "CONVERSION_EXIT_ISOLA_OUTPUT": {
+   "group": "LANG",
+   "importing": [
+    "INPUT"
+   ],
+   "exporting": [
+    "OUTPUT"
+   ],
+   "changing": [],
+   "tables": [],
+   "exceptions": [],
+   "source": "https://www.sapdatasheet.org/abap/func/conversion_exit_isola_output.html",
+   "checked": "2026-12-09"
+  },
+  "EPS2_GET_DIRECTORY_LISTING": {
+   "group": "EPSF",
+   "importing": [
+    "IV_DIR_NAME",
+    "FILE_MASK"
+   ],
+   "exporting": [
+    "DIR_NAME",
+    "FILE_COUNTER",
+    "ERROR_COUNTER"
+   ],
+   "changing": [],
+   "tables": [
+    "DIR_LIST"
+   ],
+   "exceptions": [
+    "INVALID_EPS_SUBDIR",
+    "SAPGPARAM_FAILED",
+    "BUILD_DIRECTORY_FAILED",
+    "NO_AUTHORIZATION",
+    "READ_DIRECTORY_FAILED",
+    "TOO_MANY_READ_ERRORS",
+    "EMPTY_DIRECTORY_LIST"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/eps2_get_directory_listing.html",
+   "checked": "2026-12-09"
+  },
+  "EPS_GET_DIRECTORY_LISTING": {
+   "group": "EPSF",
+   "importing": [
+    "DIR_NAME",
+    "FILE_MASK"
+   ],
+   "exporting": [
+    "DIR_NAME",
+    "FILE_COUNTER",
+    "ERROR_COUNTER"
+   ],
+   "changing": [],
+   "tables": [
+    "DIR_LIST"
+   ],
+   "exceptions": [
+    "INVALID_EPS_SUBDIR",
+    "SAPGPARAM_FAILED",
+    "BUILD_DIRECTORY_FAILED",
+    "NO_AUTHORIZATION",
+    "READ_DIRECTORY_FAILED",
+    "TOO_MANY_READ_ERRORS",
+    "EMPTY_DIRECTORY_LIST"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/eps_get_directory_listing.html",
+   "checked": "2026-12-09"
+  },
+  "ENQUEUE_E_TABLE": {
+   "group": "/1BCDWBEN/SEN0004",
+   "importing": [
+    "MODE_RSTABLE",
+    "TABNAME",
+    "VARKEY",
+    "X_TABNAME",
+    "X_VARKEY",
+    "_SCOPE",
+    "_WAIT",
+    "_COLLECT"
+   ],
+   "exporting": [],
+   "changing": [],
+   "tables": [],
+   "exceptions": [
+    "FOREIGN_LOCK",
+    "SYSTEM_FAILURE"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/enqueue_e_table.html",
+   "checked": "2026-12-09"
+  },
+  "DEQUEUE_E_TABLE": {
+   "group": "/1BCDWBEN/SEN0004",
+   "importing": [
+    "MODE_RSTABLE",
+    "TABNAME",
+    "VARKEY",
+    "X_TABNAME",
+    "X_VARKEY",
+    "_SCOPE",
+    "_SYNCHRON",
+    "_COLLECT"
+   ],
+   "exporting": [],
+   "changing": [],
+   "tables": [],
+   "exceptions": [],
+   "source": "https://www.sapdatasheet.org/abap/func/dequeue_e_table.html",
+   "checked": "2026-12-09"
+  },
+  "SO_DOCUMENT_SEND_API1": {
+   "group": "SOI1",
+   "importing": [
+    "DOCUMENT_DATA",
+    "PUT_IN_OUTBOX",
+    "SENDER_ADDRESS",
+    "SENDER_ADDRESS_TYPE",
+    "COMMIT_WORK",
+    "IP_ENCRYPT",
+    "IP_SIGN",
+    "IV_VSI_PROFILE"
+   ],
+   "exporting": [
+    "SENT_TO_ALL",
+    "NEW_OBJECT_ID",
+    "SENDER_ID"
+   ],
+   "changing": [],
+   "tables": [
+    "PACKING_LIST",
+    "OBJECT_HEADER",
+    "CONTENTS_BIN",
+    "CONTENTS_TXT",
+    "CONTENTS_HEX",
+    "OBJECT_PARA",
+    "OBJECT_PARB",
+    "RECEIVERS",
+    "ET_VSI_ERROR"
+   ],
+   "exceptions": [
+    "TOO_MANY_RECEIVERS",
+    "DOCUMENT_NOT_SENT",
+    "DOCUMENT_TYPE_NOT_EXIST",
+    "OPERATION_NO_AUTHORIZATION",
+    "PARAMETER_ERROR",
+    "X_ERROR",
+    "ENQUEUE_ERROR"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/so_document_send_api1.html",
+   "checked": "2026-12-09"
+  },
+  "FORMAT_MESSAGE": {
+   "group": "SPOO",
+   "importing": [
+    "ID",
+    "LANG",
+    "NO",
+    "V1",
+    "V2",
+    "V3",
+    "V4"
+   ],
+   "exporting": [
+    "MSG"
+   ],
+   "changing": [],
+   "tables": [],
+   "exceptions": [
+    "NOT_FOUND"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/format_message.html",
+   "checked": "2026-12-09"
+  },
+  "J_1ITAN_EXEM_SAVE": {
+   "group": "J1I_MASTER",
+   "importing": [],
+   "exporting": [],
+   "changing": [],
+   "tables": [
+    "IT_TAN_EXEM"
+   ],
+   "exceptions": [],
+   "source": "https://www.sapdatasheet.org/abap/func/j_1itan_exem_save.html",
+   "checked": "2026-12-09"
+  },
+  "ARCHIVFILE_SERVER_TO_SERVER": {
+   "group": "OPTM",
+   "importing": [
+    "SOURCEPATH",
+    "TARGETPATH"
+   ],
+   "exporting": [
+    "LENGTH"
+   ],
+   "changing": [],
+   "tables": [],
+   "exceptions": [
+    "ERROR_FILE",
+    "NO_AUTHORIZATION"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/archivfile_server_to_server.html",
+   "checked": "2026-12-09"
+  },
+  "SWA_STRING_SPLIT": {
+   "group": "SWA20",
+   "importing": [
+    "INPUT_STRING",
+    "MAX_COMPONENT_LENGTH",
+    "TERMINATING_SEPARATORS",
+    "OPENING_SEPARATORS"
+   ],
+   "exporting": [],
+   "changing": [],
+   "tables": [
+    "STRING_COMPONENTS"
+   ],
+   "exceptions": [
+    "MAX_COMPONENT_LENGTH_INVALID"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/swa_string_split.html",
+   "checked": "2026-12-09"
+  },
+  "DYNP_VALUES_READ": {
+   "group": "SHL2",
+   "importing": [
+    "DYNAME",
+    "DYNUMB",
+    "TRANSLATE_TO_UPPER",
+    "REQUEST",
+    "PERFORM_CONVERSION_EXITS",
+    "PERFORM_INPUT_CONVERSION",
+    "DETERMINE_LOOP_INDEX",
+    "START_SEARCH_IN_CURRENT_SCREEN",
+    "START_SEARCH_IN_MAIN_SCREEN",
+    "START_SEARCH_IN_STACKED_SCREEN",
+    "START_SEARCH_ON_SCR_STACKPOS",
+    "SEARCH_OWN_SUBSCREENS_FIRST",
+    "SEARCHPATH_OF_SUBSCREEN_AREAS"
+   ],
+   "exporting": [],
+   "changing": [],
+   "tables": [
+    "DYNPFIELDS"
+   ],
+   "exceptions": [
+    "INVALID_ABAPWORKAREA",
+    "INVALID_DYNPROFIELD",
+    "INVALID_DYNPRONAME",
+    "INVALID_DYNPRONUMMER",
+    "INVALID_REQUEST",
+    "NO_FIELDDESCRIPTION",
+    "INVALID_PARAMETER",
+    "UNDEFIND_ERROR",
+    "DOUBLE_CONVERSION",
+    "STEPL_NOT_FOUND"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/dynp_values_read.html",
+   "checked": "2026-12-09"
+  },
+  "CONVERT_DATE_TO_INTERNAL": {
+   "group": "SCA1",
+   "importing": [
+    "DATE_EXTERNAL",
+    "ACCEPT_INITIAL_DATE"
+   ],
+   "exporting": [
+    "DATE_INTERNAL"
+   ],
+   "changing": [],
+   "tables": [],
+   "exceptions": [
+    "DATE_EXTERNAL_IS_INVALID"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/convert_date_to_internal.html",
+   "checked": "2026-12-09"
+  },
+  "VRM_SET_VALUES": {
+   "group": "SVSM",
+   "importing": [
+    "ID",
+    "VALUES"
+   ],
+   "exporting": [],
+   "changing": [],
+   "tables": [],
+   "exceptions": [
+    "ID_ILLEGAL_NAME"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/vrm_set_values.html",
+   "checked": "2026-12-09"
+  },
+  "VIEW_MAINTENANCE_CALL": {
+   "group": "SVIM",
+   "importing": [
+    "ACTION",
+    "CORR_NUMBER",
+    "GENERATE_MAINT_TOOL_IF_MISSING",
+    "SHOW_SELECTION_POPUP",
+    "VIEW_NAME",
+    "NO_WARNING_FOR_CLIENTINDEP",
+    "RFC_DESTINATION_FOR_UPGRADE",
+    "CLIENT_FOR_UPGRADE",
+    "VARIANT_FOR_SELECTION",
+    "COMPLEX_SELCONDS_USED",
+    "CHECK_DDIC_MAINFLAG",
+    "SUPPRESS_WA_POPUP"
+   ],
+   "exporting": [],
+   "changing": [],
+   "tables": [
+    "DBA_SELLIST",
+    "EXCL_CUA_FUNCT"
+   ],
+   "exceptions": [
+    "CLIENT_REFERENCE",
+    "FOREIGN_LOCK",
+    "INVALID_ACTION",
+    "NO_CLIENTINDEPENDENT_AUTH",
+    "NO_DATABASE_FUNCTION",
+    "NO_EDITOR_FUNCTION",
+    "NO_SHOW_AUTH",
+    "NO_TVDIR_ENTRY",
+    "NO_UPD_AUTH",
+    "ONLY_SHOW_ALLOWED",
+    "SYSTEM_FAILURE",
+    "UNKNOWN_FIELD_IN_DBA_SELLIST",
+    "VIEW_NOT_FOUND",
+    "MAINTENANCE_PROHIBITED"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/view_maintenance_call.html",
+   "checked": "2026-12-09"
+  },
+  "SF_SPECIALCHAR_DELETE": {
+   "group": "SFSC",
+   "importing": [
+    "WITH_SPECIALCHAR"
+   ],
+   "exporting": [
+    "WITHOUT_SPECIALCHAR"
+   ],
+   "changing": [],
+   "tables": [],
+   "exceptions": [
+    "RESULT_WORD_EMPTY"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/sf_specialchar_delete.html",
+   "checked": "2026-12-09"
+  },
+  "SELECT_OPTIONS_RESTRICT": {
+   "group": "SLDB",
+   "importing": [
+    "PROGRAM",
+    "RESTRICTION",
+    "DB"
+   ],
+   "exporting": [],
+   "changing": [],
+   "tables": [],
+   "exceptions": [
+    "TOO_LATE",
+    "REPEATED",
+    "SELOPT_WITHOUT_OPTIONS",
+    "SELOPT_WITHOUT_SIGNS",
+    "INVALID_SIGN",
+    "EMPTY_OPTION_LIST",
+    "INVALID_KIND",
+    "REPEATED_KIND_A"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/select_options_restrict.html",
+   "checked": "2026-12-09"
+  },
+  "F4IF_INT_TABLE_VALUE_REQUEST": {
+   "group": "SDHI",
+   "importing": [
+    "DDIC_STRUCTURE",
+    "RETFIELD",
+    "PVALKEY",
+    "DYNPPROG",
+    "DYNPNR",
+    "DYNPROFIELD",
+    "STEPL",
+    "WINDOW_TITLE",
+    "VALUE",
+    "VALUE_ORG",
+    "MULTIPLE_CHOICE",
+    "DISPLAY",
+    "CALLBACK_PROGRAM",
+    "CALLBACK_FORM",
+    "CALLBACK_METHOD",
+    "MARK_TAB"
+   ],
+   "exporting": [
+    "USER_RESET"
+   ],
+   "changing": [],
+   "tables": [
+    "VALUE_TAB",
+    "FIELD_TAB",
+    "RETURN_TAB",
+    "DYNPFLD_MAPPING"
+   ],
+   "exceptions": [
+    "PARAMETER_ERROR",
+    "NO_VALUES_FOUND"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/f4if_int_table_value_request.html",
+   "checked": "2026-12-09"
+  },
+  "DATE_CHECK_PLAUSIBILITY": {
+   "group": "SCON",
+   "importing": [
+    "DATE"
+   ],
+   "exporting": [],
+   "changing": [],
+   "tables": [],
+   "exceptions": [
+    "PLAUSIBILITY_CHECK_FAILED"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/date_check_plausibility.html",
+   "checked": "2026-12-09"
+  },
+  "BAPI_BANK_CREATE": {
+   "group": "1011",
+   "importing": [
+    "BANK_CTRY",
+    "BANK_KEY",
+    "BANK_ADDRESS",
+    "BANK_METHOD",
+    "BANK_FORMATTING",
+    "BANK_ADDRESS1",
+    "I_XUPDATE",
+    "I_CHECK_BEFORE_SAVE",
+    "BANK_IBAN_RULE",
+    "BANK_B2B_SUPPORTED",
+    "BANK_COR1_SUPPORTED",
+    "BANK_R_TRANSACTION_SUPPORTED"
+   ],
+   "exporting": [
+    "RETURN",
+    "BANKCOUNTRY",
+    "BANKKEY"
+   ],
+   "changing": [],
+   "tables": [],
+   "exceptions": [],
+   "source": "https://www.sapdatasheet.org/abap/func/bapi_bank_create.html",
+   "checked": "2026-12-09",
+   "by_release": [
+    "I_NO_OVERWRITE"
+   ],
+   "by_release_note": "I_NO_OVERWRITE is not on the published interface (sapdatasheet, 09.12.2026); SAP KBA 3785855 names it. A call that passes it must catch CX_SY_DYN_CALL_PARAM_NOT_FOUND and repeat the call without it."
+  },
+  "BAPI_BANK_CHANGE": {
+   "group": "1011",
+   "importing": [
+    "BANKCOUNTRY",
+    "BANKKEY",
+    "BANK_ADDRESS",
+    "BANK_ADDRESSX",
+    "BANK_DETAIL",
+    "BANK_DETAILX",
+    "BANK_ADDRESS1",
+    "BANK_ADDRESS1X",
+    "I_CHECK_BEFORE_SAVE"
+   ],
+   "exporting": [
+    "RETURN"
+   ],
+   "changing": [],
+   "tables": [],
+   "exceptions": [],
+   "source": "https://www.sapdatasheet.org/abap/func/bapi_bank_change.html",
+   "checked": "2026-12-09"
+  }
+ },
+ "_other_names_looked_up": {
+  "_about": "Names the CCBJI programs use at run time only (a type, table or class named in a string). Looked up on sapdatasheet.org, 09.12.2026. Each is used with a fallback or under TRY ... CATCH.",
+  "VMDS_EI_WTAX_DAT": "structure, exists (WT_SUBJCT, QSREC, WT_WTSTCD, WT_WITHCD, WT_EXNR, WT_EXRT, WT_EXDF, WT_EXDT, WT_WTEXRS). VMDS_EI_WTAX_DATA does not exist.",
+  "BAPIAD1VL": "structure, exists (NAME, CITY, POSTL_COD1, STREET, COUNTRY, REGION, LANGU, SORT1 ...)",
+  "TP038M1 / TP038M2": "transparent tables, exist (ISTYPE, IND_SECTOR, BRSCH)",
+  "TB001-NRRNG": "field exists (MANDT, BU_GROUP, NRRNG, XINST, XEXST, XSUPPRESS)",
+  "BUT020": "exists (PARTNER, ADDRNUMBER, ADDRESS_GUID RAW 16)",
+  "BUT021_FS": "exists (PARTNER, VALID_TO, ADR_KIND, ADDRNUMBER, VALID_FROM, XDFADU)",
+  "BUS_EI_BUPA_ADDRESS_KEY": "structure, exists (GUID CHAR 32, OPERATION CHAR 6)",
+  "DD05M": "structure, exists (TABNAME, FIELDNAME, FORTABLE, FORKEY, CHECKTABLE, CHECKFIELD, PRIMPOS, DOMNAME, DATATYPE, LENG, FORSTRING)",
+  "CMD_EI_API=>INITIALIZE / VMD_EI_API=>INITIALIZE": "public static methods, exist; called by name under TRY ... CATCH",
+  "CONVERSION_EXIT_PARVW_INPUT": "exists; called by name under TRY ... CATCH like every conversion exit"
+ }
+}
