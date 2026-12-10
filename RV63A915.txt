@@ -1,0 +1,4519 @@
+FORM frm_kond_basis_915.
+*{   INSERT         DVRK960712                                        1
+
+  TYPES: BEGIN OF ty_zcontrcls1,
+           sel TYPE char01.
+           INCLUDE STRUCTURE yrva_zcontrcls.
+TYPES END OF  ty_zcontrcls1.
+
+
+  TYPES : BEGIN OF ty_a913_main,
+            kschl    TYPE a913-kschl,
+            oicontnr TYPE a913-oicontnr,
+            datbi    TYPE a913-datbi,
+            datab    TYPE a913-datab,
+            knumh    TYPE a913-knumh,
+            kbetr    TYPE konp-kbetr,
+          END OF ty_a913_main.
+
+  TYPES : BEGIN OF ty_temp1,
+            vbeln TYPE vbap-vbeln,
+            posnr TYPE vbap-posnr,
+            matnr TYPE vbap-matnr,
+            kunnr TYPE vbak-kunnr,
+          END OF ty_temp1.
+*{   INSERT         DVRK996415                                        1
+  TYPES : BEGIN OF ty_temp2,
+            vbeln TYPE vbap-vbeln,
+            posnr TYPE vbap-posnr,
+            matnr TYPE vbap-matnr,
+*          KUNNR TYPE VBAK-KUNNR,
+            vtweg TYPE vbak-vtweg,
+            pltyp TYPE vbkd-pltyp,
+          END OF ty_temp2.
+
+  TYPES : BEGIN OF ty_a927_main,
+            vbeln TYPE vbap-vbeln,
+            posnr TYPE vbap-posnr,
+            matnr TYPE a305-matnr,
+            knumh TYPE konp-knumh,
+            kschl TYPE konp-kschl,
+            kbetr TYPE konp-kbetr,
+          END OF ty_a927_main.
+*}   INSERT
+
+  TYPES : BEGIN OF ty_a305_main,
+            vbeln TYPE vbap-vbeln,
+            posnr TYPE vbap-posnr,
+            kunnr TYPE a305-kunnr,
+            matnr TYPE a305-matnr,
+            knumh TYPE konp-knumh,
+            kschl TYPE konp-kschl,
+            kbetr TYPE konp-kbetr,
+          END OF ty_a305_main.
+
+  TYPES : BEGIN OF ty_a918_main,
+*          VBELN    TYPE VBAP-VBELN,
+*          POSNR    TYPE VBAP-POSNR,
+            oipsdrc TYPE a918-oipsdrc,
+            matnr   TYPE a918-matnr,
+            knumh   TYPE konp-knumh,
+            kschl   TYPE konp-kschl,
+            kbetr   TYPE konp-kbetr,
+          END OF ty_a918_main.
+
+******ADDED BY ARU .S AND VK GAUTAM ON DATED 13.03.2019 FOR ZTF1 TO ZTFA CHARGES RMS 1431
+  TYPES : BEGIN OF ty_a005,
+            vbeln TYPE vbap-vbeln,
+            posnr TYPE vbap-posnr,
+            kunnr TYPE a005-kunnr,
+            matnr TYPE a005-matnr,
+            knumh TYPE konp-knumh,
+            kschl TYPE konp-kschl,
+            kbetr TYPE konp-kbetr,
+          END OF ty_a005.
+
+
+
+  TYPES : BEGIN OF ty_a615,
+*            VBELN TYPE VBAP-VBELN,
+*            POSNR TYPE VBAP-POSNR,
+*            KUNNR TYPE A305-KUNNR,
+*            MATNR TYPE A305-MATNR,
+            knumh TYPE konp-knumh,
+            kschl TYPE konp-kschl,
+            kbetr TYPE konp-kbetr,
+          END OF ty_a615.
+
+
+  DATA: wa_a005_main TYPE ty_a005,
+        i_a005_main  TYPE STANDARD TABLE OF ty_a005.
+
+  DATA: wa_a615_main TYPE ty_a615,
+        i_a615_main  TYPE STANDARD TABLE OF ty_a615.
+
+  DATA: wa_a616_main TYPE ty_a615,
+        i_a616_main  TYPE STANDARD TABLE OF ty_a615.
+
+  DATA: wa_a617_main TYPE ty_a615,
+        i_a617_main  TYPE STANDARD TABLE OF ty_a615.
+
+  DATA: wa_a618_main TYPE ty_a615,
+        i_a618_main  TYPE STANDARD TABLE OF ty_a615.
+
+  DATA: wa_a619_main TYPE ty_a615,
+        i_a619_main  TYPE STANDARD TABLE OF ty_a615.
+
+  DATA: wa_a621_main TYPE ty_a615,
+        i_a621_main  TYPE STANDARD TABLE OF ty_a615.
+
+  DATA: wa_a622_main TYPE ty_a615,
+        i_a622_main  TYPE STANDARD TABLE OF ty_a615.
+
+  DATA: wa_a623_main TYPE ty_a615,
+        i_a623_main  TYPE STANDARD TABLE OF ty_a615.
+
+  DATA: wa_a624_main TYPE ty_a615,
+        i_a624_main  TYPE STANDARD TABLE OF ty_a615.
+
+  DATA: wa_a625_main TYPE ty_a615,
+        i_a625_main  TYPE STANDARD TABLE OF ty_a615.
+
+  DATA: wa_a005 TYPE a005,
+        i_a005  TYPE STANDARD TABLE OF a005.
+
+  DATA: wa_a615 TYPE a615,
+        i_a615  TYPE STANDARD TABLE OF a615.
+
+  DATA: wa_a616 TYPE a616,
+        i_a616  TYPE STANDARD TABLE OF a616.
+
+  DATA: wa_a617 TYPE a617,
+        i_a617  TYPE STANDARD TABLE OF a617.
+
+  DATA: wa_a618 TYPE a618,
+        i_a618  TYPE STANDARD TABLE OF a618.
+
+  DATA: wa_a619 TYPE a615,
+        i_a619  TYPE STANDARD TABLE OF a619.
+
+  DATA: wa_a621 TYPE a621,
+        i_a621  TYPE STANDARD TABLE OF a621.
+
+  DATA: wa_a622 TYPE a622,
+        i_a622  TYPE STANDARD TABLE OF a622.
+
+  DATA: wa_a623 TYPE a623,
+        i_a623  TYPE STANDARD TABLE OF a623.
+
+  DATA: wa_a624 TYPE a624,
+        i_a624  TYPE STANDARD TABLE OF a624.
+
+  DATA: wa_a625n TYPE a625,
+        i_a625   TYPE STANDARD TABLE OF a625.
+
+
+
+  DATA : wa_konp_ztf1      TYPE konp.
+  DATA : i_konp_ztf1       TYPE TABLE OF konp.
+
+  DATA : wa_konp_ztf2      TYPE konp.
+  DATA : i_konp_ztf2       TYPE TABLE OF konp.
+
+  DATA : wa_konp_ztf3      TYPE konp.
+  DATA : i_konp_ztf3       TYPE TABLE OF konp.
+
+  DATA : wa_konp_ztf4      TYPE konp.
+  DATA : i_konp_ztf4       TYPE TABLE OF konp.
+
+  DATA : wa_konp_ztf5      TYPE konp.
+  DATA : i_konp_ztf5    TYPE TABLE OF konp.
+
+  DATA : wa_konp_ztf6      TYPE konp.
+  DATA : i_konp_ztf6    TYPE TABLE OF konp.
+
+  DATA : wa_konp_ztf7      TYPE konp.
+  DATA : i_konp_ztf7    TYPE TABLE OF konp.
+
+  DATA : wa_konp_ztf8      TYPE konp.
+  DATA : i_konp_ztf8       TYPE TABLE OF konp.
+
+  DATA : wa_konp_ztf9      TYPE konp.
+  DATA : i_konp_ztf9    TYPE TABLE OF konp.
+
+  DATA : wa_konp_ztfa      TYPE konp.
+  DATA : i_konp_ztfa    TYPE TABLE OF konp.
+
+  DATA : w_rate_ztf1  TYPE komv-kbetr.
+  DATA : w_rate_ztf2  TYPE komv-kbetr.
+  DATA : w_rate_ztf3  TYPE komv-kbetr.
+  DATA : w_rate_ztf4  TYPE komv-kbetr.
+  DATA : w_rate_ztf5  TYPE komv-kbetr.
+  DATA : w_rate_ztf6  TYPE komv-kbetr.
+  DATA : w_rate_ztf7  TYPE komv-kbetr.
+  DATA : w_rate_ztf8  TYPE komv-kbetr.
+  DATA : w_rate_ztf9  TYPE komv-kbetr.
+  DATA : w_rate_ztfa  TYPE komv-kbetr.
+
+
+******ADDED BY ARU .S AND VK GAUTAM ON DATED 13.03.2019 FOR ZTF1 TO ZTFA CHARGES RMS 1431
+
+
+
+  DATA : wa_vbap1          TYPE vbap.
+  DATA : wa_vbak1          TYPE vbak.
+  DATA : i_vbfa            TYPE TABLE OF vbfa.
+  DATA : wa_vbfa           TYPE vbfa.
+  DATA : i_vbak            TYPE TABLE OF vbak.
+  DATA : wa_vbak           TYPE vbak.
+  DATA : i_vbap            TYPE TABLE OF vbap.
+  DATA : wa_vbap           TYPE vbap.
+  DATA : i_oij_el_cp_layt  TYPE TABLE OF oij_el_cp_layt.
+  DATA : wa_oij_el_cp_layt TYPE oij_el_cp_layt.
+  DATA : i_a913            TYPE TABLE OF a913.
+  DATA : wa_a913           TYPE a913.
+  DATA : i_konp_913        TYPE TABLE OF konp.
+  DATA : wa_konp_913       TYPE konp.
+  DATA : i_a913_main       TYPE TABLE OF ty_a913_main.
+  DATA : wa_a913_main      TYPE ty_a913_main.
+  DATA : i_temp1           TYPE TABLE OF ty_temp1.
+  DATA : wa_temp1          TYPE ty_temp1.
+*{   INSERT         DVRK996415                                        3
+  DATA : i_temp2           TYPE TABLE OF ty_temp2.
+  DATA : wa_temp2          TYPE ty_temp2.
+  DATA : i_a927_main       TYPE TABLE OF ty_a927_main.
+  DATA : wa_a927_main      TYPE ty_a927_main.
+  DATA : i_konp_a927       TYPE TABLE OF konp.
+  DATA : wa_konp_a927      TYPE konp.
+  DATA : i_a927            TYPE TABLE OF a927.
+  DATA : wa_a927           TYPE a927.
+*}   INSERT
+  DATA : i_a305            TYPE TABLE OF a305.
+  DATA : wa_a305           TYPE a305.
+  DATA : i_a918            TYPE TABLE OF a918.
+  DATA : wa_a918           TYPE a918.
+  DATA : i_konp_a305       TYPE TABLE OF konp.
+  DATA : wa_konp_a305      TYPE konp.
+  DATA : i_konp_a918       TYPE TABLE OF konp.
+  DATA : wa_konp_a918      TYPE konp.
+  DATA : i_a305_main       TYPE TABLE OF ty_a305_main.
+  DATA : wa_a305_main      TYPE ty_a305_main.
+  DATA : i_a918_main       TYPE TABLE OF ty_a918_main.
+  DATA : wa_a918_main      TYPE ty_a918_main.
+  DATA : w_sum_kbetr       TYPE konp-kbetr.
+  DATA : w_sum_total       TYPE bux_quan."OIJ_EL_CP_LAYT-MDQ_QUAN.
+*  DATA : W_SUM_TOTAL       TYPE P DECIMALS 2.
+  DATA : w_multiplier      TYPE yrva_gta_penal-yy_multiplier.
+*DATA : I_PENAL      TYPE TABLE OF YRVA_GTA_PENAL.
+  DATA : wa_penal1     TYPE yrva_gta_penal.
+  DATA it_penal TYPE TABLE OF yrva_gta_penal.
+*DATA : I_ZCONTRCLS  TYPE T1ABLE OF YRVA_ZCONTRCLS.
+  DATA : wa_zcontrcls1 TYPE yrva_zcontrcls.
+  DATA it_zcontrcls TYPE TABLE OF yrva_zcontrcls.
+  DATA : wa_knvv      TYPE knvv.
+  DATA : wa_komv      TYPE komv_index.
+  DATA : w_total      TYPE komv-kbetr.
+  DATA : w_total_temp      TYPE komv-kbetr.
+  DATA : w_total_v      TYPE komv-kbetr.
+  DATA w_total_v1 TYPE komv-kbetr.
+*DATA : W_RATE_ZG03  TYPE KOMV-KBETR.
+*DATA : W_RATE_ZG05  TYPE KOMV-KBETR.
+*DATA : W_RATE_ZG07  TYPE KOMV-KBETR.
+*DATA : W_RATE_ZG08  TYPE KOMV-KBETR.
+*DATA : W_RATE_ZG09  TYPE KOMV-KBETR.
+*DATA : W_AMT_ZG03   TYPE KOMV-KAWRT.
+*DATA : W_AMT_ZG05   TYPE KOMV-KAWRT.
+*DATA : W_AMT_ZG07   TYPE KOMV-KAWRT.
+*DATA : W_AMT_ZG08   TYPE KOMV-KAWRT.
+*DATA : W_AMT_ZG09   TYPE KOMV-KAWRT.
+  DATA : w_rate_zpr3  TYPE komv-kbetr.
+  DATA : w_rate_zn00  TYPE komv-kbetr.
+  DATA : w_rate_zn13  TYPE komv-kbetr.
+  DATA : w_rate_zn14  TYPE komv-kbetr.
+  DATA : w_rate_zpr5  TYPE komv-kbetr.
+  DATA : w_rate_zspl  TYPE komv-kbetr.
+  DATA : w_rate_zpr6  TYPE komv-kbetr.
+  DATA : w_amt_zpr3   TYPE komv-kawrt.
+  DATA : w_amt_zn00   TYPE komv-kawrt.
+  DATA : w_amt_zn13   TYPE komv-kawrt.
+  DATA : w_amt_zn14   TYPE komv-kawrt.
+  DATA : w_amt_zpr5   TYPE komv-kawrt.
+  DATA : w_amt_zspl   TYPE komv-kawrt.
+  DATA : w_amt_zpr6   TYPE komv-kawrt.
+
+  DATA l_kon TYPE flag.
+  DATA it_a913 TYPE TABLE OF a913.
+  DATA it_konv_913 TYPE TABLE OF konp.
+  DATA it_a005_v TYPE TABLE OF a005.
+  DATA it_a619 TYPE TABLE OF a619.
+
+  FIELD-SYMBOLS : <fs_vbkd>   TYPE vbkd.
+  FIELD-SYMBOLS : <fs_vbap>   TYPE vbap.
+  FIELD-SYMBOLS : <fs_xkwert> TYPE any.
+  FIELD-SYMBOLS : <fs_vbak>   TYPE vbak.
+  FIELD-SYMBOLS : <fs_zcontrcls> TYPE ANY TABLE.
+  FIELD-SYMBOLS : <fs_vbrp> TYPE vbrp.
+  FIELD-SYMBOLS : <fs_a927> TYPE ANY TABLE.
+  FIELD-SYMBOLS : <fs_veda> TYPE veda.
+  DATA w_val TYPE oij_el_layqu.
+  DATA wa_xkomv1 TYPE komv_index.
+  DATA wa_kawrt TYPE kawrt.
+  DATA wa_avg_prc TYPE yrga_wt_avg_prc .
+  ASSIGN ('(SAPMV45A)G_A927[]')   TO <fs_a927>[].
+
+
+  IF komk-vbtyp EQ 'G' OR  "CONTRACT
+    komk-vbtyp EQ 'C' OR  "ORDER
+    komk-vbtyp EQ 'H' OR  "RETURNS
+    komk-vbtyp EQ 'K' OR  "CREDIT MEMO REQUEST
+    komk-vbtyp EQ 'L' .   "DEBIT MEMO REQUEST
+
+    ASSIGN ('(SAPMV45A)VBKD')   TO <fs_vbkd>.
+    ASSIGN ('(SAPMV45A)VBAP')   TO <fs_vbap>.
+    ASSIGN ('(SAPLV61A)XKWERT') TO <fs_xkwert>.
+    ASSIGN ('(SAPMV45A)VBAK')   TO <fs_vbak>.
+    ASSIGN ('(SAPMV45A)I_ZCONTRCLS[]') TO <fs_zcontrcls>[].
+    FIELD-SYMBOLS <fs_zcon> TYPE ty_zcontrcls1.
+    ASSIGN ('(SAPMV45A)VEDA')   TO <fs_veda>.
+
+    CHECK <fs_vbak>   IS ASSIGNED.
+    CHECK <fs_vbkd>   IS ASSIGNED.
+    CHECK <fs_vbap>   IS ASSIGNED.
+    CHECK <fs_xkwert> IS ASSIGNED.
+    CHECK <fs_veda> IS ASSIGNED.
+
+****** CHANGE BY TCS:AM FUNC VK GAUTAM
+*IF SY-TCODE = 'VA42'.
+*DATA : LV_EMPST   TYPE VBKD-EMPST.
+*DATA : LV_VBEGDAT TYPE VEDA-VBEGDAT.
+*  IF NOT <FS_VBKD>-VBELN IS INITIAL.
+*    SELECT SINGLE EMPST FROM VBKD
+*                        INTO LV_EMPST
+*                        WHERE VBELN = <FS_VBKD>-VBELN
+*                        AND   POSNR = <FS_VBKD>-POSNR.
+*      IF SY-SUBRC = 0 AND LV_EMPST NE <FS_VBKD>-EMPST.
+*        MESSAGE I216(YV01).
+*        <FS_VBKD>-EMPST = LV_EMPST.
+*      ENDIF.
+*  ENDIF.
+*  IF NOT <FS_VEDA>-VBELN IS INITIAL.
+*    SELECT SINGLE VBEGDAT FROM VEDA
+*                        INTO LV_VBEGDAT
+*                        WHERE VBELN = <FS_VEDA>-VBELN.
+**                        AND   VPOSN = <FS_VEDA>-VPOSN.
+*      IF SY-SUBRC = 0 AND LV_VBEGDAT NE <FS_VEDA>-VBEGDAT.
+*        MESSAGE I217(YV01).
+*        <FS_VEDA>-VBEGDAT = LV_VBEGDAT.
+*      ENDIF.
+*  ENDIF.
+*ENDIF.
+
+
+****** CHANGE BY TCS:AM FUNC VK GAUTAM
+*IF SY-TCODE = 'VF01' OR SY-TCODE = 'VF04'.
+
+
+*BREAK 00008203.
+*BREAK XGAIL_AB3.
+*ENDIF.
+
+
+**  IF KOMK-VBTYP EQ 'G' OR  "CONTRACT
+**     KOMK-VBTYP EQ 'C' OR  "ORDER
+**     KOMK-VBTYP EQ 'H' OR  "RETURNS
+**     KOMK-VBTYP EQ 'K' OR  "CREDIT MEMO REQUEST
+**     KOMK-VBTYP EQ 'L' .   "DEBIT MEMO REQUEST
+
+    SELECT * FROM yrva_gta_penal
+       INTO TABLE it_penal
+      FOR ALL ENTRIES IN xkomv
+       WHERE kschl = xkomv-kschl.
+
+    IF <fs_zcontrcls> IS INITIAL.
+      SELECT  * FROM yrva_zcontrcls
+        INTO TABLE it_zcontrcls
+        FOR ALL ENTRIES IN  it_penal
+        WHERE yyvbeln EQ <fs_vbap>-vbeln
+          AND yyposnr EQ <fs_vbap>-posnr
+          AND yyclause_id EQ it_penal-yy_clause.
+    ELSE.
+      LOOP AT <fs_zcontrcls> ASSIGNING <fs_zcon>.
+
+        MOVE-CORRESPONDING <fs_zcon> TO wa_zcontrcls1.
+        APPEND wa_zcontrcls1 TO it_zcontrcls.
+      ENDLOOP.
+    ENDIF.
+    SELECT SINGLE * FROM knvv
+      INTO wa_knvv
+      WHERE kunnr EQ komk-kunnr
+        AND vkorg EQ komk-vkorg
+        AND vtweg EQ komk-vtweg
+       AND spart EQ komk-spart.
+
+*Begin of changes by of VIPUL on 20241030  for ATC
+    SELECT * FROM vbap
+    INTO wa_vbap1
+    UP TO 1 ROWS
+    WHERE vbeln = <fs_vbap>-vbeln ORDER BY PRIMARY KEY .
+    ENDSELECT.
+* *End of changes by of VIPUL on 20241030  for ATC
+
+    IF wa_vbap1-oicontnr IS INITIAL AND <fs_vbap> IS ASSIGNED.
+      wa_vbap1-oicontnr = <fs_vbap>-oicontnr.
+    ENDIF.
+    IF wa_vbap1 IS NOT INITIAL.
+      SELECT SINGLE * FROM vbak
+        INTO wa_vbak1
+        WHERE vbeln =  wa_vbap1-oicontnr.
+    ENDIF.
+
+    IF wa_vbak1 IS NOT INITIAL.
+      SELECT * FROM vbfa
+        INTO TABLE i_vbfa
+        WHERE vbelv = wa_vbak1-vbeln_grp.
+    ENDIF.
+
+    IF i_vbfa[] IS NOT INITIAL.
+      SELECT * FROM vbak
+        INTO TABLE i_vbak
+        FOR ALL ENTRIES IN i_vbfa
+        WHERE vbeln = i_vbfa-vbeln
+          AND auart = 'ZGT1'.
+    ENDIF.
+
+    IF i_vbak[] IS NOT INITIAL.
+      SELECT * FROM vbap
+        INTO TABLE i_vbap
+        FOR ALL ENTRIES IN i_vbak
+        WHERE vbeln = i_vbak-vbeln.
+*      AND POSNR = '000010'.
+    ENDIF.
+
+    IF i_vbak[] IS NOT INITIAL.
+      SELECT * FROM oij_el_cp_layt
+        INTO TABLE i_oij_el_cp_layt
+        FOR ALL ENTRIES IN i_vbak
+        WHERE vbeln = i_vbak-vbeln.
+*      AND POSNR = '000010'.
+    ENDIF.
+
+
+
+*ELSE.
+******SOC ADDED BY ARU .S AND VK GAUTAM ON DATED 13.03.2019 FOR ZTF1 TO ZTFA CHARGES RMS 1431
+***
+****
+****
+    LOOP AT i_vbap INTO wa_vbap.
+      READ TABLE i_vbak INTO wa_vbak WITH KEY vbeln = wa_vbap-vbeln.
+      IF sy-subrc = 0.
+        wa_temp1-vbeln = wa_vbap-vbeln.
+        wa_temp1-posnr = wa_vbap-posnr.
+        wa_temp1-matnr = wa_vbap-matnr.
+        wa_temp1-kunnr = wa_vbak-kunnr.
+        APPEND wa_temp1 TO i_temp1.
+        CLEAR : wa_temp1.
+      ENDIF.
+    ENDLOOP.
+
+****ZTF1
+    IF i_temp1[] IS NOT INITIAL.
+*      IF L_NEW IS INITIAL .
+      SELECT * FROM a005
+        INTO TABLE i_a005
+        FOR ALL ENTRIES IN i_temp1
+        WHERE kunnr = i_temp1-kunnr
+          AND matnr = i_temp1-matnr
+          AND datab LE <fs_vbkd>-fkdat
+          AND datbi GE <fs_vbkd>-fkdat
+          AND kschl = 'ZTF1'.
+*        ELSE.
+*           SELECT * FROM A005
+*        INTO TABLE I_A005
+*        FOR ALL ENTRIES IN I_TEMP1
+*        WHERE KUNNR = I_TEMP1-KUNNR
+*          AND MATNR = I_TEMP1-MATNR
+*          AND DATAB LE <FS_VBKD>-FKDAT
+*          AND DATBI GE <FS_VBKD>-FKDAT
+*          AND KSCHL = 'ZTF1'.
+*          ENDIF.
+    ENDIF.
+
+    IF i_a305[] IS NOT INITIAL.
+      SELECT * FROM konp
+        INTO TABLE i_konp_ztf1
+        FOR ALL ENTRIES IN i_a005
+        WHERE knumh = i_a005-knumh
+          AND kschl = 'ZTF1'
+          AND loevm_ko NE 'X'.
+
+    ELSE.
+      IF i_vbak[] IS NOT INITIAL.
+        SELECT * FROM a615
+       INTO TABLE i_a615
+       FOR ALL ENTRIES IN i_vbak
+       WHERE  mvgr1 = wa_vbap-mvgr1 AND
+              vkorg = i_vbak-vkorg AND
+              vtweg = i_vbak-vtweg
+         AND datbi GE <fs_vbkd>-fkdat
+         AND datab LE <fs_vbkd>-fkdat
+         AND kschl = 'ZTF1'.
+
+        IF i_a615[] IS NOT INITIAL.
+          SELECT * FROM konp
+            INTO TABLE i_konp_ztf1
+            FOR ALL ENTRIES IN i_a615
+            WHERE knumh = i_a615-knumh
+              AND kschl = 'ZTF1'
+              AND loevm_ko NE 'X'.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+
+
+
+*      SELECT * INTO TABLE IT_A913
+*        FROM A913
+*        WHERE
+*        KSCHL IN ('ZTU1','ZTU2','ZTU3','ZTU4','ZTU5')
+*        AND DATBI GE <FS_VBKD>-FKDAT
+*             AND DATAB LE <FS_VBKD>-FKDAT.
+*      IF SY-SUBRC = 0.
+*        SELECT * INTO TABLE IT_KONV_913
+*          FROM KONP
+*          FOR ALL ENTRIES IN IT_A913
+*          WHERE
+*          KNUMH = IT_A913-KNUMH
+*             AND KSCHL IN ('ZTU1','ZTU2','ZTU3','ZTU4','ZTU5')
+*          AND LOEVM_KO NE 'X'...
+*      ENDIF.
+*
+*      SELECT * INTO TABLE IT_A005_V
+*        FROM  A005
+*        WHERE
+*        KSCHL IN ('ZTU1','ZTU2','ZTU3','ZTU4','ZTU5')
+*          AND DATBI GE <FS_VBKD>-FKDAT
+*               AND DATAB LE <FS_VBKD>-FKDAT
+*        AND
+*        VKORG = <FS_VBAK>-VKORG AND
+*      VTWEG = <FS_VBAK>-VTWEG AND
+*      KUNNR = <FS_VBAK>-KUNNR AND
+*      MATNR = <FS_VBAP>-MATNR.
+*      IF SY-SUBRC = 0.
+*        SELECT * APPENDING TABLE IT_KONV_913
+*        FROM KONP
+*        FOR ALL ENTRIES IN IT_A005_V
+*        WHERE
+*        KNUMH = IT_A005_V-KNUMH
+*             AND KSCHL IN ('ZTU1','ZTU2','ZTU3','ZTU4','ZTU5')
+*          AND LOEVM_KO NE 'X'...
+*
+*      ENDIF.
+*      SELECT * INTO TABLE IT_A619
+*        FROM A619
+*        WHERE
+*         KSCHL IN ('ZTU1','ZTU2','ZTU3','ZTU4','ZTU5')
+*         AND DATBI GE <FS_VBKD>-FKDAT
+*              AND DATAB LE <FS_VBKD>-FKDAT
+*        AND
+*        VKORG = <FS_VBAK>-VKORG AND
+*     VTWEG = <FS_VBAK>-VTWEG AND
+*     MVGR5  = <FS_VBAP>-MVGR5 .
+*      IF SY-SUBRC = 0.
+*        SELECT * APPENDING TABLE IT_KONV_913
+*   FROM KONP
+*   FOR ALL ENTRIES IN IT_A619
+*   WHERE
+*   KNUMH = IT_A619-KNUMH
+*   AND KSCHL IN ('ZTU1','ZTU2','ZTU3','ZTU4','ZTU5')
+*          AND LOEVM_KO NE 'X'..
+*      ENDIF.
+**KFRST
+*    ENDIF.
+
+    IF i_konp_ztf1 IS NOT INITIAL.
+
+      LOOP AT i_konp_ztf1 INTO wa_konp_ztf1.
+
+
+        wa_a005_main-knumh = wa_konp_ztf1-knumh.
+        wa_a005_main-kschl = wa_konp_ztf1-kschl.
+        wa_a005_main-kbetr = wa_konp_ztf1-kbetr.
+
+        READ TABLE i_a005 INTO wa_a005 WITH KEY knumh = wa_konp_ztf1-knumh
+                                                kschl = wa_konp_ztf1-kschl.
+        IF sy-subrc = 0.
+          wa_a005_main-kunnr = wa_a005-kunnr.
+          wa_a005_main-matnr = wa_a005-matnr.
+          READ TABLE i_temp1 INTO wa_temp1 WITH KEY matnr = wa_a005-matnr
+                                                    kunnr = wa_a005-kunnr.
+          IF sy-subrc = 0.
+            wa_a005_main-vbeln = wa_temp1-vbeln.
+            wa_a005_main-posnr = wa_temp1-posnr.
+            APPEND wa_a005_main TO i_a005_main.
+          ENDIF.
+        ENDIF.
+        CLEAR : wa_a005_main, wa_temp1, wa_a005, wa_konp_ztf1.
+      ENDLOOP.
+    ENDIF.
+****ZTF2
+    IF i_temp1[] IS NOT INITIAL.
+      SELECT * FROM a005
+        INTO TABLE i_a005
+        FOR ALL ENTRIES IN i_temp1
+        WHERE kunnr = i_temp1-kunnr
+          AND matnr = i_temp1-matnr
+          AND datab LE <fs_vbkd>-fkdat
+          AND datbi GE <fs_vbkd>-fkdat
+          AND kschl = 'ZTF2'.
+    ENDIF.
+
+    IF i_a305[] IS NOT INITIAL.
+      SELECT * FROM konp
+        INTO TABLE i_konp_ztf2
+        FOR ALL ENTRIES IN i_a005
+        WHERE knumh = i_a005-knumh
+          AND kschl = 'ZTF2'
+          AND loevm_ko NE 'X'.
+
+    ELSE.
+      IF i_vbak[] IS NOT INITIAL.
+        SELECT * FROM a616
+       INTO TABLE i_a616
+       FOR ALL ENTRIES IN i_vbak
+       WHERE  mvgr2 = wa_vbap-mvgr2 AND
+              vkorg = i_vbak-vkorg AND
+              vtweg = i_vbak-vtweg
+         AND datbi GE <fs_vbkd>-fkdat
+         AND datab LE <fs_vbkd>-fkdat
+         AND kschl = 'ZTF2'.
+
+        IF i_a616[] IS NOT INITIAL.
+          SELECT * FROM konp
+            INTO TABLE i_konp_ztf2
+            FOR ALL ENTRIES IN i_a616
+            WHERE knumh = i_a616-knumh
+              AND kschl = 'ZTF2'
+              AND loevm_ko NE 'X'.
+        ENDIF.
+      ENDIF.
+
+
+    ENDIF.
+    IF i_konp_ztf2 IS NOT INITIAL.
+      LOOP AT i_konp_ztf2 INTO wa_konp_ztf2.
+
+
+        wa_a005_main-knumh = wa_konp_ztf2-knumh.
+        wa_a005_main-kschl = wa_konp_ztf2-kschl.
+        wa_a005_main-kbetr = wa_konp_ztf2-kbetr.
+
+        READ TABLE i_a005 INTO wa_a005 WITH KEY knumh = wa_konp_ztf2-knumh
+                                                kschl = wa_konp_ztf2-kschl.
+        IF sy-subrc = 0.
+          wa_a005_main-kunnr = wa_a005-kunnr.
+          wa_a005_main-matnr = wa_a005-matnr.
+          READ TABLE i_temp1 INTO wa_temp1 WITH KEY matnr = wa_a005-matnr
+                                                    kunnr = wa_a005-kunnr.
+          IF sy-subrc = 0.
+            wa_a005_main-vbeln = wa_temp1-vbeln.
+            wa_a005_main-posnr = wa_temp1-posnr.
+            APPEND wa_a005_main TO i_a005_main.
+          ENDIF.
+        ENDIF.
+        CLEAR : wa_a005_main, wa_temp1, wa_a005, wa_konp_ztf2.
+      ENDLOOP.
+    ENDIF.
+
+****ZTF3
+    IF i_temp1[] IS NOT INITIAL.
+      SELECT * FROM a005
+        INTO TABLE i_a005
+        FOR ALL ENTRIES IN i_temp1
+        WHERE kunnr = i_temp1-kunnr
+          AND matnr = i_temp1-matnr
+          AND datab LE <fs_vbkd>-fkdat
+          AND datbi GE <fs_vbkd>-fkdat
+          AND kschl = 'ZTF3'.
+    ENDIF.
+
+    IF i_a305[] IS NOT INITIAL.
+      SELECT * FROM konp
+        INTO TABLE i_konp_ztf3
+        FOR ALL ENTRIES IN i_a005
+        WHERE knumh = i_a005-knumh
+          AND kschl = 'ZTF3'
+          AND loevm_ko NE 'X'.
+
+    ELSE.
+      IF i_vbak IS NOT INITIAL.
+        SELECT * FROM a617
+       INTO TABLE i_a617
+       FOR ALL ENTRIES IN i_vbak
+       WHERE  mvgr3 = wa_vbap-mvgr3 AND
+              vkorg = i_vbak-vkorg AND
+              vtweg = i_vbak-vtweg
+         AND datbi GE <fs_vbkd>-fkdat
+         AND datab LE <fs_vbkd>-fkdat
+         AND kschl = 'ZTF3'.
+
+        IF i_a617[] IS NOT INITIAL.
+          SELECT * FROM konp
+            INTO TABLE i_konp_ztf3
+            FOR ALL ENTRIES IN i_a617
+            WHERE knumh = i_a617-knumh
+              AND kschl = 'ZTF3'
+              AND loevm_ko NE 'X'.
+        ENDIF.
+      ENDIF.
+
+    ENDIF.
+
+
+    IF i_konp_ztf3 IS NOT INITIAL.
+      LOOP AT i_konp_ztf3 INTO wa_konp_ztf3.
+
+
+        wa_a005_main-knumh = wa_konp_ztf3-knumh.
+        wa_a005_main-kschl = wa_konp_ztf3-kschl.
+        wa_a005_main-kbetr = wa_konp_ztf3-kbetr.
+
+        READ TABLE i_a005 INTO wa_a005 WITH KEY knumh = wa_konp_ztf3-knumh
+                                                kschl = wa_konp_ztf3-kschl.
+        IF sy-subrc = 0.
+          wa_a005_main-kunnr = wa_a005-kunnr.
+          wa_a005_main-matnr = wa_a005-matnr.
+          READ TABLE i_temp1 INTO wa_temp1 WITH KEY matnr = wa_a005-matnr
+                                                    kunnr = wa_a005-kunnr.
+          IF sy-subrc = 0.
+            wa_a005_main-vbeln = wa_temp1-vbeln.
+            wa_a005_main-posnr = wa_temp1-posnr.
+            APPEND wa_a005_main TO i_a005_main.
+          ENDIF.
+        ENDIF.
+        CLEAR : wa_a005_main, wa_temp1, wa_a005, wa_konp_ztf3.
+      ENDLOOP.
+    ENDIF.
+
+****ZTF4
+    IF i_temp1[] IS NOT INITIAL.
+      SELECT * FROM a005
+        INTO TABLE i_a005
+        FOR ALL ENTRIES IN i_temp1
+        WHERE kunnr = i_temp1-kunnr
+          AND matnr = i_temp1-matnr
+          AND datab LE <fs_vbkd>-fkdat
+          AND datbi GE <fs_vbkd>-fkdat
+          AND kschl = 'ZTF4'.
+    ENDIF.
+
+    IF i_a305[] IS NOT INITIAL.
+      SELECT * FROM konp
+        INTO TABLE i_konp_ztf4
+        FOR ALL ENTRIES IN i_a005
+        WHERE knumh = i_a005-knumh
+          AND kschl = 'ZTF4'
+          AND loevm_ko NE 'X'.
+
+    ELSE.
+      IF i_vbak IS NOT INITIAL.
+        SELECT * FROM a618
+       INTO TABLE i_a618
+       FOR ALL ENTRIES IN i_vbak
+       WHERE  mvgr4 = wa_vbap-mvgr4 AND
+              vkorg = i_vbak-vkorg AND
+              vtweg = i_vbak-vtweg
+         AND datbi GE <fs_vbkd>-fkdat
+         AND datab LE <fs_vbkd>-fkdat
+         AND kschl = 'ZTF4'.
+
+        IF i_a618[] IS NOT INITIAL.
+          SELECT * FROM konp
+            INTO TABLE i_konp_ztf4
+            FOR ALL ENTRIES IN i_a618
+            WHERE knumh = i_a618-knumh
+              AND kschl = 'ZTF4'
+              AND loevm_ko NE 'X'.
+        ENDIF.
+      ENDIF.
+
+    ENDIF.
+
+    IF i_konp_ztf4 IS NOT INITIAL.
+      LOOP AT i_konp_ztf4 INTO wa_konp_ztf4.
+
+
+        wa_a005_main-knumh = wa_konp_ztf4-knumh.
+        wa_a005_main-kschl = wa_konp_ztf4-kschl.
+        wa_a005_main-kbetr = wa_konp_ztf4-kbetr.
+
+        READ TABLE i_a005 INTO wa_a005 WITH KEY knumh = wa_konp_ztf4-knumh
+                                                kschl = wa_konp_ztf4-kschl.
+        IF sy-subrc = 0.
+          wa_a005_main-kunnr = wa_a005-kunnr.
+          wa_a005_main-matnr = wa_a005-matnr.
+          READ TABLE i_temp1 INTO wa_temp1 WITH KEY matnr = wa_a005-matnr
+                                                    kunnr = wa_a005-kunnr.
+          IF sy-subrc = 0.
+            wa_a005_main-vbeln = wa_temp1-vbeln.
+            wa_a005_main-posnr = wa_temp1-posnr.
+            APPEND wa_a005_main TO i_a005_main.
+          ENDIF.
+        ENDIF.
+        CLEAR : wa_a005_main, wa_temp1, wa_a005, wa_konp_ztf4.
+      ENDLOOP.
+    ENDIF.
+
+****ZTF5
+    IF i_temp1[] IS NOT INITIAL.
+      SELECT * FROM a005
+        INTO TABLE i_a005
+        FOR ALL ENTRIES IN i_temp1
+        WHERE kunnr = i_temp1-kunnr
+          AND matnr = i_temp1-matnr
+          AND datab LE <fs_vbkd>-fkdat
+          AND datbi GE <fs_vbkd>-fkdat
+          AND kschl = 'ZTF5'.
+    ENDIF.
+
+    IF i_a305[] IS NOT INITIAL.
+      SELECT * FROM konp
+        INTO TABLE i_konp_ztf5
+        FOR ALL ENTRIES IN i_a005
+        WHERE knumh = i_a005-knumh
+          AND kschl = 'ZTF5'
+          AND loevm_ko NE 'X'.
+
+    ELSE.
+      IF i_vbak IS NOT INITIAL.
+        SELECT * FROM a619
+       INTO TABLE i_a619
+       FOR ALL ENTRIES IN i_vbak
+       WHERE  mvgr5 = wa_vbap-mvgr5 AND
+              vkorg = i_vbak-vkorg AND
+              vtweg = i_vbak-vtweg
+         AND datbi GE <fs_vbkd>-fkdat
+         AND datab LE <fs_vbkd>-fkdat
+         AND kschl = 'ZTF5'.
+
+        IF i_a619[] IS NOT INITIAL.
+          SELECT * FROM konp
+            INTO TABLE i_konp_ztf5
+            FOR ALL ENTRIES IN i_a619
+            WHERE knumh = i_a619-knumh
+              AND kschl = 'ZTF5'
+              AND loevm_ko NE 'X'.
+        ENDIF.
+      ENDIF.
+
+
+    ENDIF.
+    IF i_konp_ztf5 IS NOT INITIAL.
+      LOOP AT i_konp_ztf5 INTO wa_konp_ztf5.
+
+
+        wa_a005_main-knumh = wa_konp_ztf5-knumh.
+        wa_a005_main-kschl = wa_konp_ztf5-kschl.
+        wa_a005_main-kbetr = wa_konp_ztf5-kbetr.
+
+        READ TABLE i_a005 INTO wa_a005 WITH KEY knumh = wa_konp_ztf5-knumh
+                                                kschl = wa_konp_ztf5-kschl.
+        IF sy-subrc = 0.
+          wa_a005_main-kunnr = wa_a005-kunnr.
+          wa_a005_main-matnr = wa_a005-matnr.
+          READ TABLE i_temp1 INTO wa_temp1 WITH KEY matnr = wa_a005-matnr
+                                                    kunnr = wa_a005-kunnr.
+          IF sy-subrc = 0.
+            wa_a005_main-vbeln = wa_temp1-vbeln.
+            wa_a005_main-posnr = wa_temp1-posnr.
+            APPEND wa_a005_main TO i_a005_main.
+          ENDIF.
+        ENDIF.
+        CLEAR : wa_a005_main, wa_temp1, wa_a005, wa_konp_ztf5.
+      ENDLOOP.
+    ENDIF.
+
+
+****ZTF6
+    IF i_temp1[] IS NOT INITIAL.
+      SELECT * FROM a005
+        INTO TABLE i_a005
+        FOR ALL ENTRIES IN i_temp1
+        WHERE kunnr = i_temp1-kunnr
+          AND matnr = i_temp1-matnr
+          AND datab LE <fs_vbkd>-fkdat
+          AND datbi GE <fs_vbkd>-fkdat
+          AND kschl = 'ZTF6'.
+    ENDIF.
+
+    IF i_a305[] IS NOT INITIAL.
+      SELECT * FROM konp
+        INTO TABLE i_konp_ztf6
+        FOR ALL ENTRIES IN i_a005
+        WHERE knumh = i_a005-knumh
+          AND kschl = 'ZTF6'
+          AND loevm_ko NE 'X'.
+
+    ELSE.
+      IF i_vbak IS NOT INITIAL.
+        SELECT * FROM a621
+       INTO TABLE i_a621
+       FOR ALL ENTRIES IN i_vbak
+       WHERE  kdkg1 = <fs_vbkd>-kdkg1 AND
+              vkorg = i_vbak-vkorg AND
+              vtweg = i_vbak-vtweg
+         AND datbi GE <fs_vbkd>-fkdat
+         AND datab LE <fs_vbkd>-fkdat
+         AND kschl = 'ZTF6'.
+
+        IF i_a621[] IS NOT INITIAL.
+          SELECT * FROM konp
+            INTO TABLE i_konp_ztf6
+            FOR ALL ENTRIES IN i_a621
+            WHERE knumh = i_a621-knumh
+              AND kschl = 'ZTF6'
+              AND loevm_ko NE 'X'.
+        ENDIF.
+      ENDIF.
+
+
+    ENDIF.
+
+    IF i_konp_ztf6 IS NOT INITIAL.
+      LOOP AT i_konp_ztf6 INTO wa_konp_ztf6.
+
+
+        wa_a005_main-knumh = wa_konp_ztf6-knumh.
+        wa_a005_main-kschl = wa_konp_ztf6-kschl.
+        wa_a005_main-kbetr = wa_konp_ztf6-kbetr.
+
+        READ TABLE i_a005 INTO wa_a005 WITH KEY knumh = wa_konp_ztf6-knumh
+                                                kschl = wa_konp_ztf6-kschl.
+        IF sy-subrc = 0.
+          wa_a005_main-kunnr = wa_a005-kunnr.
+          wa_a005_main-matnr = wa_a005-matnr.
+          READ TABLE i_temp1 INTO wa_temp1 WITH KEY matnr = wa_a005-matnr
+                                                    kunnr = wa_a005-kunnr.
+          IF sy-subrc = 0.
+            wa_a005_main-vbeln = wa_temp1-vbeln.
+            wa_a005_main-posnr = wa_temp1-posnr.
+            APPEND wa_a005_main TO i_a005_main.
+          ENDIF.
+        ENDIF.
+        CLEAR : wa_a005_main, wa_temp1, wa_a005, wa_konp_ztf6.
+      ENDLOOP.
+    ENDIF.
+
+
+****ZTF7
+    IF i_temp1[] IS NOT INITIAL.
+      SELECT * FROM a005
+        INTO TABLE i_a005
+        FOR ALL ENTRIES IN i_temp1
+        WHERE kunnr = i_temp1-kunnr
+          AND matnr = i_temp1-matnr
+          AND datab LE <fs_vbkd>-fkdat
+          AND datbi GE <fs_vbkd>-fkdat
+          AND kschl = 'ZTF7'.
+    ENDIF.
+
+    IF i_a305[] IS NOT INITIAL.
+      SELECT * FROM konp
+        INTO TABLE i_konp_ztf7
+        FOR ALL ENTRIES IN i_a005
+        WHERE knumh = i_a005-knumh
+          AND kschl = 'ZTF7'
+          AND loevm_ko NE 'X'.
+
+    ELSE.
+      IF i_vbak IS NOT INITIAL.
+        SELECT * FROM a622
+       INTO TABLE i_a622
+       FOR ALL ENTRIES IN i_vbak
+       WHERE  kdkg2 = <fs_vbkd>-kdkg2 AND
+              vkorg = i_vbak-vkorg AND
+              vtweg = i_vbak-vtweg
+         AND datbi GE <fs_vbkd>-fkdat
+         AND datab LE <fs_vbkd>-fkdat
+         AND kschl = 'ZTF7'.
+
+        IF i_a622[] IS NOT INITIAL.
+          SELECT * FROM konp
+            INTO TABLE i_konp_ztf7
+            FOR ALL ENTRIES IN i_a622
+            WHERE knumh = i_a622-knumh
+              AND kschl = 'ZTF7'
+              AND loevm_ko NE 'X'.
+        ENDIF.
+      ENDIF.
+
+
+    ENDIF.
+
+    IF i_konp_ztf7 IS NOT INITIAL.
+      LOOP AT i_konp_ztf7 INTO wa_konp_ztf7.
+
+
+        wa_a005_main-knumh = wa_konp_ztf7-knumh.
+        wa_a005_main-kschl = wa_konp_ztf7-kschl.
+        wa_a005_main-kbetr = wa_konp_ztf7-kbetr.
+
+        READ TABLE i_a005 INTO wa_a005 WITH KEY knumh = wa_konp_ztf7-knumh
+                                                kschl = wa_konp_ztf7-kschl.
+        IF sy-subrc = 0.
+          wa_a005_main-kunnr = wa_a005-kunnr.
+          wa_a005_main-matnr = wa_a005-matnr.
+          READ TABLE i_temp1 INTO wa_temp1 WITH KEY matnr = wa_a005-matnr
+                                                    kunnr = wa_a005-kunnr.
+          IF sy-subrc = 0.
+            wa_a005_main-vbeln = wa_temp1-vbeln.
+            wa_a005_main-posnr = wa_temp1-posnr.
+            APPEND wa_a005_main TO i_a005_main.
+          ENDIF.
+        ENDIF.
+        CLEAR : wa_a005_main, wa_temp1, wa_a005, wa_konp_ztf7.
+      ENDLOOP.
+    ENDIF.
+
+****ZTF8
+    IF i_temp1[] IS NOT INITIAL.
+      SELECT * FROM a005
+        INTO TABLE i_a005
+        FOR ALL ENTRIES IN i_temp1
+        WHERE kunnr = i_temp1-kunnr
+          AND matnr = i_temp1-matnr
+          AND datab LE <fs_vbkd>-fkdat
+          AND datbi GE <fs_vbkd>-fkdat
+          AND kschl = 'ZTF8'.
+    ENDIF.
+
+    IF i_a305[] IS NOT INITIAL.
+      SELECT * FROM konp
+        INTO TABLE i_konp_ztf8
+        FOR ALL ENTRIES IN i_a005
+        WHERE knumh = i_a005-knumh
+          AND kschl = 'ZTF8'
+          AND loevm_ko NE 'X'.
+
+    ELSE.
+      IF i_vbak IS NOT INITIAL.
+        SELECT * FROM a623
+       INTO TABLE i_a623
+       FOR ALL ENTRIES IN i_vbak
+       WHERE  kdkg3 = <fs_vbkd>-kdkg3 AND
+              vkorg = i_vbak-vkorg AND
+              vtweg = i_vbak-vtweg
+         AND datbi GE <fs_vbkd>-fkdat
+         AND datab LE <fs_vbkd>-fkdat
+         AND kschl = 'ZTF8'.
+
+        IF i_a623[] IS NOT INITIAL.
+          SELECT * FROM konp
+            INTO TABLE i_konp_ztf8
+            FOR ALL ENTRIES IN i_a623
+            WHERE knumh = i_a623-knumh
+              AND kschl = 'ZTF8'
+              AND loevm_ko NE 'X'.
+        ENDIF.
+      ENDIF.
+
+
+    ENDIF.
+
+    IF i_konp_ztf8 IS NOT INITIAL.
+      LOOP AT i_konp_ztf8 INTO wa_konp_ztf8.
+
+
+        wa_a005_main-knumh = wa_konp_ztf8-knumh.
+        wa_a005_main-kschl = wa_konp_ztf8-kschl.
+        wa_a005_main-kbetr = wa_konp_ztf8-kbetr.
+
+        READ TABLE i_a005 INTO wa_a005 WITH KEY knumh = wa_konp_ztf8-knumh
+                                                kschl = wa_konp_ztf8-kschl.
+        IF sy-subrc = 0.
+          wa_a005_main-kunnr = wa_a005-kunnr.
+          wa_a005_main-matnr = wa_a005-matnr.
+          READ TABLE i_temp1 INTO wa_temp1 WITH KEY matnr = wa_a005-matnr
+                                                    kunnr = wa_a005-kunnr.
+          IF sy-subrc = 0.
+            wa_a005_main-vbeln = wa_temp1-vbeln.
+            wa_a005_main-posnr = wa_temp1-posnr.
+            APPEND wa_a005_main TO i_a005_main.
+          ENDIF.
+        ENDIF.
+        CLEAR : wa_a005_main, wa_temp1, wa_a005, wa_konp_ztf8.
+      ENDLOOP.
+    ENDIF.
+
+****ZTF9
+    IF i_temp1[] IS NOT INITIAL.
+      SELECT * FROM a005
+        INTO TABLE i_a005
+        FOR ALL ENTRIES IN i_temp1
+        WHERE kunnr = i_temp1-kunnr
+          AND matnr = i_temp1-matnr
+          AND datab LE <fs_vbkd>-fkdat
+          AND datbi GE <fs_vbkd>-fkdat
+          AND kschl = 'ZTF9'.
+    ENDIF.
+
+    IF i_a305[] IS NOT INITIAL.
+      SELECT * FROM konp
+        INTO TABLE i_konp_ztf9
+        FOR ALL ENTRIES IN i_a005
+        WHERE knumh = i_a005-knumh
+          AND kschl = 'ZTF9'
+          AND loevm_ko NE 'X'.
+
+    ELSE.
+      IF i_vbak IS NOT INITIAL.
+        SELECT * FROM a624
+       INTO TABLE i_a624
+       FOR ALL ENTRIES IN i_vbak
+       WHERE  kdkg4 = <fs_vbkd>-kdkg4 AND
+              vkorg = i_vbak-vkorg AND
+              vtweg = i_vbak-vtweg
+         AND datbi GE <fs_vbkd>-fkdat
+         AND datab LE <fs_vbkd>-fkdat
+         AND kschl = 'ZTF9'.
+
+        IF i_a624[] IS NOT INITIAL.
+          SELECT * FROM konp
+            INTO TABLE i_konp_ztf9
+            FOR ALL ENTRIES IN i_a624
+            WHERE knumh = i_a624-knumh
+              AND kschl = 'ZTF9'
+              AND loevm_ko NE 'X'.
+        ENDIF.
+      ENDIF.
+
+
+    ENDIF.
+
+    IF i_konp_ztf9 IS NOT INITIAL.
+      LOOP AT i_konp_ztf9 INTO wa_konp_ztf9.
+
+
+        wa_a005_main-knumh = wa_konp_ztf9-knumh.
+        wa_a005_main-kschl = wa_konp_ztf9-kschl.
+        wa_a005_main-kbetr = wa_konp_ztf9-kbetr.
+
+        READ TABLE i_a005 INTO wa_a005 WITH KEY knumh = wa_konp_ztf9-knumh
+                                                kschl = wa_konp_ztf9-kschl.
+        IF sy-subrc = 0.
+          wa_a005_main-kunnr = wa_a005-kunnr.
+          wa_a005_main-matnr = wa_a005-matnr.
+          READ TABLE i_temp1 INTO wa_temp1 WITH KEY matnr = wa_a005-matnr
+                                                    kunnr = wa_a005-kunnr.
+          IF sy-subrc = 0.
+            wa_a005_main-vbeln = wa_temp1-vbeln.
+            wa_a005_main-posnr = wa_temp1-posnr.
+            APPEND wa_a005_main TO i_a005_main.
+          ENDIF.
+        ENDIF.
+        CLEAR : wa_a005_main, wa_temp1, wa_a005, wa_konp_ztf9.
+      ENDLOOP.
+    ENDIF.
+
+****ZTFA
+    IF i_temp1[] IS NOT INITIAL.
+      SELECT * FROM a005
+        INTO TABLE i_a005
+        FOR ALL ENTRIES IN i_temp1
+        WHERE kunnr = i_temp1-kunnr
+          AND matnr = i_temp1-matnr
+          AND datab LE <fs_vbkd>-fkdat
+          AND datbi GE <fs_vbkd>-fkdat
+          AND kschl = 'ZTFA'.
+    ENDIF.
+
+    IF i_a305[] IS NOT INITIAL.
+      SELECT * FROM konp
+        INTO TABLE i_konp_ztfa
+        FOR ALL ENTRIES IN i_a005
+        WHERE knumh = i_a005-knumh
+          AND kschl = 'ZTFA'
+          AND loevm_ko NE 'X'.
+
+    ELSE.
+      IF i_vbak IS NOT INITIAL.
+        SELECT * FROM a625
+       INTO TABLE i_a625
+       FOR ALL ENTRIES IN i_vbak
+       WHERE  kdkg5 = <fs_vbkd>-kdkg5 AND
+              vkorg = i_vbak-vkorg AND
+              vtweg = i_vbak-vtweg
+         AND datbi GE <fs_vbkd>-fkdat
+         AND datab LE <fs_vbkd>-fkdat
+         AND kschl = 'ZTFA'.
+
+        IF i_a625[] IS NOT INITIAL.
+          SELECT * FROM konp
+            INTO TABLE i_konp_ztfa
+            FOR ALL ENTRIES IN i_a625
+            WHERE knumh = i_a625-knumh
+              AND kschl = 'ZTFA'
+              AND loevm_ko NE 'X'.
+        ENDIF.
+      ENDIF.
+
+
+    ENDIF.
+
+    IF i_konp_ztfa IS NOT INITIAL.
+      LOOP AT i_konp_ztfa INTO wa_konp_ztfa.
+
+
+        wa_a005_main-knumh = wa_konp_ztfa-knumh.
+        wa_a005_main-kschl = wa_konp_ztfa-kschl.
+        wa_a005_main-kbetr = wa_konp_ztfa-kbetr.
+
+        READ TABLE i_a005 INTO wa_a005 WITH KEY knumh = wa_konp_ztfa-knumh
+                                                kschl = wa_konp_ztfa-kschl.
+        IF sy-subrc = 0.
+          wa_a005_main-kunnr = wa_a005-kunnr.
+          wa_a005_main-matnr = wa_a005-matnr.
+          READ TABLE i_temp1 INTO wa_temp1 WITH KEY matnr = wa_a005-matnr
+                                                    kunnr = wa_a005-kunnr.
+          IF sy-subrc = 0.
+            wa_a005_main-vbeln = wa_temp1-vbeln.
+            wa_a005_main-posnr = wa_temp1-posnr.
+            APPEND wa_a005_main TO i_a005_main.
+          ENDIF.
+        ENDIF.
+        CLEAR : wa_a005_main, wa_temp1, wa_a005, wa_konp_ztfa.
+      ENDLOOP.
+    ENDIF.
+
+
+******EOC ADDED BY ARU .S AND VK GAUTAM ON DATED 13.03.2019 FOR ZTF1 TO ZTFA CHARGES RMS 1431
+
+
+
+
+
+
+
+
+*LOGIC A913
+
+    IF i_vbak[] IS NOT INITIAL.
+      SELECT * FROM a913
+        INTO TABLE i_a913
+        FOR ALL ENTRIES IN i_vbak
+        WHERE oicontnr = i_vbak-vbeln
+          AND datbi GE <fs_vbkd>-fkdat
+          AND datab LE <fs_vbkd>-fkdat
+          AND kschl IN ('ZPR3', 'ZPR5', 'ZSPL', 'ZPR6', 'ZN00', 'ZN13', 'ZN14').
+    ENDIF.
+
+    IF i_a913[] IS NOT INITIAL.
+      SELECT * FROM konp
+        INTO TABLE i_konp_913
+        FOR ALL ENTRIES IN i_a913
+        WHERE knumh = i_a913-knumh
+          AND kschl IN ('ZPR3', 'ZPR5', 'ZSPL', 'ZPR6', 'ZN00', 'ZN13', 'ZN14')
+          AND loevm_ko NE 'X'.
+    ENDIF.
+
+    LOOP AT i_a913 INTO wa_a913.
+      wa_a913_main-kschl = wa_a913-kschl.
+      wa_a913_main-oicontnr = wa_a913-oicontnr.
+      wa_a913_main-datbi = wa_a913-datbi.
+      wa_a913_main-datab = wa_a913-datab.
+      wa_a913_main-knumh = wa_a913-knumh.
+
+      READ TABLE i_konp_913 INTO wa_konp_913 WITH KEY knumh = wa_a913-knumh
+                                                      kschl = wa_a913-kschl.
+      IF sy-subrc = 0.
+        wa_a913_main-kbetr = wa_konp_913-kbetr.
+        APPEND wa_a913_main TO i_a913_main.
+        CLEAR : wa_a913_main.
+      ENDIF.
+    ENDLOOP.
+
+*LOGIC A305
+    LOOP AT i_vbap INTO wa_vbap.
+      READ TABLE i_vbak INTO wa_vbak WITH KEY vbeln = wa_vbap-vbeln.
+      IF sy-subrc = 0.
+        wa_temp1-vbeln = wa_vbap-vbeln.
+        wa_temp1-posnr = wa_vbap-posnr.
+        wa_temp1-matnr = wa_vbap-matnr.
+        wa_temp1-kunnr = wa_vbak-kunnr.
+        APPEND wa_temp1 TO i_temp1.
+        CLEAR : wa_temp1.
+      ENDIF.
+    ENDLOOP.
+
+    IF i_temp1[] IS NOT INITIAL.
+      SELECT * FROM a305
+        INTO TABLE i_a305
+        FOR ALL ENTRIES IN i_temp1
+        WHERE kunnr = i_temp1-kunnr
+          AND matnr = i_temp1-matnr
+          AND datab LE <fs_vbkd>-fkdat
+          AND datbi GE <fs_vbkd>-fkdat
+          AND kschl IN ('ZPR3', 'ZPR5', 'ZSPL', 'ZPR6', 'ZN00', 'ZN13', 'ZN14').
+    ENDIF.
+
+    IF i_a305[] IS NOT INITIAL.
+      SELECT * FROM konp
+        INTO TABLE i_konp_a305
+        FOR ALL ENTRIES IN i_a305
+        WHERE knumh = i_a305-knumh
+          AND kschl IN ('ZPR3', 'ZPR5', 'ZSPL', 'ZPR6', 'ZN00', 'ZN13', 'ZN14')
+          AND loevm_ko NE 'X'.
+    ENDIF.
+
+    LOOP AT i_konp_a305 INTO wa_konp_a305.
+      wa_a305_main-knumh = wa_konp_a305-knumh.
+      wa_a305_main-kschl = wa_konp_a305-kschl.
+      wa_a305_main-kbetr = wa_konp_a305-kbetr.
+
+      READ TABLE i_a305 INTO wa_a305 WITH KEY knumh = wa_konp_a305-knumh
+                                              kschl = wa_konp_a305-kschl.
+      IF sy-subrc = 0.
+        wa_a305_main-kunnr = wa_a305-kunnr.
+        wa_a305_main-matnr = wa_a305-matnr.
+        READ TABLE i_temp1 INTO wa_temp1 WITH KEY matnr = wa_a305-matnr
+                                                  kunnr = wa_a305-kunnr.
+        IF sy-subrc = 0.
+          wa_a305_main-vbeln = wa_temp1-vbeln.
+          wa_a305_main-posnr = wa_temp1-posnr.
+          APPEND wa_a305_main TO i_a305_main.
+        ENDIF.
+      ENDIF.
+      CLEAR : wa_a305_main, wa_temp1, wa_a305, wa_konp_a305.
+    ENDLOOP.
+*{   INSERT         DVRK996415                                        2
+*LOGIC A927
+    LOOP AT i_vbap INTO wa_vbap.
+      READ TABLE i_vbak INTO wa_vbak WITH KEY vbeln = wa_vbap-vbeln.
+      IF sy-subrc = 0.
+        wa_temp2-vbeln = wa_vbap-vbeln.
+        wa_temp2-posnr = wa_vbap-posnr.
+        wa_temp2-matnr = wa_vbap-matnr.
+        wa_temp2-vtweg = wa_vbak-vtweg.
+        wa_temp2-pltyp = <fs_vbkd>-pltyp.
+        APPEND wa_temp2 TO i_temp2.
+        CLEAR : wa_temp1.
+      ENDIF.
+    ENDLOOP.
+
+    IF i_temp2[] IS NOT INITIAL.
+      IF <fs_a927> IS ASSIGNED AND <fs_a927>[] IS INITIAL.
+
+        SELECT * FROM a927
+          INTO TABLE i_a927
+          FOR ALL ENTRIES IN i_temp2
+          WHERE matnr = i_temp2-matnr
+            AND vtweg = i_temp2-vtweg
+            AND pltyp = i_temp2-pltyp
+            AND vkorg = komk-vkorg  " ADDED BY XSAP_AB2-AV TO IMPROVE PERFORMANCE
+            AND datab LE <fs_vbkd>-fkdat
+            AND datbi GE <fs_vbkd>-fkdat
+            AND kschl IN ('ZPR3', 'ZPR5', 'ZSPL', 'ZPR6', 'ZN00', 'ZN13', 'ZN14').
+        IF sy-subrc = 0 AND <fs_a927> IS ASSIGNED.
+** -> BEGIN OF CHANGES BY  KRITIKA ON 23.10.2024 FOR ATC
+          MOVE i_a927[] TO <fs_a927>[].      "#EC CI_FLDEXT_OK[2215424]
+** <- END OF CHANGES BY KRITIKA ON 23.10.2024 FOR ATC
+        ENDIF.
+      ELSE.
+        MOVE <fs_a927>[] TO i_a927[].
+      ENDIF.
+    ENDIF.
+
+    IF i_a927[] IS NOT INITIAL.
+      SELECT * FROM konp
+        INTO TABLE i_konp_a927
+        FOR ALL ENTRIES IN i_a927
+        WHERE knumh = i_a927-knumh
+          AND kschl IN ('ZPR3', 'ZPR5', 'ZSPL', 'ZPR6', 'ZN00', 'ZN13', 'ZN14')
+          AND loevm_ko NE 'X'.
+    ENDIF.
+
+    LOOP AT i_konp_a927 INTO wa_konp_a927.
+      wa_a927_main-knumh = wa_konp_a927-knumh.
+      wa_a927_main-kschl = wa_konp_a927-kschl.
+      wa_a927_main-kbetr = wa_konp_a927-kbetr.
+
+      READ TABLE i_a927 INTO wa_a927 WITH KEY knumh = wa_konp_a927-knumh
+                                              kschl = wa_konp_a927-kschl.
+      IF sy-subrc = 0.
+*    WA_A927_MAIN-KUNNR = WA_A927-KUNNR.
+        wa_a927_main-matnr = wa_a927-matnr.
+        READ TABLE i_temp2 INTO wa_temp2 WITH KEY matnr = wa_a927-matnr.
+*                                              KUNNR = WA_A927-KUNNR.
+        IF sy-subrc = 0.
+          wa_a927_main-vbeln = wa_temp2-vbeln.
+          wa_a927_main-posnr = wa_temp2-posnr.
+          APPEND wa_a927_main TO i_a927_main.
+        ENDIF.
+      ENDIF.
+      CLEAR : wa_a927_main, wa_temp2, wa_a927, wa_konp_a927.
+    ENDLOOP.
+*}   INSERT
+
+* LOGIC FOR A918
+    IF i_vbap[] IS NOT INITIAL.
+      SELECT * FROM a918 INTO TABLE i_a918
+        FOR ALL ENTRIES IN i_vbap
+        WHERE oipsdrc = i_vbap-oidrc
+        AND matnr = i_vbap-matnr
+        AND datab LE <fs_vbkd>-fkdat
+        AND datbi GE <fs_vbkd>-fkdat
+        AND kschl IN ('ZPR3', 'ZPR5', 'ZSPL', 'ZPR6', 'ZN00', 'ZN13', 'ZN14').
+    ENDIF.
+
+    IF i_a918[] IS NOT INITIAL.
+      SELECT * FROM konp
+        INTO TABLE i_konp_a918
+        FOR ALL ENTRIES IN i_a918
+        WHERE knumh = i_a918-knumh
+          AND kschl IN ('ZPR3', 'ZPR5', 'ZSPL', 'ZPR6', 'ZN00', 'ZN13', 'ZN14')
+          AND loevm_ko NE 'X'.
+    ENDIF.
+
+    LOOP AT i_konp_a918 INTO wa_konp_a918.
+      wa_a918_main-knumh = wa_konp_a918-knumh.
+      wa_a918_main-kschl = wa_konp_a918-kschl.
+      wa_a918_main-kbetr = wa_konp_a918-kbetr.
+
+      READ TABLE i_a918 INTO wa_a918 WITH KEY knumh = wa_konp_a918-knumh
+                                              kschl = wa_konp_a918-kschl.
+      IF sy-subrc = 0.
+        wa_a918_main-oipsdrc = wa_a918-oipsdrc.
+        wa_a918_main-matnr = wa_a918-matnr.
+        APPEND wa_a918_main TO i_a918_main.
+
+      ENDIF.
+      CLEAR : wa_a305_main, wa_temp1, wa_a305, wa_konp_a305.
+    ENDLOOP.
+
+
+
+*MAIN LOGIC
+
+*****SOC CHANGED BY ARU AND VK GAUTAM ON DATE 8/4/2019 PRICING CHANGE
+    READ TABLE i_vbak INTO wa_vbak WITH KEY vbeln = wa_vbap-vbeln.
+
+*    IF <FS_VBAK>-AUDAT LT '20190401'.
+***"""" CHANGED BY ARU AND SHWETA SHARMA ON DATED 12/9/2019 CHARM ID 4000000783 THE PRICING CONDITION IMPLEMENTED ON CONTRACTS ONLY AFTER 01.04.2019 ON BASIS OF BILLING DATE
+    IF <fs_vbkd>-fkdat LT '20190401'.
+
+      LOOP AT xkomv INTO wa_komv WHERE kschl EQ 'ZPR3' OR
+                                       kschl EQ 'ZPR5' OR
+                                       kschl EQ 'ZSPL' OR
+                                       kschl EQ 'ZPR6' OR
+                                       kschl EQ 'ZN00' OR
+                                       kschl EQ 'ZN13' OR
+                                       kschl EQ 'ZN14'.
+
+        IF wa_komv-kpein IS NOT INITIAL.
+*    W_TOTAL = W_TOTAL + ( WA_KOMV-KBETR / WA_KOMV-KPEIN )  .
+          w_total = w_total +  wa_komv-kbetr .
+        ENDIF.
+      ENDLOOP.
+    ELSE.
+
+      CLEAR l_kon.
+*LOOP AT I_VBAP INTO DATA(WA_VBAP) WHERE
+**SOC BY RAVI/MUSKAN ON 19.01.2026 Addition of ZC in pricing TR:DVRK9A1P75
+      IF <fs_vbap>-kondm = 'Z1' OR <fs_vbap>-kondm = 'Z2' OR <fs_vbap>-kondm = 'Z3' OR <fs_vbap>-kondm = 'ZC'.
+**EOC BY RAVI/MUSKAN ON 19.01.2026 Addition of ZC in pricing TR:DVRK9A1P75
+*      L_KON = 'X'.
+*    ENDIF.
+*  EXIT.
+*  ENDLOOP.
+*    IF L_KON = 'X'..
+        DATA wa_a029 TYPE a029.
+        DATA wa_konp_a029 TYPE konp.
+        DATA it_a029 TYPE TABLE OF a029.
+        DATA it_konp_a029 TYPE TABLE OF konp.
+        SELECT  * INTO TABLE it_a029
+          FROM a029
+          WHERE
+          vkorg = <fs_vbak>-vkorg
+          AND
+          vtweg = <fs_vbak>-vtweg
+          AND
+          kschl = 'ZUTF'
+          AND
+          kondm = <fs_vbap>-kondm
+            AND datbi GE <fs_vbkd>-fkdat
+                 AND datab LE <fs_vbkd>-fkdat.
+        IF sy-subrc = 0.
+          SELECT * INTO TABLE  it_konp_a029
+            FROM konp
+            FOR ALL ENTRIES IN it_a029
+            WHERE
+            knumh = it_a029-knumh
+             AND kschl = 'ZUTF'
+          AND loevm_ko NE 'X'.
+        ENDIF.
+
+*   ENDIF.
+*BREAK-POINT.
+        CLEAR : w_total_v,w_total_v1.
+        LOOP AT xkomv INTO wa_komv WHERE kschl EQ 'ZTU1' OR
+                                         kschl EQ 'ZTU2' OR
+                                         kschl EQ 'ZTU3' OR
+                                         kschl EQ 'ZTU4' OR
+                                         kschl EQ 'ZTU5' .
+
+*        IF WA_KOMV-KPEIN IS NOT INITIAL.
+*          READ TABLE IT_A029 INTO WA_A029 WITH KEY KONDM = <FS_VBAP>-KONDM.
+*          IF SY-SUBRC = 0.
+*            READ TABLE IT_KONP_A029 INTO WA_KONP_A029 WITH KEY KNUMH = WA_A029-KNUMH." KSCHL = WA_KOMV-KSCHL .
+*            IF SY-SUBRC = 0.
+*              CLEAR W_TOTAL_V1.
+*              WA_KOMV-KBETR = WA_KOMV-KBETR / 10.
+*              W_TOTAL_V1  =  WA_KONP_A029-KBETR ."* WA_KOMV-KBETR .
+*              W_TOTAL_V1 = W_TOTAL_V1 / 10000.
+*    W_TOTAL = W_TOTAL + ( WA_KOMV-KBETR / WA_KOMV-KPEIN )  .
+          w_total_v = w_total_v +  wa_komv-kbetr."W_TOTAL_V1.
+*            ENDIF.
+*          ENDIF.
+        ENDLOOP.
+*      ENDIF.
+*        ELSE.
+      ENDIF.
+*    ENDIF.
+*****EOC CHANGED BY ARU AND VK GAUTAM ON DATE 8/4/2019 PRICING CHANGE
+
+      LOOP AT xkomv INTO wa_komv WHERE kschl EQ 'ZTF1' OR
+                                   kschl EQ 'ZTF2' OR
+                                   kschl EQ 'ZTF3' OR
+                                   kschl EQ 'ZTF4' OR
+                                   kschl EQ 'ZTF5' OR
+                                   kschl EQ 'ZTF6' OR
+                                   kschl EQ 'ZTF7' OR
+                                   kschl EQ 'ZTF8' OR
+                                   kschl EQ 'ZTF9' OR
+                                   kschl EQ 'ZTFA' .
+
+
+        IF wa_komv-kpein IS NOT INITIAL.
+*    W_TOTAL = W_TOTAL + ( WA_KOMV-KBETR / WA_KOMV-KPEIN )  .
+          w_total = w_total +  wa_komv-kbetr .
+        ENDIF.
+      ENDLOOP.
+
+
+*ENDIF.
+    ENDIF.
+*====================
+    IF <fs_vbak>-abrvw <> 'Z01'.
+
+      LOOP AT xkomv INTO wa_xkomv1.
+        CLEAR : wa_penal1, wa_zcontrcls1.
+        READ TABLE it_penal INTO wa_penal1 WITH KEY kschl = wa_xkomv1-kschl.
+        IF  wa_knvv-kdgrp = '63'.
+          w_multiplier = wa_penal1-yy_mulripl1.
+        ELSE.
+          w_multiplier = wa_penal1-yy_multiplier.
+        ENDIF.
+        READ TABLE it_zcontrcls INTO wa_zcontrcls1 WITH KEY
+        yyvbeln = <fs_vbap>-vbeln
+        yyposnr = <fs_vbap>-posnr
+        yyclause_id = wa_penal1-yy_clause."KSCHL = WA_XKOMV1-KSCHL.
+
+
+**SOC BY RAVI/MUSKAN ON 19.01.2026 Addition of ZC in pricing TR:DVRK9A1P75
+        IF <fs_vbap>-kondm = 'Z1' OR <fs_vbap>-kondm = 'Z2' OR <fs_vbap>-kondm = 'Z3' OR <fs_vbap>-kondm = 'ZC'.
+**EOC BY RAVI/MUSKAN ON 19.01.2026 Addition of ZC in pricing TR:DVRK9A1P75
+          IF wa_xkomv1-kschl <> 'ZG09'.
+            IF w_total IS NOT INITIAL.
+              w_total_temp = w_total.
+              CLEAR w_total.
+            ENDIF.
+          ELSE.
+            w_total = w_total_temp.
+          ENDIF.
+        ENDIF.
+
+        CASE wa_xkomv1-kschl.
+          WHEN 'ZG03'.
+            wa_xkomv1-kbetr = ( w_total  + w_total_v ) * w_multiplier.
+            wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+            wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+            wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt / 1000.
+            IF      wa_xkomv1-kwert > 0 AND wa_komv-kpein > 0 .
+              wa_xkomv1-kwert = wa_xkomv1-kwert  / wa_komv-kpein .
+            ENDIF.
+            MODIFY xkomv FROM wa_xkomv1 TRANSPORTING kbetr kawrt kwert.
+          WHEN 'ZG05'.
+            wa_xkomv1-kbetr = ( w_total  + w_total_v ) * w_multiplier.
+            wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+*     WA_XKOMV1-KWERT = WA_XKOMV1-KBETR * WA_XKOMV1-KAWRT.
+            wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+            wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt / 1000.
+            IF      wa_xkomv1-kwert > 0 AND wa_komv-kpein > 0 .
+              wa_xkomv1-kwert = wa_xkomv1-kwert  / wa_komv-kpein.
+            ENDIF.
+            MODIFY xkomv FROM wa_xkomv1 TRANSPORTING kbetr kawrt kwert.
+
+          WHEN 'ZG07'.
+            wa_xkomv1-kbetr = ( w_total  + w_total_v ) * w_multiplier.
+            wa_xkomv1-kawrt  = wa_zcontrcls1-yyzmeng.
+*     WA_XKOMV1-KWERT = WA_XKOMV1-KBETR * WA_XKOMV1-KAWRT.
+            wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+            wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt  / 1000 .
+            IF      wa_xkomv1-kwert > 0 AND wa_komv-kpein > 0 ..
+              wa_xkomv1-kwert = wa_xkomv1-kwert / wa_komv-kpein.
+            ENDIF.
+            MODIFY xkomv FROM wa_xkomv1 TRANSPORTING kbetr kawrt kwert.
+          WHEN 'ZG08'.
+            wa_xkomv1-kbetr = ( w_total  + w_total_v ) * w_multiplier.
+            wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+*           WA_XKOMV1-KWERT = WA_XKOMV1-KBETR * WA_XKOMV1-KAWRT.
+            wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+            wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt / 1000.
+            IF      wa_xkomv1-kwert > 0 AND wa_komv-kpein > 0 ..
+              wa_xkomv1-kwert = wa_xkomv1-kwert  / wa_komv-kpein.
+            ENDIF.
+            MODIFY xkomv FROM wa_xkomv1 TRANSPORTING kbetr kawrt kwert.
+          WHEN 'ZS09'.
+            wa_xkomv1-kbetr =  w_total_v  * w_multiplier.
+            wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+*           WA_XKOMV1-KWERT = WA_XKOMV1-KBETR * WA_XKOMV1-KAWRT.
+            wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+            wa_kawrt = wa_xkomv1-kawrt .
+            IF wa_komv-kpein > 0 .
+              wa_xkomv1-kwert = wa_xkomv1-kbetr *  wa_kawrt / wa_komv-kpein / 1000.
+*            IF      WA_XKOMV1-KWERT > 0.
+*            WA_XKOMV1-KWERT = WA_XKOMV1-KWERT / 1000.
+            ENDIF.
+            MODIFY xkomv FROM wa_xkomv1 TRANSPORTING kbetr kawrt kwert.
+          WHEN 'ZG09' .
+            wa_xkomv1-kbetr =  w_total   * w_multiplier.
+            wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+*           WA_XKOMV1-KWERT = WA_XKOMV1-KBETR * WA_XKOMV1-KAWRT.
+            wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+            wa_kawrt = wa_xkomv1-kawrt .
+            IF wa_komv-kpein > 0 .
+              wa_xkomv1-kwert = wa_xkomv1-kbetr *  wa_kawrt / wa_komv-kpein / 1000.
+*            IF      WA_XKOMV1-KWERT > 0.
+*            WA_XKOMV1-KWERT = WA_XKOMV1-KWERT / 1000.
+            ENDIF.
+            MODIFY xkomv FROM wa_xkomv1 TRANSPORTING kbetr kawrt kwert.
+*{   INSERT         DVRK9A0021                                       11
+          WHEN 'ZG10'.
+            wa_xkomv1-kbetr = ( w_total  + w_total_v ) * w_multiplier.
+            wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+            wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+            wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt / 1000.
+            IF      wa_xkomv1-kwert > 0 AND wa_komv-kpein > 0 .
+              wa_xkomv1-kwert = wa_xkomv1-kwert  / wa_komv-kpein .
+            ENDIF.
+            MODIFY xkomv FROM wa_xkomv1 TRANSPORTING kbetr kawrt kwert.
+*}   INSERT
+          WHEN 'ZUT1' OR 'ZUT2' OR 'ZUT3' OR 'ZUT4' OR 'ZUT5'.
+            wa_xkomv1-kbetr = w_total_v * w_multiplier.
+            wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+            wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+            wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt / 1000.
+            IF      wa_xkomv1-kwert > 0 AND wa_komv-kpein > 0 .
+              wa_xkomv1-kwert = wa_xkomv1-kwert  / wa_komv-kpein .
+            ENDIF.
+            MODIFY xkomv FROM wa_xkomv1 TRANSPORTING kbetr kawrt kwert.
+        ENDCASE.
+
+      ENDLOOP.
+
+    ELSEIF <fs_vbak>-abrvw = 'Z01'.
+
+
+*DATA WA_XKOMV2 TYPE
+      LOOP AT xkomv INTO wa_xkomv1 WHERE kschl  = 'ZG03' OR kschl  = 'ZG05' OR kschl  = 'ZG07'
+*{   REPLACE        DVRK9A305N                                       17
+*\     OR KSCHL  = 'ZG08' OR KSCHL  = 'ZG09'.   .
+           OR kschl  = 'ZG08' OR kschl  = 'ZG09' OR kschl  = 'ZG10' OR kschl = 'ZS09'.     .
+*}   REPLACE
+        CLEAR : wa_penal1, wa_zcontrcls1.
+        READ TABLE it_penal INTO wa_penal1 WITH KEY kschl = wa_xkomv1-kschl.
+        IF  wa_knvv-kdgrp = '63'.
+          w_multiplier = wa_penal1-yy_mulripl1.
+        ELSE.
+          w_multiplier = wa_penal1-yy_multiplier.
+        ENDIF.
+        READ TABLE it_zcontrcls INTO wa_zcontrcls1 WITH KEY
+        yyvbeln = <fs_vbap>-vbeln
+        yyposnr = <fs_vbap>-posnr
+        yyclause_id = wa_penal1-yy_clause."KSCHL = WA_XKOMV1-KSCHL.
+
+**SOC BY RAVI/MUSKAN ON 19.01.2026 Addition of ZC in pricing TR:DVRK9A1P75
+        IF <fs_vbap>-kondm = 'Z1' OR <fs_vbap>-kondm = 'Z2' OR <fs_vbap>-kondm = 'Z3' OR <fs_vbap>-kondm = 'ZC'.
+**EOC BY RAVI/MUSKAN ON 19.01.2026 Addition of ZC in pricing TR:DVRK9A1P75
+          IF wa_xkomv1-kschl <> 'ZG09'.
+            IF w_total IS NOT INITIAL.
+              w_total_temp = w_total.
+              CLEAR w_total.
+            ENDIF.
+          ELSE.
+            w_total = w_total_temp.
+          ENDIF.
+        ENDIF.
+
+
+        CASE wa_xkomv1-kschl.
+          WHEN 'ZG03'.
+            wa_xkomv1-kbetr = ( w_total  + w_total_v ) * w_multiplier.
+            wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+            wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt.
+            IF wa_komv-kpein > 0 .
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100 / wa_komv-kpein.
+            ENDIF.
+            IF      wa_xkomv1-kwert > 0.
+              wa_xkomv1-kwert = wa_xkomv1-kwert / 100.
+            ENDIF.
+          WHEN 'ZG05' OR 'ZG07'.
+
+            CLEAR w_val.
+*            LOOP AT I_VBAK INTO WA_VBAK.  "COMMENT BY POOJA  / MANOJ CHARM 4000005296
+            READ TABLE i_oij_el_cp_layt INTO wa_oij_el_cp_layt WITH KEY vbeln = wa_vbak-vbeln.
+            IF sy-subrc = 0.
+            ENDIF.
+***********BEGIN OF CHANGES BY POOJA  / MANOJ CHARM 4000005296***************
+*     ZPR3
+*              READ TABLE I_A913_MAIN INTO WA_A913_MAIN WITH KEY OICONTNR = WA_VBAK-VBELN
+*                                                                KSCHL = 'ZPR3'.
+*              IF SY-SUBRC EQ 0.
+*                W_RATE_ZPR3 =  WA_A913_MAIN-KBETR.
+*                W_AMT_ZPR3  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*              ELSEIF SY-SUBRC NE 0.
+*                READ TABLE I_A305_MAIN INTO WA_A305_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                  KSCHL = 'ZPR3'.
+*                IF SY-SUBRC = 0.
+*                  W_RATE_ZPR3 =  WA_A305_MAIN-KBETR.
+**{   INSERT         DVRK996415                                        4
+*                ELSEIF SY-SUBRC NE 0.
+*                  READ TABLE I_A927_MAIN INTO WA_A927_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                    KSCHL = 'ZPR3'.
+*                  IF SY-SUBRC = 0.
+*                    W_RATE_ZPR3 =  WA_A927_MAIN-KBETR.
+*                    W_AMT_ZPR3  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                  ENDIF.
+**}   INSERT
+*                  W_AMT_ZPR3  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                ENDIF.
+*              ENDIF.
+*
+**     ZPR5
+*              READ TABLE I_A913_MAIN INTO WA_A913_MAIN WITH KEY OICONTNR = WA_VBAK-VBELN
+*                                                                KSCHL = 'ZPR5'.
+*              IF SY-SUBRC EQ 0.
+*                W_RATE_ZPR5 =  WA_A913_MAIN-KBETR.
+*                W_AMT_ZPR5  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*              ELSEIF SY-SUBRC NE 0.
+*                READ TABLE I_A305_MAIN INTO WA_A305_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                  KSCHL = 'ZPR5'.
+*                IF SY-SUBRC = 0.
+*                  W_RATE_ZPR5 =  WA_A305_MAIN-KBETR.
+**{   INSERT         DVRK996415                                        5
+*                ELSEIF SY-SUBRC NE 0.
+*                  READ TABLE I_A927_MAIN INTO WA_A927_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                    KSCHL = 'ZPR5'.
+*                  IF SY-SUBRC = 0.
+*                    W_RATE_ZPR3 =  WA_A927_MAIN-KBETR.
+*                    W_AMT_ZPR3  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                  ENDIF.
+**}   INSERT
+*                  W_AMT_ZPR5  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                ENDIF.
+*              ENDIF.
+*
+**     ZSPL
+*              READ TABLE I_A913_MAIN INTO WA_A913_MAIN WITH KEY OICONTNR = WA_VBAK-VBELN
+*                                                                KSCHL = 'ZSPL'.
+*              IF SY-SUBRC EQ 0.
+*                W_RATE_ZSPL =  WA_A913_MAIN-KBETR.
+*                W_AMT_ZSPL  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*              ELSEIF SY-SUBRC NE 0.
+*                READ TABLE I_A305_MAIN INTO WA_A305_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                  KSCHL = 'ZSPL'.
+*                IF SY-SUBRC = 0.
+*                  W_RATE_ZSPL =  WA_A305_MAIN-KBETR.
+**{   INSERT         DVRK996415                                        6
+*                ELSEIF SY-SUBRC NE 0.
+*                  READ TABLE I_A927_MAIN INTO WA_A927_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                    KSCHL = 'ZSPL'.
+*                  IF SY-SUBRC = 0.
+*                    W_RATE_ZPR3 =  WA_A927_MAIN-KBETR.
+*                    W_AMT_ZPR3  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                  ENDIF.
+**}   INSERT
+*                  W_AMT_ZSPL  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                ENDIF.
+*              ENDIF.
+*
+**     ZPR6
+*              READ TABLE I_A913_MAIN INTO WA_A913_MAIN WITH KEY OICONTNR = WA_VBAK-VBELN
+*                                                                KSCHL = 'ZPR6'.
+*              IF SY-SUBRC EQ 0.
+*                W_RATE_ZPR6 =  WA_A913_MAIN-KBETR.
+*                W_AMT_ZPR6  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*              ELSEIF SY-SUBRC NE 0.
+*                READ TABLE I_A305_MAIN INTO WA_A305_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                  KSCHL = 'ZPR6'.
+*                IF SY-SUBRC = 0.
+*                  W_RATE_ZPR6 =  WA_A305_MAIN-KBETR.
+**{   INSERT         DVRK996415                                        7
+*                ELSEIF SY-SUBRC NE 0.
+*                  READ TABLE I_A927_MAIN INTO WA_A927_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                    KSCHL = 'ZPR6'.
+*                  IF SY-SUBRC = 0.
+*                    W_RATE_ZPR3 =  WA_A927_MAIN-KBETR.
+*                    W_AMT_ZPR3  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                  ENDIF.
+**}   INSERT
+*                  W_AMT_ZPR6  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                ENDIF.
+*              ENDIF.
+**     ZN00
+*              READ TABLE I_A913_MAIN INTO WA_A913_MAIN WITH KEY OICONTNR = WA_VBAK-VBELN
+*                                                                KSCHL = 'ZN00'.
+*              IF SY-SUBRC EQ 0.
+*                W_RATE_ZN00 =  WA_A913_MAIN-KBETR.
+*                W_AMT_ZN00  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*              ELSEIF SY-SUBRC NE 0.
+*                READ TABLE I_A305_MAIN INTO WA_A305_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                  KSCHL = 'ZN00'.
+*                IF SY-SUBRC = 0.
+*                  W_RATE_ZN00 =  WA_A305_MAIN-KBETR.
+*                  W_AMT_ZN00  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                ELSE.
+*                  READ TABLE I_VBAP INTO WA_VBAP WITH KEY VBELN =  WA_VBAK-VBELN.
+*                  READ TABLE I_A918_MAIN INTO WA_A918_MAIN WITH KEY OIPSDRC = WA_VBAP-OIDRC
+*                                                                  KSCHL = 'ZN00'.
+*                  IF SY-SUBRC = 0.
+*                    W_RATE_ZN00 =  WA_A918_MAIN-KBETR.
+**{   INSERT         DVRK996415                                        8
+*                  ELSEIF SY-SUBRC NE 0.
+*                    READ TABLE I_A927_MAIN INTO WA_A927_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                      KSCHL = 'ZN00'.
+*                    IF SY-SUBRC = 0.
+*                      W_RATE_ZPR3 =  WA_A927_MAIN-KBETR.
+*                      W_AMT_ZPR3  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                    ENDIF.
+**}   INSERT
+*                    W_AMT_ZN00  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                  ENDIF.
+*                ENDIF.
+*              ENDIF.
+**     ZN13
+*              READ TABLE I_A913_MAIN INTO WA_A913_MAIN WITH KEY OICONTNR = WA_VBAK-VBELN
+*                                                                KSCHL = 'ZN13'.
+*              IF SY-SUBRC EQ 0.
+*                W_RATE_ZN13 =  WA_A913_MAIN-KBETR.
+*                W_AMT_ZN13  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*              ELSEIF SY-SUBRC NE 0.
+*                READ TABLE I_A305_MAIN INTO WA_A305_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                  KSCHL = 'ZN13'.
+*                IF SY-SUBRC = 0.
+*                  W_RATE_ZN13 =  WA_A305_MAIN-KBETR.
+*                  W_AMT_ZN13  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                ELSE.
+*                  READ TABLE I_VBAP INTO WA_VBAP WITH KEY VBELN =  WA_VBAK-VBELN.
+*                  READ TABLE I_A918_MAIN INTO WA_A918_MAIN WITH KEY OIPSDRC = WA_VBAP-OIDRC
+*                                                                  KSCHL = 'ZN13'.
+*                  IF SY-SUBRC = 0.
+*                    W_RATE_ZN13 =  WA_A918_MAIN-KBETR.
+**{   INSERT         DVRK996415                                        9
+*                  ELSEIF SY-SUBRC NE 0.
+*                    READ TABLE I_A927_MAIN INTO WA_A927_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                      KSCHL = 'ZN13'.
+*                    IF SY-SUBRC = 0.
+*                      W_RATE_ZPR3 =  WA_A927_MAIN-KBETR.
+*                      W_AMT_ZPR3  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                    ENDIF.
+**}   INSERT
+*                    W_AMT_ZN13  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                  ENDIF.
+*                ENDIF.
+*              ENDIF.
+*
+**     ZN14
+*              READ TABLE I_A913_MAIN INTO WA_A913_MAIN WITH KEY OICONTNR = WA_VBAK-VBELN
+*                                                                KSCHL = 'ZN14'.
+*              IF SY-SUBRC EQ 0.
+*                W_RATE_ZN14 =  WA_A913_MAIN-KBETR.
+*                W_AMT_ZN14  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*              ELSEIF SY-SUBRC NE 0.
+*                READ TABLE I_A305_MAIN INTO WA_A305_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                  KSCHL = 'ZN14'.
+*                IF SY-SUBRC = 0.
+*                  W_RATE_ZN14 =  WA_A305_MAIN-KBETR.
+*                  W_AMT_ZN14  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                ELSE.
+*                  READ TABLE I_VBAP INTO WA_VBAP WITH KEY VBELN =  WA_VBAK-VBELN.
+*                  READ TABLE I_A918_MAIN INTO WA_A918_MAIN WITH KEY OIPSDRC = WA_VBAP-OIDRC
+*                                                                  KSCHL = 'ZN14'.
+*                  IF SY-SUBRC = 0.
+*                    W_RATE_ZN14 =  WA_A918_MAIN-KBETR.
+**{   INSERT         DVRK996415                                       10
+*                  ELSEIF SY-SUBRC NE 0.
+*                    READ TABLE I_A927_MAIN INTO WA_A927_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                      KSCHL = 'ZN14'.
+*                    IF SY-SUBRC = 0.
+*                      W_RATE_ZPR3 =  WA_A927_MAIN-KBETR.
+*                      W_AMT_ZPR3  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                    ENDIF.
+**}   INSERT
+*                    W_AMT_ZN14  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                  ENDIF.
+*                ENDIF.
+*              ENDIF.
+
+
+******ADDED BY ARU .S AND VK GAUTAM ON DATED 13.03.2019 FOR ZTF1 TO ZTFA CHARGES RMS 1431
+*              READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTF1'.
+*
+*              IF SY-SUBRC = 0.
+*                W_RATE_ZTF1 = WA_A005_MAIN-KBETR.
+*              ENDIF.
+*
+*              READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTF2'.
+*
+*              IF SY-SUBRC = 0.
+*                W_RATE_ZTF2 = WA_A005_MAIN-KBETR.
+*              ENDIF.
+*
+*              READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTF3'.
+*
+*              IF SY-SUBRC = 0.
+*                W_RATE_ZTF3 = WA_A005_MAIN-KBETR.
+*              ENDIF.
+*
+*              READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTF4'.
+*
+*              IF SY-SUBRC = 0.
+*                W_RATE_ZTF4 = WA_A005_MAIN-KBETR.
+*              ENDIF.
+*
+*              READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTF5'.
+*
+*              IF SY-SUBRC = 0.
+*                W_RATE_ZTF5 = WA_A005_MAIN-KBETR.
+*              ENDIF.
+*
+*              READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTF6'.
+*
+*              IF SY-SUBRC = 0.
+*                W_RATE_ZTF6 = WA_A005_MAIN-KBETR.
+*              ENDIF.
+*
+*              READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTF7'.
+*
+*              IF SY-SUBRC = 0.
+*                W_RATE_ZTF7 = WA_A005_MAIN-KBETR.
+*              ENDIF.
+*
+*              READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTF8'.
+*
+*              IF SY-SUBRC = 0.
+*                W_RATE_ZTF8 = WA_A005_MAIN-KBETR.
+*              ENDIF.
+*
+*              READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTF9'.
+*
+*              IF SY-SUBRC = 0.
+*                W_RATE_ZTF9 = WA_A005_MAIN-KBETR.
+*              ENDIF.
+*
+*              READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTFA'.
+*
+*              IF SY-SUBRC = 0.
+*                W_RATE_ZTFA = WA_A005_MAIN-KBETR.
+*              ENDIF.
+*
+*
+
+******ADDED BY ARU .S AND VK GAUTAM ON DATED 13.03.2019 FOR ZTF1 TO ZTFA CHARGES RMS 1431
+
+
+
+
+*              W_SUM_KBETR  = W_RATE_ZPR3 + W_RATE_ZPR5 + W_RATE_ZSPL + W_RATE_ZPR6 + W_RATE_ZN00 + W_RATE_ZN13 + W_RATE_ZN14
+*             + W_RATE_ZTF1 + W_RATE_ZTF2 + W_RATE_ZTF3 + W_RATE_ZTF4 + W_RATE_ZTF5 + W_RATE_ZTF6 + W_RATE_ZTF7 + W_RATE_ZTF8 + W_RATE_ZTF9 + W_RATE_ZTFA.
+*              W_SUM_TOTAL = W_SUM_TOTAL + ( W_SUM_KBETR * WA_OIJ_EL_CP_LAYT-MDQ_QUAN ).
+*              IF W_SUM_KBETR GT 0 .
+*                W_VAL = W_VAL + WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*              ENDIF.
+*
+*              CLEAR : W_RATE_ZPR3, W_RATE_ZPR5, W_RATE_ZSPL, W_RATE_ZPR6,W_RATE_ZN00,W_RATE_ZN13, W_RATE_ZN14,  W_SUM_KBETR, WA_OIJ_EL_CP_LAYT
+*              ,W_RATE_ZTF1 , W_RATE_ZTF2 , W_RATE_ZTF3 , W_RATE_ZTF4 , W_RATE_ZTF5 , W_RATE_ZTF6 , W_RATE_ZTF7 , W_RATE_ZTF8 , W_RATE_ZTF9 , W_RATE_ZTFA.
+*
+*            ENDLOOP.
+
+**********END OF CHANGES BY POOJA  / MANOJ CHARM 4000005296*********
+*SOC BY KUNAL/V K GAUTAM ON 16/11/2018 FOR ZG05 AND ZG07( ADDED DATE IN SELECTION CRITERIA)
+*                       SELECT SINGLE * FROM YRGA_WT_AVG_PRC INTO WA_AVG_PRC WHERE DEFAULT_CT EQ <FS_VBAK>-VGBEL."" AND GUEBG = <FS_VBKD>-BSTDK AND GUEEN = <FS_VBKD>-BSTDK_E.
+***********BEGIN OF CHANGE BY POOJA / MANOJ CHARM 4000005296
+
+
+            DATA : lv_start   TYPE datum,
+                   lv_enddate TYPE datum,
+                   last_day   TYPE datum.
+*            IF  <FS_VBKD>-FKDAT+6(2) LE '15'.
+            IF  <fs_vbkd>-fbuda+6(2) LE '15'.
+
+*              CONCATENATE <FS_VBKD>-FKDAT+0(4) <FS_VBKD>-FKDAT+4(2) '01'  INTO LV_START.
+*              CONCATENATE <FS_VBKD>-FKDAT+0(4) <FS_VBKD>-FKDAT+4(2) '15'  INTO LV_ENDDATE.
+*            ELSE.
+*              CONCATENATE <FS_VBKD>-FKDAT+0(4) <FS_VBKD>-FKDAT+4(2) '16'  INTO LV_START.
+*              CALL FUNCTION 'OIL_MONTH_GET_FIRST_LAST'
+*                EXPORTING
+*                  I_MONTH    = <FS_VBKD>-FKDAT+4(2)
+*                  I_YEAR     = <FS_VBKD>-FKDAT+0(4)
+*                IMPORTING
+**                 E_FIRST_DAY = FIRST_DAY
+*                  E_LAST_DAY = LAST_DAY
+*                EXCEPTIONS
+*                  WRONG_DATE = 1.
+*              LV_ENDDATE = LAST_DAY.
+
+              CONCATENATE <fs_vbkd>-fbuda+0(4) <fs_vbkd>-fbuda+4(2) '01'  INTO lv_start.
+              CONCATENATE <fs_vbkd>-fbuda+0(4) <fs_vbkd>-fbuda+4(2) '15'  INTO lv_enddate.
+            ELSE.
+              CONCATENATE <fs_vbkd>-fbuda+0(4) <fs_vbkd>-fbuda+4(2) '16'  INTO lv_start.
+              CALL FUNCTION 'OIL_MONTH_GET_FIRST_LAST'
+                EXPORTING
+                  i_month    = <fs_vbkd>-fbuda+4(2)
+                  i_year     = <fs_vbkd>-fbuda+0(4)
+                IMPORTING
+*                 E_FIRST_DAY = FIRST_DAY
+                  e_last_day = last_day
+                EXCEPTIONS
+                  wrong_date = 1.
+              lv_enddate = last_day.
+
+            ENDIF.
+*Begin of changes by of VIPUL on 20241030  for ATC
+            SELECT * FROM yrga_wt_avg_prc INTO wa_avg_prc UP TO 1 ROWS
+            WHERE default_ct EQ <fs_vbak>-vgbel
+            AND guebg = lv_start AND gueen = lv_enddate ORDER BY PRIMARY KEY .
+            ENDSELECT.
+* *End of changes by of VIPUL on 20241030  for ATC
+            IF sy-subrc EQ 0 AND wa_avg_prc IS NOT INITIAL .
+              w_sum_total = wa_avg_prc-wt_avg * 10 .
+            ELSE.
+              w_sum_total = 0.
+            ENDIF.
+            DATA: lv_temp TYPE p LENGTH 13 DECIMALS 5. "COM BY POOJA
+            DATA: lv_temp1 TYPE p LENGTH 13 DECIMALS 2. "COM BY POOJA
+            DATA: lv_temp5 TYPE p LENGTH 13 DECIMALS 2. "COM BY POOJA
+            DATA : lv_temp2 TYPE p LENGTH 13 DECIMALS 3.
+            DATA : lv_temp4 TYPE p LENGTH 13 DECIMALS 2.
+            DATA : lv_temp3 TYPE p LENGTH 13 DECIMALS 3.
+            CLEAR: lv_temp , lv_temp1, lv_temp2, lv_temp3, lv_temp4, lv_temp5..
+
+            lv_temp5 = ( w_sum_total * w_multiplier ) .
+
+            lv_temp1 = lv_temp5 / 1000.
+            wa_xkomv1-kbetr =  lv_temp1.
+
+            wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+
+
+            CALL FUNCTION 'ROUND'
+              EXPORTING
+                input  = wa_zcontrcls1-yyzmeng
+              IMPORTING
+                output = lv_temp2.
+
+            lv_temp = lv_temp1  *  lv_temp2 .
+            CALL FUNCTION 'ROUND'
+              EXPORTING
+                input  = lv_temp
+              IMPORTING
+                output = lv_temp4.
+
+            wa_xkomv1-kwert = lv_temp4.
+            CLEAR w_sum_total.
+
+
+*******END OF CHANGE BY POOJA / MANOJ CHARM 4000005296
+*EOC BY KUNAL/V K GAUTAM ON 16/11/2018 FOR ZG05 AND ZG07( ADDED DATE IN SELECTION CRITERIA)
+*            IF SY-SUBRC EQ 0 AND WA_AVG_PRC IS NOT INITIAL .  "COMMENT BY POOJA  / MANOJ CHARM 4000005296
+*              W_SUM_TOTAL = WA_AVG_PRC-WT_AVG / 100. "COMMENTED BY POOJA / MANOJ CHARM 4000005296
+*              ELSE. " COMMENTED BY POOJA / MANOJ CHARM 4000005296
+*                W_SUM_TOTAL = 0. COMMENTED BY POOJA / MANOJ CHARM 4000005296
+*            ENDIF. COMMENTED BY POOJA / MANOJ CHARM 4000005296
+
+**************************COMMENTED ON 12/9/2019
+
+****              WA_XKOMV1-KBETR = ( W_SUM_TOTAL / W_VAL )." / 100.
+***                 WA_XKOMV1-KBETR = ( W_SUM_TOTAL * W_MULTIPLIER ) .
+***********            DATA: LV_TEMP TYPE P LENGTH 13 DECIMALS 2."""""""""""""""""""COMMENTED WHICH WAS DONE BY XSAP_AB COOMMENTED D
+***********            LV_TEMP = ( ( W_SUM_TOTAL * W_MULTIPLIER ) / 10000 ).""""""""""""""DESCRIPTION WAS TO RESOLVE OVERFLOW.
+***********            WA_XKOMV1-KBETR = LV_TEMP."( W_SUM_TOTAL * W_MULTIPLIER ).
+***            WA_XKOMV1-KAWRT = WA_ZCONTRCLS1-YYZMENG.
+****    WA_XKOMV1-KBETR = WA_XKOMV1-KBETR / 100.
+***            WA_XKOMV1-KWERT = WA_XKOMV1-KBETR * WA_XKOMV1-KAWRT .
+****            WA_XKOMV1-KWERT = ( WA_XKOMV1-KBETR * WA_XKOMV1-KAWRT ) / 1000.
+***            CLEAR W_SUM_TOTAL.
+
+*              WA_XKOMV1-KBETR = ( W_SUM_TOTAL / W_VAL )." / 100.
+
+**SOC BY ARU AND SHWETA ON DATED 17/09/2020 IN ORDER TO RESOLVE OVERFLOW OF DIGITS CHARM:4000002768
+***BEGIN OF CHANGE BY POOJA / MANOJ CHARM 4000005296
+*            DATA: LV_TEMP TYPE P LENGTH 13 DECIMALS 2.
+*            CLEAR:LV_TEMP.
+*            WA_XKOMV1-KBETR = ( W_SUM_TOTAL * W_MULTIPLIER ) .
+*            LV_TEMP = ( W_SUM_TOTAL * W_MULTIPLIER ).
+*            LV_TEMP = LV_TEMP / 1000.
+*
+*            WA_XKOMV1-KAWRT = WA_ZCONTRCLS1-YYZMENG.
+**    WA_XKOMV1-KBETR = WA_XKOMV1-KBETR / 100.
+**            WA_XKOMV1-KWERT = WA_XKOMV1-KBETR * WA_XKOMV1-KAWRT.
+**            WA_XKOMV1-KWERT = LV_TEMP * WA_XKOMV1-KAWRT.
+*            LV_TEMP = LV_TEMP * WA_XKOMV1-KAWRT.
+*            LV_TEMP = LV_TEMP / 100.
+*            WA_XKOMV1-KWERT = LV_TEMP.
+*            CLEAR W_SUM_TOTAL.
+*********END OF CHANGE BY POOJA / MANOJ CHARM 4000005296
+
+**EOC BY ARU AND SHWETA ON DATED 17/09/2020 IN ORDER TO RESOLVE OVERFLOW OF DIGITS CHARM:4000002768
+
+          WHEN 'ZG08'.
+            wa_xkomv1-kbetr = ( w_total  + w_total_v ) * w_multiplier.
+            wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+            wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+            IF wa_komv-kpein > 0 .
+              wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt / wa_komv-kpein.
+            ENDIF.
+*          WHEN 'ZG09' OR 'ZS09'.
+*            WA_XKOMV1-KBETR = ( W_TOTAL  + W_TOTAL_V ) * W_MULTIPLIER.
+*            WA_XKOMV1-KAWRT = WA_ZCONTRCLS1-YYZMENG.
+*            WA_XKOMV1-KBETR = WA_XKOMV1-KBETR / 100.
+*               IF WA_KOMV-KPEIN > 0 .
+*            WA_XKOMV1-KWERT = WA_XKOMV1-KBETR * WA_XKOMV1-KAWRT / WA_KOMV-KPEIN.
+*            ENDIF.
+          WHEN 'ZS09'.
+*                BREAK-POINT.
+            wa_xkomv1-kbetr = w_total_v  * w_multiplier.
+            wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+*           WA_XKOMV1-KWERT = WA_XKOMV1-KBETR * WA_XKOMV1-KAWRT.
+            wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+            wa_kawrt = wa_xkomv1-kawrt .
+            IF wa_komv-kpein > 0 .
+              wa_xkomv1-kwert = wa_xkomv1-kbetr *  wa_kawrt / wa_komv-kpein / 1000.
+*            IF      WA_XKOMV1-KWERT > 0.
+*            WA_XKOMV1-KWERT = WA_XKOMV1-KWERT / 1000.
+            ENDIF.
+            MODIFY xkomv FROM wa_xkomv1 TRANSPORTING kbetr kawrt kwert.
+          WHEN 'ZG09' .
+*              BREAK-POINT.
+            wa_xkomv1-kbetr =  w_total * w_multiplier.
+            wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+            wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+
+            wa_kawrt = wa_xkomv1-kawrt .
+            IF wa_komv-kpein > 0.
+              wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_kawrt / wa_komv-kpein / 1000.
+            ENDIF.
+*{   INSERT         DVRK9A0021                                       12
+          WHEN 'ZG10'.
+            wa_xkomv1-kbetr = ( w_total  + w_total_v ) * w_multiplier.
+            wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+            wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt.
+            IF wa_komv-kpein > 0 .
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100 / wa_komv-kpein.
+            ENDIF.
+            IF      wa_xkomv1-kwert > 0.
+              wa_xkomv1-kwert = wa_xkomv1-kwert / 100.
+            ENDIF.
+
+
+
+*}   INSERT
+        ENDCASE.
+*        IF      WA_XKOMV1-KWERT > 0.
+*          WA_XKOMV1-KWERT = WA_XKOMV1-KWERT / 1000.
+*        ENDIF.
+        MODIFY xkomv FROM wa_xkomv1 TRANSPORTING kbetr kawrt kwert.
+      ENDLOOP.
+    ENDIF.
+*=============================================================================
+  ELSEIF  komk-vbtyp EQ 'M' OR  "INVOICE
+          komk-vbtyp EQ 'N' OR  "INVOICE CANCELLATION
+          komk-vbtyp EQ 'O' OR  "CREDIT MEMO
+          komk-vbtyp EQ 'P' .   "DEBIT MEMO
+*BREAK-POINT.
+
+    FIELD-SYMBOLS : <fs_vbrk>  TYPE vbrk,
+                    <fs_vbrp1> TYPE vbrpvb,
+                    <fs_vbrk1> TYPE vbrkvb.
+
+**    ASSIGN ('(SAPMV60A)VBRP') TO <FS_VBRP>.
+*    ASSIGN ('(SAPMV60A)VBRK') TO <FS_VBRK>.
+*    ASSIGN ('(SAPMV60A)VBKD') TO <FS_VBKD>.
+*    ASSIGN ('(SAPMV60A)VBAP') TO <FS_VBAP>.
+
+    ASSIGN ('(SAPMV60A)VBKD')   TO <fs_vbkd>.
+    ASSIGN ('(SAPMV60A)VBAP')   TO <fs_vbap>.
+*   ASSIGN ('(SAPLV61A)XKWERT') TO <FS_XKWERT>.
+    ASSIGN ('(SAPMV60A)VBAK')   TO <fs_vbak>.
+*   ASSIGN ('(SAPMV45A)I_ZCONTRCLS[]') TO <FS_ZCONTRCLS>[].
+    ASSIGN ('(SAPMV60A)VBRP') TO <fs_vbrp>.
+    ASSIGN ('(SAPMV60A)VBRK') TO <fs_vbrk>.
+    ASSIGN ('(SAPMV60A)XVBRP') TO <fs_vbrp1>.
+    ASSIGN ('(SAPMV60A)XVBRK') TO <fs_vbrk1>.
+    IF  <fs_vbrp> IS ASSIGNED.
+
+      IF <fs_vbrp> IS INITIAL.
+        MOVE-CORRESPONDING <fs_vbrp1> TO <fs_vbrp>.
+      ENDIF.
+
+      IF <fs_vbrk> IS INITIAL.
+        MOVE-CORRESPONDING <fs_vbrk1> TO <fs_vbrk>.
+      ENDIF.
+
+
+
+
+
+      SELECT  * FROM yrva_gta_penal
+         INTO TABLE it_penal
+        FOR ALL ENTRIES IN xkomv
+         WHERE kschl = xkomv-kschl.
+
+      SELECT  * FROM yrva_zcontrcls
+        INTO TABLE it_zcontrcls
+        FOR ALL ENTRIES IN it_penal
+        WHERE yyvbeln EQ komp-aubel
+          AND yyposnr EQ komp-aupos
+          AND yyclause_id EQ it_penal-yy_clause.
+
+      SELECT SINGLE * FROM knvv
+        INTO wa_knvv
+        WHERE kunnr EQ komk-kunnr
+          AND vkorg EQ komk-vkorg
+          AND vtweg EQ komk-vtweg
+         AND spart EQ komk-spart.
+
+*Begin of changes by of VIPUL on 20241030  for ATC
+      SELECT * FROM vbap
+      INTO wa_vbap1
+      UP TO 1 ROWS
+      WHERE vbeln = komp-aubel ORDER BY PRIMARY KEY .
+      ENDSELECT.
+* *End of changes by of VIPUL on 20241030  for ATC
+
+      IF wa_vbap1 IS NOT INITIAL.
+        SELECT SINGLE * FROM vbak
+          INTO wa_vbak1
+          WHERE vbeln =  wa_vbap1-oicontnr.
+      ENDIF.
+
+      IF wa_vbak1 IS NOT INITIAL.
+        SELECT * FROM vbfa
+          INTO TABLE i_vbfa
+          WHERE vbelv = wa_vbak1-vbeln_grp.
+      ENDIF.
+
+      IF i_vbfa[] IS NOT INITIAL.
+        SELECT * FROM vbak
+          INTO TABLE i_vbak
+          FOR ALL ENTRIES IN i_vbfa
+          WHERE vbeln = i_vbfa-vbeln
+            AND auart = 'ZGT1'.
+      ENDIF.
+
+      IF i_vbak[] IS NOT INITIAL.
+        SELECT * FROM vbap
+          INTO TABLE i_vbap
+          FOR ALL ENTRIES IN i_vbak
+          WHERE vbeln = i_vbak-vbeln.
+*      AND POSNR = '000010'.
+      ENDIF.
+
+      IF i_vbak[] IS NOT INITIAL.
+        SELECT * FROM oij_el_cp_layt
+          INTO TABLE i_oij_el_cp_layt
+          FOR ALL ENTRIES IN i_vbak
+          WHERE vbeln = i_vbak-vbeln.
+*      AND POSNR = '000010'.
+      ENDIF.
+
+*LOGIC A913
+
+      IF i_vbak[] IS NOT INITIAL.
+        SELECT * FROM a913
+          INTO TABLE i_a913
+          FOR ALL ENTRIES IN i_vbak
+          WHERE oicontnr = i_vbak-vbeln
+            AND datbi GE komk-fkdat
+            AND datab LE komk-fkdat
+            AND kschl IN ('ZPR3', 'ZPR5', 'ZSPL', 'ZPR6', 'ZN00', 'ZN13', 'ZN14').
+      ENDIF.
+
+      IF i_a913[] IS NOT INITIAL.
+        SELECT * FROM konp
+          INTO TABLE i_konp_913
+          FOR ALL ENTRIES IN i_a913
+          WHERE knumh = i_a913-knumh
+            AND kschl IN ('ZPR3', 'ZPR5', 'ZSPL', 'ZPR6', 'ZN00', 'ZN13', 'ZN14')
+            AND loevm_ko NE 'X'.
+      ENDIF.
+
+      LOOP AT i_a913 INTO wa_a913.
+        wa_a913_main-kschl = wa_a913-kschl.
+        wa_a913_main-oicontnr = wa_a913-oicontnr.
+        wa_a913_main-datbi = wa_a913-datbi.
+        wa_a913_main-datab = wa_a913-datab.
+        wa_a913_main-knumh = wa_a913-knumh.
+
+        READ TABLE i_konp_913 INTO wa_konp_913 WITH KEY knumh = wa_a913-knumh
+                                                        kschl = wa_a913-kschl.
+        IF sy-subrc = 0.
+          wa_a913_main-kbetr = wa_konp_913-kbetr.
+          APPEND wa_a913_main TO i_a913_main.
+          CLEAR : wa_a913_main.
+        ENDIF.
+      ENDLOOP.
+
+*LOGIC A305
+      LOOP AT i_vbap INTO wa_vbap.
+        READ TABLE i_vbak INTO wa_vbak WITH KEY vbeln = wa_vbap-vbeln.
+        IF sy-subrc = 0.
+          wa_temp1-vbeln = wa_vbap-vbeln.
+          wa_temp1-posnr = wa_vbap-posnr.
+          wa_temp1-matnr = wa_vbap-matnr.
+          wa_temp1-kunnr = wa_vbak-kunnr.
+          APPEND wa_temp1 TO i_temp1.
+          CLEAR : wa_temp1.
+        ENDIF.
+      ENDLOOP.
+
+      IF i_temp1[] IS NOT INITIAL.
+        SELECT * FROM a305
+          INTO TABLE i_a305
+          FOR ALL ENTRIES IN i_temp1
+          WHERE kunnr = i_temp1-kunnr
+            AND matnr = i_temp1-matnr
+            AND datab LE komk-fkdat
+            AND datbi GE komk-fkdat
+            AND kschl IN ('ZPR3', 'ZPR5', 'ZSPL', 'ZPR6', 'ZN00', 'ZN13', 'ZN14').
+      ENDIF.
+
+      IF i_a305[] IS NOT INITIAL.
+        SELECT * FROM konp
+          INTO TABLE i_konp_a305
+          FOR ALL ENTRIES IN i_a305
+          WHERE knumh = i_a305-knumh
+            AND kschl IN ('ZPR3', 'ZPR5', 'ZSPL', 'ZPR6', 'ZN00', 'ZN13', 'ZN14')
+            AND loevm_ko NE 'X'.
+      ENDIF.
+
+      LOOP AT i_konp_a305 INTO wa_konp_a305.
+        wa_a305_main-knumh = wa_konp_a305-knumh.
+        wa_a305_main-kschl = wa_konp_a305-kschl.
+        wa_a305_main-kbetr = wa_konp_a305-kbetr.
+
+        READ TABLE i_a305 INTO wa_a305 WITH KEY knumh = wa_konp_a305-knumh
+                                                kschl = wa_konp_a305-kschl.
+        IF sy-subrc = 0.
+          wa_a305_main-kunnr = wa_a305-kunnr.
+          wa_a305_main-matnr = wa_a305-matnr.
+          READ TABLE i_temp1 INTO wa_temp1 WITH KEY matnr = wa_a305-matnr
+                                                    kunnr = wa_a305-kunnr.
+          IF sy-subrc = 0.
+            wa_a305_main-vbeln = wa_temp1-vbeln.
+            wa_a305_main-posnr = wa_temp1-posnr.
+            APPEND wa_a305_main TO i_a305_main.
+          ENDIF.
+        ENDIF.
+        CLEAR : wa_a305_main, wa_temp1, wa_a305, wa_konp_a305.
+      ENDLOOP.
+
+*MAIN LOGIC
+
+      IF <fs_vbrk>-fkdat GE '20190401'.
+
+        IF <fs_vbap>-vbeln IS INITIAL.
+          DATA l_vbelv TYPE vbeln.
+          DATA l_vbap TYPE vbap.
+          DATA l_vbak TYPE vbak.
+          DATA l_vbkd TYPE vbkd.
+*Begin of changes by of VIPUL on 20241030  for ATC
+** -> Begin of changes by  KRITIKA on 04.11.2024 for ATC
+          SELECT vbelv INTO l_vbelv    "#EC CI_DB_OPERATION_OK[2198647]
+** -> End of changes by  KRITIKA on 04.11.2024 for ATC
+          FROM vbfa
+          UP TO 1 ROWS
+          WHERE
+          vbeln = <fs_vbrp>-vgbel
+          AND
+          vbtyp_v = 'G'
+          ORDER BY PRIMARY KEY .
+          ENDSELECT.
+* *End of changes by of VIPUL on 20241030  for ATC
+          IF sy-subrc <> 0.
+            l_vbelv  = <fs_vbrp>-vgbel.
+          ENDIF.
+*Begin of changes by of VIPUL on 20241030  for ATC
+          SELECT * INTO l_vbap
+          FROM vbap
+          UP TO 1 ROWS
+          WHERE
+          vbeln = l_vbelv ORDER BY PRIMARY KEY .
+          ENDSELECT.
+* *End of changes by of VIPUL on 20241030  for ATC
+          SELECT SINGLE * INTO l_vbak
+            FROM vbak
+            WHERE
+            vbeln = l_vbelv.
+*Begin of changes by of VIPUL on 20241030  for ATC
+          SELECT * INTO l_vbkd
+          FROM vbkd
+          UP TO 1 ROWS
+          WHERE
+          vbeln = l_vbelv ORDER BY PRIMARY KEY .
+          ENDSELECT.
+* *End of changes by of VIPUL on 20241030  for ATC
+*  ENDIF.
+        ENDIF.
+**SOC BY RAVI/MUSKAN ON 19.01.2026 Addition of ZC in pricing TR:DVRK9A1P75
+        IF l_vbap-kondm = 'Z1' OR l_vbap-kondm = 'Z2' OR l_vbap-kondm = 'Z3' OR l_vbap-kondm = 'ZC'.
+**      IF L_VBAP-KONDM = 'Z1' OR L_VBAP-KONDM = 'Z2' OR L_VBAP-KONDM = 'Z3'.
+**EOC BY RAVI/MUSKAN ON 19.01.2026 Addition of ZC in pricing TR:DVRK9A1P75
+
+          SELECT  * INTO TABLE it_a029
+     FROM a029
+     WHERE
+     vkorg = l_vbak-vkorg
+     AND
+     vtweg = l_vbak-vtweg
+     AND
+     kschl = 'ZUTF'
+     AND
+     kondm = l_vbap-kondm
+       AND datbi GE l_vbkd-fkdat
+            AND datab LE l_vbkd-fkdat.
+          IF sy-subrc = 0.
+            SELECT * INTO TABLE  it_konp_a029
+              FROM konp
+              FOR ALL ENTRIES IN it_a029
+              WHERE
+              knumh = it_a029-knumh
+               AND kschl = 'ZUTF'
+            AND loevm_ko NE 'X'.
+          ENDIF.
+
+*   ENDIF.
+*BREAK-POINT.
+          CLEAR : w_total_v,w_total_v1.
+          LOOP AT xkomv INTO wa_komv WHERE kschl EQ 'ZTU1' OR
+                                           kschl EQ 'ZTU2' OR
+                                           kschl EQ 'ZTU3' OR
+                                           kschl EQ 'ZTU4' OR
+                                           kschl EQ 'ZTU5' .
+
+*        IF WA_KOMV-KPEIN IS NOT INITIAL.
+*          READ TABLE IT_A029 INTO WA_A029 WITH KEY KONDM = <FS_VBAP>-KONDM.
+*          IF SY-SUBRC = 0.
+*            READ TABLE IT_KONP_A029 INTO WA_KONP_A029 WITH KEY KNUMH = WA_A029-KNUMH." KSCHL = WA_KOMV-KSCHL .
+*            IF SY-SUBRC = 0.
+*              CLEAR W_TOTAL_V1.
+*              WA_KOMV-KBETR = WA_KOMV-KBETR / 10.
+*              W_TOTAL_V1  =  WA_KONP_A029-KBETR." * WA_KOMV-KBETR .
+*              W_TOTAL_V1 = W_TOTAL_V1 / 10000.
+*    W_TOTAL = W_TOTAL + ( WA_KOMV-KBETR / WA_KOMV-KPEIN )  .
+            w_total_v = w_total_v +  wa_komv-kbetr.
+*            ENDIF.
+*          ENDIF.
+          ENDLOOP.
+*      ENDIF.
+        ENDIF.
+*ELSE.
+        LOOP AT xkomv INTO wa_komv WHERE kschl EQ 'ZTF1' OR
+                               kschl EQ 'ZTF2' OR
+                               kschl EQ 'ZTF3' OR
+                               kschl EQ 'ZTF4' OR
+                               kschl EQ 'ZTF5' OR
+                               kschl EQ 'ZTF6' OR
+                               kschl EQ 'ZTF7' OR
+                               kschl EQ 'ZTF8' OR
+                               kschl EQ 'ZTF9' OR
+                               kschl EQ 'ZTFA' .
+
+
+*      LOOP AT XKOMV INTO WA_KOMV WHERE KSCHL EQ 'ZPR3' OR
+*                                       KSCHL EQ 'ZPR5' OR
+*                                       KSCHL EQ 'ZSPL' OR
+*                                       KSCHL EQ 'ZPR6' OR
+*                                       KSCHL EQ 'ZN00' OR
+*                                       KSCHL EQ 'ZN13' OR
+*                                       KSCHL EQ 'ZN14'.
+          IF wa_komv-kpein IS NOT INITIAL.
+*    W_TOTAL = W_TOTAL + WA_KOMV-KBETR / WA_KOMV-KPEIN .
+            w_total = w_total + wa_komv-kbetr .
+          ENDIF.
+        ENDLOOP.
+
+*ENDIF.
+
+      ELSE.
+
+        LOOP AT xkomv INTO wa_komv WHERE kschl EQ 'ZPR3' OR
+                                         kschl EQ 'ZPR5' OR
+                                         kschl EQ 'ZSPL' OR
+                                         kschl EQ 'ZPR6' OR
+                                         kschl EQ 'ZN00' OR
+                                         kschl EQ 'ZN13' OR
+                                         kschl EQ 'ZN14'.
+          IF wa_komv-kpein IS NOT INITIAL.
+*    W_TOTAL = W_TOTAL + WA_KOMV-KBETR / WA_KOMV-KPEIN .
+            w_total = w_total + wa_komv-kbetr .
+          ENDIF.
+
+        ENDLOOP.
+      ENDIF.
+
+
+
+*  READ TABLE IT_PENAL INTO WA_PENAL1 WITH KEY KSCHL = WA_XKOMV1-KSCHL.
+*IF  WA_KNVV-KDGRP = '63'.
+*  W_MULTIPLIER = WA_PENAL1-YY_MULRIPL1.
+*ELSE.
+*  W_MULTIPLIER = WA_PENAL1-YY_MULTIPLIER.
+*ENDIF.
+*READ TABLE IT_ZCONTRCLS INTO WA_ZCONTRCLS1 WITH KEY
+*YYVBELN = <FS_VBRP>-VGBEL
+*YYPOSNR = <FS_VBRP>-VGPOS
+*YYCLAUSE_ID = WA_PENAL1-YY_CLAUSE."KSCHL = WA_XKOMV1-KSCHL.
+*
+*
+*IF  WA_KNVV-KDGRP = '63'.
+*  W_MULTIPLIER = WA_PENAL1-YY_MULRIPL1.
+*ELSE.
+*  W_MULTIPLIER = WA_PENAL1-YY_MULTIPLIER.
+*ENDIF.
+      IF <fs_vbak>-abrvw IS INITIAL .
+        <fs_vbak>-abrvw = komp-abrvw.
+      ENDIF.
+*====================
+      IF <fs_vbak>-abrvw <> 'Z01'.
+
+        LOOP AT xkomv INTO wa_xkomv1 WHERE kschl = 'ZG03' OR kschl = 'ZG05' OR kschl = 'ZG07'
+*{   REPLACE        DVRK9A305N                                       18
+*\  OR KSCHL = 'ZG08' OR KSCHL = 'ZG09'..
+          OR kschl = 'ZG08' OR kschl = 'ZG09' OR kschl = 'ZG10' OR kschl = 'ZS09'.
+*          OR KSCHL = 'ZUT1' OR KSCHL = 'ZUT2' OR KSCHL = 'ZUT3' OR KSCHL = 'ZUT4' OR KSCHL = 'ZUT5' .
+*}   REPLACE
+          CLEAR : wa_penal1, wa_zcontrcls1.
+          READ TABLE it_penal INTO wa_penal1 WITH KEY kschl = wa_xkomv1-kschl.
+          IF  wa_knvv-kdgrp = '63'.
+            w_multiplier = wa_penal1-yy_mulripl1.
+          ELSE.
+            w_multiplier = wa_penal1-yy_multiplier.
+          ENDIF.
+          READ TABLE it_zcontrcls INTO wa_zcontrcls1 WITH KEY
+          yyvbeln = komp-aubel
+          yyposnr = komp-aupos
+          yyclause_id = wa_penal1-yy_clause."KSCHL = WA_XKOMV1-KSCHL.
+
+
+          IF  wa_knvv-kdgrp = '63'.
+            w_multiplier = wa_penal1-yy_mulripl1.
+          ELSE.
+            w_multiplier = wa_penal1-yy_multiplier.
+          ENDIF.
+
+**SOC BY RAVI/MUSKAN ON 19.01.2026 Addition of ZC in pricing TR:DVRK9A1P75
+        IF l_vbap-kondm = 'Z1' OR l_vbap-kondm = 'Z2' OR l_vbap-kondm = 'Z3' OR l_vbap-kondm = 'ZC'.
+**      IF L_VBAP-KONDM = 'Z1' OR L_VBAP-KONDM = 'Z2' OR L_VBAP-KONDM = 'Z3'.
+**EOC BY RAVI/MUSKAN ON 19.01.2026 Addition of ZC in pricing TR:DVRK9A1P75
+            IF wa_xkomv1-kschl <> 'ZG09'.
+              IF w_total IS NOT INITIAL.
+                w_total_temp = w_total.
+                CLEAR w_total.
+              ENDIF.
+            ELSE.
+              w_total = w_total_temp.
+            ENDIF.
+          ENDIF.
+
+
+          CASE wa_xkomv1-kschl.
+            WHEN 'ZG03'.
+              wa_xkomv1-kbetr = ( w_total + w_total_v ) * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              wa_kawrt = wa_xkomv1-kawrt .
+              IF wa_komv-kpein > 0.
+                wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_kawrt / wa_komv-kpein / 1000.
+              ENDIF.
+            WHEN 'ZG05'.
+              wa_xkomv1-kbetr = ( w_total + w_total_v ) * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              wa_kawrt = wa_xkomv1-kawrt .
+              IF wa_komv-kpein > 0.
+                wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_kawrt / wa_komv-kpein / 1000.
+              ENDIF.
+            WHEN 'ZG07'.
+              wa_xkomv1-kbetr = ( w_total + w_total_v ) * w_multiplier.
+              wa_xkomv1-kawrt  = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              wa_kawrt = wa_xkomv1-kawrt .
+              IF wa_komv-kpein > 0.
+                wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_kawrt / wa_komv-kpein / 1000.
+              ENDIF.
+            WHEN 'ZG08'.
+              wa_xkomv1-kbetr = ( w_total + w_total_v ) * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              wa_kawrt = wa_xkomv1-kawrt .
+              IF wa_komv-kpein > 0.
+                wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_kawrt / wa_komv-kpein / 1000.
+              ENDIF.
+            WHEN 'ZS09'.
+*                BREAK-POINT.
+              wa_xkomv1-kbetr = w_total_v  * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+*           WA_XKOMV1-KWERT = WA_XKOMV1-KBETR * WA_XKOMV1-KAWRT.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              wa_kawrt = wa_xkomv1-kawrt .
+              IF wa_komv-kpein > 0 .
+                wa_xkomv1-kwert = wa_xkomv1-kbetr *  wa_kawrt / wa_komv-kpein / 1000.
+*            IF      WA_XKOMV1-KWERT > 0.
+*            WA_XKOMV1-KWERT = WA_XKOMV1-KWERT / 1000.
+              ENDIF.
+              MODIFY xkomv FROM wa_xkomv1 TRANSPORTING kbetr kawrt kwert.
+            WHEN 'ZG09' .
+*              BREAK-POINT.
+              wa_xkomv1-kbetr =  w_total * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+
+              wa_kawrt = wa_xkomv1-kawrt .
+              IF wa_komv-kpein > 0.
+                wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_kawrt / wa_komv-kpein / 1000.
+              ENDIF.
+*{   INSERT         DVRK9A0021                                       13
+            WHEN 'ZG10'.
+              wa_xkomv1-kbetr = ( w_total + w_total_v ) * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              wa_kawrt = wa_xkomv1-kawrt .
+              IF wa_komv-kpein > 0.
+                wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_kawrt / wa_komv-kpein / 1000.
+              ENDIF.
+
+*}   INSERT
+          ENDCASE.
+*    IF      WA_XKOMV1-KWERT > 0.
+*            WA_XKOMV1-KWERT = WA_XKOMV1-KWERT / 1000.
+*            ENDIF.
+          MODIFY xkomv FROM wa_xkomv1 TRANSPORTING kbetr kawrt kwert.
+        ENDLOOP.
+
+      ELSEIF <fs_vbak>-abrvw = 'Z01'.
+
+        LOOP AT  xkomv INTO wa_xkomv1 WHERE kschl = 'ZG03' OR kschl = 'ZG05' OR kschl = 'ZG07'
+*{   REPLACE        DVRK9A305N                                       19
+*\  OR KSCHL = 'ZG08' OR KSCHL = 'ZG09'.
+          OR kschl = 'ZG08' OR kschl = 'ZG09' OR kschl = 'ZG10' OR kschl = 'ZS09'.
+*          OR KSCHL = 'ZUT1' OR KSCHL = 'ZUT2' OR KSCHL = 'ZUT3' OR KSCHL = 'ZUT4' OR KSCHL = 'ZUT5'   .
+*}   REPLACE
+          CLEAR : wa_penal1, wa_zcontrcls1.
+          READ TABLE it_penal INTO wa_penal1 WITH KEY kschl = wa_xkomv1-kschl.
+          IF  wa_knvv-kdgrp = '63'.
+            w_multiplier = wa_penal1-yy_mulripl1.
+          ELSE.
+            w_multiplier = wa_penal1-yy_multiplier.
+          ENDIF.
+          READ TABLE it_zcontrcls INTO wa_zcontrcls1 WITH KEY
+          yyvbeln = komp-aubel
+          yyposnr = komp-aupos
+          yyclause_id = wa_penal1-yy_clause."KSCHL = WA_XKOMV1-KSCHL.
+
+
+**SOC BY RAVI/MUSKAN ON 19.01.2026 Addition of ZC in pricing TR:DVRK9A1P75
+        IF l_vbap-kondm = 'Z1' OR l_vbap-kondm = 'Z2' OR l_vbap-kondm = 'Z3' OR l_vbap-kondm = 'ZC'.
+**      IF L_VBAP-KONDM = 'Z1' OR L_VBAP-KONDM = 'Z2' OR L_VBAP-KONDM = 'Z3'.
+**EOC BY RAVI/MUSKAN ON 19.01.2026 Addition of ZC in pricing TR:DVRK9A1P75
+            IF wa_xkomv1-kschl <> 'ZG09'.
+              IF w_total IS NOT INITIAL.
+                w_total_temp = w_total.
+                CLEAR w_total.
+              ENDIF.
+            ELSE.
+              w_total = w_total_temp.
+            ENDIF.
+          ENDIF.
+
+
+          CASE wa_xkomv1-kschl.
+            WHEN 'ZG03'.
+              wa_xkomv1-kbetr = ( w_total + w_total_v ) * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              IF wa_komv-kpein > 0.
+                wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt / wa_komv-kpein.
+              ENDIF.
+            WHEN 'ZG05' OR 'ZG07'.
+              CLEAR: w_val .
+*              LOOP AT I_VBAK INTO WA_VBAK.  " COMMENTED BY POOJA / MANOJ 4000005296
+*                READ TABLE I_OIJ_EL_CP_LAYT INTO WA_OIJ_EL_CP_LAYT WITH KEY VBELN = WA_VBAK-VBELN.
+*                IF SY-SUBRC = 0.
+*                ENDIF.
+*
+**     ZPR3
+*                READ TABLE I_A913_MAIN INTO WA_A913_MAIN WITH KEY OICONTNR = WA_VBAK-VBELN
+*                                                                  KSCHL = 'ZPR3'.
+*                IF SY-SUBRC EQ 0.
+*                  W_RATE_ZPR3 =  WA_A913_MAIN-KBETR.
+*                  W_AMT_ZPR3  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                ELSEIF SY-SUBRC NE 0.
+*                  READ TABLE I_A305_MAIN INTO WA_A305_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                    KSCHL = 'ZPR3'.
+*                  IF SY-SUBRC = 0.
+*                    W_RATE_ZPR3 =  WA_A305_MAIN-KBETR.
+*                    W_AMT_ZPR3  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                  ENDIF.
+*                ENDIF.
+*
+**     ZPR5
+*                READ TABLE I_A913_MAIN INTO WA_A913_MAIN WITH KEY OICONTNR = WA_VBAK-VBELN
+*                                                                  KSCHL = 'ZPR5'.
+*                IF SY-SUBRC EQ 0.
+*                  W_RATE_ZPR5 =  WA_A913_MAIN-KBETR.
+*                  W_AMT_ZPR5  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                ELSEIF SY-SUBRC NE 0.
+*                  READ TABLE I_A305_MAIN INTO WA_A305_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                    KSCHL = 'ZPR5'.
+*                  IF SY-SUBRC = 0.
+*                    W_RATE_ZPR5 =  WA_A305_MAIN-KBETR.
+*                    W_AMT_ZPR5  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                  ENDIF.
+*                ENDIF.
+*
+**     ZSPL
+*                READ TABLE I_A913_MAIN INTO WA_A913_MAIN WITH KEY OICONTNR = WA_VBAK-VBELN
+*                                                                  KSCHL = 'ZSPL'.
+*                IF SY-SUBRC EQ 0.
+*                  W_RATE_ZSPL =  WA_A913_MAIN-KBETR.
+*                  W_AMT_ZSPL  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                ELSEIF SY-SUBRC NE 0.
+*                  READ TABLE I_A305_MAIN INTO WA_A305_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                    KSCHL = 'ZSPL'.
+*                  IF SY-SUBRC = 0.
+*                    W_RATE_ZSPL =  WA_A305_MAIN-KBETR.
+*                    W_AMT_ZSPL  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                  ENDIF.
+*                ENDIF.
+*
+**     ZPR6
+*                READ TABLE I_A913_MAIN INTO WA_A913_MAIN WITH KEY OICONTNR = WA_VBAK-VBELN
+*                                                                  KSCHL = 'ZPR6'.
+*                IF SY-SUBRC EQ 0.
+*                  W_RATE_ZPR6 =  WA_A913_MAIN-KBETR.
+*                  W_AMT_ZPR6  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                ELSEIF SY-SUBRC NE 0.
+*                  READ TABLE I_A305_MAIN INTO WA_A305_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                    KSCHL = 'ZPR6'.
+*                  IF SY-SUBRC = 0.
+*                    W_RATE_ZPR6 =  WA_A305_MAIN-KBETR.
+*                    W_AMT_ZPR6  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                  ENDIF.
+*                ENDIF.
+*
+**     ZN00
+*                READ TABLE I_A913_MAIN INTO WA_A913_MAIN WITH KEY OICONTNR = WA_VBAK-VBELN
+*                                                                  KSCHL = 'ZN00'.
+*                IF SY-SUBRC EQ 0.
+*                  W_RATE_ZN00 =  WA_A913_MAIN-KBETR.
+*                  W_AMT_ZN00  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                ELSEIF SY-SUBRC NE 0.
+*                  READ TABLE I_A305_MAIN INTO WA_A305_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                    KSCHL = 'ZN00'.
+*                  IF SY-SUBRC = 0.
+*                    W_RATE_ZN00 =  WA_A305_MAIN-KBETR.
+*                    W_AMT_ZN00  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                  ENDIF.
+*                ENDIF.
+**     ZN13
+*                READ TABLE I_A913_MAIN INTO WA_A913_MAIN WITH KEY OICONTNR = WA_VBAK-VBELN
+*                                                                  KSCHL = 'ZN13'.
+*                IF SY-SUBRC EQ 0.
+*                  W_RATE_ZN13 =  WA_A913_MAIN-KBETR.
+*                  W_AMT_ZN13  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                ELSEIF SY-SUBRC NE 0.
+*                  READ TABLE I_A305_MAIN INTO WA_A305_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                    KSCHL = 'ZN13'.
+*                  IF SY-SUBRC = 0.
+*                    W_RATE_ZN13 =  WA_A305_MAIN-KBETR.
+*                    W_AMT_ZN13  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+**        ELSE.
+**          READ TABLE I_VBAP INTO WA_VBAP WITH KEY VBELN =  WA_VBAK-VBELN.
+**          READ TABLE I_A918_MAIN INTO WA_A918_MAIN WITH KEY OIPSDRC = WA_VBAP-OIDRC
+**                                                          KSCHL = 'ZN13'.
+**        IF SY-SUBRC = 0.
+**          W_RATE_ZN13 =  WA_A918_MAIN-KBETR.
+**          W_AMT_ZN13  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+**        ENDIF.
+*                  ENDIF.
+*                ENDIF.
+*
+**     ZN14
+*                READ TABLE I_A913_MAIN INTO WA_A913_MAIN WITH KEY OICONTNR = WA_VBAK-VBELN
+*                                                                  KSCHL = 'ZN14'.
+*                IF SY-SUBRC EQ 0.
+*                  W_RATE_ZN14 =  WA_A913_MAIN-KBETR.
+*                  W_AMT_ZN14  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                ELSEIF SY-SUBRC NE 0.
+*                  READ TABLE I_A305_MAIN INTO WA_A305_MAIN WITH KEY VBELN = WA_VBAK-VBELN
+*                                                                    KSCHL = 'ZN14'.
+*                  IF SY-SUBRC = 0.
+*                    W_RATE_ZN14 =  WA_A305_MAIN-KBETR.
+*                    W_AMT_ZN14  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+**        ELSE.
+**          READ TABLE I_VBAP INTO WA_VBAP WITH KEY VBELN =  WA_VBAK-VBELN.
+**          READ TABLE I_A918_MAIN INTO WA_A918_MAIN WITH KEY OIPSDRC = WA_VBAP-OIDRC
+**                                                          KSCHL = 'ZN14'.
+**        IF SY-SUBRC = 0.
+**          W_RATE_ZN14 =  WA_A918_MAIN-KBETR.
+**          W_AMT_ZN14  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+**        ENDIF.
+*                  ENDIF.
+*                ENDIF.
+*
+**********ADDED BY ARU .S AND VK GAUTAM ON DATED 13.03.2019 FOR ZTF1 TO ZTFA CHARGES RMS 1431
+*                READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTF1'.
+*
+*                IF SY-SUBRC = 0.
+*                  W_RATE_ZTF1 = WA_A005_MAIN-KBETR.
+*                ENDIF.
+*
+*                READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTF2'.
+*
+*                IF SY-SUBRC = 0.
+*                  W_RATE_ZTF2 = WA_A005_MAIN-KBETR.
+*                ENDIF.
+*
+*                READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTF3'.
+*
+*                IF SY-SUBRC = 0.
+*                  W_RATE_ZTF3 = WA_A005_MAIN-KBETR.
+*                ENDIF.
+*
+*                READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTF4'.
+*
+*                IF SY-SUBRC = 0.
+*                  W_RATE_ZTF4 = WA_A005_MAIN-KBETR.
+*                ENDIF.
+*
+*                READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTF5'.
+*
+*                IF SY-SUBRC = 0.
+*                  W_RATE_ZTF5 = WA_A005_MAIN-KBETR.
+*                ENDIF.
+*
+*                READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTF6'.
+*
+*                IF SY-SUBRC = 0.
+*                  W_RATE_ZTF6 = WA_A005_MAIN-KBETR.
+*                ENDIF.
+*
+*                READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTF7'.
+*
+*                IF SY-SUBRC = 0.
+*                  W_RATE_ZTF7 = WA_A005_MAIN-KBETR.
+*                ENDIF.
+*
+*                READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTF8'.
+*
+*                IF SY-SUBRC = 0.
+*                  W_RATE_ZTF8 = WA_A005_MAIN-KBETR.
+*                ENDIF.
+*
+*                READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTF9'.
+*
+*                IF SY-SUBRC = 0.
+*                  W_RATE_ZTF9 = WA_A005_MAIN-KBETR.
+*                ENDIF.
+*
+*                READ TABLE I_A005_MAIN INTO WA_A005_MAIN WITH KEY VBELN = WA_VBAK-VBELN KSCHL = 'ZTFA'.
+*
+*                IF SY-SUBRC = 0.
+*                  W_RATE_ZTFA = WA_A005_MAIN-KBETR.
+*                ENDIF.
+*
+*
+*
+*******ADDED BY ARU .S AND VK GAUTAM ON DATED 13.03.2019 FOR ZTF1 TO ZTFA CHARGES RMS 1431
+*
+*
+*
+*
+*
+*                W_SUM_KBETR  = W_RATE_ZPR3 + W_RATE_ZPR5 + W_RATE_ZSPL + W_RATE_ZPR6 + W_RATE_ZN00 + W_RATE_ZN13 + W_RATE_ZN14
+*                 + W_RATE_ZTF1 + W_RATE_ZTF2 + W_RATE_ZTF3 + W_RATE_ZTF4 + W_RATE_ZTF5 + W_RATE_ZTF6 + W_RATE_ZTF7 + W_RATE_ZTF8 + W_RATE_ZTF9 + W_RATE_ZTFA.
+*                W_SUM_TOTAL = W_SUM_TOTAL + ( W_SUM_KBETR * WA_OIJ_EL_CP_LAYT-MDQ_QUAN ).
+*                IF W_SUM_KBETR GT 0 .
+*                  W_VAL = W_VAL + WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*                ENDIF.
+*                CLEAR : W_RATE_ZPR3, W_RATE_ZPR5, W_RATE_ZSPL, W_RATE_ZPR6,W_RATE_ZN00, W_RATE_ZN13 , W_RATE_ZN14, W_SUM_KBETR, WA_OIJ_EL_CP_LAYT
+* ,W_RATE_ZTF1 , W_RATE_ZTF2 , W_RATE_ZTF3 , W_RATE_ZTF4 , W_RATE_ZTF5 , W_RATE_ZTF6 , W_RATE_ZTF7 , W_RATE_ZTF8 , W_RATE_ZTF9 , W_RATE_ZTFA.
+*
+*              ENDLOOP.
+*
+*              CLEAR WA_AVG_PRC.
+*              IF <FS_VBAK>-VGBEL IS NOT INITIAL AND <FS_VBKD>-BSTDK IS NOT INITIAL AND <FS_VBKD>-BSTDK_E IS NOT INITIAL.
+**SOC BY KUNAL/V K GAUTAM ON 16/11/2018 FOR ZG05 AND ZG07( ADDED DATE IN SELECTION CRITERIA)
+*                SELECT SINGLE * FROM YRGA_WT_AVG_PRC INTO WA_AVG_PRC WHERE DEFAULT_CT EQ <FS_VBAK>-VGBEL AND GUEBG = <FS_VBKD>-BSTDK AND GUEEN = <FS_VBKD>-BSTDK_E.
+**EOC BY KUNAL/V K GAUTAM ON 16/11/2018 FOR ZG05 AND ZG07( ADDED DATE IN SELECTION CRITERIA)
+*                IF SY-SUBRC EQ 0.
+*                  W_SUM_TOTAL = WA_AVG_PRC-WT_AVG / 100.
+*                ENDIF.
+*              ELSE.
+*                READ TABLE I_VBAK INTO WA_VBAK WITH KEY ABRVW = 'Z01'.
+*                IF SY-SUBRC EQ 0.
+*                  SELECT SINGLE * FROM YRGA_WT_AVG_PRC INTO WA_AVG_PRC WHERE DEFAULT_CT EQ WA_VBAK-VBELN.
+*                  IF SY-SUBRC EQ 0.
+*                    W_SUM_TOTAL = WA_AVG_PRC-WT_AVG / 100.
+*                  ENDIF.
+*                ENDIF.
+*              ENDIF.
+**              WA_XKOMV1-KBETR = ( W_SUM_TOTAL / W_VAL )." / 100.
+*              WA_XKOMV1-KAWRT = WA_ZCONTRCLS1-YYZMENG.
+*              WA_XKOMV1-KBETR = ( W_SUM_TOTAL * W_MULTIPLIER ).
+*              WA_XKOMV1-KWERT = WA_XKOMV1-KBETR * WA_XKOMV1-KAWRT.
+*              CLEAR W_SUM_TOTAL.
+
+*                          DATA : LV_START   TYPE DATUM,
+*                   LV_ENDDATE TYPE DATUM,
+*                   LAST_DAY   TYPE DATUM.
+              CLEAR : last_day , lv_start, lv_enddate.
+*            IF  <FS_VBRK>-FKDAT+6(2) LE '15'.
+              IF  <fs_vbrp1>-fbuda+6(2) LE '15'.
+
+*                CONCATENATE <FS_VBRK>-FKDAT+0(4) <FS_VBRK>-FKDAT+4(2) '01'  INTO LV_START.
+*                CONCATENATE <FS_VBRK>-FKDAT+0(4) <FS_VBRK>-FKDAT+4(2) '15'  INTO LV_ENDDATE.
+*              ELSE.
+*                CONCATENATE <FS_VBRK>-FKDAT+0(4) <FS_VBRK>-FKDAT+4(2) '16'  INTO LV_START.
+*                CALL FUNCTION 'OIL_MONTH_GET_FIRST_LAST'
+*                  EXPORTING
+*                    I_MONTH    = <FS_VBRK>-FKDAT+4(2)
+*                    I_YEAR     = <FS_VBRK>-FKDAT+0(4)
+*                  IMPORTING
+**                   E_FIRST_DAY = FIRST_DAY
+*                    E_LAST_DAY = LAST_DAY
+*                  EXCEPTIONS
+*                    WRONG_DATE = 1.
+*                LV_ENDDATE = LAST_DAY.
+*
+*              ENDIF.
+
+                CONCATENATE <fs_vbrp1>-fbuda+0(4) <fs_vbrp1>-fbuda+4(2) '01'  INTO lv_start.
+                CONCATENATE <fs_vbrp1>-fbuda+0(4) <fs_vbrp1>-fbuda+4(2) '15'  INTO lv_enddate.
+              ELSE.
+                CONCATENATE <fs_vbrp1>-fbuda+0(4) <fs_vbrp1>-fbuda+4(2) '16'  INTO lv_start.
+                CALL FUNCTION 'OIL_MONTH_GET_FIRST_LAST'
+                  EXPORTING
+                    i_month    = <fs_vbrp1>-fbuda+4(2)
+                    i_year     = <fs_vbrp1>-fbuda+0(4)
+                  IMPORTING
+*                   E_FIRST_DAY = FIRST_DAY
+                    e_last_day = last_day
+                  EXCEPTIONS
+                    wrong_date = 1.
+                lv_enddate = last_day.
+
+              ENDIF.
+
+*Begin of changes by of VIPUL on 20241030  for ATC
+              SELECT * FROM yrga_wt_avg_prc INTO wa_avg_prc UP TO 1 ROWS
+              WHERE default_ct EQ <fs_vbrk>-oiu_vbeln
+              AND guebg = lv_start AND gueen = lv_enddate ORDER BY PRIMARY KEY .
+              ENDSELECT.
+* *End of changes by of VIPUL on 20241030  for ATC
+
+              IF sy-subrc EQ 0 AND wa_avg_prc IS NOT INITIAL .
+                w_sum_total = wa_avg_prc-wt_avg * 10 .
+              ELSE.
+                w_sum_total = 0.
+              ENDIF.
+*            DATA: LV_TEMP TYPE P LENGTH 13 DECIMALS 5. "COM BY POOJA
+*            DATA: LV_TEMP1 TYPE P LENGTH 13 DECIMALS 2. "COM BY POOJA
+*            DATA: LV_TEMP5 TYPE P LENGTH 13 DECIMALS 2. "COM BY POOJA
+*            DATA : LV_TEMP2 TYPE P LENGTH 13 DECIMALS 3.
+*            DATA : LV_TEMP4 TYPE P LENGTH 13 DECIMALS 2.
+*            DATA : LV_TEMP3 TYPE P LENGTH 13 DECIMALS 3.
+              CLEAR: lv_temp , lv_temp1, lv_temp2, lv_temp3, lv_temp4, lv_temp5..
+
+              lv_temp5 = ( w_sum_total * w_multiplier ) .
+
+              lv_temp1 = lv_temp5 / 1000.
+              wa_xkomv1-kbetr =  lv_temp1.
+
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+
+
+              CALL FUNCTION 'ROUND'
+                EXPORTING
+                  input  = wa_zcontrcls1-yyzmeng
+                IMPORTING
+                  output = lv_temp2.
+
+              lv_temp = lv_temp1  *  lv_temp2 .
+              CALL FUNCTION 'ROUND'
+                EXPORTING
+                  input  = lv_temp
+                IMPORTING
+                  output = lv_temp4.
+
+              wa_xkomv1-kwert = lv_temp4.
+              CLEAR w_sum_total.
+
+
+
+***********END OF CHANGES BY POOJA / MANOJ CHARM 4000005296
+            WHEN 'ZG08'.
+              wa_xkomv1-kbetr = ( w_total + w_total_v ) * w_multiplier..
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              IF wa_komv-kpein > 0.
+                wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt / wa_komv-kpein.
+              ENDIF.
+            WHEN 'ZS09'.
+*                BREAK-POINT.
+              wa_xkomv1-kbetr = w_total_v  * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+*           WA_XKOMV1-KWERT = WA_XKOMV1-KBETR * WA_XKOMV1-KAWRT.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              wa_kawrt = wa_xkomv1-kawrt .
+              IF wa_komv-kpein > 0 .
+                wa_xkomv1-kwert = wa_xkomv1-kbetr *  wa_kawrt / wa_komv-kpein / 1000.
+*            IF      WA_XKOMV1-KWERT > 0.
+*            WA_XKOMV1-KWERT = WA_XKOMV1-KWERT / 1000.
+              ENDIF.
+              MODIFY xkomv FROM wa_xkomv1 TRANSPORTING kbetr kawrt kwert.
+            WHEN 'ZG09' .
+*              BREAK-POINT.
+              wa_xkomv1-kbetr =  w_total * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+
+              wa_kawrt = wa_xkomv1-kawrt .
+              IF wa_komv-kpein > 0.
+                wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_kawrt / wa_komv-kpein / 1000.
+              ENDIF.
+*            WHEN 'ZG09' OR 'ZS09'.
+*              WA_XKOMV1-KBETR = ( W_TOTAL + W_TOTAL_V ) * W_MULTIPLIER.
+*              WA_XKOMV1-KAWRT = WA_ZCONTRCLS1-YYZMENG.
+*              WA_XKOMV1-KBETR = WA_XKOMV1-KBETR / 100.
+*              IF WA_KOMV-KPEIN > 0.
+*              WA_XKOMV1-KWERT = WA_XKOMV1-KBETR * WA_XKOMV1-KAWRT / WA_KOMV-KPEIN.
+*              ENDIF.
+*{   INSERT         DVRK9A0021                                       14
+            WHEN 'ZG10'.
+              wa_xkomv1-kbetr = ( w_total + w_total_v ) * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              IF wa_komv-kpein > 0.
+                wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt / wa_komv-kpein.
+              ENDIF.
+*}   INSERT
+          ENDCASE.
+
+***************************************************************************
+***   SOC UNCOMMENTED B Y JAINENDRA GUPTA / MANOJ ON 02.05.2023 , CHARM: 4000006299, OVERRUN VALUE OBS IN 915 ROUTINE
+*          IF WA_XKOMV1-KSCHL NE 'ZG05' OR WA_XKOMV1-KSCHL NE 'ZG07' OR WA_XKOMV1-KSCHL NE 'ZG09' OR WA_XKOMV1-KSCHL NE 'ZS09'.
+          IF wa_xkomv1-kschl NE 'ZG05' AND wa_xkomv1-kschl NE 'ZG07' AND wa_xkomv1-kschl NE 'ZG09' AND wa_xkomv1-kschl NE 'ZS09'.
+
+            IF      wa_xkomv1-kwert > 0.
+              wa_xkomv1-kwert = wa_xkomv1-kwert / 1000.
+            ENDIF.
+          ENDIF.
+***   EOC UNCOMMENTED B Y JAINENDRA GUPTA / MANOJ ON 02.05.2023 , CHARM: 4000006299, OVERRUN VALUE OBS IN 915 ROUTINE
+****************************************************************************
+          MODIFY xkomv FROM wa_xkomv1 TRANSPORTING kbetr kawrt kwert.
+        ENDLOOP.
+      ENDIF.
+*ENDIF.
+    ELSE.
+********************************************8
+*  IF <FS_VBRP> IS INITIAL.
+*MOVE-CORRESPONDING <FS_VBRP1> TO <FS_VBRP>.
+*ENDIF.
+*
+*IF <FS_VBRK> IS INITIAL.
+*MOVE-CORRESPONDING <FS_VBRK1> TO <FS_VBRK>.
+*ENDIF.
+
+
+      SELECT  * FROM yrva_gta_penal
+         INTO TABLE it_penal
+        FOR ALL ENTRIES IN xkomv
+         WHERE kschl = xkomv-kschl.
+
+      SELECT  * FROM yrva_zcontrcls
+        INTO TABLE it_zcontrcls
+        FOR ALL ENTRIES IN it_penal
+        WHERE yyvbeln EQ komp-aubel
+          AND yyposnr EQ komp-aupos
+          AND yyclause_id EQ it_penal-yy_clause.
+
+      SELECT SINGLE * FROM knvv
+        INTO wa_knvv
+        WHERE kunnr EQ komk-kunnr
+          AND vkorg EQ komk-vkorg
+          AND vtweg EQ komk-vtweg
+         AND spart EQ komk-spart.
+
+*Begin of changes by of VIPUL on 20241030  for ATC
+      SELECT * FROM vbap
+      INTO wa_vbap1
+      UP TO 1 ROWS
+      WHERE vbeln = komp-aubel ORDER BY PRIMARY KEY .
+      ENDSELECT.
+* *End of changes by of VIPUL on 20241030  for ATC
+
+      IF wa_vbap1 IS NOT INITIAL.
+        SELECT SINGLE * FROM vbak
+          INTO wa_vbak1
+          WHERE vbeln =  wa_vbap1-oicontnr.
+      ENDIF.
+
+      IF wa_vbak1 IS NOT INITIAL.
+        SELECT * FROM vbfa
+          INTO TABLE i_vbfa
+          WHERE vbelv = wa_vbak1-vbeln_grp.
+      ENDIF.
+
+      IF i_vbfa[] IS NOT INITIAL.
+        SELECT * FROM vbak
+          INTO TABLE i_vbak
+          FOR ALL ENTRIES IN i_vbfa
+          WHERE vbeln = i_vbfa-vbeln
+            AND auart = 'ZGT1'.
+      ENDIF.
+
+      IF i_vbak[] IS NOT INITIAL.
+        SELECT * FROM vbap
+          INTO TABLE i_vbap
+          FOR ALL ENTRIES IN i_vbak
+          WHERE vbeln = i_vbak-vbeln.
+*      AND POSNR = '000010'.
+      ENDIF.
+
+      IF i_vbak[] IS NOT INITIAL.
+        SELECT * FROM oij_el_cp_layt
+          INTO TABLE i_oij_el_cp_layt
+          FOR ALL ENTRIES IN i_vbak
+          WHERE vbeln = i_vbak-vbeln.
+*      AND POSNR = '000010'.
+      ENDIF.
+
+**LOGIC A913
+*      SELECT * INTO TABLE IT_A005_V
+*            FROM  A005
+*            WHERE
+*            KSCHL IN ('ZTU1','ZTU2','ZTU3','ZTU4','ZTU5')
+*              AND DATBI GE <FS_VBKD>-FKDAT
+*                   AND DATAB LE <FS_VBKD>-FKDAT
+*            AND
+*            VKORG = <FS_VBAK>-VKORG AND
+*          VTWEG = <FS_VBAK>-VTWEG AND
+*          KUNNR = <FS_VBAK>-KUNNR AND
+*          MATNR = <FS_VBAP>-MATNR.
+*      IF SY-SUBRC = 0.
+*        SELECT * APPENDING TABLE IT_KONV_913
+*        FROM KONP
+*        FOR ALL ENTRIES IN IT_A005_V
+*        WHERE
+*        KNUMH = IT_A005_V-KNUMH.
+*
+*      ENDIF.
+*      SELECT * INTO TABLE IT_A619
+*        FROM A619
+*        WHERE
+*         KSCHL IN ('ZTU1','ZTU2','ZTU3','ZTU4','ZTU5')
+*         AND DATBI GE <FS_VBKD>-FKDAT
+*              AND DATAB LE <FS_VBKD>-FKDAT
+*        AND
+*        VKORG = <FS_VBAK>-VKORG AND
+*     VTWEG = <FS_VBAK>-VTWEG AND
+*     MVGR5  = <FS_VBAP>-MVGR5 .
+*      IF SY-SUBRC = 0.
+*        SELECT * APPENDING TABLE IT_KONV_913
+*   FROM KONP
+*   FOR ALL ENTRIES IN IT_A619
+*   WHERE
+*   KNUMH = IT_A619-KNUMH.
+*      ENDIF.
+**KFRST
+**    ENDIF.
+
+
+
+
+      IF i_vbak[] IS NOT INITIAL.
+        SELECT * FROM a913
+          INTO TABLE i_a913
+          FOR ALL ENTRIES IN i_vbak
+          WHERE oicontnr = i_vbak-vbeln
+            AND datbi GE komk-fkdat
+            AND datab LE komk-fkdat
+            AND kschl IN ('ZPR3', 'ZPR5', 'ZSPL', 'ZPR6', 'ZN00','ZN13','ZN14').
+      ENDIF.
+
+      IF i_a913[] IS NOT INITIAL.
+        SELECT * FROM konp
+          INTO TABLE i_konp_913
+          FOR ALL ENTRIES IN i_a913
+          WHERE knumh = i_a913-knumh
+            AND kschl IN ('ZPR3', 'ZPR5', 'ZSPL', 'ZPR6', 'ZN00','ZN13','ZN14')
+            AND loevm_ko NE 'X'.
+      ENDIF.
+
+      LOOP AT i_a913 INTO wa_a913.
+        wa_a913_main-kschl = wa_a913-kschl.
+        wa_a913_main-oicontnr = wa_a913-oicontnr.
+        wa_a913_main-datbi = wa_a913-datbi.
+        wa_a913_main-datab = wa_a913-datab.
+        wa_a913_main-knumh = wa_a913-knumh.
+
+        READ TABLE i_konp_913 INTO wa_konp_913 WITH KEY knumh = wa_a913-knumh
+                                                        kschl = wa_a913-kschl.
+        IF sy-subrc = 0.
+          wa_a913_main-kbetr = wa_konp_913-kbetr.
+          APPEND wa_a913_main TO i_a913_main.
+          CLEAR : wa_a913_main.
+        ENDIF.
+      ENDLOOP.
+
+*LOGIC A305
+      LOOP AT i_vbap INTO wa_vbap.
+        READ TABLE i_vbak INTO wa_vbak WITH KEY vbeln = wa_vbap-vbeln.
+        IF sy-subrc = 0.
+          wa_temp1-vbeln = wa_vbap-vbeln.
+          wa_temp1-posnr = wa_vbap-posnr.
+          wa_temp1-matnr = wa_vbap-matnr.
+          wa_temp1-kunnr = wa_vbak-kunnr.
+          APPEND wa_temp1 TO i_temp1.
+          CLEAR : wa_temp1.
+        ENDIF.
+      ENDLOOP.
+
+      IF i_temp1[] IS NOT INITIAL.
+        SELECT * FROM a305
+          INTO TABLE i_a305
+          FOR ALL ENTRIES IN i_temp1
+          WHERE kunnr = i_temp1-kunnr
+            AND matnr = i_temp1-matnr
+            AND datab LE komk-fkdat
+            AND datbi GE komk-fkdat
+            AND kschl IN ('ZPR3', 'ZPR5', 'ZSPL', 'ZPR6', 'ZN00','ZN13','ZN14').
+      ENDIF.
+
+      IF i_a305[] IS NOT INITIAL.
+        SELECT * FROM konp
+          INTO TABLE i_konp_a305
+          FOR ALL ENTRIES IN i_a305
+          WHERE knumh = i_a305-knumh
+            AND kschl IN ('ZPR3', 'ZPR5', 'ZSPL', 'ZPR6', 'ZN00','ZN13','ZN14')
+            AND loevm_ko NE 'X'.
+      ENDIF.
+
+      LOOP AT i_konp_a305 INTO wa_konp_a305.
+        wa_a305_main-knumh = wa_konp_a305-knumh.
+        wa_a305_main-kschl = wa_konp_a305-kschl.
+        wa_a305_main-kbetr = wa_konp_a305-kbetr.
+
+        READ TABLE i_a305 INTO wa_a305 WITH KEY knumh = wa_konp_a305-knumh
+                                                kschl = wa_konp_a305-kschl.
+        IF sy-subrc = 0.
+          wa_a305_main-kunnr = wa_a305-kunnr.
+          wa_a305_main-matnr = wa_a305-matnr.
+          READ TABLE i_temp1 INTO wa_temp1 WITH KEY matnr = wa_a305-matnr
+                                                    kunnr = wa_a305-kunnr.
+          IF sy-subrc = 0.
+            wa_a305_main-vbeln = wa_temp1-vbeln.
+            wa_a305_main-posnr = wa_temp1-posnr.
+            APPEND wa_a305_main TO i_a305_main.
+          ENDIF.
+        ENDIF.
+        CLEAR : wa_a305_main, wa_temp1, wa_a305, wa_konp_a305.
+      ENDLOOP.
+
+*MAIN LOGIC
+***** CHANGE BY TCS:AM FUNC VK GAUTAM DATED : MAY 15, 2019  URGENT CHANGE DEV: 4000000196, AM: SD: ABAPDUMP ISSUE IN PDR IN YRFG003
+*IF <FS_VBRK>-FKDAT GE '20190401'.
+***** CHANGE BY TCS:AM FUNC VK GAUTAM DATED : MAY 15, 2019  URGENT CHANGE DEV: 4000000196, AM: SD: ABAPDUMP ISSUE IN PDR IN YRFG003
+      LOOP AT xkomv INTO wa_komv WHERE kschl EQ 'ZTF1' OR
+                                   kschl EQ 'ZTF2' OR
+                                   kschl EQ 'ZTF3' OR
+                                   kschl EQ 'ZTF4' OR
+                                   kschl EQ 'ZTF5' OR
+                                   kschl EQ 'ZTF6' OR
+                                   kschl EQ 'ZTF7' OR
+                                   kschl EQ 'ZTF8' OR
+                                   kschl EQ 'ZTF9' OR
+                                   kschl EQ 'ZTFA' .
+
+
+*      LOOP AT XKOMV INTO WA_KOMV WHERE KSCHL EQ 'ZPR3' OR
+*                                       KSCHL EQ 'ZPR5' OR
+*                                       KSCHL EQ 'ZSPL' OR
+*                                       KSCHL EQ 'ZPR6' OR
+*                                       KSCHL EQ 'ZN00' OR
+*                                       KSCHL EQ 'ZN13' OR
+*                                       KSCHL EQ 'ZN14'.
+        IF wa_komv-kpein IS NOT INITIAL.
+*    W_TOTAL = W_TOTAL + WA_KOMV-KBETR / WA_KOMV-KPEIN .
+          w_total = w_total + wa_komv-kbetr .
+        ENDIF.
+      ENDLOOP.
+***** CHANGE BY TCS:AM FUNC VK GAUTAM DATED : MAY 15, 2019  URGENT CHANGE DEV: 4000000196, AM: SD: ABAPDUMP ISSUE IN PDR IN YRFG003
+*     ELSE.
+***** CHANGE BY TCS:AM FUNC VK GAUTAM DATED : MAY 15, 2019  URGENT CHANGE DEV: 4000000196, AM: SD: ABAPDUMP ISSUE IN PDR IN YRFG003
+
+*   SELECT  * INTO TABLE IT_A029
+*          FROM A029
+*          WHERE
+*          VKORG = <FS_VBAK>-VKORG
+*          AND
+*          VTWEG = <FS_VBAK>-VTWEG
+*          AND
+*          KSCHL = 'ZUTF'
+*          AND
+*          KONDM = <FS_VBAP>-KONDM
+*            AND DATBI GE <FS_VBKD>-FKDAT
+*                 AND DATAB LE <FS_VBKD>-FKDAT.
+*        IF SY-SUBRC = 0.
+*          SELECT * INTO TABLE  IT_KONP_A029
+*            FROM KONP
+*            FOR ALL ENTRIES IN IT_A029
+*            WHERE
+*            KNUMH = IT_A029-KNUMH
+*             AND KSCHL = 'ZUTF'
+*          AND LOEVM_KO NE 'X'.
+*        ENDIF.
+
+*   ENDIF.
+*BREAK-POINT.
+      CLEAR : w_total_v,w_total_v1.
+      LOOP AT xkomv INTO wa_komv WHERE kschl EQ 'ZTU1' OR
+                                       kschl EQ 'ZTU2' OR
+                                       kschl EQ 'ZTU3' OR
+                                       kschl EQ 'ZTU4' OR
+                                       kschl EQ 'ZTU5' .
+
+*        IF WA_KOMV-KPEIN IS NOT INITIAL.
+*          READ TABLE IT_A029 INTO WA_A029 WITH KEY KONDM = <FS_VBAP>-KONDM.
+*          IF SY-SUBRC = 0.
+*            READ TABLE IT_KONP_A029 INTO WA_KONP_A029 WITH KEY KNUMH = WA_A029-KNUMH." KSCHL = WA_KOMV-KSCHL .
+*            IF SY-SUBRC = 0.
+*              CLEAR W_TOTAL_V1.
+*              WA_KOMV-KBETR = WA_KOMV-KBETR / 10.
+*              W_TOTAL_V1  =  WA_KONP_A029-KBETR." * WA_KOMV-KBETR .
+*              W_TOTAL_V1 = W_TOTAL_V1 / 10000.
+*    W_TOTAL = W_TOTAL + ( WA_KOMV-KBETR / WA_KOMV-KPEIN )  .
+        w_total_v = w_total_v +  wa_komv-kbetr."W_TOTAL_V1.
+*            ENDIF.
+*          ENDIF.
+      ENDLOOP.
+*      ENDIF.
+*    ENDIF.
+
+*      IF <FS_VBAP>-KONDM = 'Z1' OR <FS_VBAP>-KONDM = 'Z2' OR <FS_VBAP>-KONDM = 'Z3'.
+*        ELSE.
+      LOOP AT xkomv INTO wa_komv WHERE kschl EQ 'ZPR3' OR
+                                       kschl EQ 'ZPR5' OR
+                                       kschl EQ 'ZSPL' OR
+                                       kschl EQ 'ZPR6' OR
+                                       kschl EQ 'ZN00' OR
+                                       kschl EQ 'ZN13' OR
+                                       kschl EQ 'ZN14'.
+        IF wa_komv-kpein IS NOT INITIAL.
+          w_total = w_total + wa_komv-kbetr .
+*    W_TOTAL = W_TOTAL + WA_KOMV-KBETR / WA_KOMV-KPEIN .
+        ENDIF.
+      ENDLOOP.
+
+
+*ENDIF.
+*ENDIF.
+***** CHANGE BY TCS:AM FUNC VK GAUTAM DATED : MAY 15, 2019  URGENT CHANGE DEV: 4000000196, AM: SD: ABAPDUMP ISSUE IN PDR IN YRFG003
+*ENDIF.
+***** CHANGE BY TCS:AM FUNC VK GAUTAM DATED : MAY 15, 2019  URGENT CHANGE DEV: 4000000196, AM: SD: ABAPDUMP ISSUE IN PDR IN YRFG003
+*  READ TABLE IT_PENAL INTO WA_PENAL1 WITH KEY KSCHL = WA_XKOMV1-KSCHL.
+*IF  WA_KNVV-KDGRP = '63'.
+*  W_MULTIPLIER = WA_PENAL1-YY_MULRIPL1.
+*ELSE.
+*  W_MULTIPLIER = WA_PENAL1-YY_MULTIPLIER.
+*ENDIF.
+*READ TABLE IT_ZCONTRCLS INTO WA_ZCONTRCLS1 WITH KEY
+*YYVBELN = <FS_VBRP>-VGBEL
+*YYPOSNR = <FS_VBRP>-VGPOS
+*YYCLAUSE_ID = WA_PENAL1-YY_CLAUSE."KSCHL = WA_XKOMV1-KSCHL.
+*
+*
+*IF  WA_KNVV-KDGRP = '63'.
+*  W_MULTIPLIER = WA_PENAL1-YY_MULRIPL1.
+*ELSE.
+*  W_MULTIPLIER = WA_PENAL1-YY_MULTIPLIER.
+*ENDIF.
+
+*====================
+      IF komp-abrvw = space.
+
+        LOOP AT xkomv INTO wa_xkomv1 WHERE kschl = 'ZG03' OR kschl = 'ZG05' OR kschl = 'ZG07'
+*{   REPLACE        DVRK9A305N                                       20
+*\  OR KSCHL = 'ZG08' OR KSCHL = 'ZG09'..
+          OR kschl = 'ZG08' OR kschl = 'ZG09' OR kschl = 'ZG10' OR kschl = 'ZS09'.
+*        OR KSCHL = 'ZUT1' OR KSCHL = 'ZUT2' OR KSCHL = 'ZUT3' OR KSCHL = 'ZUT4' OR KSCHL = 'ZUT5' ..
+*}   REPLACE
+          CLEAR : wa_penal1, wa_zcontrcls1.
+          READ TABLE it_penal INTO wa_penal1 WITH KEY kschl = wa_xkomv1-kschl.
+          IF  wa_knvv-kdgrp = '63'.
+            w_multiplier = wa_penal1-yy_mulripl1.
+          ELSE.
+            w_multiplier = wa_penal1-yy_multiplier.
+          ENDIF.
+          READ TABLE it_zcontrcls INTO wa_zcontrcls1 WITH KEY
+          yyvbeln = komp-aubel
+          yyposnr = komp-aupos
+          yyclause_id = wa_penal1-yy_clause."KSCHL = WA_XKOMV1-KSCHL.
+
+
+          IF  wa_knvv-kdgrp = '63'.
+            w_multiplier = wa_penal1-yy_mulripl1.
+          ELSE.
+            w_multiplier = wa_penal1-yy_multiplier.
+          ENDIF.
+
+
+**SOC BY RAVI/MUSKAN ON 19.01.2026 Addition of ZC in pricing TR:DVRK9A1P75
+        IF l_vbap-kondm = 'Z1' OR l_vbap-kondm = 'Z2' OR l_vbap-kondm = 'Z3' OR l_vbap-kondm = 'ZC'.
+**      IF L_VBAP-KONDM = 'Z1' OR L_VBAP-KONDM = 'Z2' OR L_VBAP-KONDM = 'Z3'.
+**EOC BY RAVI/MUSKAN ON 19.01.2026 Addition of ZC in pricing TR:DVRK9A1P75
+            IF wa_xkomv1-kschl <> 'ZG09'.
+              IF w_total IS NOT INITIAL.
+                w_total_temp = w_total.
+                CLEAR w_total.
+              ENDIF.
+            ELSE.
+              w_total = w_total_temp.
+            ENDIF.
+          ENDIF.
+
+
+          CASE wa_xkomv1-kschl.
+            WHEN 'ZG03'.
+              wa_xkomv1-kbetr = ( w_total + w_total_v ) * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt .
+            WHEN 'ZG05'.
+              wa_xkomv1-kbetr = ( w_total + w_total_v ) * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt .
+            WHEN 'ZG07'.
+              wa_xkomv1-kbetr = ( w_total + w_total_v ) * w_multiplier.
+              wa_xkomv1-kawrt  = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt .
+            WHEN 'ZG08'.
+              wa_xkomv1-kbetr = ( w_total + w_total_v ) * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt .
+*          WHEN 'ZG09' OR 'ZS09'.
+*            WA_XKOMV1-KBETR = ( W_TOTAL + W_TOTAL_V ) * W_MULTIPLIER.
+*            WA_XKOMV1-KAWRT = WA_ZCONTRCLS1-YYZMENG.
+*            WA_XKOMV1-KBETR = WA_XKOMV1-KBETR / 100.
+*            WA_XKOMV1-KWERT = WA_XKOMV1-KBETR * WA_XKOMV1-KAWRT .
+            WHEN 'ZS09'.
+*                BREAK-POINT.
+              wa_xkomv1-kbetr = w_total_v  * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+*           WA_XKOMV1-KWERT = WA_XKOMV1-KBETR * WA_XKOMV1-KAWRT.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              wa_kawrt = wa_xkomv1-kawrt .
+              IF wa_komv-kpein > 0 .
+                wa_xkomv1-kwert = wa_xkomv1-kbetr *  wa_kawrt / wa_komv-kpein / 1000.
+*            IF      WA_XKOMV1-KWERT > 0.
+*            WA_XKOMV1-KWERT = WA_XKOMV1-KWERT / 1000.
+              ENDIF.
+              MODIFY xkomv FROM wa_xkomv1 TRANSPORTING kbetr kawrt kwert.
+            WHEN 'ZG09' .
+*              BREAK-POINT.
+              wa_xkomv1-kbetr =  w_total * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+
+              wa_kawrt = wa_xkomv1-kawrt .
+              IF wa_komv-kpein > 0.
+                wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_kawrt / wa_komv-kpein / 1000.
+              ENDIF.
+*{   INSERT         DVRK9A0021                                       15
+            WHEN 'ZG10'.
+              wa_xkomv1-kbetr = ( w_total + w_total_v ) * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt .
+
+*}   INSERT
+          ENDCASE.
+          IF      wa_xkomv1-kwert > 0 AND wa_komv-kpein > 0 ..
+            wa_xkomv1-kwert = wa_xkomv1-kwert / 1000 / wa_komv-kpein.
+          ENDIF.
+          MODIFY xkomv FROM wa_xkomv1 TRANSPORTING kbetr kawrt kwert.
+        ENDLOOP.
+
+      ELSEIF komp-abrvw = 'Z01'.
+
+        LOOP AT  xkomv INTO wa_xkomv1 WHERE kschl = 'ZG03' OR kschl = 'ZG05' OR kschl = 'ZG07'
+*{   REPLACE        DVRK9A305N                                       21
+*\  OR KSCHL = 'ZG08' OR KSCHL = 'ZG09'.
+          OR kschl = 'ZG08' OR kschl = 'ZG09' OR kschl = 'ZG10' OR kschl = 'ZS09'.
+*        OR KSCHL = 'ZUT1' OR KSCHL = 'ZUT2' OR KSCHL = 'ZUT3' OR KSCHL = 'ZUT4' OR KSCHL = 'ZUT5' ..
+*}   REPLACE
+          CLEAR : wa_penal1, wa_zcontrcls1.
+          READ TABLE it_penal INTO wa_penal1 WITH KEY kschl = wa_xkomv1-kschl.
+          IF  wa_knvv-kdgrp = '63'.
+            w_multiplier = wa_penal1-yy_mulripl1.
+          ELSE.
+            w_multiplier = wa_penal1-yy_multiplier.
+          ENDIF.
+          READ TABLE it_zcontrcls INTO wa_zcontrcls1 WITH KEY
+          yyvbeln = komp-aubel
+          yyposnr = komp-aupos
+          yyclause_id = wa_penal1-yy_clause."KSCHL = WA_XKOMV1-KSCHL.
+
+
+          CASE wa_xkomv1-kschl.
+            WHEN 'ZG03'.
+              wa_xkomv1-kbetr = ( w_total + w_total_v ) * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt / wa_komv-kpein.
+            WHEN 'ZG05' OR 'ZG07'.
+              LOOP AT i_vbak INTO wa_vbak.
+                READ TABLE i_oij_el_cp_layt INTO wa_oij_el_cp_layt WITH KEY vbeln = wa_vbak-vbeln.
+                IF sy-subrc = 0.
+                ENDIF.
+
+*     ZPR3
+                READ TABLE i_a913_main INTO wa_a913_main WITH KEY oicontnr = wa_vbak-vbeln
+                                                                  kschl = 'ZPR3'.
+                IF sy-subrc EQ 0.
+                  w_rate_zpr3 =  wa_a913_main-kbetr.
+                  w_amt_zpr3  =  wa_oij_el_cp_layt-mdq_quan.
+                ELSEIF sy-subrc NE 0.
+                  READ TABLE i_a305_main INTO wa_a305_main WITH KEY vbeln = wa_vbak-vbeln
+                                                                    kschl = 'ZPR3'.
+                  IF sy-subrc = 0.
+                    w_rate_zpr3 =  wa_a305_main-kbetr.
+                    w_amt_zpr3  =  wa_oij_el_cp_layt-mdq_quan.
+                  ENDIF.
+                ENDIF.
+
+*     ZPR5
+                READ TABLE i_a913_main INTO wa_a913_main WITH KEY oicontnr = wa_vbak-vbeln
+                                                                  kschl = 'ZPR5'.
+                IF sy-subrc EQ 0.
+                  w_rate_zpr5 =  wa_a913_main-kbetr.
+                  w_amt_zpr5  =  wa_oij_el_cp_layt-mdq_quan.
+                ELSEIF sy-subrc NE 0.
+                  READ TABLE i_a305_main INTO wa_a305_main WITH KEY vbeln = wa_vbak-vbeln
+                                                                    kschl = 'ZPR5'.
+                  IF sy-subrc = 0.
+                    w_rate_zpr5 =  wa_a305_main-kbetr.
+                    w_amt_zpr5  =  wa_oij_el_cp_layt-mdq_quan.
+                  ENDIF.
+                ENDIF.
+
+*     ZSPL
+                READ TABLE i_a913_main INTO wa_a913_main WITH KEY oicontnr = wa_vbak-vbeln
+                                                                  kschl = 'ZSPL'.
+                IF sy-subrc EQ 0.
+                  w_rate_zspl =  wa_a913_main-kbetr.
+                  w_amt_zspl  =  wa_oij_el_cp_layt-mdq_quan.
+                ELSEIF sy-subrc NE 0.
+                  READ TABLE i_a305_main INTO wa_a305_main WITH KEY vbeln = wa_vbak-vbeln
+                                                                    kschl = 'ZSPL'.
+                  IF sy-subrc = 0.
+                    w_rate_zspl =  wa_a305_main-kbetr.
+                    w_amt_zspl  =  wa_oij_el_cp_layt-mdq_quan.
+                  ENDIF.
+                ENDIF.
+
+*     ZPR6
+                READ TABLE i_a913_main INTO wa_a913_main WITH KEY oicontnr = wa_vbak-vbeln
+                                                                  kschl = 'ZPR6'.
+                IF sy-subrc EQ 0.
+                  w_rate_zpr6 =  wa_a913_main-kbetr.
+                  w_amt_zpr6  =  wa_oij_el_cp_layt-mdq_quan.
+                ELSEIF sy-subrc NE 0.
+                  READ TABLE i_a305_main INTO wa_a305_main WITH KEY vbeln = wa_vbak-vbeln
+                                                                    kschl = 'ZPR6'.
+                  IF sy-subrc = 0.
+                    w_rate_zpr6 =  wa_a305_main-kbetr.
+                    w_amt_zpr6  =  wa_oij_el_cp_layt-mdq_quan.
+                  ENDIF.
+                ENDIF.
+
+*     ZN00
+                READ TABLE i_a913_main INTO wa_a913_main WITH KEY oicontnr = wa_vbak-vbeln
+                                                                  kschl = 'ZN00'.
+                IF sy-subrc EQ 0.
+                  w_rate_zn00 =  wa_a913_main-kbetr.
+                  w_amt_zn00  =  wa_oij_el_cp_layt-mdq_quan.
+                ELSEIF sy-subrc NE 0.
+                  READ TABLE i_a305_main INTO wa_a305_main WITH KEY vbeln = wa_vbak-vbeln
+                                                                    kschl = 'ZN00'.
+                  IF sy-subrc = 0.
+                    w_rate_zn00 =  wa_a305_main-kbetr.
+                    w_amt_zn00  =  wa_oij_el_cp_layt-mdq_quan.
+                  ENDIF.
+                ENDIF.
+*     ZN13
+                READ TABLE i_a913_main INTO wa_a913_main WITH KEY oicontnr = wa_vbak-vbeln
+                                                                  kschl = 'ZN13'.
+                IF sy-subrc EQ 0.
+                  w_rate_zn13 =  wa_a913_main-kbetr.
+                  w_amt_zn13  =  wa_oij_el_cp_layt-mdq_quan.
+                ELSEIF sy-subrc NE 0.
+                  READ TABLE i_a305_main INTO wa_a305_main WITH KEY vbeln = wa_vbak-vbeln
+                                                                    kschl = 'ZN13'.
+                  IF sy-subrc = 0.
+                    w_rate_zn13 =  wa_a305_main-kbetr.
+                    w_amt_zn13  =  wa_oij_el_cp_layt-mdq_quan.
+*        ELSE.
+*          READ TABLE I_VBAP INTO WA_VBAP WITH KEY VBELN =  WA_VBAK-VBELN.
+*          READ TABLE I_A918_MAIN INTO WA_A918_MAIN WITH KEY OIPSDRC = WA_VBAP-OIDRC
+*                                                          KSCHL = 'ZN13'.
+*        IF SY-SUBRC = 0.
+*          W_RATE_ZN13 =  WA_A918_MAIN-KBETR.
+*          W_AMT_ZN13  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*        ENDIF.
+                  ENDIF.
+                ENDIF.
+
+*     ZN14
+                READ TABLE i_a913_main INTO wa_a913_main WITH KEY oicontnr = wa_vbak-vbeln
+                                                                  kschl = 'ZN14'.
+                IF sy-subrc EQ 0.
+                  w_rate_zn14 =  wa_a913_main-kbetr.
+                  w_amt_zn14  =  wa_oij_el_cp_layt-mdq_quan.
+                ELSEIF sy-subrc NE 0.
+                  READ TABLE i_a305_main INTO wa_a305_main WITH KEY vbeln = wa_vbak-vbeln
+                                                                    kschl = 'ZN14'.
+                  IF sy-subrc = 0.
+                    w_rate_zn14 =  wa_a305_main-kbetr.
+                    w_amt_zn14  =  wa_oij_el_cp_layt-mdq_quan.
+*        ELSE.
+*          READ TABLE I_VBAP INTO WA_VBAP WITH KEY VBELN =  WA_VBAK-VBELN.
+*          READ TABLE I_A918_MAIN INTO WA_A918_MAIN WITH KEY OIPSDRC = WA_VBAP-OIDRC
+*                                                          KSCHL = 'ZN14'.
+*        IF SY-SUBRC = 0.
+*          W_RATE_ZN14 =  WA_A918_MAIN-KBETR.
+*          W_AMT_ZN14  =  WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*        ENDIF.
+                  ENDIF.
+                ENDIF.
+
+
+*********ADDED BY ARU .S AND VK GAUTAM ON DATED 13.03.2019 FOR ZTF1 TO ZTFA CHARGES RMS 1431
+                READ TABLE i_a005_main INTO wa_a005_main WITH KEY vbeln = wa_vbak-vbeln kschl = 'ZTF1'.
+
+                IF sy-subrc = 0.
+                  w_rate_ztf1 = wa_a005_main-kbetr.
+                ENDIF.
+
+                READ TABLE i_a005_main INTO wa_a005_main WITH KEY vbeln = wa_vbak-vbeln kschl = 'ZTF2'.
+
+                IF sy-subrc = 0.
+                  w_rate_ztf2 = wa_a005_main-kbetr.
+                ENDIF.
+
+                READ TABLE i_a005_main INTO wa_a005_main WITH KEY vbeln = wa_vbak-vbeln kschl = 'ZTF3'.
+
+                IF sy-subrc = 0.
+                  w_rate_ztf3 = wa_a005_main-kbetr.
+                ENDIF.
+
+                READ TABLE i_a005_main INTO wa_a005_main WITH KEY vbeln = wa_vbak-vbeln kschl = 'ZTF4'.
+
+                IF sy-subrc = 0.
+                  w_rate_ztf4 = wa_a005_main-kbetr.
+                ENDIF.
+
+                READ TABLE i_a005_main INTO wa_a005_main WITH KEY vbeln = wa_vbak-vbeln kschl = 'ZTF5'.
+
+                IF sy-subrc = 0.
+                  w_rate_ztf5 = wa_a005_main-kbetr.
+                ENDIF.
+
+                READ TABLE i_a005_main INTO wa_a005_main WITH KEY vbeln = wa_vbak-vbeln kschl = 'ZTF6'.
+
+                IF sy-subrc = 0.
+                  w_rate_ztf6 = wa_a005_main-kbetr.
+                ENDIF.
+
+                READ TABLE i_a005_main INTO wa_a005_main WITH KEY vbeln = wa_vbak-vbeln kschl = 'ZTF7'.
+
+                IF sy-subrc = 0.
+                  w_rate_ztf7 = wa_a005_main-kbetr.
+                ENDIF.
+
+                READ TABLE i_a005_main INTO wa_a005_main WITH KEY vbeln = wa_vbak-vbeln kschl = 'ZTF8'.
+
+                IF sy-subrc = 0.
+                  w_rate_ztf8 = wa_a005_main-kbetr.
+                ENDIF.
+
+                READ TABLE i_a005_main INTO wa_a005_main WITH KEY vbeln = wa_vbak-vbeln kschl = 'ZTF9'.
+
+                IF sy-subrc = 0.
+                  w_rate_ztf9 = wa_a005_main-kbetr.
+                ENDIF.
+
+                READ TABLE i_a005_main INTO wa_a005_main WITH KEY vbeln = wa_vbak-vbeln kschl = 'ZTFA'.
+
+                IF sy-subrc = 0.
+                  w_rate_ztfa = wa_a005_main-kbetr.
+                ENDIF.
+
+
+
+******ADDED BY ARU .S AND VK GAUTAM ON DATED 13.03.2019 FOR ZTF1 TO ZTFA CHARGES RMS 1431
+
+
+
+
+
+                w_sum_kbetr  = w_rate_zpr3 + w_rate_zpr5 + w_rate_zspl + w_rate_zpr6 + w_rate_zn00 + w_rate_zn13 + w_rate_zn14
+                 + w_rate_ztf1 + w_rate_ztf2 + w_rate_ztf3 + w_rate_ztf4 + w_rate_ztf5 + w_rate_ztf6 + w_rate_ztf7 + w_rate_ztf8 + w_rate_ztf9 + w_rate_ztfa.
+                w_sum_total = w_sum_total + ( w_sum_kbetr * wa_oij_el_cp_layt-mdq_quan ).
+
+                CLEAR : w_rate_zpr3, w_rate_zpr5, w_rate_zspl, w_rate_zpr6,w_rate_zn00, w_rate_zn13,w_rate_zn14, w_sum_kbetr, wa_oij_el_cp_layt
+                 ,w_rate_ztf1 , w_rate_ztf2 , w_rate_ztf3 , w_rate_ztf4 , w_rate_ztf5 , w_rate_ztf6 , w_rate_ztf7 , w_rate_ztf8 , w_rate_ztf9 , w_rate_ztfa.
+
+              ENDLOOP.
+
+              wa_xkomv1-kbetr = w_sum_total / 100.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+*    WA_XKOMV1-KBETR = WA_XKOMV1-KBETR / 100.
+              wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt .
+            WHEN 'ZG08'.
+              wa_xkomv1-kbetr = ( w_total + w_total_v ) * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              IF wa_komv-kpein > 0.
+                wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt / wa_komv-kpein.
+              ENDIF.
+            WHEN 'ZG09' OR 'ZS09'.
+              wa_xkomv1-kbetr = ( w_total + w_total_v ) * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              IF wa_komv-kpein > 0.
+                wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt / wa_komv-kpein.
+              ENDIF.
+*{   INSERT         DVRK9A0021                                       16
+            WHEN 'ZG10'.
+              wa_xkomv1-kbetr = ( w_total + w_total_v ) * w_multiplier.
+              wa_xkomv1-kawrt = wa_zcontrcls1-yyzmeng.
+              wa_xkomv1-kbetr = wa_xkomv1-kbetr / 100.
+              IF wa_komv-kpein > 0.
+                wa_xkomv1-kwert = wa_xkomv1-kbetr * wa_xkomv1-kawrt / wa_komv-kpein.
+              ENDIF.
+*}   INSERT
+          ENDCASE.
+          IF      wa_xkomv1-kwert > 0.
+            wa_xkomv1-kwert = wa_xkomv1-kwert / 1000.
+          ENDIF.
+          MODIFY xkomv FROM wa_xkomv1 TRANSPORTING kbetr kawrt kwert.
+        ENDLOOP.
+      ENDIF.
+
+
+
+************************************************************
+    ENDIF.
+  ENDIF.
+
+
+  DATA wa_xkomv2 TYPE komv_index.
+  LOOP AT xkomv INTO wa_xkomv1 WHERE kschl = 'ZLD1'.
+    READ TABLE xkomv INTO wa_xkomv2 WITH KEY kschl = 'ZG08' .
+    IF sy-subrc = 0.
+      wa_xkomv1-kwert = ( wa_xkomv1-kbetr / 10 ) * wa_xkomv2-kwert / 10000.
+*   WA_XKOMV1-KWERT  =  WA_XKOMV1-KWERT  / 10000.
+      MODIFY xkomv FROM wa_xkomv1.
+    ENDIF.
+  ENDLOOP.
+
+  FIELD-SYMBOLS : <fs_val> TYPE any.
+  ASSIGN ('(SAPLV61A)XKWERT') TO <fs_val>.
+
+  READ TABLE xkomv WITH KEY kschl = xkomv-kschl.
+  IF sy-subrc = 0.
+    <fs_val> =   xkomv-kawrt.
+
+  ENDIF.
+
+
+
+
+
+
+
+
+
+
+
+
+**TABLE TYPE
+**TYPES: BEGIN OF TT_A913,
+**        OICONTNR TYPE OIC_CONTNR,
+**        KSCHL TYPE KSCHA,
+**        KNUMH TYPE KNUMH,
+**       END OF TT_913,
+**       BEGIN OF TT_A305,
+**         KUNNR TYPE KUNNR,
+**         MATNR TYPE MATNR,
+**         KSCHL TYPE KSCHA,
+**         KNUMH TYPE KNUMH,
+**       END OF TT_A305.
+*TYPES: BEGIN OF TY_ZCONTRCLS,
+*         SEL TYPE CHAR01.
+*        INCLUDE STRUCTURE YRVA_ZCONTRCLS.
+*TYPES END OF  TY_ZCONTRCLS.
+*TYPES: BEGIN OF TT_TAB  ,
+*         VBELN TYPE VBELN,
+*         KBETR1 TYPE KBETR,
+*         KBETR2 TYPE KBETR,
+*         KBETR3 TYPE KBETR,
+*         KBETR4 TYPE KBETR,
+*         MDQ_QUAN TYPE OIJ_EL_LAYQU,
+*         SUM_QUAN TYPE P DECIMALS 2,
+*       END OF TT_TAB.
+*
+*
+**INTERNAL TABLES
+*DATA: IT_TAB TYPE TT_TAB OCCURS 0,
+*      IT_A913 TYPE A913 OCCURS 0 ,
+*      IT_A305 TYPE A305 OCCURS 0 ,"WITH HEADER LINE,
+*      IT_VBAK TYPE VBAK OCCURS 0 ," WITH HEADER LINE,
+*      IT_VBAP TYPE VBAP OCCURS 0 ,"WITH HEADER LINE,
+*      IT_KONP TYPE KONP OCCURS 0 ,"WITH HEADER LINE,
+*      IT_OIJ_EL_CP_LAYT TYPE OIJ_EL_CP_LAYT OCCURS 0,
+*      IT_ZCONTRCLS TYPE YRVA_ZCONTRCLS OCCURS 0.
+**VARIABLES , WORK AREA
+* DATA: W_MULTIPLIER TYPE YY_MULTIPLIER,
+*       W_SUM TYPE P DECIMALS 2 ,"KBETR,
+*       W_MENGE TYPE DZMENG,
+*       W_CLAUSE TYPE YY_CLAUSE,
+*       W_VBELN_GRP TYPE VBELN_GRP,
+*       W_TOT_QUAN TYPE OIJ_EL_LAYQU ,
+*       WA_KNVV TYPE KNVV,
+*       WA_A913 TYPE  A913,
+*       WA_A305 TYPE A305,
+*       WA_VBAP TYPE VBAP,
+*       WA_VBAK TYPE VBAK,
+*       WA_KONP TYPE KONP,
+*       WA_ZCONTRCLS TYPE YRVA_ZCONTRCLS,
+*       WA_TAB TYPE TT_TAB,
+*       W_TABIX TYPE SY-TABIX,
+*       WA_KOMV TYPE KOMV_INDEX,
+*       WA_OIJ_EL_CP_LAYT TYPE OIJ_EL_CP_LAYT ,
+*       W_KAWRT TYPE DZMENG.
+*
+*FIELD-SYMBOLS : <W_YRVA_ZCONTRCLS> TYPE DZMENG,
+*               <FS_VBAK> TYPE VBAK,
+*               <FS_VBKD> TYPE VBKD,
+*               <FS_VBAP> TYPE VBAP,
+*               <FS_ZCONTRCLS> TYPE  ANY TABLE ,
+*               <FS_XKWERT> TYPE ANY,
+*               <FS_XONCT> TYPE TY_ZCONTRCLS,
+*               <FS_VBRP> TYPE VBRP,
+*               <FS_VBRK> TYPE VBRK.
+**               <FS_RETTKOMV> TYPE ANY.
+**ASSIGN ('(SAPLV61A)RETTKOMV') TO <FS_RETTKOMV> .
+*DATA: IT_ZCONTROL1 TYPE TABLE OF TY_ZCONTRCLS,
+*      WA_ZCONTROL1 TYPE TY_ZCONTRCLS.
+*CLEAR: W_KAWRT.
+** FOR CONTRACT AND ORDER
+* IF KOMK-VBTYP EQ 'G' OR KOMK-VBTYP EQ 'C'
+*    OR KOMK-VBTYP EQ 'H' OR KOMK-VBTYP EQ 'K' OR KOMK-VBTYP EQ 'L' .
+*    ASSIGN ('(SAPMV45A)VBKD') TO <FS_VBKD>.
+*    ASSIGN ('(SAPMV45A)VBAP') TO <FS_VBAP>.
+*    ASSIGN ('(SAPLV61A)XKWERT') TO <FS_XKWERT>.
+*    ASSIGN ('(SAPMV45A)VBAK') TO <FS_VBAK>.
+*    ASSIGN ('(SAPMV45A)I_ZCONTRCLS[]') TO <FS_ZCONTRCLS>[].
+*
+*    CHECK <FS_VBAK> IS ASSIGNED.
+*    CHECK <FS_VBKD> IS ASSIGNED.
+*    CHECK <FS_VBAP> IS ASSIGNED.
+*    CHECK <FS_XKWERT> IS ASSIGNED.
+**   CLEAR THE RATE AND QUANTITY
+*    CLEAR: XKOMV-KBETR,XKOMV-KAWRT,<FS_XKWERT>.
+*
+**   GET THE VALUE OF MULTIPLIER AND CLAUSE
+*   SELECT SINGLE * FROM KNVV
+*     INTO WA_KNVV
+*     WHERE KUNNR EQ KOMK-KUNNR
+*     AND VKORG EQ KOMK-VKORG
+*     AND VTWEG EQ KOMK-VTWEG
+*     AND SPART EQ KOMK-SPART.
+*     IF SY-SUBRC EQ 0 .
+*      IF WA_KNVV-KDGRP = '63'.
+*       SELECT SINGLE YY_MULRIPL1 YY_CLAUSE
+*         INTO (W_MULTIPLIER, W_CLAUSE )
+*         FROM YRVA_GTA_PENAL
+*         WHERE KSCHL = XKOMV-KSCHL.
+*      ELSE.
+*        SELECT SINGLE YY_MULTIPLIER YY_CLAUSE
+*          INTO (W_MULTIPLIER, W_CLAUSE )
+*          FROM YRVA_GTA_PENAL
+*          WHERE KSCHL = XKOMV-KSCHL.
+*      ENDIF.
+*    ENDIF.
+**    CHECK THE INTERNAL TABLE HAVING DATA OTHERWISE FETCH THE DATA FROM Y TABLE
+*    IF    <FS_ZCONTRCLS>[] IS INITIAL OR  <FS_ZCONTRCLS>[] IS NOT ASSIGNED.
+*      SELECT * FROM YRVA_ZCONTRCLS
+*              INTO TABLE IT_ZCONTRCLS "<FS_ZCONTRCLS>
+*              WHERE YYVBELN EQ <FS_VBAP>-VBELN
+*              AND YYPOSNR EQ <FS_VBAP>-POSNR
+*              AND YYCLAUSE_ID EQ W_CLAUSE.
+*       LOOP AT IT_ZCONTRCLS INTO WA_ZCONTRCLS.
+*         MOVE-CORRESPONDING WA_ZCONTRCLS TO WA_ZCONTROL1." <FS_XONCT>.
+*         APPEND   WA_ZCONTROL1 TO IT_ZCONTROL1."<FS_ZCONTRCLS>.
+*       ENDLOOP.
+*        ASSIGN IT_ZCONTROL1[] TO <FS_ZCONTRCLS>[] .
+*
+*    ENDIF.
+*
+*   LOOP AT XKOMV INTO WA_KOMV WHERE
+*       KSCHL EQ 'ZPR3' OR  KSCHL EQ 'ZPR5' OR KSCHL EQ 'ZSPL' OR KSCHL EQ 'ZPR6'.
+*         IF WA_KOMV-KPEIN IS NOT INITIAL.
+*           W_SUM = W_SUM + WA_KOMV-KBETR / WA_KOMV-KPEIN .
+*         ENDIF.
+*   ENDLOOP.
+*
+*   IF <FS_VBAK>-ABRVW EQ ''.
+*      CLEAR: XKOMV-KBETR,XKOMV-KAWRT,<FS_XKWERT>.
+*      XKOMV-KBETR = ( W_SUM * W_MULTIPLIER ) / 100 .
+*      LOOP AT <FS_ZCONTRCLS> ASSIGNING <FS_XONCT>.
+*       IF <FS_XONCT>-YYPOSNR = <FS_VBAP>-POSNR AND <FS_XONCT>-YYCLAUSE_ID = W_CLAUSE.
+*         XKOMV-KAWRT = <FS_XONCT>-YYZMENG.
+*         W_KAWRT = <FS_XONCT>-YYZMENG.
+*         <FS_XKWERT> = <FS_XONCT>-YYZMENG.
+*         EXIT.
+*       ENDIF.
+*      ENDLOOP.
+*   ELSEIF <FS_VBAK>-ABRVW EQ 'Z01'.
+*    CLEAR: XKOMV-KBETR,XKOMV-KAWRT,<FS_XKWERT>.
+*    IF XKOMV-KSCHL EQ 'ZG03' OR XKOMV-KSCHL EQ 'ZG08' OR XKOMV-KSCHL EQ 'ZG09' .
+*        CLEAR: XKOMV-KBETR,XKOMV-KAWRT,<FS_XKWERT>.
+*        XKOMV-KBETR = ( W_SUM * W_MULTIPLIER ) / 100.
+*        LOOP AT <FS_ZCONTRCLS> ASSIGNING <FS_XONCT>.
+*         IF <FS_XONCT>-YYPOSNR = <FS_VBAP>-POSNR AND <FS_XONCT>-YYCLAUSE_ID = W_CLAUSE.
+*           XKOMV-KAWRT = <FS_XONCT>-YYZMENG.
+*           W_KAWRT = <FS_XONCT>-YYZMENG.
+*           <FS_XKWERT> = <FS_XONCT>-YYZMENG.
+*           EXIT.
+*         ENDIF.
+*        ENDLOOP.
+*    ELSEIF XKOMV-KSCHL EQ 'ZG07' OR XKOMV-KSCHL EQ 'ZG05' .
+*      CLEAR: XKOMV-KBETR,XKOMV-KAWRT,<FS_XKWERT>,W_VBELN_GRP.
+** GET ALL THE REF VBELN WHOSE AUART EQ 'ZGT1'
+**     GET THE VBELN_GRP FROM VBAK TABLE
+*     SELECT SINGLE VBELN_GRP
+*            INTO W_VBELN_GRP
+*            FROM VBAK
+*            WHERE VBELN EQ <FS_VBAP>-OICONTNR.
+*      SELECT VBELN FROM VBFA
+*        INTO TABLE IT_TAB
+*        WHERE VBELV EQ W_VBELN_GRP.
+**                    AND AUART EQ 'ZGT1'.
+*   IF IT_TAB[] IS NOT INITIAL.
+*        SELECT * FROM VBAK
+*              INTO TABLE IT_VBAK FOR ALL ENTRIES IN IT_TAB
+*              WHERE VBELN EQ IT_TAB-VBELN
+*              AND AUART EQ 'ZGT1'.
+*     LOOP AT IT_TAB   INTO WA_TAB.
+*       READ TABLE IT_VBAK INTO WA_VBAK WITH KEY VBELN = WA_TAB-VBELN.
+*       IF SY-SUBRC NE 0 .
+*         DELETE IT_TAB FROM WA_TAB.
+*       ENDIF.
+*     ENDLOOP.
+*     CLEAR IT_VBAK. REFRESH IT_VBAK.
+*   ENDIF.
+*
+** GET THE RECORD OF A305 TABLE FOR CONDITION RECORD NUMBER A913 TBALES RECORD NUMBER WONT WORK
+*      SELECT * FROM A305
+*        INTO TABLE IT_A305
+*        WHERE DATAB LE <FS_VBKD>-FKDAT
+*         AND DATBI GE <FS_VBKD>-FKDAT
+*        AND ( KSCHL EQ 'ZPR3' OR KSCHL EQ 'ZPR5' OR KSCHL EQ 'ZPR6' OR KSCHL EQ 'ZSPL' ).
+*      IF SY-SUBRC EQ 0 .
+*        SORT IT_A305 BY KSCHL  KUNNR MATNR.
+*      ENDIF.
+*      IF IT_TAB[] IS NOT INITIAL.
+**GET THE RECORDS OF A913 TABLE FOR CONDITION RECORD NUMBER
+*       SELECT * FROM A913
+*         INTO TABLE IT_A913
+*         FOR ALL ENTRIES IN IT_TAB
+*          WHERE OICONTNR = IT_TAB-VBELN
+*          AND DATAB LE <FS_VBKD>-FKDAT
+*          AND DATBI GE <FS_VBKD>-FKDAT
+*          AND ( KSCHL EQ 'ZPR3' OR KSCHL EQ 'ZPR5' OR KSCHL EQ 'ZPR6' OR KSCHL EQ 'ZSPL' ).
+*        IF SY-SUBRC EQ 0 .
+*          SORT IT_A913 BY OICONTNR .
+*        ENDIF.
+**     GET THE VALUE OF KUNNR FOR VBELN
+*        SELECT * FROM VBAK
+*          INTO TABLE IT_VBAK FOR ALL ENTRIES IN IT_TAB
+*          WHERE VBELN EQ IT_TAB-VBELN.
+*        IF SY-SUBRC EQ 0 .
+*          SORT IT_VBAK BY VBELN.
+*        ENDIF.
+**     GET THE VALUE OF MATNR
+*        SELECT * FROM VBAP
+*          INTO TABLE IT_VBAP FOR ALL ENTRIES IN IT_TAB
+*          WHERE VBELN EQ IT_TAB-VBELN
+*          AND POSNR  = 10  ."AND ( KSCHL EQ 'ZPR3' OR KSCHL EQ 'ZPR5' OR KSCHL EQ 'ZPR6' OR KSCHL EQ 'ZSPL' ).
+*        IF SY-SUBRC EQ 0 .
+*          SORT IT_VBAP BY VBELN.
+*        ENDIF.
+**     SELECT THE QUANTITY
+*        SELECT * FROM OIJ_EL_CP_LAYT
+*          INTO TABLE IT_OIJ_EL_CP_LAYT FOR ALL ENTRIES IN IT_TAB
+*          WHERE VBELN = IT_TAB-VBELN.
+*        IF SY-SUBRC EQ 0 .
+*          SORT IT_OIJ_EL_CP_LAYT BY VBELN.
+*        ENDIF.
+*      ENDIF.
+**     FETCH THE KONP TABLE  FOR RATE
+*      IF IT_A913[] IS NOT INITIAL.
+*       SELECT * FROM KONP
+*         INTO TABLE IT_KONP FOR ALL ENTRIES IN IT_A913
+*         WHERE LOEVM_KO NE 'X'
+*         AND KNUMH EQ IT_A913-KNUMH.
+*      ENDIF.
+*      IF IT_A305[] IS NOT INITIAL.
+*       SELECT * FROM KONP
+*         APPENDING TABLE IT_KONP FOR ALL ENTRIES IN IT_A305
+*         WHERE LOEVM_KO NE 'X'
+*         AND KNUMH EQ IT_A305-KNUMH.
+*      ENDIF.
+**   GET THE KBETR1,KBETR2,KBETR3, KBETR4 AND   MDQ_QUAN
+*        LOOP AT IT_TAB INTO WA_TAB.
+*          READ TABLE IT_OIJ_EL_CP_LAYT INTO WA_OIJ_EL_CP_LAYT
+*            WITH KEY VBELN = WA_TAB-VBELN.
+*          IF SY-SUBRC EQ 0 .
+*            WA_TAB-MDQ_QUAN = WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*          ENDIF.
+*          READ TABLE IT_A913 INTO WA_A913
+*                WITH KEY OICONTNR = WA_TAB-VBELN KSCHL = 'ZPR3'.
+*           IF SY-SUBRC EQ 0 .
+*             READ TABLE IT_KONP INTO WA_KONP WITH KEY KNUMH = WA_A913-KNUMH.
+*             IF SY-SUBRC EQ 0.
+*               WA_TAB-KBETR1 = WA_KONP-KBETR.
+*             ENDIF.
+*           ENDIF.
+*           IF SY-SUBRC NE 0 .
+**     READ THE KUNNR
+*              READ TABLE IT_VBAK INTO WA_VBAK WITH KEY VBELN = WA_TAB-VBELN.
+*              IF SY-SUBRC EQ 0 .
+**     READ THE MATNR
+*                READ TABLE IT_VBAP INTO WA_VBAP WITH KEY VBELN = WA_TAB-VBELN .
+*                IF SY-SUBRC EQ 0 .
+**     READ THE CONDITION RECORD NUMBER
+*                  READ TABLE IT_A305 INTO WA_A305 WITH KEY KUNNR = WA_VBAK-KUNNR
+*                          MATNR = WA_VBAP-MATNR
+*                          KSCHL = 'ZPR3'.
+*                  IF SY-SUBRC EQ 0.
+*                    READ TABLE IT_KONP  INTO WA_KONP WITH KEY KNUMH = WA_A305-KNUMH.
+*                    IF SY-SUBRC EQ 0.
+*                      WA_TAB-KBETR1 = WA_KONP-KBETR.
+*                    ENDIF.
+*                  ENDIF.
+*                ENDIF.
+*              ENDIF.
+*           ENDIF.
+**    GET THE KBETR2
+*            READ TABLE IT_A913 INTO WA_A913
+*                        WITH KEY OICONTNR = WA_TAB-VBELN
+*                        KSCHL = 'ZPR5'.
+*            IF SY-SUBRC EQ 0 .
+*              READ TABLE IT_KONP INTO WA_KONP
+*                        WITH KEY KNUMH = WA_A913-KNUMH.
+*              IF SY-SUBRC EQ 0.
+*                WA_TAB-KBETR2 = WA_KONP-KBETR.
+*              ENDIF.
+*            ENDIF.
+*            IF SY-SUBRC NE 0 .
+*              READ TABLE IT_VBAK INTO WA_VBAK
+*                          WITH KEY VBELN = WA_TAB-VBELN.
+*              IF SY-SUBRC EQ 0 .
+*                READ TABLE IT_VBAP INTO WA_VBAP
+*                  WITH KEY VBELN = WA_TAB-VBELN .
+*                IF SY-SUBRC EQ 0 .
+*                  READ TABLE IT_A305 INTO WA_A305
+*                      WITH KEY KUNNR = WA_VBAK-KUNNR
+*                      MATNR = WA_VBAP-MATNR
+*                      KSCHL = 'ZPR5'.
+*                  IF SY-SUBRC EQ 0.
+*                    READ TABLE IT_KONP INTO WA_KONP
+*                            WITH KEY KNUMH = WA_A305-KNUMH.
+*                    IF SY-SUBRC EQ 0.
+*                      WA_TAB-KBETR2 = WA_KONP-KBETR.
+*                    ENDIF.
+*                  ENDIF.
+*                ENDIF.
+*              ENDIF.
+*            ENDIF.
+**    GET THE KBETR3
+*            READ TABLE IT_A913 INTO WA_A913
+*                      WITH KEY OICONTNR = WA_TAB-VBELN
+*                      KSCHL = 'ZSPL'.
+*            IF SY-SUBRC EQ 0 .
+*              READ TABLE IT_KONP INTO WA_KONP
+*                  WITH KEY KNUMH = WA_A913-KNUMH.
+*              IF SY-SUBRC EQ 0.
+*                WA_TAB-KBETR3 = WA_KONP-KBETR.
+*              ENDIF.
+*            ENDIF.
+*            IF SY-SUBRC NE 0 .
+*              READ TABLE IT_VBAK INTO WA_VBAK
+*                      WITH KEY VBELN = WA_TAB-VBELN.
+*              IF SY-SUBRC EQ 0 .
+*                READ TABLE IT_VBAP INTO WA_VBAP
+*                    WITH KEY VBELN = WA_TAB-VBELN .
+*                IF SY-SUBRC EQ 0 .
+*                  READ TABLE IT_A305 INTO WA_A305
+*                  WITH KEY KUNNR = WA_VBAK-KUNNR
+*                  MATNR = WA_VBAP-MATNR
+*                  KSCHL = 'ZSPL'.
+*                  IF SY-SUBRC EQ 0.
+*                    READ TABLE IT_KONP INTO WA_KONP  WITH KEY KNUMH = WA_A305-KNUMH.
+*                    IF SY-SUBRC EQ 0.
+*                      WA_TAB-KBETR3 = WA_KONP-KBETR.
+*                    ENDIF.
+*                  ENDIF.
+*                ENDIF.
+*              ENDIF.
+*            ENDIF.
+**    GET THE KBETR4
+*            READ TABLE IT_A913 INTO WA_A913
+*            WITH KEY OICONTNR = WA_TAB-VBELN
+*            KSCHL = 'ZPR6'.
+*            IF SY-SUBRC EQ 0 .
+*              READ TABLE IT_KONP INTO WA_KONP WITH KEY KNUMH = WA_A913-KNUMH.
+*              IF SY-SUBRC EQ 0.
+*                WA_TAB-KBETR4 = WA_KONP-KBETR.
+*              ENDIF.
+*            ENDIF.
+*            IF SY-SUBRC NE 0 .
+*              READ TABLE IT_VBAK INTO WA_VBAK WITH KEY VBELN = WA_TAB-VBELN.
+*              IF SY-SUBRC EQ 0 .
+*                READ TABLE IT_VBAP INTO WA_VBAP WITH KEY VBELN = WA_TAB-VBELN .
+*                IF SY-SUBRC EQ 0 .
+*                  READ TABLE IT_A305 INTO WA_A305
+*                  WITH KEY KUNNR = WA_VBAK-KUNNR
+*                  MATNR = WA_VBAP-MATNR
+*                  KSCHL = 'ZPR6'.
+*                  IF SY-SUBRC EQ 0.
+*                    READ TABLE IT_KONP INTO WA_KONP WITH KEY KNUMH = WA_A305-KNUMH.
+*                    IF SY-SUBRC EQ 0.
+*                      WA_TAB-KBETR4 = WA_KONP-KBETR.
+*                    ENDIF.
+*                  ENDIF.
+*                ENDIF.
+*              ENDIF.
+*            ENDIF.
+*
+*            WA_TAB-SUM_QUAN = ( WA_TAB-KBETR1 + WA_TAB-KBETR2 + WA_TAB-KBETR3 +
+*                                WA_TAB-KBETR4 ) * WA_TAB-MDQ_QUAN .
+*            MODIFY IT_TAB FROM WA_TAB.
+*          ENDLOOP.
+*       LOOP AT <FS_ZCONTRCLS> ASSIGNING <FS_XONCT>.
+*          IF <FS_XONCT>-YYPOSNR = <FS_VBAP>-POSNR AND <FS_XONCT>-YYCLAUSE_ID = W_CLAUSE.
+*            XKOMV-KAWRT = <FS_XONCT>-YYZMENG.
+*            W_KAWRT = <FS_XONCT>-YYZMENG.
+*            <FS_XKWERT> = <FS_XONCT>-YYZMENG.
+*            EXIT.
+*          ENDIF.
+*       ENDLOOP.
+**     GET THE VALUE OF SUM
+*       LOOP AT IT_TAB INTO WA_TAB.
+*         W_SUM = W_SUM + WA_TAB-SUM_QUAN.
+*         W_TOT_QUAN = W_TOT_QUAN + WA_TAB-MDQ_QUAN.
+*       ENDLOOP.
+*       IF W_TOT_QUAN IS NOT INITIAL.
+*          W_SUM = W_SUM / W_TOT_QUAN.
+*          XKOMV-KBETR = ( W_SUM * W_MULTIPLIER  ) / 100.
+*       ELSE.
+*         CLEAR XKOMV-KBETR.
+*       ENDIF.
+*     ENDIF.
+*   ENDIF.
+* ELSEIF KOMK-VBTYP EQ 'M' OR KOM K-VBTYP EQ 'N' OR
+*        KOMK-VBTYP EQ 'O' OR KOMK-VBTYP EQ 'P' .
+**   GET THE VBRP VALUE FROM MAIN PROGRAM
+*    ASSIGN ('(SAPMV60A)VBRP') TO <FS_VBRP>.
+*    ASSIGN ('(SAPMV60A)VBRK') TO <FS_VBRK>.
+*    ASSIGN ('(SAPMV60A)VBKD') TO <FS_VBKD>.
+*    ASSIGN ('(SAPMV60A)VBAP') TO <FS_VBAP>.
+*    ASSIGN ('(SAPLV61A)XKWERT') TO <FS_XKWERT>.
+*
+*    CHECK <FS_VBKD> IS ASSIGNED.
+*    CHECK <FS_VBRK> IS ASSIGNED.
+*    CHECK <FS_VBAP> IS ASSIGNED.
+*    CHECK <FS_XKWERT> IS ASSIGNED.
+*    CHECK <FS_VBRP> IS ASSIGNED.
+**   CLEAR THE RATE AND QUANTITY
+*    CLEAR: XKOMV-KBETR,XKOMV-KAWRT,<FS_XKWERT>.
+*
+**   GET THE VALUE OF MULTIPLIER AND CLAUSE
+*   SELECT SINGLE * FROM KNVV
+*     INTO WA_KNVV
+*     WHERE KUNNR EQ KOMK-KUNNR
+*     AND VKORG EQ KOMK-VKORG
+*     AND VTWEG EQ KOMK-VTWEG
+*     AND SPART EQ KOMK-SPART.
+*     IF SY-SUBRC EQ 0 .
+*      IF WA_KNVV-KDGRP = '63'.
+*       SELECT SINGLE YY_MULRIPL1 YY_CLAUSE
+*         INTO (W_MULTIPLIER, W_CLAUSE )
+*         FROM YRVA_GTA_PENAL
+*         WHERE KSCHL = XKOMV-KSCHL.
+*      ELSE.
+*        SELECT SINGLE YY_MULTIPLIER YY_CLAUSE
+*          INTO (W_MULTIPLIER, W_CLAUSE )
+*          FROM YRVA_GTA_PENAL
+*          WHERE KSCHL = XKOMV-KSCHL.
+*      ENDIF.
+*     ENDIF.
+**  GET THE QUANTITY FROM YRVA_ZCONTRCLS
+*     SELECT * FROM YRVA_ZCONTRCLS
+*              INTO TABLE IT_ZCONTRCLS
+*              WHERE YYVBELN EQ <FS_VBRP>-AUBEL
+*              AND YYPOSNR EQ <FS_VBRP>-AUPOS
+*              AND YYCLAUSE_ID EQ W_CLAUSE.
+*     IF SY-SUBRC EQ 0 .
+*       SORT IT_ZCONTRCLS BY YYVBELN.
+*     ENDIF.
+*
+*   LOOP AT XKOMV INTO WA_KOMV WHERE
+*       KSCHL EQ 'ZPR3' OR  KSCHL EQ 'ZPR5' OR KSCHL EQ 'ZSPL' OR KSCHL EQ 'ZPR6'.
+*         IF WA_KOMV-KPEIN IS NOT INITIAL.
+*           W_SUM = W_SUM + WA_KOMV-KBETR / WA_KOMV-KPEIN .
+*         ENDIF.
+*   ENDLOOP.
+*   IF <FS_VBRP>-ABRVW EQ ''.
+*      XKOMV-KBETR = ( W_SUM * W_MULTIPLIER ) / 100 .
+*       READ TABLE IT_ZCONTRCLS INTO WA_ZCONTRCLS INDEX 1.
+*       IF SY-SUBRC EQ 0 .
+*         XKOMV-KAWRT = WA_ZCONTRCLS-YYZMENG.
+*         W_KAWRT = WA_ZCONTRCLS-YYZMENG.
+*         <FS_XKWERT> = WA_ZCONTRCLS-YYZMENG.
+*       ENDIF.
+*   ELSEIF <FS_VBRP>-ABRVW EQ 'Z01'.
+*    CLEAR: XKOMV-KBETR,XKOMV-KAWRT,<FS_XKWERT>.
+*    IF XKOMV-KSCHL EQ 'ZG03' OR XKOMV-KSCHL EQ 'ZG08' OR XKOMV-KSCHL EQ 'ZG09' .
+*        CLEAR: XKOMV-KBETR,XKOMV-KAWRT,<FS_XKWERT>.
+*        XKOMV-KBETR = ( W_SUM * W_MULTIPLIER ) / 100.
+*        READ TABLE IT_ZCONTRCLS INTO WA_ZCONTRCLS INDEX 1.
+*       IF SY-SUBRC EQ 0 .
+*         XKOMV-KAWRT = WA_ZCONTRCLS-YYZMENG.
+*         W_KAWRT = WA_ZCONTRCLS-YYZMENG.
+*         <FS_XKWERT> = WA_ZCONTRCLS-YYZMENG.
+*       ENDIF.
+*    ELSEIF XKOMV-KSCHL EQ 'ZG07' OR XKOMV-KSCHL EQ 'ZG05' .
+*      CLEAR: XKOMV-KBETR,XKOMV-KAWRT,<FS_XKWERT>.
+**     GET THE VBELN_GRP FROM VBAK TABLE
+*     SELECT SINGLE VBELN_GRP
+*            INTO W_VBELN_GRP
+*            FROM VBAK
+*            WHERE VBELN EQ <FS_VBRP>-OICONTNR.
+*
+**     GET ALL THE REFERENCE VBELN WHOSE AUART IS EQUAL TO 'ZGT1'
+*      SELECT VBELN FROM VBFA INTO TABLE IT_TAB
+*                    WHERE VBELV EQ W_VBELN_GRP .
+**
+*        IF IT_TAB[] IS NOT INITIAL.
+*     SELECT * FROM VBAK
+*              INTO TABLE IT_VBAK FOR ALL ENTRIES IN IT_TAB
+*              WHERE VBELN EQ IT_TAB-VBELN AND AUART EQ 'ZGT1'.
+*       ENDIF.
+*     LOOP AT IT_TAB   INTO WA_TAB.
+*       READ TABLE IT_VBAK INTO WA_VBAK WITH KEY VBELN = WA_TAB-VBELN.
+*       IF SY-SUBRC NE 0 .
+*         DELETE IT_TAB FROM WA_TAB.
+*       ENDIF.
+*     ENDLOOP.
+*     CLEAR IT_VBAK. REFRESH IT_VBAK.
+*
+*
+** GET THE RECORD OF A305 TABLE FOR CONDITION RECORD NUMBER A913 TBALES RECORD NUMBER WONT WORK
+*      SELECT * FROM A305
+*        INTO TABLE IT_A305
+*        WHERE DATAB LE <FS_VBRK>-FKDAT
+*        AND DATBI GE <FS_VBRK>-FKDAT
+*        AND ( KSCHL EQ 'ZPR3' OR KSCHL EQ 'ZPR5' OR KSCHL EQ 'ZPR6' OR KSCHL EQ 'ZSPL' ).
+*      IF SY-SUBRC EQ 0 .
+*        SORT IT_A305 BY KSCHL  KUNNR MATNR.
+*      ENDIF.
+*      IF IT_TAB[] IS NOT INITIAL.
+**GET THE RECORDS OF A913 TABLE FOR CONDITION RECORD NUMBER
+*       SELECT * FROM A913
+*         INTO TABLE IT_A913 FOR ALL ENTRIES IN IT_TAB
+*          WHERE OICONTNR = IT_TAB-VBELN
+*          AND DATAB LE <FS_VBRK>-FKDAT
+*          AND DATBI GE <FS_VBRK>-FKDAT
+*          AND ( KSCHL EQ 'ZPR3' OR KSCHL EQ 'ZPR5' OR KSCHL EQ 'ZPR6' OR KSCHL EQ 'ZSPL' ).
+*        IF SY-SUBRC EQ 0 .
+*          SORT IT_A913 BY OICONTNR .
+*        ENDIF.
+**     GET THE VALUE OF KUNNR FOR VBELN
+*        SELECT * FROM VBAK
+*          INTO TABLE IT_VBAK FOR ALL ENTRIES IN IT_TAB
+*          WHERE VBELN EQ IT_TAB-VBELN.
+*        IF SY-SUBRC EQ 0 .
+*          SORT IT_VBAK BY VBELN.
+*        ENDIF.
+**     GET THE VALUE OF MATNR
+*        SELECT * FROM VBAP
+*          INTO TABLE IT_VBAP FOR ALL ENTRIES IN IT_TAB
+*          WHERE VBELN EQ IT_TAB-VBELN
+*          AND POSNR  = 10  .
+*        IF SY-SUBRC EQ 0 .
+*          SORT IT_VBAP BY VBELN.
+*        ENDIF.
+**     SELECT THE QUANTITY
+*        SELECT * FROM OIJ_EL_CP_LAYT
+*          INTO TABLE IT_OIJ_EL_CP_LAYT FOR ALL ENTRIES IN IT_TAB
+*          WHERE VBELN = IT_TAB-VBELN.
+*        IF SY-SUBRC EQ 0 .
+*          SORT IT_OIJ_EL_CP_LAYT BY VBELN.
+*        ENDIF.
+*      ENDIF.
+**     FETCH THE KONP TABLE  FOR RATE
+*      IF IT_A913[] IS NOT INITIAL.
+*       SELECT * FROM KONP
+*         INTO TABLE IT_KONP FOR ALL ENTRIES IN IT_A913
+*         WHERE LOEVM_KO NE 'X'
+*         AND KNUMH EQ IT_A913-KNUMH.
+*      ENDIF.
+*      IF IT_A305[] IS NOT INITIAL.
+*       SELECT * FROM KONP
+*         APPENDING TABLE IT_KONP FOR ALL ENTRIES IN IT_A305
+*         WHERE LOEVM_KO NE 'X'
+*         AND KNUMH EQ IT_A305-KNUMH.
+*      ENDIF.
+**   GET THE KBETR1,KBETR2,KBETR3, KBETR4 AND   MDQ_QUAN
+*        LOOP AT IT_TAB INTO WA_TAB.
+*          READ TABLE IT_OIJ_EL_CP_LAYT INTO WA_OIJ_EL_CP_LAYT
+*          WITH KEY VBELN = WA_TAB-VBELN.
+*          IF SY-SUBRC EQ 0 .
+*            WA_TAB-MDQ_QUAN = WA_OIJ_EL_CP_LAYT-MDQ_QUAN.
+*          ENDIF.
+*          READ TABLE IT_A913 INTO WA_A913
+*          WITH KEY OICONTNR = WA_TAB-VBELN
+*                   KSCHL = 'ZPR3'.
+*           IF SY-SUBRC EQ 0 .
+*             READ TABLE IT_KONP INTO WA_KONP
+*             WITH KEY KNUMH = WA_A913-KNUMH.
+*             IF SY-SUBRC EQ 0.
+*               WA_TAB-KBETR1 = WA_KONP-KBETR.
+*             ENDIF.
+*           ENDIF.
+*           IF SY-SUBRC NE 0 .
+**     READ THE KUNNR
+*              READ TABLE IT_VBAK INTO WA_VBAK
+*              WITH KEY VBELN = WA_TAB-VBELN.
+*              IF SY-SUBRC EQ 0 .
+**     READ THE MATNR
+*                READ TABLE IT_VBAP INTO WA_VBAP
+*                WITH KEY VBELN = WA_TAB-VBELN .
+*                IF SY-SUBRC EQ 0 .
+**     READ THE CONDITION RECORD NUMBER
+*                  READ TABLE IT_A305 INTO WA_A305
+*                  WITH KEY KUNNR = WA_VBAK-KUNNR
+*                  MATNR = WA_VBAP-MATNR
+*                  KSCHL = 'ZPR3'.
+*                  IF SY-SUBRC EQ 0.
+*                    READ TABLE IT_KONP  INTO WA_KONP
+*                    WITH KEY KNUMH = WA_A305-KNUMH.
+*                    IF SY-SUBRC EQ 0.
+*                      WA_TAB-KBETR1 = WA_KONP-KBETR.
+*                    ENDIF.
+*                  ENDIF.
+*                ENDIF.
+*              ENDIF.
+*           ENDIF.
+**    GET THE KBETR2
+*            READ TABLE IT_A913 INTO WA_A913
+*            WITH KEY OICONTNR = WA_TAB-VBELN
+*            KSCHL = 'ZPR5'.
+*            IF SY-SUBRC EQ 0 .
+*              READ TABLE IT_KONP INTO WA_KONP
+*              WITH KEY KNUMH = WA_A913-KNUMH.
+*              IF SY-SUBRC EQ 0.
+*                WA_TAB-KBETR2 = WA_KONP-KBETR.
+*              ENDIF.
+*            ENDIF.
+*            IF SY-SUBRC NE 0 .
+*              READ TABLE IT_VBAK INTO WA_VBAK WITH KEY VBELN = WA_TAB-VBELN.
+*              IF SY-SUBRC EQ 0 .
+*                READ TABLE IT_VBAP INTO WA_VBAP WITH KEY VBELN = WA_TAB-VBELN .
+*                IF SY-SUBRC EQ 0 .
+*                  READ TABLE IT_A305 INTO WA_A305
+*                  WITH KEY KUNNR = WA_VBAK-KUNNR
+*                  MATNR = WA_VBAP-MATNR KSCHL = 'ZPR5'.
+*                  IF SY-SUBRC EQ 0.
+*                    READ TABLE IT_KONP INTO WA_KONP  WITH KEY KNUMH = WA_A305-KNUMH.
+*                    IF SY-SUBRC EQ 0.
+*                      WA_TAB-KBETR2 = WA_KONP-KBETR.
+*                    ENDIF.
+*                  ENDIF.
+*                ENDIF.
+*              ENDIF.
+*            ENDIF.
+**    GET THE KBETR3
+*            READ TABLE IT_A913 INTO WA_A913 WITH KEY OICONTNR = WA_TAB-VBELN KSCHL = 'ZSPL'.
+*            IF SY-SUBRC EQ 0 .
+*              READ TABLE IT_KONP INTO WA_KONP WITH KEY KNUMH = WA_A913-KNUMH.
+*              IF SY-SUBRC EQ 0.
+*                WA_TAB-KBETR3 = WA_KONP-KBETR.
+*              ENDIF.
+*            ENDIF.
+*            IF SY-SUBRC NE 0 .
+*              READ TABLE IT_VBAK INTO WA_VBAK WITH KEY VBELN = WA_TAB-VBELN.
+*              IF SY-SUBRC EQ 0 .
+*                READ TABLE IT_VBAP INTO WA_VBAP WITH KEY VBELN = WA_TAB-VBELN ."KSCHL = 'ZSPL'.
+*                IF SY-SUBRC EQ 0 .
+*                  READ TABLE IT_A305 INTO WA_A305
+*                  WITH KEY KUNNR = WA_VBAK-KUNNR
+*                  MATNR = WA_VBAP-MATNR
+*                  KSCHL = 'ZSPL'.
+*                  IF SY-SUBRC EQ 0.
+*                    READ TABLE IT_KONP INTO WA_KONP  WITH KEY KNUMH = WA_A305-KNUMH.
+*                    IF SY-SUBRC EQ 0.
+*                      WA_TAB-KBETR3 = WA_KONP-KBETR.
+*                    ENDIF.
+*                  ENDIF.
+*                ENDIF.
+*              ENDIF.
+*            ENDIF.
+**    GET THE KBETR4
+*            READ TABLE IT_A913 INTO WA_A913 WITH KEY OICONTNR = WA_TAB-VBELN KSCHL = 'ZPR6'.
+*            IF SY-SUBRC EQ 0 .
+*              READ TABLE IT_KONP INTO WA_KONP WITH KEY KNUMH = WA_A913-KNUMH.
+*              IF SY-SUBRC EQ 0.
+*                WA_TAB-KBETR4 = WA_KONP-KBETR.
+*              ENDIF.
+*            ENDIF.
+*            IF SY-SUBRC NE 0 .
+*              READ TABLE IT_VBAK INTO WA_VBAK WITH KEY VBELN = WA_TAB-VBELN.
+*              IF SY-SUBRC EQ 0 .
+*                READ TABLE IT_VBAP INTO WA_VBAP WITH KEY VBELN = WA_TAB-VBELN .
+*                IF SY-SUBRC EQ 0 .
+*                  READ TABLE IT_A305 INTO WA_A305
+*                  WITH KEY KUNNR = WA_VBAK-KUNNR
+*                  MATNR = WA_VBAP-MATNR
+*                  KSCHL = 'ZPR6'.
+*                  IF SY-SUBRC EQ 0.
+*                    READ TABLE IT_KONP INTO WA_KONP WITH KEY KNUMH = WA_A305-KNUMH.
+*                    IF SY-SUBRC EQ 0.
+*                      WA_TAB-KBETR4 = WA_KONP-KBETR.
+*                    ENDIF.
+*                  ENDIF.
+*                ENDIF.
+*              ENDIF.
+*            ENDIF.
+*
+*            WA_TAB-SUM_QUAN = ( WA_TAB-KBETR1 + WA_TAB-KBETR2 + WA_TAB-KBETR3
+*                                + WA_TAB-KBETR4 ) * WA_TAB-MDQ_QUAN .
+*            MODIFY IT_TAB FROM WA_TAB.
+*          ENDLOOP.
+*       READ TABLE IT_ZCONTRCLS INTO WA_ZCONTRCLS INDEX 1.
+*       IF SY-SUBRC EQ 0 .
+*         XKOMV-KAWRT = WA_ZCONTRCLS-YYZMENG.
+*         W_KAWRT =  WA_ZCONTRCLS-YYZMENG.
+*         <FS_XKWERT> = WA_ZCONTRCLS-YYZMENG.
+*       ENDIF.
+**      IF <FS_ZCONTRCLS>[] IS ASSIGNED.
+**       LOOP AT <FS_ZCONTRCLS> ASSIGNING <FS_XONCT>.
+**          IF <FS_XONCT>-YYPOSNR = <FS_VBAP>-POSNR AND <FS_XONCT>-YYCLAUSE_ID = W_CLAUSE.
+**            XKOMV-KAWRT = <FS_XONCT>-YYZMENG.
+**            <FS_XKWERT> = <FS_XONCT>-YYZMENG.
+**            EXIT.
+**          ENDIF.
+**       ENDLOOP.
+**       ENDIF.
+**     GET THE VALUE OF SUM
+*       LOOP AT IT_TAB INTO WA_TAB.
+*         W_SUM = W_SUM + WA_TAB-SUM_QUAN.
+*         W_TOT_QUAN = W_TOT_QUAN + WA_TAB-MDQ_QUAN.
+*       ENDLOOP.
+*       IF W_TOT_QUAN IS NOT  INITIAL.
+*         W_SUM = W_SUM / W_TOT_QUAN.
+*         XKOMV-KBETR = ( W_SUM * W_MULTIPLIER  ) / 100.
+*       ELSE.
+*         CLEAR XKOMV-KBETR.
+*       ENDIF.
+*     ENDIF.
+*   ENDIF.
+* ENDIF.
+* XKOMV-KWERT = XKOMV-KBETR * W_KAWRT / 1000.
+*
+* DATA WA_XKOMV TYPE KOMV_INDEX.
+* WA_XKOMV = XKOMV.
+**EXPORT THE XKOMV STRUCTURE INTO MEMORY ID.
+* EXPORT WA_XKOMV = WA_XKOMV TO MEMORY ID 'XKOMV'.
+*}   INSERT
+ENDFORM.
