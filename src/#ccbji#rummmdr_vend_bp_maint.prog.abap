@@ -103,6 +103,11 @@
 *&     region and language of the address are handed to the checks of
 *&     the general data (10.12.2026, test T11: "Instruction key 1 does
 *&     not exist").
+*&   - Incoterms location: a file that gives INCO2 (the field of ECC and
+*&     of the LSMW files) and nothing for INCO2_L sends the value as
+*&     "Incoterms location 1" too - S/4HANA reads only that field ("Enter
+*&     incoterm location 1", V2 860). The messages V2 860 and CVI_API 003
+*&     (required entry field) come with what to do (10.12.2026).
 *&   - A change of address, telephone, fax or e-mail goes to the business
 *&     partner's standard address, keyed by its GUID (BUT020): SAP takes
 *&     the address of a customer / supplier from its partner.
@@ -7180,6 +7185,49 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDLOOP.
     ENDLOOP.
 
+    " ---- Incoterms location. In S/4HANA the location of the Incoterms is
+    " "Incoterms location 1" (INCO2_L); INCO2, the field of ECC and of the
+    " LSMW files, only mirrors its first characters and SAP does not read it
+    " on a posting. A file that gave INCO2 alone was refused: "Enter
+    " incoterm location 1" [V2 860] (CCBJI, 10.12.2026). The value of INCO2
+    " goes to INCO2_L too, where the file gives none for it.
+    DATA(lt_i2) = cs_obj-chg.
+    LOOP AT lt_i2 INTO DATA(ls_i2) WHERE clear = abap_false.
+      IF ls_i2-fld-fld <> 'INCO2'.
+        CONTINUE.
+      ENDIF.
+      DATA(ls_il) = lcl_cat=>by_name( |{ ls_i2-fld-tab }-INCO2_L| ).
+      IF ls_il-name IS INITIAL
+         OR line_exists( cs_obj-chg[ grp = ls_i2-grp key = ls_i2-key fld-name = ls_il-name ] ).
+        CONTINUE.
+      ENDIF.
+      DATA lr_il  TYPE REF TO data.
+      DATA lv_ile TYPE string.
+      DATA lv_ilo TYPE string.
+      CLEAR: lr_il, lv_ile, lv_ilo.
+      lcl_val=>to_int( EXPORTING is_f = ls_il iv_in = ls_i2-newx IMPORTING er_val = lr_il ev_err = lv_ile ).
+      IF lv_ile IS NOT INITIAL OR lr_il IS NOT BOUND.
+        CONTINUE.
+      ENDIF.
+      ASSIGN lr_il->* TO FIELD-SYMBOL(<lv_il>).
+      " What SAP has already is no change.
+      IF mo_db IS BOUND AND cs_obj-exists = abap_true.
+        DATA lr_ilc TYPE REF TO data.
+        CLEAR lr_ilc.
+        lr_ilc = mo_db->value( is_f = ls_il iv_num = cs_obj-num iv_key = ls_i2-key ).
+        IF lr_ilc IS BOUND.
+          ASSIGN lr_ilc->* TO FIELD-SYMBOL(<lv_ilc>).
+          IF <lv_ilc> = <lv_il>.
+            CONTINUE.
+          ENDIF.
+          lv_ilo = lcl_val=>to_ext( is_f = ls_il iv_val = <lv_ilc> ).
+        ENDIF.
+      ENDIF.
+      add_chg( EXPORTING is_chg = VALUE #( row = ls_i2-row grp = ls_i2-grp key = ls_i2-key fld = ls_il new = lr_il
+                                           oldx = lv_ilo newx = lcl_val=>to_ext( is_f = ls_il iv_val = <lv_il> ) )
+               CHANGING  cs_obj = cs_obj ).
+    ENDLOOP.
+
     " ---- a new entry of a part whose keys may all be blank (dunning data
     " without a dunning area) that no value of the file goes to: the row's
     " company code alone does not ask for one.
@@ -8622,6 +8670,16 @@ CLASS lcl_ul IMPLEMENTATION.
            `"Assign Industries" (direction business partner to customer / supplier), SAP KBA 3581473`
       WHEN is_ret-id = 'AM' AND is_ret-number = '228'
       THEN ` - a warning only: the street is saved in full, some forms print 35 characters of it`
+      " A required indicator: XK01 / BP let a required checkbox stay empty,
+      " the business partner interface does not (CCBJI, 10.12.2026: LFM1-WEBRE
+      " and LFB1-REPRF, empty on the existing suppliers).
+      WHEN is_ret-id = 'CVI_API' AND is_ret-number = '003'
+      THEN ` - the field is a required entry in the field status of the account group (or of the company ` &&
+           `code / the activity). A required indicator must be X in the file; if it may stay empty, as on ` &&
+           `existing records, the field status has to be set to optional`
+      WHEN is_ret-id = 'V2' AND is_ret-number = '860'
+      THEN ` - with Incoterms (INCO1) SAP needs "Incoterms location 1": fill INCO2_L (or INCO2) in the ` &&
+           `same row, or leave the Incoterms empty`
       WHEN is_ret-message CS 'EXEMPT'
       THEN ` - a withholding tax line with an exemption reason, number or rate needs its exemption ` &&
            `period (WT_EXDF to WT_EXDT); leave all exemption columns empty where there is none`

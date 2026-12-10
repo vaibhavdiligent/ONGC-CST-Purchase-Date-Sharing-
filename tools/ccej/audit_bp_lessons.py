@@ -156,6 +156,15 @@ need('a person partner\'s telephone / fax / e-mail is looked for on the customer
 if re.search(r"LOOP AT lt_adr[236] INTO [^.]*WHERE addrnumber = ls_an-adrnr", SRC):
     fail.append('telephone / fax / e-mail are read on the address number of the customer / supplier, not on the '
                 'address the numbers hang on (LS_AN-CADR)')
+# ---- Incoterms location and required indicators (10.12.2026)
+need('the Incoterms location of an ECC / LSMW file (INCO2) is not sent as "Incoterms location 1" (INCO2_L) - '
+     'S/4HANA reads only that field: "Enter incoterm location 1" [V2 860]',
+     r"IF ls_i2-fld-fld <> 'INCO2'\.\s*\n\s*CONTINUE\.\s*\n\s*ENDIF\.\s*\n\s*DATA\(ls_il\) = lcl_cat=>by_name\( \|\{ ls_i2-fld-tab \}-INCO2_L\| \)\..*?"
+     r"add_chg\( EXPORTING is_chg = VALUE #\( row = ls_i2-row grp = ls_i2-grp key = ls_i2-key fld = ls_il new = lr_il")
+need('INCO2 overwrites an Incoterms location 1 the file gives itself',
+     r"OR line_exists\( cs_obj-chg\[ grp = ls_i2-grp key = ls_i2-key fld-name = ls_il-name \] \)\.\s*\n\s*CONTINUE\.")
+need('"is a required entry field" (CVI_API 003) and "Enter incoterm location 1" (V2 860) come without what to do',
+     r"WHEN is_ret-id = 'CVI_API' AND is_ret-number = '003'.*?WHEN is_ret-id = 'V2' AND is_ret-number = '860'")
 # ---- a template for new records may hold every field (10.12.2026)
 need('the template for new records refuses fields of several repeating parts - a supplier / customer with one '
      'bank account and one partner function could not be created from one file (CCBJI, 10.12.2026)',

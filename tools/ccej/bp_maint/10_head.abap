@@ -103,6 +103,11 @@
 *&     region and language of the address are handed to the checks of
 *&     the general data (10.12.2026, test T11: "Instruction key 1 does
 *&     not exist").
+*&   - Incoterms location: a file that gives INCO2 (the field of ECC and
+*&     of the LSMW files) and nothing for INCO2_L sends the value as
+*&     "Incoterms location 1" too - S/4HANA reads only that field ("Enter
+*&     incoterm location 1", V2 860). The messages V2 860 and CVI_API 003
+*&     (required entry field) come with what to do (10.12.2026).
 *&   - A change of address, telephone, fax or e-mail goes to the business
 *&     partner's standard address, keyed by its GUID (BUT020): SAP takes
 *&     the address of a customer / supplier from its partner.
