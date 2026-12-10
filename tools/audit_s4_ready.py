@@ -66,6 +66,9 @@ KNOWN = {
     'TB001', 'NRIV',
     # decimal places of currencies (CURRKEY, CURRDEC INT1 - sapdatasheet.org, 09.12.2026)
     'TCURX',
+    # domains and table fields of the dictionary: the value table of a domain (DD01L-ENTITYTAB)
+    # and the column of it with that domain (DD03L) - sapdatasheet.org, 10.12.2026
+    'DD01L', 'DD03L',
     # sets (GS01) and region texts, read by the CIMMRA vendor interface
     'SETLEAF', 'T005U',
     # the partner's industry sectors (PARTNER, ISTYPE, IND_SECTOR, ISDEF) and

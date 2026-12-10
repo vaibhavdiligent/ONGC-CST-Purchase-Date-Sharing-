@@ -126,7 +126,23 @@ need('a code Excel shortened (8 for 0008) is not read as the system has it befor
 need('a key Excel shortened (1 for 01) is taken as it stands - it names a sales area or bank that does not exist',
      r"METHOD row_key\..*?ls_kv-val = lcl_chk=>norm\( is_f = ls_kv-fld iv_val = ls_kv-val it_ctx = lt_ctx \)\..*?ENDMETHOD\.")
 need('NORM changes a value that is known as it stands',
-     r"METHOD norm\..*?IF check\( is_f = is_f iv_val = iv_val it_ctx = it_ctx \) IS INITIAL\.\s*\n\s*RETURN\.")
+     r"METHOD norm\..*?IF lv_refused = abap_false\s*\n\s*AND known\( is_f = is_f iv_val = iv_val it_ctx = it_ctx \) <> space\.\s*\n\s*RETURN\.")
+# ---- a code without its zeros where the dictionary names no check table (CCBJI, T11, 10.12.2026)
+need('a value CHECK could not check is taken for known - instruction key 1 (LFA1-DTAWS has no check table in the '
+     'dictionary) went to SAP as it stood: "Instruction key 1 does not exist" [F2 147]',
+     r"DATA\(lv_refused\) = xsdbool\( check\( is_f = is_f iv_val = iv_val it_ctx = it_ctx \) IS NOT INITIAL \)\.")
+need('a field without a check table is not looked up in the value table of its domain (DD01L-ENTITYTAB)',
+     r"METHOD vt\..*?SELECT SINGLE entitytab FROM dd01l\s*\n\s*WHERE domname = @iv_dom AND as4local = 'A' INTO @lv_et\..*?"
+     r"METHOD known\..*?vt\( EXPORTING iv_dom = is_f-domname IMPORTING ev_tab = lv_tab ev_col = lv_col \)\.")
+need('a filled-up value is taken where SAP does not have it',
+     r"OR \( lv_refused = abap_false AND known\( is_f = is_f iv_val = lv_pad it_ctx = it_ctx \) = 'X' \)\.")
+need('NORM no longer reads codes without a check table (the early return for them is back)',
+     r"METHOD norm\.\s*\n\s*rv = iv_val\.\s*\n\s*IF is_f-inttype <> 'C' OR is_f-convexit IS NOT INITIAL OR is_f-leng < 2\s*\n"
+     r"\s*OR iv_val IS INITIAL OR iv_val CN '0123456789' OR strlen\( iv_val \) >= is_f-leng\.\s*\n\s*RETURN\.")
+need('the country, region and language of the address are not handed to the checks of the general data - for a '
+     'new record a check table keyed by country cannot be read',
+     r"VALUE string_table\( \( `LAND1=COUNTRY` \) \( `REGIO=REGION` \) \( `SPRAS=LANGU` \) \)\..*?"
+     r"INSERT VALUE #\( fld = CONV fieldname\( lv_gen \) val = lv_av \) INTO TABLE lt_ctx\.")
 need('NORM takes a filled-up value although several exist',
      r"IF lv_hits = 1\.\s*\n\s*rv = lv_hit\.\s*\n\s*ENDIF\.\s*\n\s*ENDMETHOD\.")
 need('an account of the record that differs from the file\'s only by leading zeros is added as a second account',

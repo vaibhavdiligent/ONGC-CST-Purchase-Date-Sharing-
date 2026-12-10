@@ -94,6 +94,15 @@
 *&     company code and sales / purchasing data. Such a file has no ACTION
 *&     column. A download of existing records keeps one repeating part
 *&     per file (10.12.2026).
+*&   - A code written without its leading zeros (1 for 01) is filled up
+*&     also where the dictionary names no check table for the field: the
+*&     value table of its domain is read (LFA1-DTAWS, the instruction
+*&     key - T015W), and a check table with a second key the record does
+*&     not give is read under any. Taken only when SAP does not have the
+*&     value as written and has exactly one filled-up value. The country,
+*&     region and language of the address are handed to the checks of
+*&     the general data (10.12.2026, test T11: "Instruction key 1 does
+*&     not exist").
 *&   - A change of address, telephone, fax or e-mail goes to the business
 *&     partner's standard address, keyed by its GUID (BUT020): SAP takes
 *&     the address of a customer / supplier from its partner.

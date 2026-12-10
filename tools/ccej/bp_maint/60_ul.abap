@@ -1771,6 +1771,40 @@ CLASS lcl_ul IMPLEMENTATION.
         ENDIF.
       ENDLOOP.
 
+      " The country, region and language of a record stand in its address
+      " (ADRC), not in the general data the file can send - and many check
+      " tables of the general data are keyed by them (the instruction key
+      " by country). For a new record they are nowhere else.
+      DATA(lt_am) = VALUE string_table( ( `LAND1=COUNTRY` ) ( `REGIO=REGION` ) ( `SPRAS=LANGU` ) ).
+      LOOP AT lt_am INTO DATA(lv_am).
+        SPLIT lv_am AT `=` INTO DATA(lv_gen) DATA(lv_adr).
+        DATA lv_av TYPE string.
+        CLEAR lv_av.
+        " an own value of this part stays, except the general data's
+        IF ls_c-grp <> 'CENT' AND line_exists( lt_ctx[ fld = CONV fieldname( lv_gen ) ] ).
+          CONTINUE.
+        ENDIF.
+        LOOP AT cs_obj-chg INTO DATA(ls_ac) WHERE grp = 'ADDR' AND clear = abap_false.
+          IF ls_ac-fld-fld = lv_adr.
+            ASSIGN ls_ac-new->* TO FIELD-SYMBOL(<lv_ac>).
+            lv_av = condense( CONV string( <lv_ac> ) ).
+          ENDIF.
+        ENDLOOP.
+        IF lv_av IS INITIAL AND mo_db IS BOUND AND cs_obj-exists = abap_true.
+          DATA lr_av TYPE REF TO data.
+          CLEAR lr_av.
+          lr_av = mo_db->value( is_f = lcl_cat=>by_name( |ADRC-{ lv_adr }| ) iv_num = cs_obj-num iv_key = `` ).
+          IF lr_av IS BOUND.
+            ASSIGN lr_av->* TO FIELD-SYMBOL(<lv_av>).
+            lv_av = condense( CONV string( <lv_av> ) ).
+          ENDIF.
+        ENDIF.
+        IF lv_av IS NOT INITIAL.
+          DELETE lt_ctx WHERE fld = lv_gen.
+          INSERT VALUE #( fld = CONV fieldname( lv_gen ) val = lv_av ) INTO TABLE lt_ctx.
+        ENDIF.
+      ENDLOOP.
+
       ASSIGN ls_c-new->* TO FIELD-SYMBOL(<lv_v>).
       DATA(lv_val) = condense( CONV string( <lv_v> ) ).
       " A code Excel shortened whose check table has a second key - region

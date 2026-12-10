@@ -94,6 +94,15 @@
 *&     company code and sales / purchasing data. Such a file has no ACTION
 *&     column. A download of existing records keeps one repeating part
 *&     per file (10.12.2026).
+*&   - A code written without its leading zeros (1 for 01) is filled up
+*&     also where the dictionary names no check table for the field: the
+*&     value table of its domain is read (LFA1-DTAWS, the instruction
+*&     key - T015W), and a check table with a second key the record does
+*&     not give is read under any. Taken only when SAP does not have the
+*&     value as written and has exactly one filled-up value. The country,
+*&     region and language of the address are handed to the checks of
+*&     the general data (10.12.2026, test T11: "Instruction key 1 does
+*&     not exist").
 *&   - A change of address, telephone, fax or e-mail goes to the business
 *&     partner's standard address, keyed by its GUID (BUT020): SAP takes
 *&     the address of a customer / supplier from its partner.
@@ -3015,20 +3024,160 @@ CLASS lcl_chk DEFINITION FINAL.
       IMPORTING iv_tab    TYPE tabname
                 iv_fld    TYPE fieldname
       RETURNING VALUE(rt) TYPE tt_fk.
+    " The value table of a domain and the column of it that holds the
+    " domain's values (domain DTAWS: T015W-DTAWS). Empty when it has none.
+    TYPES: BEGIN OF ty_vt,
+             domname TYPE domname,
+             tab     TYPE tabname,
+             col     TYPE fieldname,
+           END OF ty_vt.
+    CLASS-DATA mt_vt TYPE HASHED TABLE OF ty_vt WITH UNIQUE KEY domname.
+    CLASS-METHODS vt
+      IMPORTING iv_dom TYPE domname
+      EXPORTING ev_tab TYPE tabname
+                ev_col TYPE fieldname.
+    "! Whether SAP has the value at all - asked where CHECK cannot answer:
+    "! the dictionary names no check table for the field (LFA1-DTAWS, the
+    "! instruction key, is checked in SAP's own code - there the domain's
+    "! value table is read), or the check table has a second key this
+    "! record does not give (then the value is looked for under any).
+    "! 'X' it has it, ' ' it has not, '?' nothing can tell.
+    CLASS-METHODS known
+      IMPORTING is_f          TYPE ty_fld
+                VALUE(iv_val) TYPE string
+                it_ctx        TYPE tt_ctx
+      RETURNING VALUE(rv)     TYPE char1.
 ENDCLASS.
 
 
 CLASS lcl_chk IMPLEMENTATION.
 
+  METHOD vt.
+    CLEAR: ev_tab, ev_col.
+    IF iv_dom IS INITIAL.
+      RETURN.
+    ENDIF.
+    READ TABLE mt_vt INTO DATA(ls_vt) WITH TABLE KEY domname = iv_dom.
+    IF sy-subrc <> 0.
+      CLEAR ls_vt.
+      ls_vt-domname = iv_dom.
+      DATA lv_et TYPE tabname.
+      CLEAR lv_et.
+      SELECT SINGLE entitytab FROM dd01l
+        WHERE domname = @iv_dom AND as4local = 'A' INTO @lv_et.
+      IF sy-subrc = 0 AND lv_et IS NOT INITIAL.
+        DATA lv_fn TYPE fieldname.
+        CLEAR lv_fn.
+        SELECT fieldname FROM dd03l
+          WHERE tabname = @lv_et AND domname = @iv_dom AND as4local = 'A'
+          ORDER BY position
+          INTO @lv_fn UP TO 1 ROWS.
+        ENDSELECT.
+        IF sy-subrc = 0 AND lv_fn IS NOT INITIAL.
+          ls_vt-tab = lv_et.
+          ls_vt-col = lv_fn.
+        ENDIF.
+      ENDIF.
+      INSERT ls_vt INTO TABLE mt_vt.
+    ENDIF.
+    ev_tab = ls_vt-tab.
+    ev_col = ls_vt-col.
+  ENDMETHOD.
+
+  METHOD known.
+    rv = '?'.
+    IF iv_val IS INITIAL OR is_f-fld IS INITIAL OR is_f-tab = 'STXH' OR is_f-inttype NA 'CN'.
+      RETURN.
+    ENDIF.
+    DATA lv_tab  TYPE tabname.
+    DATA lv_cond TYPE string.
+    DATA lv_own  TYPE abap_bool.
+    DATA lv_q    TYPE string.
+    CLEAR: lv_tab, lv_cond, lv_own, lv_q.
+    lv_q = iv_val.
+    REPLACE ALL OCCURRENCES OF `'` IN lv_q WITH `''`.
+
+    DATA(lt_fk) = fk( iv_tab = is_f-tab iv_fld = is_f-fld ).
+    IF lt_fk IS NOT INITIAL.
+      " The check table, with the parts of its key this record gives; a part
+      " it does not give is left out - the value is looked for under any.
+      lv_tab = lt_fk[ 1 ]-checktable.
+      LOOP AT lt_fk INTO DATA(ls_fk).
+        DATA lv_cv TYPE string.
+        CLEAR lv_cv.
+        IF ls_fk-checkfield = 'MANDT' OR ls_fk-checkfield = 'CLIENT' OR ls_fk-forkey = 'MANDT'.
+          CONTINUE.
+        ELSEIF ls_fk-fortable = '*'.
+          lv_cv = ls_fk-forkey.
+          REPLACE ALL OCCURRENCES OF `'` IN lv_cv WITH ``.
+        ELSEIF ls_fk-forkey = is_f-fld.
+          lv_cv  = lv_q.
+          lv_own = abap_true.
+        ELSE.
+          READ TABLE it_ctx INTO DATA(ls_ctx) WITH TABLE KEY fld = ls_fk-forkey.
+          IF sy-subrc <> 0 OR ls_ctx-val IS INITIAL.
+            CONTINUE.
+          ENDIF.
+          lv_cv = ls_ctx-val.
+          REPLACE ALL OCCURRENCES OF `'` IN lv_cv WITH `''`.
+        ENDIF.
+        lv_cond = COND #( WHEN lv_cond IS INITIAL THEN |{ ls_fk-checkfield } = '{ lv_cv }'|
+                          ELSE |{ lv_cond } AND { ls_fk-checkfield } = '{ lv_cv }'| ).
+      ENDLOOP.
+      IF lv_own = abap_false.
+        RETURN.
+      ENDIF.
+    ELSE.
+      " No check table in the dictionary: the value table of the domain.
+      DATA lv_col TYPE fieldname.
+      CLEAR lv_col.
+      vt( EXPORTING iv_dom = is_f-domname IMPORTING ev_tab = lv_tab ev_col = lv_col ).
+      IF lv_tab IS INITIAL OR lv_col IS INITIAL.
+        RETURN.
+      ENDIF.
+      lv_cond = |{ lv_col } = '{ lv_q }'|.
+    ENDIF.
+
+    DATA(lv_hkey) = |?{ lv_tab }/{ lv_cond }|.
+    READ TABLE mt_hit INTO DATA(ls_hit) WITH TABLE KEY key = lv_hkey.
+    IF sy-subrc <> 0.
+      CLEAR ls_hit.
+      ls_hit-key = lv_hkey.
+      TRY.
+          SELECT SINGLE @abap_true FROM (lv_tab) WHERE (lv_cond) INTO @ls_hit-ok.
+          IF sy-subrc <> 0.
+            ls_hit-ok = abap_false.
+          ENDIF.
+        CATCH cx_root INTO DATA(lx_kn).
+          " Nothing can tell: the value goes on as it stands, and it is said.
+          lcl_note=>add( |Table { lv_tab } could not be read ({ lx_kn->get_text( ) }) - a code of { is_f-name } | &&
+                         |written without its leading zeros is not filled up; SAP checks the value when the | &&
+                         |record is posted| ).
+          RETURN.
+      ENDTRY.
+      INSERT ls_hit INTO TABLE mt_hit.
+    ENDIF.
+    rv = COND #( WHEN ls_hit-ok = abap_true THEN 'X' ELSE space ).
+  ENDMETHOD.
+
   METHOD norm.
     rv = iv_val.
     IF is_f-inttype <> 'C' OR is_f-convexit IS NOT INITIAL OR is_f-leng < 2
-       OR iv_val IS INITIAL OR iv_val CN '0123456789' OR strlen( iv_val ) >= is_f-leng
-       OR ( is_f-checktab IS INITIAL AND is_f-valexi = abap_false ).
+       OR iv_val IS INITIAL OR iv_val CN '0123456789' OR strlen( iv_val ) >= is_f-leng.
       RETURN.
     ENDIF.
-    IF check( is_f = is_f iv_val = iv_val it_ctx = it_ctx ) IS INITIAL.
-      RETURN.                         " known as it is, or not checkable here
+    " CHECK has nothing against the value when it is known as it stands -
+    " and when it could not check it at all: a field with no check table
+    " in the dictionary (LFA1-DTAWS: SAP checks the instruction key in its
+    " own code), or a check table with a second key the record does not
+    " give. Until 10.12.2026 both were taken for "known": instruction key
+    " 1 went to SAP as it stood and was refused - "Instruction key 1 does
+    " not exist" [F2 147] - where 01 was meant (CCBJI, test T11). KNOWN
+    " asks whether SAP has the value at all.
+    DATA(lv_refused) = xsdbool( check( is_f = is_f iv_val = iv_val it_ctx = it_ctx ) IS NOT INITIAL ).
+    IF lv_refused = abap_false
+       AND known( is_f = is_f iv_val = iv_val it_ctx = it_ctx ) <> space.
+      RETURN.                         " known as it is, or nothing can tell
     ENDIF.
     " Filled up with zeros, one more at a time up to the field's length: a
     " code has the field's length (0008), a bank key often less (0001123).
@@ -3039,7 +3188,10 @@ CLASS lcl_chk IMPLEMENTATION.
     lv_w = strlen( iv_val ) + 1.
     WHILE lv_w <= is_f-leng.
       DATA(lv_pad) = |{ iv_val WIDTH = lv_w ALIGN = RIGHT PAD = '0' }|.
-      IF check( is_f = is_f iv_val = lv_pad it_ctx = it_ctx ) IS INITIAL.
+      " Refused by the check: a value the check takes. Not found anywhere:
+      " a value SAP has.
+      IF ( lv_refused = abap_true AND check( is_f = is_f iv_val = lv_pad it_ctx = it_ctx ) IS INITIAL )
+         OR ( lv_refused = abap_false AND known( is_f = is_f iv_val = lv_pad it_ctx = it_ctx ) = 'X' ).
         lv_hits = lv_hits + 1.
         lv_hit  = lv_pad.
       ENDIF.
@@ -7005,6 +7157,40 @@ CLASS lcl_ul IMPLEMENTATION.
         DATA(lv_kf) = CONV fieldname( substring_after( val = lv_kn sub = `-` ) ).
         IF NOT line_exists( lt_ctx[ fld = lv_kf ] ).
           INSERT VALUE #( fld = lv_kf val = VALUE #( lt_kv[ lv_kx ] OPTIONAL ) ) INTO TABLE lt_ctx.
+        ENDIF.
+      ENDLOOP.
+
+      " The country, region and language of a record stand in its address
+      " (ADRC), not in the general data the file can send - and many check
+      " tables of the general data are keyed by them (the instruction key
+      " by country). For a new record they are nowhere else.
+      DATA(lt_am) = VALUE string_table( ( `LAND1=COUNTRY` ) ( `REGIO=REGION` ) ( `SPRAS=LANGU` ) ).
+      LOOP AT lt_am INTO DATA(lv_am).
+        SPLIT lv_am AT `=` INTO DATA(lv_gen) DATA(lv_adr).
+        DATA lv_av TYPE string.
+        CLEAR lv_av.
+        " an own value of this part stays, except the general data's
+        IF ls_c-grp <> 'CENT' AND line_exists( lt_ctx[ fld = CONV fieldname( lv_gen ) ] ).
+          CONTINUE.
+        ENDIF.
+        LOOP AT cs_obj-chg INTO DATA(ls_ac) WHERE grp = 'ADDR' AND clear = abap_false.
+          IF ls_ac-fld-fld = lv_adr.
+            ASSIGN ls_ac-new->* TO FIELD-SYMBOL(<lv_ac>).
+            lv_av = condense( CONV string( <lv_ac> ) ).
+          ENDIF.
+        ENDLOOP.
+        IF lv_av IS INITIAL AND mo_db IS BOUND AND cs_obj-exists = abap_true.
+          DATA lr_av TYPE REF TO data.
+          CLEAR lr_av.
+          lr_av = mo_db->value( is_f = lcl_cat=>by_name( |ADRC-{ lv_adr }| ) iv_num = cs_obj-num iv_key = `` ).
+          IF lr_av IS BOUND.
+            ASSIGN lr_av->* TO FIELD-SYMBOL(<lv_av>).
+            lv_av = condense( CONV string( <lv_av> ) ).
+          ENDIF.
+        ENDIF.
+        IF lv_av IS NOT INITIAL.
+          DELETE lt_ctx WHERE fld = lv_gen.
+          INSERT VALUE #( fld = CONV fieldname( lv_gen ) val = lv_av ) INTO TABLE lt_ctx.
         ENDIF.
       ENDLOOP.
 

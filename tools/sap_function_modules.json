@@ -732,6 +732,9 @@
   "CMD_EI_API=>INITIALIZE / VMD_EI_API=>INITIALIZE": "public static methods, exist; called by name under TRY ... CATCH",
   "CONVERSION_EXIT_PARVW_INPUT": "exists; called by name under TRY ... CATCH like every conversion exit",
   "TCURX": "transparent table, exists (CURRKEY CUKY 5, CURRDEC INT1) - looked up 09.12.2026",
-  "DFIES": "structure, has DATATYPE CHAR 4, REFTABLE CHAR 30, REFFIELD CHAR 30, DECIMALS NUMC 6, INTTYPE CHAR 1 - looked up 09.12.2026"
+  "DFIES": "structure, has DATATYPE CHAR 4, REFTABLE CHAR 30, REFFIELD CHAR 30, DECIMALS NUMC 6, INTTYPE CHAR 1 - looked up 09.12.2026",
+  "DD01L": "transparent table, exists (DOMNAME, AS4LOCAL, AS4VERS, ..., VALEXI, ENTITYTAB CHAR 30 = value table) - looked up 10.12.2026",
+  "DD03L": "transparent table, exists (TABNAME, FIELDNAME, AS4LOCAL, KEYFLAG, DOMNAME, POSITION NUMC 4) - looked up 10.12.2026",
+  "T015W / domain DTAWS": "LFA1-DTAWS and KNA1-DTAWS have check table '*' and no foreign key in the dictionary; domain DTAWS (CHAR 2) has value table T015W (MANDT, BANKS, ZLSCH, DTAWS ...) - looked up 10.12.2026"
  }
 }
