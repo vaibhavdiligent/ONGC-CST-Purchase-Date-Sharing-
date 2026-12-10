@@ -140,6 +140,16 @@ need('a person partner\'s telephone / fax / e-mail is looked for on the customer
 if re.search(r"LOOP AT lt_adr[236] INTO [^.]*WHERE addrnumber = ls_an-adrnr", SRC):
     fail.append('telephone / fax / e-mail are read on the address number of the customer / supplier, not on the '
                 'address the numbers hang on (LS_AN-CADR)')
+# ---- a template for new records may hold every field (10.12.2026)
+need('the template for new records refuses fields of several repeating parts - a supplier / customer with one '
+     'bank account and one partner function could not be created from one file (CCBJI, 10.12.2026)',
+     r"DATA\(lv_free\) = xsdbool\( p_crt = abap_true AND s_num\[\] IS INITIAL AND s_bp\[\] IS INITIAL \)\.\s*\n"
+     r"\s*lcl_sel=>complete\( EXPORTING it_names\s*= lcl_sel=>names\( \)\s*\n\s*iv_create\s*= p_crt\s*\n\s*iv_free\s*= lv_free")
+need('a file with several repeating parts gets an ACTION column - the upload refuses such a file',
+     r"ev_action = xsdbool\( lines\( lt_rep \) = 1 \)\.")
+if not re.search(r"IF lines\( lt_rep \) > 1 AND iv_free = abap_false\.", SRC):
+    fail.append('a download of existing records no longer keeps to one repeating part per file - two bank accounts '
+                'and five partner functions of one record do not fit side by side')
 # ---- the download shows what the tables hold, for every field (09.12.2026)
 need('a column of the download whose field is not found takes the field of the column before it',
      r"CLEAR ls_f\.\s*\n\s*READ TABLE lt_all INTO ls_f WITH KEY name = lv_n\.\s*\n\s*IF sy-subrc <> 0\.\s*\n\s*CONTINUE\.")

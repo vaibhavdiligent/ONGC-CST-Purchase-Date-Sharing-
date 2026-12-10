@@ -88,6 +88,12 @@
 *&     the file.
 *&   - A person's telephone, fax and e-mail are read on the partner's own
 *&     standard address - the address a change is sent to.
+*&   - Template for new records (Create, no numbers given): the fields of
+*&     several repeating parts may be chosen together - one bank account,
+*&     one partner function, one contact person ... per row - next to
+*&     company code and sales / purchasing data. Such a file has no ACTION
+*&     column. A download of existing records keeps one repeating part
+*&     per file (10.12.2026).
 *&   - A change of address, telephone, fax or e-mail goes to the business
 *&     partner's standard address, keyed by its GUID (BUT020): SAP takes
 *&     the address of a customer / supplier from its partner.

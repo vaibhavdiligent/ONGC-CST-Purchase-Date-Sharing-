@@ -88,6 +88,12 @@
 *&     the file.
 *&   - A person's telephone, fax and e-mail are read on the partner's own
 *&     standard address - the address a change is sent to.
+*&   - Template for new records (Create, no numbers given): the fields of
+*&     several repeating parts may be chosen together - one bank account,
+*&     one partner function, one contact person ... per row - next to
+*&     company code and sales / purchasing data. Such a file has no ACTION
+*&     column. A download of existing records keeps one repeating part
+*&     per file (10.12.2026).
 *&   - A change of address, telephone, fax or e-mail goes to the business
 *&     partner's standard address, keyed by its GUID (BUT020): SAP takes
 *&     the address of a customer / supplier from its partner.
@@ -4697,8 +4703,10 @@ CLASS lcl_sel DEFINITION FINAL.
     " The complete list of columns, in file order: the number, the keys,
     " ACTION where a repeating part is chosen, then the data fields.
     " EV_ERR when the choice cannot go into one file.
-    " IV_FREE: a file in LSMW layout - fields of several repeating parts
-    " and of any parts may stand in one row (the upload only).
+    " IV_FREE: fields of several repeating parts and of any parts may stand
+    " in one row - a file in LSMW layout that is uploaded, and the empty
+    " template for new records (one bank account, one partner function,
+    " one contact person ... per row).
     CLASS-METHODS complete
       IMPORTING it_names  TYPE string_table
                 iv_create TYPE abap_bool
@@ -4861,6 +4869,9 @@ CLASS lcl_sel IMPLEMENTATION.
                        ELSE |{ lv_r }, { lcl_cat=>grp( lv_g )-text }| ).
       ENDLOOP.
       ev_err = |Fields of one repeating part per file only - this choice has { lv_r }|.
+      IF iv_create = abap_true.
+        ev_err = |{ ev_err }. Without numbers, a template for new records may have them all|.
+      ENDIF.
       RETURN.
     ENDIF.
     DATA(lv_rep) = VALUE ty_grp( lt_rep[ 1 ] OPTIONAL ).
@@ -4875,7 +4886,10 @@ CLASS lcl_sel IMPLEMENTATION.
           ENDIF.
         ENDLOOP.
       ENDIF.
-      ev_action = abap_true.
+      " ACTION says what happens to the entry of the one repeating part. With
+      " several in a row it could not say which it is for, and the upload
+      " refuses it: an entry is then added when it is new.
+      ev_action = xsdbool( lines( lt_rep ) = 1 ).
     ENDIF.
 
     " ---- the columns the system needs
@@ -5049,8 +5063,19 @@ CLASS lcl_dl IMPLEMENTATION.
     DATA lv_act TYPE abap_bool.
     DATA lv_err TYPE string.
     DATA lt_unk TYPE string_table.
+    " A template for new records - Create, and no numbers to copy from - may
+    " hold every field: general data, company code, sales / purchasing data
+    " and one entry of each repeating part (bank account, partner function,
+    " contact person, tax classification ...) side by side in one row. There
+    " is nothing of SAP to lay out in it, and the upload reads such a row
+    " (CCBJI, 10.12.2026: "all fields chosen to create a vendor - the system
+    " does not allow it"). A download of existing records keeps the rule of
+    " one repeating part per file: two bank accounts and five partner
+    " functions of one record do not fit side by side.
+    DATA(lv_free) = xsdbool( p_crt = abap_true AND s_num[] IS INITIAL AND s_bp[] IS INITIAL ).
     lcl_sel=>complete( EXPORTING it_names   = lcl_sel=>names( )
                                  iv_create  = p_crt
+                                 iv_free    = lv_free
                        IMPORTING et_fld     = lt_fld
                                  ev_action  = lv_act
                                  ev_err     = lv_err
