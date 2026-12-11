@@ -47,6 +47,17 @@
 *     the rest is saved and the log names the number.
 *   - SAP's address memory is emptied with the partner's buffers.
 *----------------------------------------------------------------------*
+* Date            : 11.12.2026 (2)
+* Description     : "Address is not properly updated" - CRQ, partner
+*                   1040052984: a short new address stood in the street
+*                   line, above streets 2-5 of the address before.
+*   - The address of the file is one text cut into five lines of 40
+*     (street, street 2, 3, 4, 5). On a change the five lines are now
+*     sent together, the empty ones too, so a shorter address empties the
+*     lines it no longer fills - as XD02 did in ECC. A file without an
+*     address (street "NA") leaves the other lines as they are.
+*   - The read after the change checks all five lines.
+*----------------------------------------------------------------------*
 REPORT zsd_mms_doc_upld.
 
 *----------------------------------------------------------------------*
@@ -765,11 +776,35 @@ CLASS lcl_doc_bp IMPLEMENTATION.
             ls_pad-data-postal-datax-&1 = abap_true.
           ENDIF.
         END-OF-DEFINITION.
-        mc_pad street     is_doc-street.
-        mc_pad str_suppl1 is_doc-street1.
-        mc_pad str_suppl2 is_doc-street2.
-        mc_pad str_suppl3 is_doc-street3.
-        mc_pad location   is_doc-street4.
+        " The address of the file is ONE text, cut into five lines of 40
+        " (street, street 2, 3, 4, 5). The five lines belong together: with
+        " a shorter address than before, the lines it no longer fills have
+        " to be emptied. Sent only when filled, as until 11.12.2026, the
+        " new first line stood above the rest of the old address ("Raj 1234"
+        " followed by streets 2-5 of the address before - CRQ, partner
+        " 1040052984). XD02 in ECC wrote all five fields too. A file without
+        " an address (street "NA") leaves the other lines as they are.
+        DATA lv_lines TYPE abap_bool.
+        CLEAR lv_lines.
+        lv_lines = xsdbool( is_doc-street IS NOT INITIAL AND is_doc-street <> co_na ).
+        IF lv_lines = abap_true.
+          ls_pad-data-postal-data-street       = is_doc-street.
+          ls_pad-data-postal-datax-street      = abap_true.
+          ls_pad-data-postal-data-str_suppl1   = is_doc-street1.
+          ls_pad-data-postal-datax-str_suppl1  = abap_true.
+          ls_pad-data-postal-data-str_suppl2   = is_doc-street2.
+          ls_pad-data-postal-datax-str_suppl2  = abap_true.
+          ls_pad-data-postal-data-str_suppl3   = is_doc-street3.
+          ls_pad-data-postal-datax-str_suppl3  = abap_true.
+          ls_pad-data-postal-data-location     = is_doc-street4.
+          ls_pad-data-postal-datax-location    = abap_true.
+        ELSE.
+          mc_pad street     is_doc-street.
+          mc_pad str_suppl1 is_doc-street1.
+          mc_pad str_suppl2 is_doc-street2.
+          mc_pad str_suppl3 is_doc-street3.
+          mc_pad location   is_doc-street4.
+        ENDIF.
         mc_pad postl_cod1 is_doc-post_code.
         mc_pad city       is_doc-city.
         mc_pad country    is_doc-country.
@@ -919,12 +954,20 @@ CLASS lcl_doc_bp IMPLEMENTATION.
           ENDIF.
         ENDIF.
         IF is_doc-street IS NOT INITIAL OR is_doc-city IS NOT INITIAL OR is_doc-post_code IS NOT INITIAL.
-          SELECT street, city1, post_code1 FROM adrc
+          " The five lines of the address are checked as the set they were
+          " sent as: a line of the old address still there is "not taken".
+          DATA(lv_lines_chk) = xsdbool( is_doc-street IS NOT INITIAL AND is_doc-street <> co_na ).
+          SELECT street, str_suppl1, str_suppl2, str_suppl3, location, city1, post_code1 FROM adrc
             WHERE addrnumber = @lv_padr AND nation = @space
               AND date_from <= @sy-datum AND date_to >= @sy-datum
             INTO @DATA(ls_adrc_now) UP TO 1 ROWS.
           ENDSELECT.
           IF sy-subrc <> 0
+          OR ( lv_lines_chk = abap_true
+               AND (    to_upper( ls_adrc_now-str_suppl1 ) <> to_upper( is_doc-street1 )
+                     OR to_upper( ls_adrc_now-str_suppl2 ) <> to_upper( is_doc-street2 )
+                     OR to_upper( ls_adrc_now-str_suppl3 ) <> to_upper( is_doc-street3 )
+                     OR to_upper( ls_adrc_now-location )   <> to_upper( is_doc-street4 ) ) )
           OR ( is_doc-street    IS NOT INITIAL AND to_upper( ls_adrc_now-street )     <> to_upper( is_doc-street ) )
           OR ( is_doc-city      IS NOT INITIAL AND to_upper( ls_adrc_now-city1 )      <> to_upper( is_doc-city ) )
           OR ( is_doc-post_code IS NOT INITIAL AND ls_adrc_now-post_code1 <> is_doc-post_code ).

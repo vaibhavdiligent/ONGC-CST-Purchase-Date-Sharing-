@@ -132,6 +132,25 @@ need('the partner\'s numbers are read under "no person" only',
 need('"Changes have been made" is logged without reading the mobile, the e-mail and the address again',
      r"msgnr = '056' msgspra = sy-langu \) TO et_mess\..*?FROM adr2\s*\n\s*WHERE addrnumber = @lv_padr AND tel_number = @is_doc-mbl.*?"
      r"FROM adr6\s*\n\s*WHERE addrnumber = @lv_padr AND smtp_addr = @is_doc-email.*?FROM adrc.*?err\( EXPORTING iv_text = \|NOT taken over by SAP")
+# ---- 11.12.2026 (2): "Address is not properly updated" - a short new address above streets 2-5 of the old one
+need('on a change the five lines of the address are sent only where filled - a shorter address leaves streets 2-5 '
+     'of the address before (CRQ, partner 1040052984)',
+     r"lv_lines = xsdbool\( is_doc-street IS NOT INITIAL AND is_doc-street <> co_na \)\.\s*\n\s*IF lv_lines = abap_true\.\s*\n"
+     r"\s*ls_pad-data-postal-data-street\s*= is_doc-street\.\s*\n\s*ls_pad-data-postal-datax-street\s*= abap_true\.\s*\n"
+     r"\s*ls_pad-data-postal-data-str_suppl1\s*= is_doc-street1\.\s*\n\s*ls_pad-data-postal-datax-str_suppl1\s*= abap_true\.\s*\n"
+     r"\s*ls_pad-data-postal-data-str_suppl2\s*= is_doc-street2\.\s*\n\s*ls_pad-data-postal-datax-str_suppl2\s*= abap_true\.\s*\n"
+     r"\s*ls_pad-data-postal-data-str_suppl3\s*= is_doc-street3\.\s*\n\s*ls_pad-data-postal-datax-str_suppl3\s*= abap_true\.\s*\n"
+     r"\s*ls_pad-data-postal-data-location\s*= is_doc-street4\.\s*\n\s*ls_pad-data-postal-datax-location\s*= abap_true\.")
+need('the flag for "the file has an address" is not cleared before it is set (carried over from the record before)',
+     r"DATA lv_lines TYPE abap_bool\.\s*\n\s*CLEAR lv_lines\.")
+need('a file without an address (street "NA") empties streets 2-5',
+     r"ELSE\.\s*\n\s*mc_pad street     is_doc-street\.\s*\n\s*mc_pad str_suppl1 is_doc-street1\.")
+need('the read after a change does not check streets 2-5 - a line of the old address still there is not reported',
+     r"SELECT street, str_suppl1, str_suppl2, str_suppl3, location, city1, post_code1 FROM adrc.*?"
+     r"OR \( lv_lines_chk = abap_true\s*\n\s*AND \(\s*to_upper\( ls_adrc_now-str_suppl1 \) <> to_upper\( is_doc-street1 \)\s*\n"
+     r"\s*OR to_upper\( ls_adrc_now-str_suppl2 \) <> to_upper\( is_doc-street2 \)\s*\n"
+     r"\s*OR to_upper\( ls_adrc_now-str_suppl3 \) <> to_upper\( is_doc-street3 \)\s*\n"
+     r"\s*OR to_upper\( ls_adrc_now-location \)\s*<> to_upper\( is_doc-street4 \)")
 need('a partner without a standard address is reported as changed',
      r"IF lv_aguid IS INITIAL\.\s*\n\s*lv_note = \|Business partner.*?IF lv_note IS NOT INITIAL\.\s*\n\s*err\(")
 need('a new mobile number SAP refuses (AM 605) costs the whole change',
