@@ -905,6 +905,9 @@ CASES = [
     ('MMS doctors: short new address above streets 2-5 of the old one - lines sent only where filled (CRQ, 11.12.2026)', 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py', [('src/zsd_mms_doc_upld.prog.abap', '          ls_pad-data-postal-datax-str_suppl2  = abap_true.\n', '')]),
     ('MMS doctors: file without an address (street NA) empties streets 2-5', 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py', [('src/zsd_mms_doc_upld.prog.abap', '        lv_lines = xsdbool( is_doc-street IS NOT INITIAL AND is_doc-street <> co_na ).\n', '        lv_lines = abap_true.\n')]),
     ('MMS doctors: read after the change does not check streets 2-5', 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py', [('src/zsd_mms_doc_upld.prog.abap', '          OR ( lv_lines_chk = abap_true\n', '          OR ( 1 = 2\n')]),
+    # ---- MMS, 11.12.2026: syntax error at activation - a field of dictionary type LOCATION in TO_UPPER ----
+    ('"IS_DOC-STREET4" must be a character-like data object - ZSD_MMS_SUCC_FACT_UPLD does not activate (11.12.2026)', 'src/zsd_mms_succ_fact_upld.prog.abap', 'cipla/audit_mms_doc.py', [('src/zsd_mms_succ_fact_upld.prog.abap', 'to_upper( ls_adrc_now-location )   <> to_upper( lv_line5 )', 'to_upper( ls_adrc_now-location )   <> to_upper( is_doc-street4 )')]),
+    ('"IS_DOC-STREET4" must be a character-like data object - ZSD_MMS_DOC_UPLD does not activate (11.12.2026)', 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py', [('src/zsd_mms_doc_upld.prog.abap', 'to_upper( ls_adrc_now-location )   <> to_upper( lv_line5 )', 'to_upper( ls_adrc_now-location )   <> to_upper( is_doc-street4 )')]),
 ]
 
 

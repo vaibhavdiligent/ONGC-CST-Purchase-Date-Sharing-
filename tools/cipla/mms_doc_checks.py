@@ -150,7 +150,20 @@ need('the read after a change does not check streets 2-5 - a line of the old add
      r"OR \( lv_lines_chk = abap_true\s*\n\s*AND \(\s*to_upper\( ls_adrc_now-str_suppl1 \) <> to_upper\( is_doc-street1 \)\s*\n"
      r"\s*OR to_upper\( ls_adrc_now-str_suppl2 \) <> to_upper\( is_doc-street2 \)\s*\n"
      r"\s*OR to_upper\( ls_adrc_now-str_suppl3 \) <> to_upper\( is_doc-street3 \)\s*\n"
-     r"\s*OR to_upper\( ls_adrc_now-location \)\s*<> to_upper\( is_doc-street4 \)")
+     r"\s*OR to_upper\( ls_adrc_now-location \)\s*<> to_upper\( lv_line5 \)")
+# Syntax error at activation, 11.12.2026: "IS_DOC-STREET4 must be a character-like data object". STREET4
+# is typed with the dictionary type LOCATION, which abaplint does not know - in the system it is no
+# character field, and a string function does not take it. No component of that type goes into one.
+_loc = set(re.findall(r'^\s*(\w+)\s+TYPE location\s*,', SRC, re.M | re.I))
+for _c in sorted(_loc):
+    for _m in re.finditer(r'\b(to_upper|to_lower|condense|strlen|substring\w*|replace|shift_left|shift_right|to_mixed)\(\s*'
+                          r'(?:val\s*=\s*)?\w+-' + _c + r'\b', SRC, re.I):
+        fail.append(f'{PROG}: {_m.group(0)} ...) - {_c.upper()} has the dictionary type LOCATION, which is not '
+                    f'character-like: the program does not activate. Move it to a field of type ADRC-LOCATION first')
+    if re.search(r'\|[^|\n]*\{\s*\w+-' + _c + r'\b', SRC, re.I):
+        fail.append(f'{PROG}: {_c.upper()} (dictionary type LOCATION) stands in a string template - not character-like')
+need('the fifth address line is compared without a character field of its own (STREET4 is not character-like)',
+     r"DATA lv_line5 TYPE adrc-location\.\s*\n\s*CLEAR lv_line5\.\s*\n\s*lv_line5 = is_doc-street4\.")
 need('a partner without a standard address is reported as changed',
      r"IF lv_aguid IS INITIAL\.\s*\n\s*lv_note = \|Business partner.*?IF lv_note IS NOT INITIAL\.\s*\n\s*err\(")
 need('a new mobile number SAP refuses (AM 605) costs the whole change',

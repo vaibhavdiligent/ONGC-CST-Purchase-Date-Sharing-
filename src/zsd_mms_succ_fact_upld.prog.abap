@@ -108,7 +108,11 @@
 *     sent together, the empty ones too, so a shorter address empties the
 *     lines it no longer fills - as XD02 did in ECC. A file without an
 *     address (street "NA") leaves the other lines as they are.
-*   - The read after the change checks all five lines.
+*   - The read after the change checks all five lines. The fifth line
+*     (STREET4, dictionary type LOCATION) is compared through a field of
+*     type ADRC-LOCATION: TO_UPPER did not take it - syntax error "must
+*     be a character-like data object" at activation, corrected the same
+*     day.
 *----------------------------------------------------------------------*
 REPORT zsd_mms_succ_fact_upld.
 
@@ -1121,6 +1125,13 @@ CLASS lcl_doc_bp IMPLEMENTATION.
           " The five lines of the address are checked as the set they were
           " sent as: a line of the old address still there is "not taken".
           DATA(lv_lines_chk) = xsdbool( is_doc-street IS NOT INITIAL AND is_doc-street <> co_na ).
+          " IS_DOC-STREET4 has the dictionary type LOCATION, which is not a
+          " character field in this system: TO_UPPER does not take it
+          " ("must be a character-like data object", activation 11.12.2026).
+          " Its content is compared through a field of the address's own type.
+          DATA lv_line5 TYPE adrc-location.
+          CLEAR lv_line5.
+          lv_line5 = is_doc-street4.
           SELECT street, str_suppl1, str_suppl2, str_suppl3, location, city1, post_code1 FROM adrc
             WHERE addrnumber = @lv_padr AND nation = @space
               AND date_from <= @sy-datum AND date_to >= @sy-datum
@@ -1131,7 +1142,7 @@ CLASS lcl_doc_bp IMPLEMENTATION.
                AND (    to_upper( ls_adrc_now-str_suppl1 ) <> to_upper( is_doc-street1 )
                      OR to_upper( ls_adrc_now-str_suppl2 ) <> to_upper( is_doc-street2 )
                      OR to_upper( ls_adrc_now-str_suppl3 ) <> to_upper( is_doc-street3 )
-                     OR to_upper( ls_adrc_now-location )   <> to_upper( is_doc-street4 ) ) )
+                     OR to_upper( ls_adrc_now-location )   <> to_upper( lv_line5 ) ) )
           OR ( is_doc-street    IS NOT INITIAL AND to_upper( ls_adrc_now-street )     <> to_upper( is_doc-street ) )
           OR ( is_doc-city      IS NOT INITIAL AND to_upper( ls_adrc_now-city1 )      <> to_upper( is_doc-city ) )
           OR ( is_doc-post_code IS NOT INITIAL AND ls_adrc_now-post_code1 <> is_doc-post_code ).
