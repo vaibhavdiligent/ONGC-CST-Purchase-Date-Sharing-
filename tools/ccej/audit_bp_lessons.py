@@ -97,7 +97,7 @@ need('SAP\'s supplier / customer API buffer is not emptied after a record - WY 1
      r"METHOD reset_bp\..*?CALL METHOD \('CMD_EI_API'\)=>\('INITIALIZE'\)\..*?"
      r"CALL METHOD \('VMD_EI_API'\)=>\('INITIALIZE'\)\..*?ENDMETHOD\.")
 need('the record is not read again after the save - a value SAP dropped or parked (MDS_PPO2) is reported as changed',
-     r"IF lv_posted = abap_true AND p_test = abap_false\.\s*\n\s*lt_bad = verify\( is_obj = ls_o iv_num = lv_saved \)\.")
+     r"IF lv_posted = abap_true AND p_test = abap_false\.\s*\n\s*addr_direct\([^.]*\.\s*\n\s*lt_bad = verify\( is_obj = ls_o iv_num = lv_saved \)\.")
 need('a value SAP did not take is still logged as "Changed"',
      r"WHEN lv_posted = abap_false OR lv_nottaken = abap_true THEN 'W'")
 need('an added entry (bank account, partner function ...) that is not there after the save is logged as added',
@@ -161,7 +161,25 @@ need('an address field the business partner\'s address has no place for is offer
      'dropped by SAP and reported only after the save ("NOT taken over")',
      r"DATA\(lt_bc\) = comps\( 'BAPIBUS1006_ADDRESS' \)\..*?"
      r"IF lt_bpa IS NOT INITIAL AND own_of_bp\( CONV string\( ls_m-api \) \) = abap_false\s*\n"
-     r"\s*AND NOT line_exists\( lt_bpa\[ table_line = CONV string\( ls_m-api \) \] \)\.\s*\n\s*INSERT VALUE #\( name = \|ADRC-\{ ls_m-adrc \}\|")
+     r"\s*AND NOT line_exists\( lt_bpa\[ table_line = CONV string\( ls_m-api \) \] \)\.\s*\n"
+     r"\s*IF line_exists\( lt_bas\[ table_line = CONV string\( ls_m-adrc \) \] \)\.\s*\n\s*ls_af-bas = abap_true\.\s*\n\s*ELSE\.\s*\n"
+     r"\s*INSERT VALUE #\( name = \|ADRC-\{ ls_m-adrc \}\|")
+# ---- ADRC-EXTENSION1 / -EXTENSION2: the LSMW object BIG_XK01_VENGEN filled them (11.12.2026)
+need('an address field the LSMW filled and the business partner interface has no place for is not written - '
+     'ADRC-EXTENSION1 / -EXTENSION2 go through SAP\'s address services after the save',
+     r"METHOD addr_direct\..*?CALL FUNCTION 'ADDR_GET'.*?MOVE-CORRESPONDING ls_val TO ls_dat\..*?CALL FUNCTION 'ADDR_UPDATE'.*?"
+     r"CALL FUNCTION 'ADDR_MEMORY_SAVE'.*?CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'")
+need('ADDR_UPDATE is given the address without reading it first - every field it is not given is emptied',
+     r"CALL FUNCTION 'ADDR_GET'(?:(?!CALL FUNCTION 'ADDR_UPDATE').)*MOVE-CORRESPONDING ls_val TO ls_dat\.")
+need('a value the address services did not write is not said',
+     r"IF lv_why IS NOT INITIAL\..*?discard\( \)\..*?CALL FUNCTION 'ADDR_MEMORY_CLEAR'.*?iv_msg = \|NOT written - \{ lv_why \}")
+need('such a field is placed in the request to the business partner interface as well',
+     r"WHEN 'ADDR'\.\s*\n\s*IF ls_c-fld-bas = abap_true\.\s*\n\s*CONTINUE\.")
+need('a change of nothing but such fields is sent to the business partner interface as an empty change',
+     r"IF only_bas\( ls_o \) = abap_true\.\s*\n\s*lv_posted = abap_true\.\s*\n\s*ELSE\.\s*\n\s*lv_posted = post\(")
+if len(re.findall(r"CALL FUNCTION 'ADDR_UPDATE'", SRC)) != 1 or re.search(r"\b(UPDATE|MODIFY|INSERT)\s+adrc\b", SRC, re.I):
+    fail.append('the address is written outside ADDR_DIRECT, or by a statement on ADRC - the address services are '
+                'the one way past the business partner interface, for the fields it has no place for')
 need('COPY_LIKE drops a filled value the target has no place for without handing it back',
      r"METHOD copy_like\..*?ASSIGN COMPONENT ls_cmp-name OF STRUCTURE cs_tox TO <lv_tx>\.\s*\n\s*IF sy-subrc <> 0\.\s*\n"
      r"\s*APPEND CONV string\( ls_cmp-name \) TO et_lost\..*?ASSIGN COMPONENT ls_cmp-name OF STRUCTURE cs_to TO <lv_t>\.\s*\n"
@@ -243,7 +261,7 @@ need('a value that finds no place in SAP\'s interface is dropped in silence - th
      r"METHOD set_field\..*?IF lr_d IS NOT BOUND\.\s*\n\s*skip\(.*?IF lr_x IS NOT BOUND\.\s*\n\s*skip\(.*?"
      r"CATCH cx_sy_conversion_error\.\s*\n\s*skip\(.*?ENDMETHOD\.")
 need('a record with a value that cannot be sent is posted without it',
-     r"IF mt_skip IS NOT INITIAL\..*?NOT POSTED.*?CONTINUE\.\s*\n\s*ENDIF\.\s*\n\s*lv_posted = post\(")
+     r"IF mt_skip IS NOT INITIAL\..*?NOT POSTED.*?CONTINUE\.\s*\n\s*ENDIF\.\s*\n\s*IF only_bas\( ls_o \) = abap_true\.")
 need('a value whose row names no company code / sales area / entry goes nowhere without a word',
      r"IF lt_kneed IS NOT INITIAL AND lv_rawc IS NOT INITIAL\s*\n\s*AND \( lv_key CO '\|' OR own_blank\( iv_grp = ls_f-grp "
      r"iv_key = lv_key \) = abap_true \)\.\s*\n\s*mo_log->add\(")

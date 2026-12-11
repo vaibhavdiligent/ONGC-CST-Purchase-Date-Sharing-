@@ -126,7 +126,7 @@ for path in sorted(glob.glob(os.path.join(ROOT, 'tools/ccej/bp_maint/*.abap'))):
             fail.append(f'{name} line {i + 1}: {var.upper()} is used without asking {var.upper()}->ERRORS( ) first')
 
 # 6 - no handler anywhere says nothing
-LOUD = re.compile(r'lcl_note=>add\(|TO mt_err|mv_note\s*=|ev_err\s*=|cv_err\s*=|lv_err\s*=|mo_log->add\(|TO mt_skip|'
+LOUD = re.compile(r'lcl_note=>add\(|lv_why\s*=|TO mt_err|mv_note\s*=|ev_err\s*=|cv_err\s*=|lv_err\s*=|mo_log->add\(|TO mt_skip|'
                   r'TO et_unknown|\bskip\(|\bMESSAGE\b|\bRAISE\b|log->add\(|\badd\( EXPORTING|\brv\s*=\s*\||ev_\w+\s*=\s*\|', re.I)
 # method, exception -> why nothing is lost there
 QUIET_OK = {

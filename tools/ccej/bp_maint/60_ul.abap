@@ -228,6 +228,20 @@ CLASS lcl_ul DEFINITION FINAL.
     CLASS-METHODS hint
       IMPORTING is_ret    TYPE bapiret2
       RETURNING VALUE(rv) TYPE string.
+    "! The address fields the business partner interface has no place for
+    "! (TY_FLD-BAS: ADRC-EXTENSION1 / -EXTENSION2, which the LSMW object
+    "! BIG_XK01_VENGEN filled): written to the record's address with SAP's
+    "! address services once the record is saved. What does not arrive is
+    "! said here with its reason, and found again by VERIFY.
+    CLASS-METHODS addr_direct
+      IMPORTING is_obj TYPE ty_obj
+                iv_num TYPE string
+                iv_obj TYPE string.
+    "! A change that is nothing but such address fields: there is nothing
+    "! to send through the business partner interface.
+    CLASS-METHODS only_bas
+      IMPORTING is_obj    TYPE ty_obj
+      RETURNING VALUE(rv) TYPE abap_bool.
     "! Address values the business partner's address has no field for: SAP
     "! takes the address of a customer / supplier from its partner, so such
     "! a value would be posted and dropped. Each is a value BUILD cannot
@@ -2079,6 +2093,157 @@ CLASS lcl_ul IMPLEMENTATION.
     <lv_x> = abap_true.
   ENDMETHOD.
 
+  METHOD only_bas.
+    rv = abap_false.
+    IF is_obj-exists = abap_false OR is_obj-chg IS INITIAL OR has_contacts( is_obj ) = abap_true.
+      RETURN.
+    ENDIF.
+    LOOP AT is_obj-ent TRANSPORTING NO FIELDS WHERE task = gc_ins OR task = gc_del.
+      RETURN.
+    ENDLOOP.
+    LOOP AT is_obj-chg INTO DATA(ls_oc).
+      IF ls_oc-fld-bas = abap_false.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+    rv = abap_true.
+  ENDMETHOD.
+
+  METHOD addr_direct.
+    DATA lt_bas TYPE tt_chg.
+    CLEAR lt_bas.
+    LOOP AT is_obj-chg INTO DATA(ls_bc) WHERE grp = 'ADDR'.
+      IF ls_bc-fld-bas = abap_true.
+        APPEND ls_bc TO lt_bas.
+      ENDIF.
+    ENDLOOP.
+    IF lt_bas IS INITIAL OR iv_num IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(lv_part) = CONV string( lcl_cat=>grp( 'ADDR' )-text ).
+    DATA lv_why TYPE string.
+    CLEAR lv_why.
+
+    " The address a change of address is sent to: the one the customer /
+    " supplier shares with its business partner.
+    DATA(lv_adr) = lcl_cfg=>std_addr_no( CONV @@NUMTYPE@@( iv_num ) ).
+    IF lv_adr IS INITIAL.
+      lv_why = `the record has no address of its business partner (BUT020)`.
+    ELSE.
+      DATA: ls_sel TYPE addr1_sel,
+            ls_val TYPE addr1_val,
+            ls_dat TYPE addr1_data,
+            lt_err TYPE STANDARD TABLE OF addr_error WITH EMPTY KEY,
+            lv_rc  TYPE szad_field-returncode.
+      CLEAR: ls_sel, ls_val, ls_dat, lt_err, lv_rc.
+      ls_sel-addrnumber = lv_adr.
+      TRY.
+          " The whole address as it stands: ADDR_UPDATE takes every field.
+          CALL FUNCTION 'ADDR_GET'
+            EXPORTING
+              address_selection = ls_sel
+            IMPORTING
+              address_value     = ls_val
+            EXCEPTIONS
+              parameter_error   = 1
+              address_not_exist = 2
+              version_not_exist = 3
+              internal_error    = 4
+              address_blocked   = 5
+              OTHERS            = 6.
+          IF sy-subrc <> 0.
+            lv_why = |address { lv_adr } could not be read (ADDR_GET, return code { sy-subrc })|.
+          ELSE.
+            MOVE-CORRESPONDING ls_val TO ls_dat.
+            LOOP AT lt_bas INTO ls_bc.
+              ASSIGN COMPONENT ls_bc-fld-fld OF STRUCTURE ls_dat TO FIELD-SYMBOL(<lv_bd>).
+              IF sy-subrc <> 0.
+                lv_why = |SAP's address services have no field { ls_bc-fld-fld }|.
+                EXIT.
+              ENDIF.
+              ASSIGN ls_bc-new->* TO FIELD-SYMBOL(<lv_bn>).
+              <lv_bd> = <lv_bn>.
+            ENDLOOP.
+          ENDIF.
+          IF lv_why IS INITIAL.
+            " No new check of the postal data: nothing of it is changed here.
+            CALL FUNCTION 'ADDR_UPDATE'
+              EXPORTING
+                address_data      = ls_dat
+                address_number    = lv_adr
+                check_address     = space
+              IMPORTING
+                returncode        = lv_rc
+              TABLES
+                error_table       = lt_err
+              EXCEPTIONS
+                address_not_exist = 1
+                parameter_error   = 2
+                version_not_exist = 3
+                internal_error    = 4
+                address_blocked   = 5
+                OTHERS            = 6.
+            IF sy-subrc <> 0.
+              lv_why = |address { lv_adr } could not be changed (ADDR_UPDATE, return code { sy-subrc })|.
+            ELSEIF lv_rc = 'E'.
+              lv_why = |SAP refused the change of address { lv_adr } (ADDR_UPDATE, { lines( lt_err ) } message(s))|.
+            ENDIF.
+          ENDIF.
+          IF lv_why IS INITIAL.
+            CALL FUNCTION 'ADDR_MEMORY_SAVE'
+              EXCEPTIONS
+                address_number_missing = 1
+                person_number_missing  = 2
+                internal_error         = 3
+                database_error         = 4
+                reference_missing      = 5
+                OTHERS                 = 6.
+            IF sy-subrc <> 0.
+              lv_why = |address { lv_adr } could not be saved (ADDR_MEMORY_SAVE, return code { sy-subrc })|.
+            ELSE.
+              DATA ls_cr TYPE bapiret2.
+              CLEAR ls_cr.
+              CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'
+                EXPORTING
+                  wait   = abap_true
+                IMPORTING
+                  return = ls_cr.
+              IF ls_cr-type CA 'EAX'.
+                lv_why = |the update of address { lv_adr } did not go through: { ls_cr-message }|.
+              ENDIF.
+            ENDIF.
+          ENDIF.
+        CATCH cx_root INTO DATA(lx_bas).
+          lv_why = lx_bas->get_text( ).
+      ENDTRY.
+    ENDIF.
+
+    IF lv_why IS NOT INITIAL.
+      " Nothing half done stays behind - neither in the database nor in the
+      " memory of the address services.
+      discard( ).
+      TRY.
+          CALL FUNCTION 'ADDR_MEMORY_CLEAR'
+            EXPORTING
+              force              = abap_true
+            EXCEPTIONS
+              unsaved_data_exist = 1
+              internal_error     = 2
+              OTHERS             = 3.
+          IF sy-subrc <> 0.
+            lv_why = |{ lv_why }; the memory of the address services could not be emptied|.
+          ENDIF.
+        CATCH cx_sy_dyn_call_illegal_func INTO DATA(lx_mc).
+          lv_why = |{ lv_why }; { lx_mc->get_text( ) }|.
+      ENDTRY.
+      LOOP AT lt_bas INTO ls_bc.
+        mo_log->add( iv_row = ls_bc-row iv_obj = iv_obj iv_part = lv_part iv_field = ls_bc-fld-name
+                     iv_old = ls_bc-oldx iv_new = ls_bc-newx iv_type = 'W'
+                     iv_msg = |NOT written - { lv_why }. Enter the value in BP (address)| ).
+      ENDLOOP.
+    ENDIF.
+  ENDMETHOD.
+
   METHOD no_place.
     LOOP AT it_lost INTO DATA(lv_lost).
       " Name, search terms and title go to the partner's own data.
@@ -2485,6 +2650,11 @@ CLASS lcl_ul IMPLEMENTATION.
           ENDIF.
 
         WHEN 'ADDR'.
+          " Written through Business Address Services after the save
+          " (ADDR_DIRECT): the request has no place for it.
+          IF ls_c-fld-bas = abap_true.
+            CONTINUE.
+          ENDIF.
           IF ls_c-fld-api = 'ADR_NOTES'.
             " The address notes: a line of their own beside the postal
             " data, in the logon language.
@@ -3600,13 +3770,23 @@ CLASS lcl_ul IMPLEMENTATION.
             lv_bad = lv_bad + 1.
             CONTINUE.
           ENDIF.
-          lv_posted = post( is_ext = ls_ext is_obj = ls_o ).
+          " A change of nothing but fields the address services write has
+          " nothing for the business partner interface.
+          IF only_bas( ls_o ) = abap_true.
+            lv_posted = abap_true.
+          ELSE.
+            lv_posted = post( is_ext = ls_ext is_obj = ls_o ).
+          ENDIF.
 
           " ---- what SAP holds now, against what the file sent
           lv_saved = COND string( WHEN ls_o-exists = abap_true THEN ls_o-num
                                   WHEN lv_posted = abap_true AND p_test = abap_false
                                   THEN lcl_cfg=>num_by_guid( lv_guid ) ).
           IF lv_posted = abap_true AND p_test = abap_false.
+            " The address fields the interface has no place for, now that
+            " the record and its address exist; VERIFY reads them as well.
+            addr_direct( is_obj = ls_o iv_num = lv_saved
+                         iv_obj = COND string( WHEN lv_saved IS NOT INITIAL THEN lv_saved ELSE lv_obj ) ).
             lt_bad = verify( is_obj = ls_o iv_num = lv_saved ).
           ENDIF.
         CATCH cx_root INTO DATA(lx_rec).

@@ -717,6 +717,90 @@
    "exceptions": [],
    "source": "https://www.sapdatasheet.org/abap/func/bapi_bank_change.html",
    "checked": "2026-12-09"
+  },
+  "ADDR_GET": {
+   "group": "SZA0",
+   "importing": [
+    "ADDRESS_SELECTION",
+    "ADDRESS_GROUP",
+    "READ_SADR_ONLY",
+    "READ_TEXTS",
+    "IV_CURRENT_COMM_DATA",
+    "BLK_EXCPT"
+   ],
+   "exporting": [
+    "ADDRESS_VALUE",
+    "ADDRESS_ADDITIONAL_INFO",
+    "RETURNCODE",
+    "ADDRESS_TEXT",
+    "SADR"
+   ],
+   "changing": [],
+   "tables": [
+    "ADDRESS_GROUPS",
+    "ERROR_TABLE",
+    "VERSIONS"
+   ],
+   "exceptions": [
+    "PARAMETER_ERROR",
+    "ADDRESS_NOT_EXIST",
+    "VERSION_NOT_EXIST",
+    "INTERNAL_ERROR",
+    "ADDRESS_BLOCKED"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/addr_get.html",
+   "checked": "2026-12-11"
+  },
+  "ADDR_UPDATE": {
+   "group": "SZA0",
+   "importing": [
+    "ADDRESS_DATA",
+    "ADDRESS_HANDLE",
+    "ADDRESS_NUMBER",
+    "DATE_FROM",
+    "LANGUAGE",
+    "NATION",
+    "CHECK_EMPTY_ADDRESS",
+    "CHECK_ADDRESS",
+    "CHECK_OTHER_VERSIONS",
+    "BLK_EXCPT"
+   ],
+   "exporting": [
+    "ADDRESS_DATA",
+    "RETURNCODE",
+    "DATA_HAS_CHANGED"
+   ],
+   "changing": [],
+   "tables": [
+    "ERROR_TABLE"
+   ],
+   "exceptions": [
+    "ADDRESS_NOT_EXIST",
+    "PARAMETER_ERROR",
+    "VERSION_NOT_EXIST",
+    "INTERNAL_ERROR",
+    "ADDRESS_BLOCKED"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/addr_update.html",
+   "checked": "2026-12-11"
+  },
+  "ADDR_MEMORY_SAVE": {
+   "group": "SZA0",
+   "importing": [
+    "EXECUTE_IN_UPDATE_TASK"
+   ],
+   "exporting": [],
+   "changing": [],
+   "tables": [],
+   "exceptions": [
+    "ADDRESS_NUMBER_MISSING",
+    "PERSON_NUMBER_MISSING",
+    "INTERNAL_ERROR",
+    "DATABASE_ERROR",
+    "REFERENCE_MISSING"
+   ],
+   "source": "https://www.sapdatasheet.org/abap/func/addr_memory_save.html",
+   "checked": "2026-12-11"
   }
  },
  "_other_names_looked_up": {
@@ -736,6 +820,7 @@
   "DD01L": "transparent table, exists (DOMNAME, AS4LOCAL, AS4VERS, ..., VALEXI, ENTITYTAB CHAR 30 = value table) - looked up 10.12.2026",
   "DD03L": "transparent table, exists (TABNAME, FIELDNAME, AS4LOCAL, KEYFLAG, DOMNAME, POSITION NUMC 4) - looked up 10.12.2026",
   "T015W / domain DTAWS": "LFA1-DTAWS and KNA1-DTAWS have check table '*' and no foreign key in the dictionary; domain DTAWS (CHAR 2) has value table T015W (MANDT, BANKS, ZLSCH, DTAWS ...) - looked up 10.12.2026",
-  "BAPIBUS1006_ADDRESS": "structure, the business partner's postal address (include of BUS_EI_BUPA_POSTAL_ADDRESS-DATA; tools/ddic.json, extract of the system). Has no EXTENS_1 / EXTENS_2. Named in a string: read with a checked return code, and without it every address field is offered and NO_PLACE refuses what cannot be placed"
+  "BAPIBUS1006_ADDRESS": "structure, the business partner's postal address (include of BUS_EI_BUPA_POSTAL_ADDRESS-DATA; tools/ddic.json, extract of the system). Has no EXTENS_1 / EXTENS_2. Named in a string: read with a checked return code, and without it every address field is offered and NO_PLACE refuses what cannot be placed Confirmed on sapdatasheet.org 11.12.2026: 60 fields, none of EXTENS_1 / EXTENS_2 / EXTENSION1 / EXTENSION2.",
+  "ADDR1_DATA": "structure, the address of Business Address Services; has EXTENSION1 / EXTENSION2 (CHAR 40), NAME1, STREET, CITY1, POST_CODE1, COUNTRY - looked up 11.12.2026. ADDR1_SEL: ADDRNUMBER, ADDRHANDLE, NATION, DATE"
  }
 }

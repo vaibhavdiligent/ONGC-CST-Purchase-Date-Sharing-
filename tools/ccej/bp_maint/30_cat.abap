@@ -584,21 +584,38 @@ CLASS lcl_cat IMPLEMENTATION.
     LOOP AT lt_bc INTO DATA(lv_bc).
       INSERT lv_bc INTO TABLE lt_bpa.
     ENDLOOP.
+    " What Business Address Services take: the fields of ADDR1_DATA, named
+    " as ADRC names them.
+    DATA lt_bas TYPE SORTED TABLE OF string WITH UNIQUE KEY table_line.
+    DATA(lt_b1) = comps( 'ADDR1_DATA' ).
+    LOOP AT lt_b1 INTO DATA(lv_b1).
+      INSERT lv_b1 INTO TABLE lt_bas.
+    ENDLOOP.
     LOOP AT lt_m INTO DATA(ls_m).
       READ TABLE lt_db INTO DATA(ls_d) WITH KEY fieldname = ls_m-adrc.
       IF sy-subrc <> 0 OR NOT line_exists( lt_api[ table_line = CONV string( ls_m-api ) ] ).
         CONTINUE.
       ENDIF.
       " Name, search terms and title go to the partner's own data.
+      DATA(ls_af) = from_dfies( is_d = ls_d iv_grp = 'ADDR' iv_api = ls_m-api ).
       IF lt_bpa IS NOT INITIAL AND own_of_bp( CONV string( ls_m-api ) ) = abap_false
          AND NOT line_exists( lt_bpa[ table_line = CONV string( ls_m-api ) ] ).
-        INSERT VALUE #( name = |ADRC-{ ls_m-adrc }|
-                        text = |ADRC-{ ls_m-adrc } cannot be written: the address of a business partner has no | &&
-                               |such field, and in S/4HANA SAP takes the address of a customer / supplier | &&
-                               |from its business partner. Remove the column| ) INTO TABLE mt_why.
-        CONTINUE.
+        " No place on the partner's address. The LSMW objects filled such a
+        " field all the same (BIG_XK01_VENGEN: EXTENSION1, EXTENSION2), on
+        " the address screen. Where Business Address Services hold the
+        " field (ADDR1_DATA), it is written through them after the save -
+        " see LCL_UL=>ADDR_DIRECT; otherwise it cannot be written at all.
+        IF line_exists( lt_bas[ table_line = CONV string( ls_m-adrc ) ] ).
+          ls_af-bas = abap_true.
+        ELSE.
+          INSERT VALUE #( name = |ADRC-{ ls_m-adrc }|
+                          text = |ADRC-{ ls_m-adrc } cannot be written: the address of a business partner has no | &&
+                                 |such field, and in S/4HANA SAP takes the address of a customer / supplier | &&
+                                 |from its business partner. Remove the column| ) INTO TABLE mt_why.
+          CONTINUE.
+        ENDIF.
       ENDIF.
-      add( from_dfies( is_d = ls_d iv_grp = 'ADDR' iv_api = ls_m-api ) ).
+      add( ls_af ).
     ENDLOOP.
     " The address notes (BIG_XK01_VENGEN: REMARK). SAP keeps them beside
     " the address, one per language (ADRCT); here they are a field of the

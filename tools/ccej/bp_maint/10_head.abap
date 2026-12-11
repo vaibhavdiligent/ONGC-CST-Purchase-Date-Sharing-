@@ -116,6 +116,14 @@
 *&     assigns it. "Address is provided from the business partner"
 *&     [CVI_EI 012], which came with every record, is no longer listed
 *&     (11.12.2026).
+*&   - ADRC-EXTENSION1 / -EXTENSION2 ("data line", "telebox") are offered
+*&     again: the LSMW object BIG_XK01_VENGEN filled them. The business
+*&     partner interface (BAPIBUS1006_ADDRESS) has no field for them, so
+*&     they are the one thing not posted through CL_MD_BP_MAINTAIN: after
+*&     the record is saved they are written to its address with SAP's
+*&     address services (ADDR_GET / ADDR_UPDATE / ADDR_MEMORY_SAVE), which
+*&     the address screen itself uses - no direct table update. The read
+*&     after the save says when a value did not arrive (11.12.2026).
 *&   - A change of address, telephone, fax or e-mail goes to the business
 *&     partner's standard address, keyed by its GUID (BUT020): SAP takes
 *&     the address of a customer / supplier from its partner.
@@ -179,6 +187,10 @@ TYPES: BEGIN OF ty_fld,
          checktab TYPE tabname,
          domname  TYPE domname,
          valexi   TYPE abap_bool,
+         bas      TYPE abap_bool,  " an address field the business partner
+                                   " interface has no place for: written
+                                   " through Business Address Services
+                                   " after the save (ADRC-EXTENSION1)
          curtab   TYPE tabname,    " an amount only: the table and field of
          curfld   TYPE fieldname,  " the currency it is kept in (LFM1-WAERS)
          tdobj    TYPE tdobject,   " texts only
