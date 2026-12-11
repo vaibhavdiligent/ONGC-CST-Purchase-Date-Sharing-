@@ -132,6 +132,8 @@ T(['Item', 'Detail'],
   [['Customer program', '/CCBJI/RUSDMDR_CUST_BP_MAINT     transaction /CCBJI/RUSDMD_CUSBP'],
    ['Supplier program', '/CCBJI/RUMMMDR_VEND_BP_MAINT     transaction /CCBJI/RUMMMD_VENBP'],
    ['System', 'Q4R (quality) - SAP S/4HANA 2025'],
+   ['Version of this guide', '11.12.2026 - for the program version of 11.12.2026. Replaces the guide of '
+                             '10.11.2026. What changed since then is listed in chapter 10.'],
    ['Replaces', 'The customer and supplier LSMW objects - one program for every field, '
                 'instead of one LSMW per layout'],
    ['Purpose of this document', 'Step-by-step instructions for the test team: what to set up, '
@@ -177,11 +179,16 @@ H('1.2  What a cell means on a change upload', 2)
 T(['The cell holds', 'What the program does'],
   [['A value', 'Compares it with SAP. If it differs, the field is changed. If it is the same, '
                'nothing happens.'],
-   ['#', 'Leaves the field exactly as it is in SAP - use this when you do not want to touch a field.'],
-   ['Nothing (empty)', 'Clears the field in SAP. Before anything is posted the program asks once: '
-                       '"n field(s) are empty in the file but filled in SAP ... Clear them?". '
-                       'Choose Cancel and nothing at all is posted.']],
+   ['Nothing (empty)', 'Leaves the field exactly as it is in SAP. An empty cell never changes '
+                       'anything - the same way the LSMW worked.'],
+   ['#CLEAR', 'Empties the field in SAP. The result list shows the line as "Cleared". SAP refuses it '
+              'for a field that is required.'],
+   ['#', 'Still accepted from files made for the earlier version: leaves the field as it is, like an '
+         'empty cell.']],
   widths=[4.0, 13.0])
+NOTE('Changed on 08.12.2026. Before that an empty cell cleared the field after one question for the '
+     'whole file. That question is gone: to empty a field, write #CLEAR in its cell.', 'Important')
+P('A column that has no value in any row is ignored altogether; the list says so in an information line.')
 
 H('1.3  Repeating parts and the ACTION column', 2)
 P('Some parts of a master record have several entries: partner functions, tax classifications, '
@@ -193,8 +200,12 @@ T(['ACTION', 'Meaning'],
    ['D', 'Delete - remove this entry. Error if it does not exist.'],
    ['(empty)', 'Update if the entry exists, insert if it does not.']],
   widths=[3.0, 14.0])
-NOTE('A file can hold only one repeating part. Partner functions and bank details, for example, '
-     'go into two separate files. The program says so when the choice of fields mixes them.')
+NOTE('A download of existing records holds one repeating part per file: partner functions and bank '
+     'details, for example, go into two separate files, and the program says so when the choice of '
+     'fields mixes them. A template for new records (Create, no numbers given) may hold several - one '
+     'bank account, one partner function, one contact person per row - and then has no ACTION column. '
+     'An upload file with several repeating parts must not have an ACTION column either: an entry is '
+     'added when it is new and changed when it exists.')
 
 H('1.4  How values are written', 2)
 T(['Kind of field', 'Write it as', 'Example'],
@@ -205,6 +216,32 @@ T(['Kind of field', 'Write it as', 'Example'],
    ['Code (payment terms, customer group ...)', 'the SAP code, not its text', 'Z001'],
    ['Japanese text', 'as it is, in Excel or in a UTF-8 or Shift-JIS text file', 'コカ・コーラ']],
   widths=[5.5, 6.5, 5.0])
+H('1.5  Files in the layout of an old LSMW object', 2)
+P('A file whose row 1 holds the LSMW field names (KUNNR, NAME1, ORT01, ZTERM ...) is uploaded like '
+  'any other file - there is no switch. Each column is read with the meaning the LSMW object gave '
+  'it; an information line in the result list says how a column was read.')
+B('An empty cell leaves the field as it is, as in the LSMW.')
+B('Keys and values the LSMW recording held as constants (distribution channel, division, company '
+  'code ...) are not in such a file. Give them under "Fixed values (FIELD=VALUE)" on the selection '
+  'screen, one per line, for example KNVV-VTWEG=Z1 and KNVV-SPART=Z0.')
+B('Screen-control columns of the recording are ignored with an information line.')
+B('A column that cannot be taken is refused with its reason; if it is empty in every row it is ignored.')
+B('Old files saved as .xls must be saved as .xlsx or as tab-separated text first.')
+T(['LSMW layout', 'How it is read'],
+  [['Supplier: KUNNR (XK01 general data)', 'The supplier\'s customer number, LFA1-KUNNR'],
+   ['Supplier: GPARN_01 ... GPARN_04 with PARVW_01 ... PARVW_04',
+    'One partner function per filled pair. A function the recording held as a constant is given as '
+    'a fixed value, e.g. PARVW_01=ZR'],
+   ['Customer: KTONR1 / KTONR2 with PARVW (replace a partner)',
+    'The entry of the partner function that has partner KTONR1 gets partner KTONR2. A partner the '
+    'record does not have is an error; no other entry is changed'],
+   ['Supplier: EXTENSION1 / EXTENSION2', 'Written to the address after the save (ADRC-EXTENSION1 / -EXTENSION2)']],
+  widths=[7.0, 10.0])
+
+H('1.6  Amounts', 2)
+P('An amount stands in the file as the screen shows it, in its own currency: 10,000 JPY is written '
+  '10000. An amount with more decimal places than its currency has is refused.')
+
 doc.add_page_break()
 
 # =================================================================== 2
@@ -265,6 +302,11 @@ T(['Column', 'What it shows'],
   widths=[3.5, 13.5])
 P('The title line of the list counts the records: "n record(s) posted, n with errors, n unchanged" '
   '(after a test run: "TEST RUN - n record(s) would be posted ...").')
+P('After every save the program reads the record again. A value or an entry SAP did not take is shown '
+  'in a yellow line "NOT taken over - SAP shows ... after the save" instead of "Changed", the record '
+  'ends with "Saved - but n value(s) or entr(ies) were NOT taken over", and the title says '
+  '"(n of them not completely - see the yellow lines)". Warnings SAP itself gives are listed as '
+  'yellow lines starting with "SAP:".')
 doc.add_page_break()
 
 # =================================================================== 3
@@ -292,11 +334,15 @@ T(['Block / field', 'Use', 'Open when'],
    ['Customer / Supplier', 'Numbers to download. Empty = a file with the headings only',
     'Download'],
    ['Business partner', 'The same, by business partner number', 'Download'],
-   ['Company code', 'Download only these company codes', 'Download'],
-   ['Sales organization / Purchasing organization', 'Download only these', 'Download'],
+   ['Company code', 'Download only these company codes of the records named above. Given without '
+                    'a number or business partner the program asks for one', 'Download'],
+   ['Sales organization / Purchasing organization', 'Download only these, in the same way', 'Download'],
    ['Records at most', 'Upper limit of records (default 1000)', 'Download'],
    ['**Upload**', '', ''],
    ['Test run (nothing is posted)', 'Ticked by default', 'Upload'],
+   ['Fixed values (FIELD=VALUE)', 'Values every row of the file gets as an extra column, one per '
+                                  'line, e.g. KNVV-VTWEG=Z1. For files that do not carry a key or a '
+                                  'value the old LSMW recording held as a constant (see 1.5)', 'Upload'],
    ['**File**', '', ''],
    ['File', 'Path and name on your PC - F4 opens the file dialog', 'always'],
    ['Excel (.xlsx) / Text, tab-separated (.txt)', 'Kind of file; the name must end in .xlsx or .txt',
@@ -319,8 +365,8 @@ CASE('TC-C01', 'The selection screen opens and reacts',
       'Choose "Change existing records" and "Download a file".',
       'Choose "Upload a filled file".',
       'Choose "Create new records".',
-      'Without choosing any field, enter a file name ending in .xlsx and press Execute (F8) with '
-      '"Download a file".',
+      'Choose "Change existing records" and "Download a file" again. Without choosing any field, '
+      'enter a file name ending in .xlsx and press Execute (F8).',
       'Enter a file name ending in .txt while "Excel (.xlsx)" is chosen, and press F8.'],
      ['The screen shows all texts (no field names like P_CRT). Change and Download are chosen; '
       'Test run is ticked.',
@@ -328,7 +374,8 @@ CASE('TC-C01', 'The selection screen opens and reacts',
       'Company code, Sales organization and Records at most are open. Test run is greyed out.',
       'The download fields (Choose fields, Customer ...) are greyed out; Test run is open.',
       'Account group and BP grouping are open.',
-      'Message "Choose the fields for the file first". Nothing is written.',
+      'Message "Choose the fields for the file first". Nothing is written. (With "Create new '
+      'records" no choice is needed: the file then holds the fields a new record cannot do without.)',
       'Message "Excel chosen - the file name must end in .xlsx".'])
 
 CASE('TC-C02', 'Choose fields and keep them in a variant',
@@ -368,7 +415,7 @@ CASE('TC-C04', 'Download existing customers',
       '"Customer (Fin. Accounting)" / "Customer (Sales)") for the same company code and sales area.',
       'Run again with Company code and Sales organization restricted to the test values.'],
      ['-',
-      'Message "n rows written to ...".',
+      'Message "n rows, n columns ... written to ...".',
       'One row per combination of company code and sales area of each customer. Every value is the '
       'value in BP. Numbers have no leading zeros.',
       'Only the rows of that company code / sales area.'])
@@ -380,7 +427,7 @@ CASE('TC-C05', 'Download by business partner number, and as a text file',
       'Choose "Text, tab-separated (.txt)", File C:\\temp\\cust_change.txt. Press F8.',
       'Open the file in Excel (File > Open, choose the .txt, delimiter Tab).'],
      ['-',
-      'Message "n rows written to ...".',
+      'Message "n rows, n columns ... written to ...".',
       'The same columns and values as TC-C04 for that customer.'])
 
 H('4.3  Change upload', 2)
@@ -411,22 +458,23 @@ CASE('TC-C07', 'Change fields - productive',
       'Both new values are there. Everything else is unchanged.',
       '"No change - the file matches SAP" for both customers.'])
 
-CASE('TC-C08', 'Leave a field alone with #, clear a field with an empty cell',
-     'Empty cells clear fields only after confirmation; # protects a field.',
-     'File cust_change.xlsx after TC-C07. Test customer 1 has a telephone number.',
-     ['In the file, put # in ADRC-SORT1 of test customer 1, and empty its ADR2-TEL_NUMBER cell. '
-      'Save. Upload with Test run ticked.',
-      'Choose "Cancel" in the popup.',
-      'Upload again (Test run ticked) and choose "Clear them".',
-      'Untick Test run, upload, choose "Clear them". Check BP.',
-      'Restore the telephone number by uploading it again (or in BP).'],
-     ['A popup "Empty cells": "1 field(s) are empty in the file but filled in SAP. Empty cells clear '
-      'the field. Clear them? To leave a field as it is, put # in its cell instead."',
-      'Yellow line "Cancelled - nothing was posted. Put # in the cells to leave unchanged." Nothing '
-      'is posted.',
-      'Line for ADR2-TEL_NUMBER "Would change (test run)" with an empty Value in file. No line for '
-      'ADRC-SORT1.',
-      'Line "Cleared". The telephone number is gone in BP; the search term is unchanged.',
+CASE('TC-C08', 'An empty cell changes nothing; #CLEAR empties a field',
+     'Empty cells and # leave a field as it is; only #CLEAR empties it.',
+     'File cust_change.xlsx after TC-C07. Test customer 1 has a telephone number and a name 3 '
+     '(ADRC-NAME3; add the column to the download if it is not in the file).',
+     ['In the file, empty the ADR2-TEL_NUMBER cell of test customer 1 and put # in its ADRC-SORT1 '
+      'cell. Save. Upload with Test run ticked.',
+      'Write #CLEAR in the ADR2-TEL_NUMBER cell. Save. Upload with Test run ticked.',
+      'Untick Test run, upload. Check BP.',
+      'Write #CLEAR in the ADRC-NAME3 cell of test customer 1, upload (test run, then productive). '
+      'Check BP.',
+      'Restore the telephone number and the name by uploading them again (or in BP).'],
+     ['No popup. No line for ADR2-TEL_NUMBER and none for ADRC-SORT1; "No change - the file matches '
+      'SAP" if nothing else differs. Nothing would be cleared.',
+      'Line for ADR2-TEL_NUMBER "Would change (test run)" with an empty Value in file.',
+      'Line "Cleared" for ADR2-TEL_NUMBER. The telephone number is gone in BP; the search term is '
+      'unchanged.',
+      'Line "Cleared" for ADRC-NAME3; name 3 is empty in BP and in table ADRC.',
       '-'])
 
 CASE('TC-C09', 'Wrong values are refused',
@@ -442,8 +490,8 @@ CASE('TC-C09', 'Wrong values are refused',
       'Delete the KNA1-KUNNR column, upload.',
       'Empty the KNA1-KUNNR cell of one row (Change), upload.',
       'Enter a customer number that does not exist, upload.'],
-     ['Red line: Column "KNA1-XXXXX" is not a field this program knows. "The file cannot be read - '
-      'nothing was posted".',
+     ['Red line: Column "KNA1-XXXXX" is not a field this program knows ... Title "The file cannot be '
+      'used as it is - nothing was posted. See what is missing or unknown below".',
       'Red lines: "ZZ" is not allowed for KNVV-KDGRP - it is not in T151; "..." is longer than the '
       '4 characters KNB1-ZTERM holds. These records are not posted; the others are.',
       'Red line: KNVV-KDGRP is in the file twice - columns ... Nothing posted.',
@@ -580,7 +628,7 @@ T(['Supplier test', 'Same as', 'Use these fields / data'],
    ['TC-V04  Download existing suppliers', 'TC-C04', 'compare with BP role "Supplier"'],
    ['TC-V05  By BP number, text file', 'TC-C05', '-'],
    ['TC-V06/07  Change, test then productive', 'TC-C06/07', 'change LFB1-ZTERM and ADRC-SORT1'],
-   ['TC-V08  # and empty cells', 'TC-C08', '-'],
+   ['TC-V08  Empty cells and #CLEAR', 'TC-C08', '-'],
    ['TC-V09  Wrong values', 'TC-C09', 'LFB1-ZTERM = a term that does not exist'],
    ['TC-V10  Extend to a purchasing organisation / company code', 'TC-C10',
     'LFM1-WAERS, LFM1-ZTERM, LFM1-KALSK ... for a purchasing org (e.g. 2801) the supplier is not in'],
@@ -609,11 +657,17 @@ T(['What', 'Where'],
   widths=[5.0, 12.0])
 
 H('7.  What the programs do not do', 1)
-B('Contact persons can be changed but not created from the file: a contact person is a business '
-  'partner of its own, created in BP.')
+B('Contact persons: a new one is created from the file by its last name (column KNVK-NAME1, with '
+  'KNVK-NAMEV, KNVK-ABTNR, KNVK-PAFKT) when the row has no contact number - as a business partner of '
+  'its own, linked to the customer or supplier. An existing contact person is changed by its number '
+  '(KNVK-PARNR). A name the record has already is not created a second time.')
 B('Data held in tables of their own outside the business partner (for example the IS-JP invoice '
   'summary data) is not part of the file.')
-B('A file holds one repeating part (partner functions OR bank details ...), see 1.3.')
+B('A download of existing records holds one repeating part (partner functions OR bank details ...), '
+  'see 1.3.')
+B('Columns of the old LSMW files the programs cannot take are refused with the reason: ORTEC LEO '
+  'fields, long texts whose text ID is not known (name the column TEXT-<object>-<text ID>), and '
+  'the IS-JP columns.')
 B('A new record\'s number is given by SAP from the number range of the account group; it cannot be '
   'chosen in the file.')
 
@@ -629,6 +683,20 @@ T(['Area', 'Result', 'Name', 'Date', 'Signature'],
   [['Customer master (TC-C01 - TC-C16)', '☐ Accepted   ☐ Not accepted', '', '', ''],
    ['Supplier master (TC-V01 - TC-V17)', '☐ Accepted   ☐ Not accepted', '', '', '']],
   widths=[5.0, 4.0, 3.0, 2.0, 3.0])
+
+H('10.  What changed since the guide of 10.11.2026', 1)
+T(['Date', 'Change', 'Where'],
+  [['08.12.2026', 'An empty cell leaves the field as it is. #CLEAR empties a field. The question '
+                  '"Clear them?" is gone', '1.2, TC-C08'],
+   ['08.12.2026', 'Files in the layout of the old LSMW objects are read; fixed values on the '
+                  'selection screen', '1.5, chapter 3'],
+   ['09.12.2026', 'New contact persons are created from the file', 'chapter 7'],
+   ['10.12.2026', 'A template for new records may hold several repeating parts; amounts as on the '
+                  'screen; codes without their leading zeros (1 for 01) are accepted', '1.3, 1.6'],
+   ['11.12.2026', 'After every save the record is read again - yellow lines "NOT taken over"; '
+                  'ADRC-EXTENSION1 / -EXTENSION2 are written; supplier column KUNNR and the customer '
+                  'columns KTONR1 / KTONR2 of the LSMW files are read', '2.4, 1.5']],
+  widths=[2.5, 11.0, 3.5])
 
 doc.save(OUT)
 print('wrote', OUT)
