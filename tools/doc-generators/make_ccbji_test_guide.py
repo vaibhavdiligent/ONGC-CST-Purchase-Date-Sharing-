@@ -202,8 +202,10 @@ T(['ACTION', 'Meaning'],
   widths=[3.0, 14.0])
 NOTE('A download of existing records holds one repeating part per file: partner functions and bank '
      'details, for example, go into two separate files, and the program says so when the choice of '
-     'fields mixes them. A template for new records (Create, no numbers given) may hold several - one '
-     'bank account, one partner function, one contact person per row - and then has no ACTION column. '
+     'fields mixes them. A file for new records (Create) may hold several - one bank account, one '
+     'partner function, one contact person per row - and then has no ACTION column. Downloaded '
+     'without numbers it is an empty template; with a number it is a sample that shows the first '
+     'entry of each repeating part of that record, and the message says so. '
      'An upload file with several repeating parts must not have an ACTION column either: an entry is '
      'added when it is new and changed when it exists.')
 

@@ -894,6 +894,10 @@ CASES = [
     ('CIMMRA: change refused for a bank account the vendor has already', 'src/zfi_cimmra_bp.prog.abap', 'cipla/audit_cimmra.py', [('src/zfi_cimmra_bp.prog.abap', '        IF sy-subrc = 0 AND lv_has = abap_true.\n          CLEAR lv_has.\n          CONTINUE.\n', '        IF 1 = 2.\n          CLEAR lv_has.\n          CONTINUE.\n')]),
     ('CIMMRA: bank account of the line before carried into the next line of the duplicate check', 'src/zfi_cimmra_bp.prog.abap', 'cipla/audit_cimmra.py', [('src/zfi_cimmra_bp.prog.abap', '      CLEAR: lv_dbanks, lv_dbankl, lv_dbankn, lv_bk_of.\n', '')]),
     ('CIMMRA: J_1IMOVEND named again in a CIMMRA report', 'src/zfi_cimmra_empvend_upd.prog.abap', 'cipla/audit_cimmra.py', [('src/zfi_cimmra_empvend_upd.prog.abap', '        INTO TABLE @DATA(lt_lfa1_cin)\n', '        INTO TABLE @DATA(lt_j_1imovend)\n')]),
+    # ---- CCBJI, 11.12.2026: sample for new records with several repeating parts ----
+    ("CCBJI: sample for new records with bank details and partner functions refused - 'Fields of one repeating part per file only' (Q4R, 11.12.2026)", 'tools/ccej/bp_maint/50_dl.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/50_dl.abap', '    IF lv_err IS NOT INITIAL AND p_crt = abap_true AND lv_free = abap_false.\n', '    IF 1 = 2.\n')]),
+    ('CCBJI: sample with several repeating parts laid out by the first part - the other parts take its key', 'tools/ccej/bp_maint/50_dl.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/50_dl.abap', '    IF lv_first = abap_true.\n      " No part decides the rows', '    IF 1 = 2.\n      " No part decides the rows')]),
+    ('CCBJI: first entry of a repeating part taken from another company code / organisation', 'tools/ccej/bp_maint/50_dl.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/50_dl.abap', '      IF lv_pn > 0 AND prefix( iv_key = ls_e-key iv_n = lv_pn ) <> lv_pkey.\n        CONTINUE.\n      ENDIF.\n', '')]),
 ]
 
 

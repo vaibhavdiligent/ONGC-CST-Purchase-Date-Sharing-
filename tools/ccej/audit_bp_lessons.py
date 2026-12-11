@@ -208,6 +208,22 @@ need('the template for new records refuses fields of several repeating parts - a
      'bank account and one partner function could not be created from one file (CCBJI, 10.12.2026)',
      r"DATA\(lv_free\) = xsdbool\( p_crt = abap_true AND s_num\[\] IS INITIAL AND s_bp\[\] IS INITIAL \)\.\s*\n"
      r"\s*lcl_sel=>complete\( EXPORTING it_names\s*= lcl_sel=>names\( \)\s*\n\s*iv_create\s*= p_crt\s*\n\s*iv_free\s*= lv_free")
+# ---- a sample for new records (Create, with numbers) with several repeating parts (11.12.2026, Q4R)
+need('a sample for new records with fields of several repeating parts is refused - "Fields of one repeating part '
+     'per file only" (CCBJI, Q4R, variant TEST1_CREAT_DO, 11.12.2026)',
+     r"IF lv_err IS NOT INITIAL AND p_crt = abap_true AND lv_free = abap_false\.\s*\n\s*CLEAR: lt_fld, lv_act, lv_err, lt_unk\.\s*\n"
+     r"\s*lcl_sel=>complete\( EXPORTING it_names\s*= lcl_sel=>names\( \)\s*\n\s*iv_create\s*= p_crt\s*\n\s*iv_free\s*= abap_true"
+     r".*?lv_first = xsdbool\( lv_err IS INITIAL \)\.")
+need('a sample with several repeating parts is laid out by one of them - the other parts\' cells take that part\'s key',
+     r"IF lv_first = abap_true\.\s*\n(\s*\".*\n)*\s*CLEAR lv_rep\.")
+need('a sample with several repeating parts does not show the first entry of each part',
+     r"WHEN lcl_cat=>grp\( ls_f-grp \)-rep = abap_true AND lv_first = abap_true\s*\n\s*THEN first_entry\( io_db   = lo_db")
+need('the first entry of a part is taken from another company code / organisation than the row\'s',
+     r"IF lv_pn > 0 AND prefix\( iv_key = ls_e-key iv_n = lv_pn \) <> lv_pkey\.\s*\n\s*CONTINUE\.")
+need('a part the record has no entry of shows the cells of another entry (no "no entry" key)',
+     r"METHOD first_entry\.\s*\n\s*rv = gc_noentry\.")
+need('a sample that shows only the first entry of each repeating part does not say so',
+     r"WHEN lv_first = abap_true\s*\n\s*THEN ` - sample: the first entry of each repeating part`")
 need('a file with several repeating parts gets an ACTION column - the upload refuses such a file',
      r"ev_action = xsdbool\( lines\( lt_rep \) = 1 \)\.")
 if not re.search(r"IF lines\( lt_rep \) > 1 AND iv_free = abap_false\.", SRC):

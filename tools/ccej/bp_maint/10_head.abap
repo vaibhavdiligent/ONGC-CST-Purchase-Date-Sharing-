@@ -124,6 +124,12 @@
 *&     address services (ADDR_GET / ADDR_UPDATE / ADDR_MEMORY_SAVE), which
 *&     the address screen itself uses - no direct table update. The read
 *&     after the save says when a value did not arrive (11.12.2026).
+*&   - A sample for new records (Create, with numbers) may hold fields of
+*&     several repeating parts too: it is written with the first entry of
+*&     each part, one row per company code / organisation, and says so.
+*&     Until 11.12.2026 it was refused with "Fields of one repeating part
+*&     per file only", although the same choice without a number was
+*&     written (Q4R, variant TEST1_CREAT_DO).
 *&   - Every column of the LSMW objects was traced again through the
 *&     LSMW exports (11.12.2026). Two were not handled as the LSMW did:
 *&     KUNNR of the supplier object BIG_XK01_VENGEN is LFA1-KUNNR
@@ -258,6 +264,10 @@ CONSTANTS:
   " In an entry's key: the row does not say which entry of the record it
   " means (see LCL_UL=>ROW_KEY, partner functions without their counter).
   gc_which  TYPE string VALUE '<?>',
+  " The key of "no entry" - what LCL_DL=>FIRST_ENTRY hands back for a
+  " repeating part the record has no entry of: no record has this key, so
+  " the cells stay empty.
+  gc_noentry TYPE string VALUE '<->',
   " In an entry's key: the row names a partner to be replaced (column
   " KTONR1 of the LSMW objects UPD_KNVP / UPD_KNVP_3) that the record does
   " not have in that partner function (see LCL_UL=>PART_ENTRY).

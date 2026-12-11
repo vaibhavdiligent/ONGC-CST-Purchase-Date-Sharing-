@@ -124,6 +124,12 @@
 *&     address services (ADDR_GET / ADDR_UPDATE / ADDR_MEMORY_SAVE), which
 *&     the address screen itself uses - no direct table update. The read
 *&     after the save says when a value did not arrive (11.12.2026).
+*&   - A sample for new records (Create, with numbers) may hold fields of
+*&     several repeating parts too: it is written with the first entry of
+*&     each part, one row per company code / organisation, and says so.
+*&     Until 11.12.2026 it was refused with "Fields of one repeating part
+*&     per file only", although the same choice without a number was
+*&     written (Q4R, variant TEST1_CREAT_DO).
 *&   - Every column of the LSMW objects was traced again through the
 *&     LSMW exports (11.12.2026). Two were not handled as the LSMW did:
 *&     KUNNR of the supplier object BIG_XK01_VENGEN is LFA1-KUNNR
@@ -258,6 +264,10 @@ CONSTANTS:
   " In an entry's key: the row does not say which entry of the record it
   " means (see LCL_UL=>ROW_KEY, partner functions without their counter).
   gc_which  TYPE string VALUE '<?>',
+  " The key of "no entry" - what LCL_DL=>FIRST_ENTRY hands back for a
+  " repeating part the record has no entry of: no record has this key, so
+  " the cells stay empty.
+  gc_noentry TYPE string VALUE '<->',
   " In an entry's key: the row names a partner to be replaced (column
   " KTONR1 of the LSMW objects UPD_KNVP / UPD_KNVP_3) that the record does
   " not have in that partner function (see LCL_UL=>PART_ENTRY).
@@ -5052,9 +5062,6 @@ CLASS lcl_sel IMPLEMENTATION.
                        ELSE |{ lv_r }, { lcl_cat=>grp( lv_g )-text }| ).
       ENDLOOP.
       ev_err = |Fields of one repeating part per file only - this choice has { lv_r }|.
-      IF iv_create = abap_true.
-        ev_err = |{ ev_err }. Without numbers, a template for new records may have them all|.
-      ENDIF.
       RETURN.
     ENDIF.
     DATA(lv_rep) = VALUE ty_grp( lt_rep[ 1 ] OPTIONAL ).
@@ -5160,6 +5167,17 @@ CLASS lcl_dl DEFINITION FINAL.
       IMPORTING iv_grp    TYPE ty_grp
                 iv_key    TYPE string
       RETURNING VALUE(rv) TYPE abap_bool.
+    "! A sample for new records with several repeating parts shows one
+    "! entry of each: the first entry of part IV_GRP the record has under
+    "! the company code (IV_CKEY) / the sales area or purchasing
+    "! organisation (IV_SKEY) of the row. GC_NOENTRY when it has none.
+    CLASS-METHODS first_entry
+      IMPORTING io_db     TYPE REF TO lcl_db
+                iv_grp    TYPE ty_grp
+                iv_num    TYPE string
+                iv_ckey   TYPE string
+                iv_skey   TYPE string
+      RETURNING VALUE(rv) TYPE string.
 ENDCLASS.
 
 
@@ -5214,6 +5232,36 @@ CLASS lcl_dl IMPLEMENTATION.
     ENDLOOP.
   ENDMETHOD.
 
+  METHOD first_entry.
+    rv = gc_noentry.
+    IF io_db IS NOT BOUND.
+      RETURN.
+    ENDIF.
+    " A part that hangs on a company code or an organisation (withholding
+    " tax, dunning data, partner functions): only its entries there.
+    DATA(lv_parent) = lcl_cat=>grp( iv_grp )-parent.
+    DATA lv_pkey TYPE string.
+    DATA lv_pn   TYPE i.
+    CLEAR: lv_pkey, lv_pn.
+    IF lv_parent IS NOT INITIAL.
+      lv_pn   = lines( lcl_cat=>key_names( lv_parent ) ).
+      lv_pkey = COND #( WHEN lcl_cat=>root_of( lv_parent ) = 'COMP' THEN iv_ckey ELSE iv_skey ).
+      IF lv_pkey IS INITIAL.
+        RETURN.                                  " the row has no company code / organisation
+      ENDIF.
+    ENDIF.
+    LOOP AT io_db->records( iv_grp = iv_grp iv_num = iv_num ) INTO DATA(ls_e).
+      IF in_scope( iv_grp = iv_grp iv_key = ls_e-key ) = abap_false.
+        CONTINUE.
+      ENDIF.
+      IF lv_pn > 0 AND prefix( iv_key = ls_e-key iv_n = lv_pn ) <> lv_pkey.
+        CONTINUE.
+      ENDIF.
+      rv = ls_e-key.
+      RETURN.
+    ENDLOOP.
+  ENDMETHOD.
+
   METHOD in_scope.
     " The company code and sales area / purchasing organisation ranges on
     " the screen limit which entries are written.
@@ -5263,6 +5311,27 @@ CLASS lcl_dl IMPLEMENTATION.
                                  ev_action  = lv_act
                                  ev_err     = lv_err
                                  et_unknown = lt_unk ).
+    " A sample for new records (Create, WITH numbers) and fields of several
+    " repeating parts: refused until 11.12.2026 with "Fields of one repeating
+    " part per file only" although the same choice without a number was
+    " written (CCBJI, Q4R, variant TEST1_CREAT_DO: 58 fields, supplier
+    " 2839000004). The sample is a row to start a new record from, and a new
+    " record takes one entry of each part per row: the file is written with
+    " the FIRST entry of each repeating part, one row per company code /
+    " organisation - and says so. A download of existing records to change
+    " them keeps the rule: all their entries cannot stand side by side.
+    DATA(lv_first) = abap_false.
+    IF lv_err IS NOT INITIAL AND p_crt = abap_true AND lv_free = abap_false.
+      CLEAR: lt_fld, lv_act, lv_err, lt_unk.
+      lcl_sel=>complete( EXPORTING it_names   = lcl_sel=>names( )
+                                   iv_create  = p_crt
+                                   iv_free    = abap_true
+                         IMPORTING et_fld     = lt_fld
+                                   ev_action  = lv_act
+                                   ev_err     = lv_err
+                                   et_unknown = lt_unk ).
+      lv_first = xsdbool( lv_err IS INITIAL ).
+    ENDIF.
     IF lv_err IS NOT INITIAL.
       MESSAGE lv_err TYPE 'S' DISPLAY LIKE 'E'.
       RETURN.
@@ -5280,6 +5349,11 @@ CLASS lcl_dl IMPLEMENTATION.
     DATA lt_head TYPE tt_cell.
     DATA(lv_num) = lcl_cat=>num_name( ).
     DATA(lv_rep) = lcl_sel=>rep_of( lt_fld ).
+    IF lv_first = abap_true.
+      " No part decides the rows: one row per company code / organisation,
+      " each repeating part with its first entry there (FIRST_ENTRY).
+      CLEAR lv_rep.
+    ENDIF.
     " ACTION follows the last key column.
     DATA lv_last_key TYPE i.
     LOOP AT lt_fld INTO DATA(ls_f) WHERE key = abap_true.
@@ -5428,6 +5502,12 @@ CLASS lcl_dl IMPLEMENTATION.
             ELSE.
               DATA(lv_g2) = lcl_cat=>root_of( ls_f-grp ).
               DATA(lv_key) = COND string(
+                WHEN lcl_cat=>grp( ls_f-grp )-rep = abap_true AND lv_first = abap_true
+                THEN first_entry( io_db   = lo_db
+                                  iv_grp  = ls_f-grp
+                                  iv_num  = lv_n
+                                  iv_ckey = ls_slot-ckey
+                                  iv_skey = ls_slot-skey )
                 WHEN lcl_cat=>grp( ls_f-grp )-rep = abap_true THEN ls_slot-rkey
                 WHEN lv_g2 = 'COMP'                           THEN ls_slot-ckey
                 WHEN lv_g2 = 'SALE' OR lv_g2 = 'PURC'         THEN ls_slot-skey
@@ -5484,7 +5564,9 @@ CLASS lcl_dl IMPLEMENTATION.
       MESSAGE |Template with { lines( lt_head ) } columns{ lv_added } written to { p_file }| TYPE 'S'.
     ELSE.
       DATA(lv_done) = |{ lines( lt_rows ) } rows, { lines( lt_head ) } columns{ lv_added } written to | &&
-                      |{ p_file }{ lv_nl }|.
+                      |{ p_file }{ lv_nl }| &&
+                      |{ COND string( WHEN lv_first = abap_true
+                                      THEN ` - sample: the first entry of each repeating part` ) }|.
       IF lv_nolink > 0.
         MESSAGE lv_done TYPE 'S' DISPLAY LIKE 'W'.
       ELSE.
