@@ -38,6 +38,11 @@ CLASS lcl_cat DEFINITION FINAL.
                 ev_lsmw TYPE string.
     " The number column: KNA1-KUNNR or LFA1-LIFNR.
     CLASS-METHODS num_name RETURNING VALUE(rv) TYPE string.
+    " An address field of the API (BAPIAD1VL name) that goes to the business
+    " partner's own data, not to its address: name, search terms, title.
+    CLASS-METHODS own_of_bp
+      IMPORTING iv_api    TYPE string
+      RETURNING VALUE(rv) TYPE abap_bool.
     " The heading of a partner function's partner number.
     CLASS-METHODS partner_name RETURNING VALUE(rv) TYPE string.
     " The headings that identify an entry of a group: its parent's keys
@@ -202,6 +207,11 @@ CLASS lcl_cat IMPLEMENTATION.
     rv = COND #( WHEN ls_g-parent IS NOT INITIAL THEN ls_g-parent
                  WHEN ls_g-rep = abap_true    THEN 'CENT'
                  ELSE iv_grp ).
+  ENDMETHOD.
+
+  METHOD own_of_bp.
+    rv = xsdbool( iv_api = `NAME` OR iv_api = `NAME_2` OR iv_api = `NAME_3` OR iv_api = `NAME_4`
+               OR iv_api = `SORT1` OR iv_api = `SORT2` OR iv_api = `TITLE` ).
   ENDMETHOD.
 
   METHOD num_name.
@@ -455,6 +465,15 @@ CLASS lcl_cat IMPLEMENTATION.
 
     LOOP AT lt_db INTO DATA(ls_d) WHERE datatype <> 'CLNT'.
       DATA(ls_f) = from_dfies( is_d = ls_d iv_grp = is_g-grp iv_api = ls_d-fieldname ).
+      " The address number is given by SAP when the address is created; it
+      " is in the API structure, but it is nothing a file can set (CCBJI,
+      " 10.12.2026: LFA1-ADRNR in a creation file).
+      IF is_g-grp = 'CENT' AND ls_d-fieldname = 'ADRNR'.
+        INSERT VALUE #( name = ls_f-name
+                        text = |{ ls_f-name } is the address number SAP assigns - it cannot be set from a file. | &&
+                               |Remove the column| ) INTO TABLE mt_why.
+        CONTINUE.
+      ENDIF.
       IF ls_d-fieldname = is_g-numfld.
         IF is_g-grp = 'CENT'.
           ls_f-key  = abap_true.
@@ -551,9 +570,32 @@ CLASS lcl_cat IMPLEMENTATION.
     LOOP AT lt_c INTO DATA(lv_c).
       INSERT lv_c INTO TABLE lt_api.
     ENDLOOP.
+    " In S/4HANA the address of a customer / supplier is its business
+    " partner's: SAP takes it from there and ignores the one sent with the
+    " customer / supplier ("Address is provided from the business partner",
+    " CVI_EI 012). A field the partner's address has no place for cannot be
+    " written at all - ADRC-EXTENSION1 and -EXTENSION2, the "data line" and
+    " "telebox" of the old address screen. Offered all the same, a value was
+    " posted, dropped by SAP and only reported after the save ("NOT taken
+    " over", CCBJI, 10.12.2026). The partner's address structure of this
+    " system decides, so a field SAP adds to it later is offered by itself.
+    DATA lt_bpa TYPE SORTED TABLE OF string WITH UNIQUE KEY table_line.
+    DATA(lt_bc) = comps( 'BAPIBUS1006_ADDRESS' ).
+    LOOP AT lt_bc INTO DATA(lv_bc).
+      INSERT lv_bc INTO TABLE lt_bpa.
+    ENDLOOP.
     LOOP AT lt_m INTO DATA(ls_m).
       READ TABLE lt_db INTO DATA(ls_d) WITH KEY fieldname = ls_m-adrc.
       IF sy-subrc <> 0 OR NOT line_exists( lt_api[ table_line = CONV string( ls_m-api ) ] ).
+        CONTINUE.
+      ENDIF.
+      " Name, search terms and title go to the partner's own data.
+      IF lt_bpa IS NOT INITIAL AND own_of_bp( CONV string( ls_m-api ) ) = abap_false
+         AND NOT line_exists( lt_bpa[ table_line = CONV string( ls_m-api ) ] ).
+        INSERT VALUE #( name = |ADRC-{ ls_m-adrc }|
+                        text = |ADRC-{ ls_m-adrc } cannot be written: the address of a business partner has no | &&
+                               |such field, and in S/4HANA SAP takes the address of a customer / supplier | &&
+                               |from its business partner. Remove the column| ) INTO TABLE mt_why.
         CONTINUE.
       ENDIF.
       add( from_dfies( is_d = ls_d iv_grp = 'ADDR' iv_api = ls_m-api ) ).

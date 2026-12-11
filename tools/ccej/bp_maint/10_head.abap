@@ -108,6 +108,14 @@
 *&     "Incoterms location 1" too - S/4HANA reads only that field ("Enter
 *&     incoterm location 1", V2 860). The messages V2 860 and CVI_API 003
 *&     (required entry field) come with what to do (10.12.2026).
+*&   - An address field the business partner's address has no place for
+*&     (ADRC-EXTENSION1 / -EXTENSION2) is not offered: SAP takes the
+*&     address of a customer / supplier from its partner and dropped the
+*&     value. A file that has such a column is told so before anything
+*&     is posted. The address number (ADRNR) is not offered either - SAP
+*&     assigns it. "Address is provided from the business partner"
+*&     [CVI_EI 012], which came with every record, is no longer listed
+*&     (11.12.2026).
 *&   - A change of address, telephone, fax or e-mail goes to the business
 *&     partner's standard address, keyed by its GUID (BUT020): SAP takes
 *&     the address of a customer / supplier from its partner.

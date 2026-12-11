@@ -111,9 +111,12 @@ CLASS lcl_util DEFINITION FINAL.
     " set in IS_FROMX - into the like-named components of CS_TO, raising the
     " same flags there. Used to give the business partner the address the
     " customer was given, without writing the mapping out twice.
+    " ET_LOST: the filled components CS_TO has no place for. They are never
+    " dropped in silence - the caller decides what that means.
     CLASS-METHODS copy_like
       IMPORTING is_from  TYPE any
                 is_fromx TYPE any
+      EXPORTING et_lost  TYPE string_table
       CHANGING  cs_to    TYPE any
                 cs_tox   TYPE any.
 ENDCLASS.
@@ -413,22 +416,26 @@ CLASS lcl_util IMPLEMENTATION.
     FIELD-SYMBOLS: <lv_fx> TYPE any, <lv_f>  TYPE any,
                    <lv_tx> TYPE any, <lv_t>  TYPE any.
     DATA lo_str TYPE REF TO cl_abap_structdescr.
+    CLEAR et_lost.
     lo_str ?= cl_abap_typedescr=>describe_by_data( is_fromx ).
     LOOP AT lo_str->components INTO DATA(ls_cmp).
       ASSIGN COMPONENT ls_cmp-name OF STRUCTURE is_fromx TO <lv_fx>.
       IF sy-subrc <> 0 OR <lv_fx> IS INITIAL.
         CONTINUE.
       ENDIF.
-      ASSIGN COMPONENT ls_cmp-name OF STRUCTURE cs_tox TO <lv_tx>.
-      IF sy-subrc <> 0.
-        CONTINUE.
-      ENDIF.
       ASSIGN COMPONENT ls_cmp-name OF STRUCTURE is_from TO <lv_f>.
       IF sy-subrc <> 0.
         CONTINUE.
       ENDIF.
+      " A filled value the target has no place for is handed back by name.
+      ASSIGN COMPONENT ls_cmp-name OF STRUCTURE cs_tox TO <lv_tx>.
+      IF sy-subrc <> 0.
+        APPEND CONV string( ls_cmp-name ) TO et_lost.
+        CONTINUE.
+      ENDIF.
       ASSIGN COMPONENT ls_cmp-name OF STRUCTURE cs_to TO <lv_t>.
       IF sy-subrc <> 0.
+        APPEND CONV string( ls_cmp-name ) TO et_lost.
         CONTINUE.
       ENDIF.
       <lv_t>  = <lv_f>.

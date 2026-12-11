@@ -228,6 +228,13 @@ CLASS lcl_ul DEFINITION FINAL.
     CLASS-METHODS hint
       IMPORTING is_ret    TYPE bapiret2
       RETURNING VALUE(rv) TYPE string.
+    "! Address values the business partner's address has no field for: SAP
+    "! takes the address of a customer / supplier from its partner, so such
+    "! a value would be posted and dropped. Each is a value BUILD cannot
+    "! place (SKIP) - the record is not sent without it.
+    CLASS-METHODS no_place
+      IMPORTING is_obj  TYPE ty_obj
+                it_lost TYPE string_table.
     "! A value BUILD cannot place: kept for RUN, which then does not post.
     CLASS-METHODS skip
       IMPORTING is_chg TYPE ty_chg
@@ -2072,6 +2079,22 @@ CLASS lcl_ul IMPLEMENTATION.
     <lv_x> = abap_true.
   ENDMETHOD.
 
+  METHOD no_place.
+    LOOP AT it_lost INTO DATA(lv_lost).
+      " Name, search terms and title go to the partner's own data.
+      IF lcl_cat=>own_of_bp( lv_lost ) = abap_true.
+        CONTINUE.
+      ENDIF.
+      LOOP AT is_obj-chg INTO DATA(ls_lc) WHERE grp = 'ADDR'.
+        IF ls_lc-fld-api = lv_lost.
+          skip( is_chg = ls_lc
+                iv_why = |The address of a business partner has no field for { ls_lc-fld-name } - SAP takes | &&
+                         |the address of a customer / supplier from its partner and would drop the value| ).
+        ENDIF.
+      ENDLOOP.
+    ENDLOOP.
+  ENDMETHOD.
+
   METHOD skip.
     APPEND VALUE #( row = is_chg-row part = lcl_cat=>grp( is_chg-grp )-text field = is_chg-fld-name
                     old = is_chg-oldx new = is_chg-newx type = 'E' msg = iv_why ) TO mt_skip.
@@ -2094,6 +2117,14 @@ CLASS lcl_ul IMPLEMENTATION.
         ENDIF.
         ls_hit = ls_c.
       ENDLOOP.
+    ENDIF.
+    " "Address is provided from the business partner" [CVI_EI 012] comes
+    " with every record: the address is sent with the customer / supplier
+    " as well as with its partner, and SAP says which of the two it takes.
+    " It is how the program works, nothing about the record - shown on every
+    " row it read as a warning to act on (CCBJI, 10.12.2026).
+    IF is_ret-id = 'CVI_EI' AND is_ret-number = '012' AND is_ret-type = 'W'.
+      RETURN.
     ENDIF.
     DATA(lv_no) = COND string( WHEN is_ret-id IS NOT INITIAL THEN | [{ is_ret-id } { is_ret-number }]| ).
     DATA(lv_ty) = COND ty_msgty( WHEN is_ret-type = 'W' THEN 'W' ELSE 'E' ).
@@ -2978,10 +3009,14 @@ CLASS lcl_ul IMPLEMENTATION.
       DATA ls_adr TYPE bus_ei_bupa_address.
       CLEAR ls_adr.
       ls_adr-task = gc_ins.
+      DATA lt_lost TYPE string_table.
+      CLEAR lt_lost.
       lcl_util=>copy_like( EXPORTING is_from  = <ls_pd>
                                      is_fromx = <ls_pdx>
+                           IMPORTING et_lost  = lt_lost
                            CHANGING  cs_to    = ls_adr-data-postal-data
                                      cs_tox   = ls_adr-data-postal-datax ).
+      no_place( is_obj = is_obj it_lost = lt_lost ).
       " Telephone, mobile, fax and e-mail go with the partner's address too:
       " a new customer / supplier takes its address from the business
       " partner, and numbers sent on the customer alone were dropped (Cipla,
@@ -3132,10 +3167,14 @@ CLASS lcl_ul IMPLEMENTATION.
           ls_pa-data_key-operation = gc_stdadr.
           ls_pa-data_key-guid      = lv_aguid.
           IF <ls_cpd> IS ASSIGNED AND <ls_cpx> IS ASSIGNED.
+            DATA lt_lost2 TYPE string_table.
+            CLEAR lt_lost2.
             lcl_util=>copy_like( EXPORTING is_from  = <ls_cpd>
                                            is_fromx = <ls_cpx>
+                                 IMPORTING et_lost  = lt_lost2
                                  CHANGING  cs_to    = ls_pa-data-postal-data
                                            cs_tox   = ls_pa-data-postal-datax ).
+            no_place( is_obj = is_obj it_lost = lt_lost2 ).
           ENDIF.
           IF <ls_cc> IS ASSIGNED AND <ls_cc> IS NOT INITIAL.
             MOVE-CORRESPONDING <ls_cc> TO ls_pa-data-communication EXPANDING NESTED TABLES.

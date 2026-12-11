@@ -156,6 +156,26 @@ need('a person partner\'s telephone / fax / e-mail is looked for on the customer
 if re.search(r"LOOP AT lt_adr[236] INTO [^.]*WHERE addrnumber = ls_an-adrnr", SRC):
     fail.append('telephone / fax / e-mail are read on the address number of the customer / supplier, not on the '
                 'address the numbers hang on (LS_AN-CADR)')
+# ---- an address value the business partner has no field for (11.12.2026)
+need('an address field the business partner\'s address has no place for is offered - ADRC-EXTENSION1 was posted, '
+     'dropped by SAP and reported only after the save ("NOT taken over")',
+     r"DATA\(lt_bc\) = comps\( 'BAPIBUS1006_ADDRESS' \)\..*?"
+     r"IF lt_bpa IS NOT INITIAL AND own_of_bp\( CONV string\( ls_m-api \) \) = abap_false\s*\n"
+     r"\s*AND NOT line_exists\( lt_bpa\[ table_line = CONV string\( ls_m-api \) \] \)\.\s*\n\s*INSERT VALUE #\( name = \|ADRC-\{ ls_m-adrc \}\|")
+need('COPY_LIKE drops a filled value the target has no place for without handing it back',
+     r"METHOD copy_like\..*?ASSIGN COMPONENT ls_cmp-name OF STRUCTURE cs_tox TO <lv_tx>\.\s*\n\s*IF sy-subrc <> 0\.\s*\n"
+     r"\s*APPEND CONV string\( ls_cmp-name \) TO et_lost\..*?ASSIGN COMPONENT ls_cmp-name OF STRUCTURE cs_to TO <lv_t>\.\s*\n"
+     r"\s*IF sy-subrc <> 0\.\s*\n\s*APPEND CONV string\( ls_cmp-name \) TO et_lost\.")
+if len(re.findall(r"lcl_util=>copy_like\(", SRC)) != len(re.findall(r"IMPORTING et_lost\s*= lt_lost2?\s*\n", SRC)) \
+   or len(re.findall(r"no_place\( is_obj = is_obj it_lost = lt_lost2? \)\.", SRC)) != len(re.findall(r"lcl_util=>copy_like\(", SRC)):
+    fail.append('an address is copied to the business partner without asking what could not be placed (ET_LOST) '
+                'and refusing the record for it (NO_PLACE)')
+need('a value with no place on the partner\'s address does not stop the record',
+     r"METHOD no_place\..*?skip\( is_chg = ls_lc")
+need('the address number is offered as a field of the file (LFA1-ADRNR / KNA1-ADRNR) - SAP assigns it',
+     r"IF is_g-grp = 'CENT' AND ls_d-fieldname = 'ADRNR'\.\s*\n\s*INSERT VALUE #\( name = ls_f-name")
+need('"Address is provided from the business partner" [CVI_EI 012] is listed on every row as a warning to act on',
+     r"IF is_ret-id = 'CVI_EI' AND is_ret-number = '012' AND is_ret-type = 'W'\.\s*\n\s*RETURN\.")
 # ---- Incoterms location and required indicators (10.12.2026)
 need('the Incoterms location of an ECC / LSMW file (INCO2) is not sent as "Incoterms location 1" (INCO2_L) - '
      'S/4HANA reads only that field: "Enter incoterm location 1" [V2 860]',

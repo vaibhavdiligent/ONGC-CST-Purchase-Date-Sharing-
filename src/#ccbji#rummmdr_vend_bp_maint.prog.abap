@@ -108,6 +108,14 @@
 *&     "Incoterms location 1" too - S/4HANA reads only that field ("Enter
 *&     incoterm location 1", V2 860). The messages V2 860 and CVI_API 003
 *&     (required entry field) come with what to do (10.12.2026).
+*&   - An address field the business partner's address has no place for
+*&     (ADRC-EXTENSION1 / -EXTENSION2) is not offered: SAP takes the
+*&     address of a customer / supplier from its partner and dropped the
+*&     value. A file that has such a column is told so before anything
+*&     is posted. The address number (ADRNR) is not offered either - SAP
+*&     assigns it. "Address is provided from the business partner"
+*&     [CVI_EI 012], which came with every record, is no longer listed
+*&     (11.12.2026).
 *&   - A change of address, telephone, fax or e-mail goes to the business
 *&     partner's standard address, keyed by its GUID (BUT020): SAP takes
 *&     the address of a customer / supplier from its partner.
@@ -454,9 +462,12 @@ CLASS lcl_util DEFINITION FINAL.
     " set in IS_FROMX - into the like-named components of CS_TO, raising the
     " same flags there. Used to give the business partner the address the
     " customer was given, without writing the mapping out twice.
+    " ET_LOST: the filled components CS_TO has no place for. They are never
+    " dropped in silence - the caller decides what that means.
     CLASS-METHODS copy_like
       IMPORTING is_from  TYPE any
                 is_fromx TYPE any
+      EXPORTING et_lost  TYPE string_table
       CHANGING  cs_to    TYPE any
                 cs_tox   TYPE any.
 ENDCLASS.
@@ -756,22 +767,26 @@ CLASS lcl_util IMPLEMENTATION.
     FIELD-SYMBOLS: <lv_fx> TYPE any, <lv_f>  TYPE any,
                    <lv_tx> TYPE any, <lv_t>  TYPE any.
     DATA lo_str TYPE REF TO cl_abap_structdescr.
+    CLEAR et_lost.
     lo_str ?= cl_abap_typedescr=>describe_by_data( is_fromx ).
     LOOP AT lo_str->components INTO DATA(ls_cmp).
       ASSIGN COMPONENT ls_cmp-name OF STRUCTURE is_fromx TO <lv_fx>.
       IF sy-subrc <> 0 OR <lv_fx> IS INITIAL.
         CONTINUE.
       ENDIF.
-      ASSIGN COMPONENT ls_cmp-name OF STRUCTURE cs_tox TO <lv_tx>.
-      IF sy-subrc <> 0.
-        CONTINUE.
-      ENDIF.
       ASSIGN COMPONENT ls_cmp-name OF STRUCTURE is_from TO <lv_f>.
       IF sy-subrc <> 0.
         CONTINUE.
       ENDIF.
+      " A filled value the target has no place for is handed back by name.
+      ASSIGN COMPONENT ls_cmp-name OF STRUCTURE cs_tox TO <lv_tx>.
+      IF sy-subrc <> 0.
+        APPEND CONV string( ls_cmp-name ) TO et_lost.
+        CONTINUE.
+      ENDIF.
       ASSIGN COMPONENT ls_cmp-name OF STRUCTURE cs_to TO <lv_t>.
       IF sy-subrc <> 0.
+        APPEND CONV string( ls_cmp-name ) TO et_lost.
         CONTINUE.
       ENDIF.
       <lv_t>  = <lv_f>.
@@ -1333,6 +1348,11 @@ CLASS lcl_cat DEFINITION FINAL.
                 ev_lsmw TYPE string.
     " The number column: KNA1-KUNNR or LFA1-LIFNR.
     CLASS-METHODS num_name RETURNING VALUE(rv) TYPE string.
+    " An address field of the API (BAPIAD1VL name) that goes to the business
+    " partner's own data, not to its address: name, search terms, title.
+    CLASS-METHODS own_of_bp
+      IMPORTING iv_api    TYPE string
+      RETURNING VALUE(rv) TYPE abap_bool.
     " The heading of a partner function's partner number.
     CLASS-METHODS partner_name RETURNING VALUE(rv) TYPE string.
     " The headings that identify an entry of a group: its parent's keys
@@ -1497,6 +1517,11 @@ CLASS lcl_cat IMPLEMENTATION.
     rv = COND #( WHEN ls_g-parent IS NOT INITIAL THEN ls_g-parent
                  WHEN ls_g-rep = abap_true    THEN 'CENT'
                  ELSE iv_grp ).
+  ENDMETHOD.
+
+  METHOD own_of_bp.
+    rv = xsdbool( iv_api = `NAME` OR iv_api = `NAME_2` OR iv_api = `NAME_3` OR iv_api = `NAME_4`
+               OR iv_api = `SORT1` OR iv_api = `SORT2` OR iv_api = `TITLE` ).
   ENDMETHOD.
 
   METHOD num_name.
@@ -1750,6 +1775,15 @@ CLASS lcl_cat IMPLEMENTATION.
 
     LOOP AT lt_db INTO DATA(ls_d) WHERE datatype <> 'CLNT'.
       DATA(ls_f) = from_dfies( is_d = ls_d iv_grp = is_g-grp iv_api = ls_d-fieldname ).
+      " The address number is given by SAP when the address is created; it
+      " is in the API structure, but it is nothing a file can set (CCBJI,
+      " 10.12.2026: LFA1-ADRNR in a creation file).
+      IF is_g-grp = 'CENT' AND ls_d-fieldname = 'ADRNR'.
+        INSERT VALUE #( name = ls_f-name
+                        text = |{ ls_f-name } is the address number SAP assigns - it cannot be set from a file. | &&
+                               |Remove the column| ) INTO TABLE mt_why.
+        CONTINUE.
+      ENDIF.
       IF ls_d-fieldname = is_g-numfld.
         IF is_g-grp = 'CENT'.
           ls_f-key  = abap_true.
@@ -1846,9 +1880,32 @@ CLASS lcl_cat IMPLEMENTATION.
     LOOP AT lt_c INTO DATA(lv_c).
       INSERT lv_c INTO TABLE lt_api.
     ENDLOOP.
+    " In S/4HANA the address of a customer / supplier is its business
+    " partner's: SAP takes it from there and ignores the one sent with the
+    " customer / supplier ("Address is provided from the business partner",
+    " CVI_EI 012). A field the partner's address has no place for cannot be
+    " written at all - ADRC-EXTENSION1 and -EXTENSION2, the "data line" and
+    " "telebox" of the old address screen. Offered all the same, a value was
+    " posted, dropped by SAP and only reported after the save ("NOT taken
+    " over", CCBJI, 10.12.2026). The partner's address structure of this
+    " system decides, so a field SAP adds to it later is offered by itself.
+    DATA lt_bpa TYPE SORTED TABLE OF string WITH UNIQUE KEY table_line.
+    DATA(lt_bc) = comps( 'BAPIBUS1006_ADDRESS' ).
+    LOOP AT lt_bc INTO DATA(lv_bc).
+      INSERT lv_bc INTO TABLE lt_bpa.
+    ENDLOOP.
     LOOP AT lt_m INTO DATA(ls_m).
       READ TABLE lt_db INTO DATA(ls_d) WITH KEY fieldname = ls_m-adrc.
       IF sy-subrc <> 0 OR NOT line_exists( lt_api[ table_line = CONV string( ls_m-api ) ] ).
+        CONTINUE.
+      ENDIF.
+      " Name, search terms and title go to the partner's own data.
+      IF lt_bpa IS NOT INITIAL AND own_of_bp( CONV string( ls_m-api ) ) = abap_false
+         AND NOT line_exists( lt_bpa[ table_line = CONV string( ls_m-api ) ] ).
+        INSERT VALUE #( name = |ADRC-{ ls_m-adrc }|
+                        text = |ADRC-{ ls_m-adrc } cannot be written: the address of a business partner has no | &&
+                               |such field, and in S/4HANA SAP takes the address of a customer / supplier | &&
+                               |from its business partner. Remove the column| ) INTO TABLE mt_why.
         CONTINUE.
       ENDIF.
       add( from_dfies( is_d = ls_d iv_grp = 'ADDR' iv_api = ls_m-api ) ).
@@ -5699,6 +5756,13 @@ CLASS lcl_ul DEFINITION FINAL.
     CLASS-METHODS hint
       IMPORTING is_ret    TYPE bapiret2
       RETURNING VALUE(rv) TYPE string.
+    "! Address values the business partner's address has no field for: SAP
+    "! takes the address of a customer / supplier from its partner, so such
+    "! a value would be posted and dropped. Each is a value BUILD cannot
+    "! place (SKIP) - the record is not sent without it.
+    CLASS-METHODS no_place
+      IMPORTING is_obj  TYPE ty_obj
+                it_lost TYPE string_table.
     "! A value BUILD cannot place: kept for RUN, which then does not post.
     CLASS-METHODS skip
       IMPORTING is_chg TYPE ty_chg
@@ -7543,6 +7607,22 @@ CLASS lcl_ul IMPLEMENTATION.
     <lv_x> = abap_true.
   ENDMETHOD.
 
+  METHOD no_place.
+    LOOP AT it_lost INTO DATA(lv_lost).
+      " Name, search terms and title go to the partner's own data.
+      IF lcl_cat=>own_of_bp( lv_lost ) = abap_true.
+        CONTINUE.
+      ENDIF.
+      LOOP AT is_obj-chg INTO DATA(ls_lc) WHERE grp = 'ADDR'.
+        IF ls_lc-fld-api = lv_lost.
+          skip( is_chg = ls_lc
+                iv_why = |The address of a business partner has no field for { ls_lc-fld-name } - SAP takes | &&
+                         |the address of a customer / supplier from its partner and would drop the value| ).
+        ENDIF.
+      ENDLOOP.
+    ENDLOOP.
+  ENDMETHOD.
+
   METHOD skip.
     APPEND VALUE #( row = is_chg-row part = lcl_cat=>grp( is_chg-grp )-text field = is_chg-fld-name
                     old = is_chg-oldx new = is_chg-newx type = 'E' msg = iv_why ) TO mt_skip.
@@ -7565,6 +7645,14 @@ CLASS lcl_ul IMPLEMENTATION.
         ENDIF.
         ls_hit = ls_c.
       ENDLOOP.
+    ENDIF.
+    " "Address is provided from the business partner" [CVI_EI 012] comes
+    " with every record: the address is sent with the customer / supplier
+    " as well as with its partner, and SAP says which of the two it takes.
+    " It is how the program works, nothing about the record - shown on every
+    " row it read as a warning to act on (CCBJI, 10.12.2026).
+    IF is_ret-id = 'CVI_EI' AND is_ret-number = '012' AND is_ret-type = 'W'.
+      RETURN.
     ENDIF.
     DATA(lv_no) = COND string( WHEN is_ret-id IS NOT INITIAL THEN | [{ is_ret-id } { is_ret-number }]| ).
     DATA(lv_ty) = COND ty_msgty( WHEN is_ret-type = 'W' THEN 'W' ELSE 'E' ).
@@ -8449,10 +8537,14 @@ CLASS lcl_ul IMPLEMENTATION.
       DATA ls_adr TYPE bus_ei_bupa_address.
       CLEAR ls_adr.
       ls_adr-task = gc_ins.
+      DATA lt_lost TYPE string_table.
+      CLEAR lt_lost.
       lcl_util=>copy_like( EXPORTING is_from  = <ls_pd>
                                      is_fromx = <ls_pdx>
+                           IMPORTING et_lost  = lt_lost
                            CHANGING  cs_to    = ls_adr-data-postal-data
                                      cs_tox   = ls_adr-data-postal-datax ).
+      no_place( is_obj = is_obj it_lost = lt_lost ).
       " Telephone, mobile, fax and e-mail go with the partner's address too:
       " a new customer / supplier takes its address from the business
       " partner, and numbers sent on the customer alone were dropped (Cipla,
@@ -8603,10 +8695,14 @@ CLASS lcl_ul IMPLEMENTATION.
           ls_pa-data_key-operation = gc_stdadr.
           ls_pa-data_key-guid      = lv_aguid.
           IF <ls_cpd> IS ASSIGNED AND <ls_cpx> IS ASSIGNED.
+            DATA lt_lost2 TYPE string_table.
+            CLEAR lt_lost2.
             lcl_util=>copy_like( EXPORTING is_from  = <ls_cpd>
                                            is_fromx = <ls_cpx>
+                                 IMPORTING et_lost  = lt_lost2
                                  CHANGING  cs_to    = ls_pa-data-postal-data
                                            cs_tox   = ls_pa-data-postal-datax ).
+            no_place( is_obj = is_obj it_lost = lt_lost2 ).
           ENDIF.
           IF <ls_cc> IS ASSIGNED AND <ls_cc> IS NOT INITIAL.
             MOVE-CORRESPONDING <ls_cc> TO ls_pa-data-communication EXPANDING NESTED TABLES.
