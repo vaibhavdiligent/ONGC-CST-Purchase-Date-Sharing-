@@ -31,6 +31,22 @@
 * Transport number: CRDK974310
 * Description     : Multiple Al11 Files read
 *----------------------------------------------------------------------*
+* Modification Information
+* Date            : 11.12.2026
+* Description     : "Changes of an existing record (address, phone
+*                   number, e-mail) are not updated in BP."
+*   - On a change the address, the mobile number and the e-mail address
+*     were sent with the customer only. In S/4HANA SAP takes a customer's
+*     address from its business partner and ignores what comes with the
+*     customer, so BP never showed the change - while the log said
+*     "Changes have been made". They are now sent to the partner's
+*     standard address, named by its GUID (BUT020), as ZFI_VEND_HONC does.
+*   - After a change the mobile, the e-mail and the address are read
+*     again; what SAP did not take is said in the log.
+*   - A new mobile number SAP refuses (AM 605) no longer costs the change:
+*     the rest is saved and the log names the number.
+*   - SAP's address memory is emptied with the partner's buffers.
+*----------------------------------------------------------------------*
 REPORT zsd_mms_doc_upld.
 
 *----------------------------------------------------------------------*
@@ -329,6 +345,9 @@ CLASS lcl_doc_bp DEFINITION FINAL.
     "! the company code have, else the program's own constant.
     CLASS-METHODS recon
       RETURNING VALUE(rv) TYPE akont.
+    "! Set when SAP's address memory could not be emptied (ADDR_MEMORY_CLEAR);
+    "! said with the telephone refusal it may explain.
+    CLASS-DATA mv_addr_kept TYPE abap_bool.
     CLASS-DATA: mt_tax  TYPE string_table,
                 mv_taxr TYPE abap_bool,
                 mv_akon TYPE akont.
@@ -431,7 +450,7 @@ CLASS lcl_doc_bp IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD post.
-    CLEAR et_mess.
+    CLEAR: et_mess, mv_addr_kept.
     DATA: ls_data TYPE cvis_ei_extern,
           lv_guid TYPE bu_partner_guid,
           lv_bp   TYPE bu_partner,
@@ -508,47 +527,10 @@ CLASS lcl_doc_bp IMPLEMENTATION.
     ls_data-customer-central_data-address-task   = lv_task.
     ls_data-customer-central_data-address-postal = ls_post.
 
-    " Mobile and e-mail of an existing customer: the entry it has is changed
-    " by its number, a new one is added - sent without its number, the same
-    " mobile was added once more at every upload.
-    IF iv_create = abap_false AND lv_adrn IS NOT INITIAL.
-      IF is_doc-mbl IS NOT INITIAL.
-        SELECT consnumber, tel_number FROM adr2
-          WHERE addrnumber = @lv_adrn AND persnumber = @space AND ( r3_user = '2' OR r3_user = '3' )
-          ORDER BY consnumber INTO TABLE @DATA(lt_mob).
-        IF NOT line_exists( lt_mob[ tel_number = is_doc-mbl ] ).
-          DATA ls_cph TYPE cvis_ei_phone_str.
-          CLEAR ls_cph.
-          ls_cph-contact-task           = COND #( WHEN lt_mob IS INITIAL THEN c_ins ELSE c_upd ).
-          ls_cph-contact-data-telephone = is_doc-mbl.
-          ls_cph-contact-datax-telephone = abap_true.
-          ls_cph-contact-data-r_3_user  = c_mobile.
-          ls_cph-contact-datax-r_3_user = abap_true.
-          IF lt_mob IS NOT INITIAL.
-            ls_cph-contact-data-consnumber  = lt_mob[ 1 ]-consnumber.
-            ls_cph-contact-datax-consnumber = abap_true.
-          ENDIF.
-          APPEND ls_cph TO ls_data-customer-central_data-address-communication-phone-phone.
-        ENDIF.
-      ENDIF.
-      IF is_doc-email IS NOT INITIAL.
-        SELECT consnumber, smtp_addr FROM adr6
-          WHERE addrnumber = @lv_adrn AND persnumber = @space
-          ORDER BY flgdefault DESCENDING, consnumber INTO TABLE @DATA(lt_mail).
-        IF NOT line_exists( lt_mail[ smtp_addr = is_doc-email ] ).
-          DATA ls_csm TYPE cvis_ei_smtp_str.
-          CLEAR ls_csm.
-          ls_csm-contact-task        = COND #( WHEN lt_mail IS INITIAL THEN c_ins ELSE c_upd ).
-          ls_csm-contact-data-e_mail  = is_doc-email.
-          ls_csm-contact-datax-e_mail = abap_true.
-          IF lt_mail IS NOT INITIAL.
-            ls_csm-contact-data-consnumber  = lt_mail[ 1 ]-consnumber.
-            ls_csm-contact-datax-consnumber = abap_true.
-          ENDIF.
-          APPEND ls_csm TO ls_data-customer-central_data-address-communication-smtp-smtp.
-        ENDIF.
-      ENDIF.
-    ENDIF.
+    " Mobile and e-mail of a change are not sent with the customer: in
+    " S/4HANA SAP takes the address of a customer from its business partner
+    " and ignores what comes with the customer. They go to the partner's
+    " standard address - see "a change: address, mobile and e-mail" below.
 
     " ---- customer: tax classifications of India -------------------------
     " XD01 listed one line per tax category of the country; the batch input
@@ -725,8 +707,171 @@ CLASS lcl_doc_bp IMPLEMENTATION.
       APPEND ls_adr TO ls_data-partner-central_data-address-addresses.
     ENDIF.
 
+    " ---- a change: address, mobile and e-mail on the partner's address -----
+    " In S/4HANA the address of a customer is its business partner's. Sent
+    " with the customer alone, as until 11.12.2026, a changed street, mobile
+    " number or e-mail address never reached BP - SAP answers "Address is
+    " provided from the business partner" and drops it ("changes of address,
+    " phone number, e-mail of an existing employee are not updated in BP").
+    " The change goes to the partner's standard address, named by its GUID
+    " (BUT020) - as the vendor interface ZFI_VEND_HONC does in production.
+    DATA: lv_note  TYPE string,
+          lv_aguid TYPE bu_address_guid,
+          lv_padr  TYPE ad_addrnum.
+    CLEAR: lv_note, lv_aguid, lv_padr.
+    IF iv_create = abap_false.
+      " The address the customer shares with its partner, else the partner's
+      " standard address of today (BUT021_FS is kept by time).
+      IF lv_adrn IS NOT INITIAL.
+        SELECT SINGLE address_guid FROM but020
+          WHERE partner = @lv_bp AND addrnumber = @lv_adrn INTO @lv_aguid.
+        IF sy-subrc = 0.
+          lv_padr = lv_adrn.
+        ELSE.
+          CLEAR lv_aguid.
+        ENDIF.
+      ENDIF.
+      IF lv_aguid IS INITIAL.
+        DATA lv_now TYPE timestamp.
+        GET TIME STAMP FIELD lv_now.
+        SELECT addrnumber FROM but021_fs
+          WHERE partner = @lv_bp AND adr_kind = 'XXDEFAULT'
+            AND valid_from <= @lv_now AND valid_to >= @lv_now
+          ORDER BY valid_to DESCENDING
+          INTO @lv_padr UP TO 1 ROWS.
+        ENDSELECT.
+        IF sy-subrc = 0 AND lv_padr IS NOT INITIAL.
+          SELECT SINGLE address_guid FROM but020
+            WHERE partner = @lv_bp AND addrnumber = @lv_padr INTO @lv_aguid.
+          IF sy-subrc <> 0.
+            CLEAR lv_aguid.
+          ENDIF.
+        ELSE.
+          CLEAR lv_padr.
+        ENDIF.
+      ENDIF.
+      IF lv_aguid IS INITIAL.
+        lv_note = |Business partner { lv_bp ALPHA = OUT } has no standard address (BUT020) - address, | &&
+                  |mobile and e-mail were NOT changed; maintain them in BP|.
+      ELSE.
+        DATA ls_pad TYPE bus_ei_bupa_address.
+        CLEAR ls_pad.
+        ls_pad-task               = c_upd.
+        ls_pad-data_key-operation = 'XXDFLT'.      " the standard address
+        ls_pad-data_key-guid      = lv_aguid.
+        DEFINE mc_pad.
+          IF &2 IS NOT INITIAL.
+            ls_pad-data-postal-data-&1  = &2.
+            ls_pad-data-postal-datax-&1 = abap_true.
+          ENDIF.
+        END-OF-DEFINITION.
+        mc_pad street     is_doc-street.
+        mc_pad str_suppl1 is_doc-street1.
+        mc_pad str_suppl2 is_doc-street2.
+        mc_pad str_suppl3 is_doc-street3.
+        mc_pad location   is_doc-street4.
+        mc_pad postl_cod1 is_doc-post_code.
+        mc_pad city       is_doc-city.
+        mc_pad country    is_doc-country.
+        mc_pad region     is_doc-region.
+        " Mobile: the entry the partner has is changed by its number, a new
+        " one is added. Read without restricting to "no person" - a partner
+        " that is a person keeps its numbers under its person number.
+        IF is_doc-mbl IS NOT INITIAL.
+          SELECT consnumber, tel_number FROM adr2
+            WHERE addrnumber = @lv_padr AND ( r3_user = '2' OR r3_user = '3' )
+            ORDER BY flgdefault DESCENDING, r3_user DESCENDING, consnumber
+            INTO TABLE @DATA(lt_mob).
+          IF NOT line_exists( lt_mob[ tel_number = is_doc-mbl ] ).
+            DATA ls_pph TYPE bus_ei_bupa_telephone.
+            CLEAR ls_pph.
+            IF lt_mob IS INITIAL.
+              ls_pph-contact-task           = c_ins.
+              ls_pph-contact-data-telephone = is_doc-mbl.
+              ls_pph-contact-data-r_3_user  = c_mobile.
+            ELSE.
+              ls_pph-contact-task            = c_upd.
+              ls_pph-contact-data-consnumber = lt_mob[ 1 ]-consnumber.
+              ls_pph-contact-data-telephone  = is_doc-mbl.
+              ls_pph-contact-datax-telephone = abap_true.
+            ENDIF.
+            APPEND ls_pph TO ls_pad-data-communication-phone-phone.
+          ENDIF.
+        ENDIF.
+        IF is_doc-email IS NOT INITIAL.
+          SELECT consnumber, smtp_addr FROM adr6
+            WHERE addrnumber = @lv_padr
+            ORDER BY flgdefault DESCENDING, consnumber
+            INTO TABLE @DATA(lt_mail).
+          IF NOT line_exists( lt_mail[ smtp_addr = is_doc-email ] ).
+            DATA ls_psm TYPE bus_ei_bupa_smtp.
+            CLEAR ls_psm.
+            IF lt_mail IS INITIAL.
+              ls_psm-contact-task        = c_ins.
+              ls_psm-contact-data-e_mail = is_doc-email.
+            ELSE.
+              ls_psm-contact-task            = c_upd.
+              ls_psm-contact-data-consnumber = lt_mail[ 1 ]-consnumber.
+              ls_psm-contact-data-e_mail     = is_doc-email.
+              ls_psm-contact-datax-e_mail    = abap_true.
+            ENDIF.
+            APPEND ls_psm TO ls_pad-data-communication-smtp-smtp.
+          ENDIF.
+        ENDIF.
+        IF ls_pad-data-postal-datax IS NOT INITIAL
+        OR ls_pad-data-communication-phone-phone IS NOT INITIAL
+        OR ls_pad-data-communication-smtp-smtp IS NOT INITIAL.
+          APPEND ls_pad TO ls_data-partner-central_data-address-addresses.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+
     " ---- save --------------------------------------------------------------
-    IF save( EXPORTING is_data = ls_data CHANGING ct_mess = et_mess ) = abap_false.
+    DATA(lv_saved) = save( EXPORTING is_data = ls_data CHANGING ct_mess = et_mess ).
+
+    " A new mobile number SAP refuses does not cost the change. AM 605
+    " "Assignment of usage AD_MBDEFAU to communication type TEL not unique"
+    " refused a new mobile in the vendor interface and took the rest of the
+    " record with it (ZFI_VEND_HONC, 09.12.2026). When that message is all
+    " SAP has against the change, it is posted without the number it was to
+    " add, and the log names the number.
+    IF lv_saved = abap_false AND iv_create = abap_false AND et_mess IS NOT INITIAL.
+      DATA(lv_only_tel) = abap_true.
+      LOOP AT et_mess INTO DATA(ls_m5).
+        IF NOT ( ls_m5-msgid = 'AM' AND ls_m5-msgnr = '605' ).
+          lv_only_tel = abap_false.
+        ENDIF.
+      ENDLOOP.
+      IF lv_only_tel = abap_true.
+        DATA ls_notel TYPE cvis_ei_extern.
+        DATA lv_dropped TYPE abap_bool.
+        CLEAR: ls_notel, lv_dropped.
+        ls_notel = ls_data.
+        CLEAR ls_notel-partner-central_data-address-addresses.
+        LOOP AT ls_data-partner-central_data-address-addresses INTO DATA(ls_ad5).
+          LOOP AT ls_ad5-data-communication-phone-phone TRANSPORTING NO FIELDS WHERE contact-task = c_ins.
+            lv_dropped = abap_true.
+          ENDLOOP.
+          DELETE ls_ad5-data-communication-phone-phone WHERE contact-task = c_ins.
+          IF ls_ad5-data-postal-datax IS NOT INITIAL
+          OR ls_ad5-data-communication-phone-phone IS NOT INITIAL
+          OR ls_ad5-data-communication-smtp-smtp IS NOT INITIAL.
+            APPEND ls_ad5 TO ls_notel-partner-central_data-address-addresses.
+          ENDIF.
+          CLEAR ls_ad5.
+        ENDLOOP.
+        IF lv_dropped = abap_true.
+          CLEAR et_mess.
+          lv_saved = save( EXPORTING is_data = ls_notel CHANGING ct_mess = et_mess ).
+          lv_note  = |Mobile { is_doc-mbl } was NOT added to business partner { lv_bp ALPHA = OUT } - SAP | &&
+                     |refused it (AM 605); the rest is saved, enter the number in BP|.
+          IF mv_addr_kept = abap_true.
+            lv_note = |{ lv_note } (address memory not emptied)|.
+          ENDIF.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+    IF lv_saved = abap_false.
       RETURN.
     ENDIF.
 
@@ -751,6 +896,47 @@ CLASS lcl_doc_bp IMPLEMENTATION.
     ELSE.
       " As XD02 said it: F2 056 "Changes have been made".
       APPEND VALUE bdcmsgcoll( msgtyp = 'S' msgid = 'F2' msgnr = '056' msgspra = sy-langu ) TO et_mess.
+      " "Changed" means the address, the mobile and the e-mail are in BP:
+      " they are read again. Until 11.12.2026 the log said "Changes have been
+      " made" for a change SAP had dropped.
+      IF lv_note IS NOT INITIAL.
+        err( EXPORTING iv_text = lv_note CHANGING ct_mess = et_mess ).
+      ELSEIF lv_padr IS NOT INITIAL.
+        DATA lv_miss TYPE string.
+        CLEAR lv_miss.
+        IF is_doc-mbl IS NOT INITIAL.
+          SELECT SINGLE @abap_true FROM adr2
+            WHERE addrnumber = @lv_padr AND tel_number = @is_doc-mbl INTO @DATA(lv_mob_ok).
+          IF sy-subrc <> 0.
+            lv_miss = `mobile`.
+          ENDIF.
+        ENDIF.
+        IF is_doc-email IS NOT INITIAL.
+          SELECT SINGLE @abap_true FROM adr6
+            WHERE addrnumber = @lv_padr AND smtp_addr = @is_doc-email INTO @DATA(lv_mail_ok).
+          IF sy-subrc <> 0.
+            lv_miss = COND #( WHEN lv_miss IS INITIAL THEN `e-mail` ELSE |{ lv_miss }, e-mail| ).
+          ENDIF.
+        ENDIF.
+        IF is_doc-street IS NOT INITIAL OR is_doc-city IS NOT INITIAL OR is_doc-post_code IS NOT INITIAL.
+          SELECT street, city1, post_code1 FROM adrc
+            WHERE addrnumber = @lv_padr AND nation = @space
+              AND date_from <= @sy-datum AND date_to >= @sy-datum
+            INTO @DATA(ls_adrc_now) UP TO 1 ROWS.
+          ENDSELECT.
+          IF sy-subrc <> 0
+          OR ( is_doc-street    IS NOT INITIAL AND to_upper( ls_adrc_now-street )     <> to_upper( is_doc-street ) )
+          OR ( is_doc-city      IS NOT INITIAL AND to_upper( ls_adrc_now-city1 )      <> to_upper( is_doc-city ) )
+          OR ( is_doc-post_code IS NOT INITIAL AND ls_adrc_now-post_code1 <> is_doc-post_code ).
+            lv_miss = COND #( WHEN lv_miss IS INITIAL THEN `address` ELSE |{ lv_miss }, address| ).
+          ENDIF.
+        ENDIF.
+        IF lv_miss IS NOT INITIAL.
+          err( EXPORTING iv_text = |NOT taken over by SAP: { lv_miss } of business partner { lv_bp ALPHA = OUT } - | &&
+                                   |check it in BP and the postprocessing desk (MDS_PPO2)|
+               CHANGING  ct_mess = et_mess ).
+        ENDIF.
+      ENDIF.
     ENDIF.
   ENDMETHOD.
 
@@ -830,6 +1016,23 @@ CLASS lcl_doc_bp IMPLEMENTATION.
     " functions registered; a bare ROLLBACK WORK does not.
     CALL FUNCTION 'BAPI_TRANSACTION_ROLLBACK'.
     reset_bp( ).
+    " Address management (function group SZA0) keeps the address and its
+    " numbers in a memory of its own. A number the validation put there must
+    " not be met again by the posting (AM 605, ZFI_VEND_HONC 09.12.2026).
+    " Nothing in that memory is wanted after a rollback.
+    TRY.
+        CALL FUNCTION 'ADDR_MEMORY_CLEAR'
+          EXPORTING  force              = abap_true
+          EXCEPTIONS unsaved_data_exist = 1
+                     internal_error     = 2
+                     error_message      = 3
+                     OTHERS             = 4.
+        IF sy-subrc <> 0.
+          mv_addr_kept = abap_true.
+        ENDIF.
+      CATCH cx_sy_dyn_call_illegal_func.
+        mv_addr_kept = abap_true.
+    ENDTRY.
   ENDMETHOD.
 
   METHOD reset_bp.

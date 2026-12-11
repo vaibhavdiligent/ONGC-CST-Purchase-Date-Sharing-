@@ -114,3 +114,29 @@ if PROG == 'ZSD_MMS_SUCC_FACT_UPLD':
     need('the creation line does not name the whole sales area', r"sales area \{ co_vkorg \}/\{ co_vtweg \}/\{ co_spart \}\|\.")
     need('the sales area is not sent with its three keys',
          r"ls_sa-data_key-vkorg = co_vkorg\.\s*\n\s*ls_sa-data_key-vtweg = co_vtweg\.\s*\n\s*ls_sa-data_key-spart = co_spart\.")
+
+# ---- 11.12.2026: "changes of address, phone number, e-mail of an existing employee are not updated in BP"
+need('a change sends address, mobile and e-mail with the customer only - SAP takes a customer\'s address from its '
+     'business partner and drops them; BP never shows the change',
+     r"ls_pad-task\s*= c_upd\.\s*\n\s*ls_pad-data_key-operation = 'XXDFLT'\.\s*\n\s*ls_pad-data_key-guid\s*= lv_aguid\..*?"
+     r"APPEND ls_pph TO ls_pad-data-communication-phone-phone\..*?APPEND ls_psm TO ls_pad-data-communication-smtp-smtp\..*?"
+     r"APPEND ls_pad TO ls_data-partner-central_data-address-addresses\.")
+if re.search(r"customer-central_data-address-communication", SRC):
+    fail.append(f'{PROG}: mobile / e-mail are sent with the customer - ignored by SAP on a change, and beside the '
+                f'partner\'s they could be added twice')
+need('the partner\'s address is not named by its GUID (BUT020), or its standard address is read without its period',
+     r"SELECT SINGLE address_guid FROM but020\s*\n\s*WHERE partner = @lv_bp AND addrnumber = @lv_adrn INTO @lv_aguid\..*?"
+     r"FROM but021_fs\s*\n\s*WHERE partner = @lv_bp AND adr_kind = 'XXDEFAULT'\s*\n\s*AND valid_from <= @lv_now AND valid_to >= @lv_now")
+need('the partner\'s numbers are read under "no person" only',
+     r"FROM adr2\s*\n\s*WHERE addrnumber = @lv_padr AND \( r3_user = '2' OR r3_user = '3' \)\s*\n\s*ORDER BY")
+need('"Changes have been made" is logged without reading the mobile, the e-mail and the address again',
+     r"msgnr = '056' msgspra = sy-langu \) TO et_mess\..*?FROM adr2\s*\n\s*WHERE addrnumber = @lv_padr AND tel_number = @is_doc-mbl.*?"
+     r"FROM adr6\s*\n\s*WHERE addrnumber = @lv_padr AND smtp_addr = @is_doc-email.*?FROM adrc.*?err\( EXPORTING iv_text = \|NOT taken over by SAP")
+need('a partner without a standard address is reported as changed',
+     r"IF lv_aguid IS INITIAL\.\s*\n\s*lv_note = \|Business partner.*?IF lv_note IS NOT INITIAL\.\s*\n\s*err\(")
+need('a new mobile number SAP refuses (AM 605) costs the whole change',
+     r"IF NOT \( ls_m5-msgid = 'AM' AND ls_m5-msgnr = '605' \)\.\s*\n\s*lv_only_tel = abap_false\..*?"
+     r"DELETE ls_ad5-data-communication-phone-phone WHERE contact-task = c_ins\..*?lv_saved = save\( EXPORTING is_data = ls_notel")
+need('SAP\'s address memory is not emptied with the partner\'s buffers',
+     r"METHOD discard\.(?:(?!ENDMETHOD).)*CALL FUNCTION 'ADDR_MEMORY_CLEAR'\s*\n\s*EXPORTING\s+force\s*= abap_true")
+
