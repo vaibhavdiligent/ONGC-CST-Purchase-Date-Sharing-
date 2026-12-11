@@ -61,6 +61,20 @@
 *                    industry key; (3) SSI status 0 ("No") is left blank in
 *                    SAP, any other value is taken.
 *----------------------------------------------------------------------*
+* Modification Information
+* Date             : 11.12.2026
+* Author           :
+* Change request   :
+* Transport number :
+* Description      : Duplicate vendor check on PAN and bank account. A vendor
+*                    whose PAN or bank account another vendor already has is
+*                    not created or changed; the response file says "Vendor
+*                    <no.> already exists with PAN number ..." or "... with
+*                    bank account number ..." (LCL_CIMMRA_BP=>DUPLICATE,
+*                    include ZFI_CIMMRA_BP). The PAN is LFA1-J_1IPANNO; the
+*                    commented references to the India vendor table of ECC
+*                    are removed.
+*----------------------------------------------------------------------*
 REPORT zfi_cimmra_vendor_create.
 
 TYPES: BEGIN OF ty_data,
@@ -69,18 +83,15 @@ TYPES: BEGIN OF ty_data,
          telf1                        TYPE char30, " lfa1-telf1,
          land1                        TYPE lfa1-land1,
          landx                        TYPE t005t-landx,
-*         ven_class                    TYPE  j_1imovend-ven_class,
          i_have_gst                   TYPE string,
          isgstverify                  TYPE string,
 " Code Remediation changes S4 2025_A Conversion **BEGIN OF CHANGE BY ABAP7 29.06.2026 FOR ATC
-*         gststatus                    TYPE j_1imovend-j_1issist,
          gststatus                    TYPE lfa1-j_1issist,
 " Code Remediation changes S4 2025_A Conversion **END OF CHANGE BY ABAP7 29.06.2026 FOR ATC
          gstverifydate                TYPE string,
          classification               TYPE string,  "GSTVendorClassification
          gstnumber                    TYPE lfa1-stcd3,
 " Code Remediation changes S4 2025_A Conversion **BEGIN OF CHANGE BY ABAP7 29.06.2026 FOR ATC
-*         pan                          TYPE  j_1imovend-j_1ipanno,
          pan                          TYPE  lfa1-j_1ipanno,
 " Code Remediation changes S4 2025_A Conversion **END OF CHANGE BY ABAP7 29.06.2026 FOR ATC
          pan_status                   TYPE string,
@@ -102,7 +113,6 @@ TYPES: BEGIN OF ty_data,
          taxno                        TYPE string,
          taxpayertype                 TYPE string,
 " Code Remediation changes S4 2025_A Conversion **BEGIN OF CHANGE BY ABAP7 29.06.2026 FOR ATC
-*         unregisteredgstvendor        TYPE j_1imovend-ven_class,
          unregisteredgstvendor        TYPE lfa1-ven_class,
 " Code Remediation changes S4 2025_A Conversion **END OF CHANGE BY ABAP7 29.06.2026 FOR ATC
          organizationtype             TYPE string,
@@ -140,7 +150,6 @@ TYPES: BEGIN OF ty_data,
          isupdatebysupplier           TYPE string,
          createdsource                TYPE string,
          country                      TYPE string,
-*         i_have_gst                   TYPE j_1imovend-ven_class,
          location_type                TYPE string,
          sez_type                     TYPE string,
          address_line1                TYPE string,
@@ -385,7 +394,6 @@ DATA: lt_phone_addr          TYPE TABLE OF zkrp_phone_addr,
       lt_adr12               TYPE TABLE OF  adr12,
       lt_adr13               TYPE TABLE OF  adr13,
 " Code Remediation changes S4 2025_A Conversion **BEGIN OF CHANGE BY ABAP7 29.06.2026 FOR ATC
-*      lt_cin2                TYPE TABLE OF  j_1imovend,
       lt_cin2                TYPE TABLE OF  lfa1,
 " Code Remediation changes S4 2025_A Conversion **END OF CHANGE BY ABAP7 29.06.2026 FOR ATC
       lt_adr4                TYPE TABLE OF  adr4

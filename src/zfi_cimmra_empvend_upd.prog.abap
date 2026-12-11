@@ -42,6 +42,20 @@
 *                    schema group) of the vendor before. Every row now
 *                    starts and ends with its tables and work areas empty.
 *----------------------------------------------------------------------*
+* Modification Information
+* Date             : 11.12.2026
+* Author           :
+* Change request   :
+* Transport number :
+* Description      : Duplicate vendor check on the bank account. A bank account
+*                    that is new for the vendor and that another vendor
+*                    already has is refused; the response file says "Vendor
+*                    <no.> already exists with bank account number ..."
+*                    (LCL_CIMMRA_BP=>DUPLICATE, include ZFI_CIMMRA_BP). PAN
+*                    and SSI status are read from LFA1 into LT_LFA1_CIN; the
+*                    table and work area no longer carry the name of the
+*                    India vendor table of ECC.
+*----------------------------------------------------------------------*
 REPORT zfi_cimmra_empvend_upd.
 
 TYPES : BEGIN OF ty_data,
@@ -71,11 +85,9 @@ TYPES : BEGIN OF ty_data,
           taxnumber3   TYPE string,                        "TaxNumber3
           brsch        TYPE lfa1-brsch,               "IndustryKey
 " Code Remediation changes S4 2025_A Conversion **BEGIN OF CHANGE BY ABAP7 29.06.2026 FOR ATC
-*          j_1ipanno    TYPE j_1imovend-j_1ipanno,     "PermanentAccountNumber
           j_1ipanno    TYPE lfa1-j_1ipanno,     "PermanentAccountNumber
 " Code Remediation changes S4 2025_A Conversion **END OF CHANGE BY ABAP7 29.06.2026 FOR ATC
 " Code Remediation changes S4 2025_A Conversion **BEGIN OF CHANGE BY ABAP7 29.06.2026 FOR ATC
-*          ven_class    TYPE j_1imovend-ven_class, "VendorClassificationForGST
           ven_class    TYPE lfa1-ven_class, "VendorClassificationForGST
 " Code Remediation changes S4 2025_A Conversion **END OF CHANGE BY ABAP7 29.06.2026 FOR ATC
           banks        TYPE lfbk-banks,        "BankCountryKey
@@ -384,10 +396,9 @@ FORM calling_rfc .
 
       SELECT lifnr, j_1ipanno, j_1issist
 " Code Remediation changes S4 2025_A Conversion **BEGIN OF CHANGE BY ABAP7 29.06.2026 FOR ATC
-*        FROM j_1imovend
         FROM lfa1
 " Code Remediation changes S4 2025_A Conversion **END OF CHANGE BY ABAP7 29.06.2026 FOR ATC
-        INTO TABLE @DATA(lt_j_1imovend)
+        INTO TABLE @DATA(lt_lfa1_cin)
         FOR ALL ENTRIES IN @lt_lfa1
         WHERE lifnr = @lt_lfa1-lifnr.
 
@@ -403,7 +414,7 @@ FORM calling_rfc .
   SORT: lt_lfa1 BY lifnr,
         lt_lfb1 BY lifnr,
         lt_lfm1 BY lifnr,
-        lt_j_1imovend BY lifnr.
+        lt_lfa1_cin BY lifnr.
 
   LOOP AT ta_al11 INTO wa_al11.
 
@@ -459,10 +470,10 @@ FORM calling_rfc .
 
     ls_purchasing_data-data_key-ekorg = wa_al11-ekorg.
 
-    READ TABLE lt_j_1imovend INTO DATA(wa_j_1imovend) WITH KEY lifnr = wa_al11-lifnr BINARY SEARCH.
+    READ TABLE lt_lfa1_cin INTO DATA(wa_lfa1_cin) WITH KEY lifnr = wa_al11-lifnr BINARY SEARCH.
     IF sy-subrc = 0.
-      ls_cin-j_1ipanno = wa_j_1imovend-j_1ipanno.
-      ls_cin-j_1issist = wa_j_1imovend-j_1issist.
+      ls_cin-j_1ipanno = wa_lfa1_cin-j_1ipanno.
+      ls_cin-j_1issist = wa_lfa1_cin-j_1issist.
 
     ENDIF.
 

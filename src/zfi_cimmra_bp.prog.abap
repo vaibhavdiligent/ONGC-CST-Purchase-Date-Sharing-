@@ -40,6 +40,13 @@
 *               failed rows discarded with BAPI_TRANSACTION_ROLLBACK, not a
 *               bare ROLLBACK WORK; supplier API buffer emptied after each
 *               vendor; exemption placeholder and TO_DATE (CIMMRA QA, 1199)
+*               11.12.2026: duplicate vendor check in CREATE and CHANGE -
+*               a PAN or a bank account another vendor already has is
+*               refused, the message names that vendor (LCL_CIMMRA_BP=>
+*               DUPLICATE). PAN from LFA1-J_1IPANNO (the India vendor
+*               table of ECC is not read), bank account from LFBK. Flagged
+*               vendors are not counted. On a change only a PAN or an
+*               account that is new for the vendor is checked.
 *
 * ABAP Cloud  : CL_MD_BP_MAINTAIN, CVI_VEND_LINK and the CVIC_* mapping
 *               tables are not released for ABAP Cloud - this is classic
@@ -134,6 +141,21 @@ CLASS lcl_cimmra_bp DEFINITION FINAL.
   PRIVATE SECTION.
     CONSTANTS: c_insert TYPE c LENGTH 1 VALUE 'I',
                c_update TYPE c LENGTH 1 VALUE 'U'.
+
+    "! Duplicate vendor check (Cipla, 11.12.2026): another vendor, not
+    "! flagged for deletion, has the PAN of IS_CIN or a bank account of
+    "! IT_BANK. Returned is the message for the response file; empty when
+    "! there is none. On a change a PAN the vendor has already and a bank
+    "! account its partner has already are not checked - a vendor that
+    "! shares one with another since before is still changed.
+    CLASS-METHODS duplicate
+      IMPORTING iv_change TYPE abap_bool
+                iv_lifnr  TYPE lifnr
+                iv_bp     TYPE bu_partner
+                iv_land   TYPE land1
+                is_cin    TYPE any
+                it_bank   TYPE ANY TABLE OPTIONAL
+      RETURNING VALUE(rv) TYPE string.
 
     CLASS-METHODS post
       IMPORTING iv_change  TYPE abap_bool
@@ -308,6 +330,97 @@ CLASS lcl_cimmra_bp IMPLEMENTATION.
     IF strlen( lv ) = 8 AND lv CO '0123456789' AND plausible( lv ) = abap_true.
       rv = lv.
     ENDIF.
+  ENDMETHOD.
+
+  METHOD duplicate.
+    CLEAR rv.
+
+    " ---- 1. PAN (LFA1-J_1IPANNO - in S/4HANA the PAN is a field of the
+    " supplier's general data; the India vendor table of ECC is not read)
+    DATA lv_pan TYPE lfa1-j_1ipanno.
+    CLEAR lv_pan.
+    lv_pan = to_upper( comp( is_any = is_cin iv_comp = 'J_1IPANNO' ) ).
+    IF lv_pan IS NOT INITIAL.
+      DATA lv_pan_own TYPE lfa1-j_1ipanno.
+      CLEAR lv_pan_own.
+      IF iv_change = abap_true.
+        SELECT SINGLE j_1ipanno FROM lfa1
+          WHERE lifnr = @iv_lifnr INTO @lv_pan_own.
+        IF sy-subrc <> 0.
+          CLEAR lv_pan_own.
+        ENDIF.
+      ENDIF.
+      " A change that leaves the vendor's PAN as it is has nothing new to check.
+      IF iv_change = abap_false OR lv_pan_own <> lv_pan.
+        DATA lv_pan_of TYPE lifnr.
+        CLEAR lv_pan_of.
+        SELECT lifnr FROM lfa1
+          WHERE j_1ipanno = @lv_pan
+            AND lifnr    <> @iv_lifnr
+            AND loevm     = @space
+          ORDER BY lifnr
+          INTO @lv_pan_of
+          UP TO 1 ROWS.
+        ENDSELECT.
+        IF sy-subrc = 0.
+          rv = |Vendor { lv_pan_of ALPHA = OUT } already exists with PAN number { lv_pan }|.
+          RETURN.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+
+    " ---- 2. bank account: bank country, bank key and account number, read
+    " as POST sends them. LFBK holds the accounts of every supplier (CVI
+    " writes it from the partner's bank details).
+    IF it_bank IS NOT SUPPLIED.
+      RETURN.
+    ENDIF.
+    LOOP AT it_bank ASSIGNING FIELD-SYMBOL(<ls_dbank>).
+      DATA: lv_dbanks TYPE banks,
+            lv_dbankl TYPE bankk,
+            lv_dbankn TYPE bankn,
+            lv_bk_of  TYPE lifnr.
+      CLEAR: lv_dbanks, lv_dbankl, lv_dbankn, lv_bk_of.
+      lv_dbankn = condense( comp( is_any = <ls_dbank> iv_comp = 'BANKN' ) ).
+      lv_dbankl = to_upper( condense( comp( is_any = <ls_dbank> iv_comp = 'BANKL' ) ) ).
+      lv_dbanks = to_upper( comp( is_any = <ls_dbank> iv_comp = 'BANKS' ) ).
+      IF lv_dbanks IS INITIAL.
+        lv_dbanks = iv_land.
+      ENDIF.
+      IF lv_dbankn IS INITIAL OR lv_dbankl IS INITIAL.
+        CONTINUE.                                  " POST does not send it either
+      ENDIF.
+      " An account the vendor's own partner has already: nothing new.
+      IF iv_change = abap_true AND iv_bp IS NOT INITIAL.
+        SELECT SINGLE @abap_true FROM but0bk
+          WHERE partner = @iv_bp
+            AND banks   = @lv_dbanks
+            AND bankl   = @lv_dbankl
+            AND bankn   = @lv_dbankn
+          INTO @DATA(lv_has).
+        IF sy-subrc = 0 AND lv_has = abap_true.
+          CLEAR lv_has.
+          CONTINUE.
+        ENDIF.
+        CLEAR lv_has.
+      ENDIF.
+      SELECT b~lifnr FROM lfbk AS b
+        INNER JOIN lfa1 AS a ON a~lifnr = b~lifnr
+        WHERE b~banks  = @lv_dbanks
+          AND b~bankl  = @lv_dbankl
+          AND b~bankn  = @lv_dbankn
+          AND b~lifnr <> @iv_lifnr
+          AND a~loevm  = @space
+        ORDER BY b~lifnr
+        INTO @lv_bk_of
+        UP TO 1 ROWS.
+      ENDSELECT.
+      IF sy-subrc = 0.
+        rv = |Vendor { lv_bk_of ALPHA = OUT } already exists with bank account number { lv_dbankn } | &&
+             |(bank key { lv_dbankl })|.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
   ENDMETHOD.
 
   METHOD plausible.
@@ -946,6 +1059,21 @@ CLASS lcl_cimmra_bp IMPLEMENTATION.
     ENDIF.
     IF is_postal-data-country IS NOT INITIAL.
       lv_land = is_postal-data-country.
+    ENDIF.
+
+    " ---- duplicate vendor: the same PAN, the same bank account ----------
+    " Before anything is built or posted. The message goes to the response
+    " file like every other refusal.
+    DATA(lv_dup) = duplicate( iv_change = iv_change
+                              iv_lifnr  = lv_lifnr
+                              iv_bp     = lv_bp
+                              iv_land   = lv_land
+                              is_cin    = is_cin
+                              it_bank   = it_bank ).
+    IF lv_dup IS NOT INITIAL.
+      add( EXPORTING iv_text = lv_dup
+           CHANGING  ct      = et_error ).
+      RETURN.
     ENDIF.
 
     ls_data-partner-header-object_task                  = lv_task.

@@ -155,6 +155,52 @@ for what, pat in (
     if not re.search(pat, inc, re.S):
         fail.append(f'ZFI_CIMMRA_BP no longer {what}')
 
+# Cipla, 11.12.2026: duplicate vendor check on PAN and bank account in every CIMMRA program, and
+# the India vendor table of ECC (J_1IMOVEND) named nowhere. The check sits in the include, in POST,
+# which CREATE and CHANGE of all the reports go through.
+for r in REPORTS + ['zfi_cimmra_bp']:
+    if re.search(r'j_1imovend', open(os.path.join(ROOT, f'src/{r}.prog.abap'), encoding='utf-8').read(), re.I):
+        fail.append(f'{r.upper()} still names table J_1IMOVEND - in S/4HANA the PAN is LFA1-J_1IPANNO')
+_dup = re.search(r'METHOD duplicate\.(.*?)ENDMETHOD\.', inc, re.S)
+if not _dup:
+    fail.append('ZFI_CIMMRA_BP has no duplicate vendor check (LCL_CIMMRA_BP=>DUPLICATE)')
+else:
+    _d = _dup.group(1)
+    for what, pat in (
+            ('does not look for another vendor with the same PAN in LFA1-J_1IPANNO',
+             r"SELECT lifnr FROM lfa1\s*\n\s*WHERE j_1ipanno = @lv_pan\s*\n\s*AND lifnr\s*<> @iv_lifnr\s*\n\s*AND loevm\s*= @space"),
+            ('reports a PAN duplicate without having found one (SELECT result used outside sy-subrc = 0)',
+             r"INTO @lv_pan_of\s*\n\s*UP TO 1 ROWS\.\s*\n\s*ENDSELECT\.\s*\n\s*IF sy-subrc = 0\.\s*\n\s*rv = \|Vendor \{ lv_pan_of ALPHA = OUT \} "
+             r"already exists with PAN number"),
+            ('refuses a change that leaves the vendor\'s own PAN as it is',
+             r"IF iv_change = abap_false OR lv_pan_own <> lv_pan\."),
+            ('takes the PAN of the vendor before for the vendor\'s own (LV_PAN_OWN not cleared, miss not handled)',
+             r"CLEAR lv_pan_own\.\s*\n\s*IF iv_change = abap_true\.\s*\n\s*SELECT SINGLE j_1ipanno FROM lfa1\s*\n\s*WHERE lifnr = @iv_lifnr "
+             r"INTO @lv_pan_own\.\s*\n\s*IF sy-subrc <> 0\.\s*\n\s*CLEAR lv_pan_own\."),
+            ('does not look for another vendor with the same bank account in LFBK',
+             r"SELECT b~lifnr FROM lfbk AS b\s*\n\s*INNER JOIN lfa1 AS a ON a~lifnr = b~lifnr\s*\n\s*WHERE b~banks\s*= @lv_dbanks\s*\n\s*"
+             r"AND b~bankl\s*= @lv_dbankl\s*\n\s*AND b~bankn\s*= @lv_dbankn\s*\n\s*AND b~lifnr <> @iv_lifnr\s*\n\s*AND a~loevm\s*= @space"),
+            ('reports a bank duplicate without having found one (SELECT result used outside sy-subrc = 0)',
+             r"INTO @lv_bk_of\s*\n\s*UP TO 1 ROWS\.\s*\n\s*ENDSELECT\.\s*\n\s*IF sy-subrc = 0\.\s*\n\s*rv = \|Vendor \{ lv_bk_of ALPHA = OUT \} "
+             r"already exists with bank account number"),
+            ('carries the bank account of the line before into the next (work fields not cleared per line)',
+             r"CLEAR: lv_dbanks, lv_dbankl, lv_dbankn, lv_bk_of\."),
+            ('refuses a change for an account the vendor\'s own partner has already',
+             r"IF iv_change = abap_true AND iv_bp IS NOT INITIAL\.\s*\n\s*SELECT SINGLE @abap_true FROM but0bk.*?"
+             r"IF sy-subrc = 0 AND lv_has = abap_true\.\s*\n\s*CLEAR lv_has\.\s*\n\s*CONTINUE\."),
+            ('compares the account without the bank key - the same number at another bank is another account',
+             r"lv_dbankl = to_upper\( condense\( comp\( is_any = <ls_dbank> iv_comp = 'BANKL' \) \) \)\.")):
+        if not re.search(pat, _d, re.S):
+            fail.append(f'LCL_CIMMRA_BP=>DUPLICATE {what}')
+_post = re.search(r'METHOD post\.(.*?)ENDMETHOD\.', inc, re.S).group(1)
+_call = _post.find('duplicate( iv_change = iv_change')
+if _call < 0 or not re.search(r"IF lv_dup IS NOT INITIAL\.\s*\n\s*add\( EXPORTING iv_text = lv_dup\s*\n\s*CHANGING  ct      = et_error \)\.\s*\n\s*RETURN\.", _post):
+    fail.append('ZFI_CIMMRA_BP posts a vendor without the duplicate check on PAN and bank account, '
+                'or does not hand the refusal to the response file')
+elif _call > _post.find('cl_md_bp_maintain=>') > 0 or _call > _post.find('ls_data-partner-header-object_task'):
+    fail.append('ZFI_CIMMRA_BP checks for a duplicate vendor only after the vendor is built or posted')
+
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:

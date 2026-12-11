@@ -24,6 +24,18 @@
 *                    reached the response file (the loop read the old batch
 *                    input messages) - it now does.
 *----------------------------------------------------------------------*
+* Modification Information
+* Date             : 11.12.2026
+* Author           :
+* Change request   :
+* Transport number :
+* Description      : PAN and SSI status are read from LFA1 into LT_LFA1_CIN; the
+*                    table and work area no longer carry the name of the
+*                    India vendor table of ECC, and the commented batch
+*                    input lines that named it are removed. An extension
+*                    brings no new PAN or bank account, so there is no
+*                    duplicate check here.
+*----------------------------------------------------------------------*
 REPORT zfi_cimmra_vendor_ext.
 
 TYPES: BEGIN OF ty_data,
@@ -334,10 +346,9 @@ FORM calling_bdc .
          j_1ipanno,
          j_1issist
 "Soc atc correction abap7-22.09.2026
-***    FROM j_1imovend
     FROM lfa1
 "Eoc atc correction abap7-22.09.2026
-    INTO TABLE @DATA(lt_j_1imovend)
+    INTO TABLE @DATA(lt_lfa1_cin)
     FOR ALL ENTRIES IN @ta_al11
     WHERE lifnr = @ta_al11-lifnr.
 
@@ -373,7 +384,7 @@ FORM calling_bdc .
   SORT lt_lfb1 BY lifnr bukrs.
   SORT lt_lfm1 BY lifnr ekorg.
   SORT lt_lfa1 BY lifnr.
-  SORT lt_j_1imovend  BY lifnr.
+  SORT lt_lfa1_cin  BY lifnr.
   SORT lt_lfbw BY lifnr bukrs witht.
   SORT lt_zfi_tax_tab BY lifnr.
 
@@ -422,7 +433,7 @@ FORM calling_bdc .
 *--------------------------------------------------------------------*
 * FETCH PAN
 *--------------------------------------------------------------------*
-    READ TABLE lt_j_1imovend INTO DATA(wa_j_1imovend) WITH KEY lifnr = wa_al11-lifnr BINARY SEARCH.
+    READ TABLE lt_lfa1_cin INTO DATA(wa_lfa1_cin) WITH KEY lifnr = wa_al11-lifnr BINARY SEARCH.
 *--------------------------------------------------------------------*
 * FETCH WHT
 *--------------------------------------------------------------------*
@@ -626,7 +637,6 @@ FORM calling_bdc .
 *                            'GS_LFA1-J_1ISSIST'.
 *
 *    PERFORM bdc_field USING 'GS_LFA1-J_1ISSIST'
-*                             wa_j_1imovend-j_1issist.
 *
 **--------------------------------------------------------------------*
 ** PAN SCREEN
@@ -640,10 +650,7 @@ FORM calling_bdc .
 *                            'SAPLJ1I_MASTER                          0103CIN_VENDOR_SCA'.
 *
 *    PERFORM bdc_field USING 'BDC_CURSOR'
-*                            'J_1IMOVEND-J_1IPANNO'.
 *
-*    PERFORM bdc_field USING 'J_1IMOVEND-J_1IPANNO'
-*                            wa_j_1imovend-j_1ipanno.
 *
 **--------------------------------------------------------------------*
 ** BACK
@@ -716,7 +723,7 @@ FORM calling_bdc .
       CLEAR wa_sft.
     ENDLOOP.
 
-    CLEAR : wa_al11, wa_sft, wa_lfb1, wa_lfm1, wa_lfa1, wa_j_1imovend, wa_lfbw, wa_zfi_tax_tab.
+    CLEAR : wa_al11, wa_sft, wa_lfb1, wa_lfm1, wa_lfa1, wa_lfa1_cin, wa_lfbw, wa_zfi_tax_tab.
     REFRESH : lt_error, lt_success.
 
   ENDLOOP.
