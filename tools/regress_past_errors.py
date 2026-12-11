@@ -703,7 +703,7 @@ CASES = [
     ('CCBJI: #CLEAR not read - a field can no longer be emptied', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py',
      [('tools/ccej/bp_maint/60_ul.abap', '        IF lv_rawe = gc_wipe.\n          CLEAR lv_raw.\n        ENDIF.\n', '')]),
     ('CCBJI: columns of the file before kept (MT_EMPTY not cleared with MT_COL)', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_refresh.py',
-     [('tools/ccej/bp_maint/60_ul.abap', '    CLEAR: mt_col, mv_act, mt_empty.\n', '    CLEAR: mt_col, mv_act.\n')]),
+     [('tools/ccej/bp_maint/60_ul.abap', '    CLEAR: mt_col, mv_act, mv_old, mt_empty.\n', '    CLEAR: mt_col, mv_act, mv_old.\n')]),
     ("CCBJI LSMW files: several repeating parts taken in a file of the program's own layout", 'tools/ccej/bp_maint/50_dl.abap', 'ccej/audit_bp_lessons.py',
      [('tools/ccej/bp_maint/50_dl.abap', '    IF lines( lt_rep ) > 1 AND iv_free = abap_false.\n', '    IF 1 = 2.\n')]),
     ('CCBJI LSMW files: fixed value written over the cells of a row', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py',
@@ -715,7 +715,7 @@ CASES = [
     ('CCBJI LSMW files: partner function entry guessed when the row does not say which', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py',
      [('tools/ccej/bp_maint/60_ul.abap', '    rv = |{ lv_pre }\\|{ gc_which }|.\n', '    rv = lt_pe[ 1 ]-key.\n')]),
     ('CCBJI LSMW files: counter rule applied although the file has the counter column', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py',
-     [('tools/ccej/bp_maint/60_ul.abap', "       AND col_of( |{ lcl_cat=>grp( 'PART' )-tab }-PARZA| ) = 0\n", '')]),
+     [('tools/ccej/bp_maint/60_ul.abap', "       AND ( col_of( |{ lcl_cat=>grp( 'PART' )-tab }-PARZA| ) = 0 OR lv_repl = abap_true )\n", '')]),
     ('CCBJI LSMW files: blank dunning area takes the company code as its value (SPLIT drops the empty last part)', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py',
      [('tools/ccej/bp_maint/60_ul.abap', '    DATA(lv_off) = lines( lcl_cat=>key_names( is_ent-grp ) ) - lines( lt_own ).\n', '    DATA(lv_off) = lines( lt_kv ) - lines( lt_own ).\n')]),
     ('CCBJI LSMW files: country of a telephone number sent as an empty new number', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py',
@@ -876,6 +876,15 @@ CASES = [
     ('CCBJI: address services not saved (ADDR_MEMORY_SAVE left out) - value never reaches the database', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/60_ul.abap', "            CALL FUNCTION 'ADDR_MEMORY_SAVE'\n", "            CALL FUNCTION 'ADDR_MEMORY_CLEAR'\n")]),
     ('CCBJI: function module of the address services called with a parameter it does not have', 'tools/ccej/bp_maint/60_ul.abap', 'audit_function_modules.py', [('tools/ccej/bp_maint/60_ul.abap', '                address_number    = lv_adr\n                check_address     = space\n', '                address_number    = lv_adr\n                check_addr        = space\n')]),
     ('CCBJI: a field the address services cannot hold either is offered', 'tools/ccej/bp_maint/30_cat.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/30_cat.abap', '        IF line_exists( lt_bas[ table_line = CONV string( ls_m-adrc ) ] ).\n          ls_af-bas = abap_true.\n        ELSE.\n', '        IF 1 = 1.\n          ls_af-bas = abap_true.\n        ELSE.\n')]),
+    # ---- CCBJI, 11.12.2026: every LSMW column re-derived from the LSMW exports ----
+    ('CCBJI LSMW files: supplier column KUNNR ignored as "key of the customer" - the XK01 recording posted it to LFA1-KUNNR (11.12.2026)', 'tools/ccej/lsmw_names.json', 'ccej/audit_lsmw_headings.py', [('tools/ccej/lsmw_names.json', '   "KUNNR": "LFA1-KUNNR",\n', '')]),
+    ('CCBJI LSMW files: KTONR1 / KTONR2 of UPD_KNVP refused as "several entries in one row" - the LSMW replaced the partner (11.12.2026)', 'tools/ccej/lsmw_names.json', 'ccej/audit_lsmw_headings.py', [('tools/ccej/lsmw_names.json', '   "KUNNR": "LEO",\n', '   "KTONR1": "MULTI:KNVP-PARTNER",\n   "KUNNR": "LEO",\n')]),
+    ('CCBJI LSMW files: KTONR1, the partner to be replaced, not taken as the column that names the entry', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_lsmw_headings.py', [('tools/ccej/bp_maint/60_ul.abap', '        mv_old = lv_i.\n', '')]),
+    ('CCBJI LSMW files: column of the replaced partner carries over from one file to the next', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_lsmw_headings.py', [('tools/ccej/bp_maint/60_ul.abap', 'CLEAR: mt_col, mv_act, mv_old, mt_empty.', 'CLEAR: mt_col, mv_act, mt_empty.')]),
+    ('CCBJI LSMW files: partner to be replaced not found - another entry of the function is written', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_lsmw_headings.py', [('tools/ccej/bp_maint/60_ul.abap', '      rv = |{ lv_pre }\\|{ gc_nopar }|.\n      RETURN.\n    ENDIF.\n    IF lt_pe IS INITIAL.', '    ENDIF.\n    IF lt_pe IS INITIAL.')]),
+    ('CCBJI LSMW files: row with a partner to be replaced and no new partner passes as done', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_lsmw_headings.py', [('tools/ccej/bp_maint/60_ul.abap', '          IF lv_newp IS INITIAL.\n', '          IF 1 = 2.\n')]),
+    ('CCBJI LSMW files: KTONR2, the new partner of UPD_KNVP, not read as the partner of the entry', 'tools/ccej/bp_maint/30_cat.abap', 'ccej/audit_lsmw_headings.py', [('tools/ccej/bp_maint/30_cat.abap', 'alias = gc_newpar name = `KNVP-PARTNER`', 'alias = `KTONR9` name = `KNVP-PARTNER`')]),
+    ('CCBJI LSMW files: with a counter column in the file the partner to be replaced is not looked at', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_lsmw_headings.py', [('tools/ccej/bp_maint/60_ul.abap', ' = 0 OR lv_repl = abap_true )', ' = 0 )')]),
 ]
 
 

@@ -72,6 +72,10 @@ CLASS lcl_ul DEFINITION FINAL.
     CLASS-DATA mt_cp    TYPE STANDARD TABLE OF ty_cp WITH EMPTY KEY.
     CLASS-DATA mv_cpgrp TYPE string.
     CLASS-DATA mv_act  TYPE i.
+    " The column of the partner to be replaced (KTONR1 of the LSMW objects
+    " UPD_KNVP / UPD_KNVP_3): it says which entry of the partner function
+    " the row means; the new partner stands in KTONR2. 0: no such column.
+    CLASS-DATA mv_old  TYPE i.
     CLASS-DATA mv_rep  TYPE ty_grp.
     CLASS-DATA mo_db   TYPE REF TO lcl_db.
     CLASS-DATA mt_line TYPE HASHED TABLE OF ty_line WITH UNIQUE KEY key.
@@ -1029,6 +1033,25 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
       APPEND ls_pe TO lt_pe.
     ENDLOOP.
+    " ---- the partner to be replaced names the entry (KTONR1). The record
+    " has no entry of the function with that partner: nothing is replaced -
+    " never the first entry of the function, which is what the LSMW
+    " recording overwrote when its search found nothing.
+    DATA lv_oldp TYPE string.
+    CLEAR lv_oldp.
+    IF mv_old > 0.
+      lv_oldp = condense( cell( is_row = is_row iv_idx = mv_old ) ).
+    ENDIF.
+    IF lv_oldp IS NOT INITIAL.
+      LOOP AT lt_pe INTO ls_pe.
+        IF alike( iv_a = ls_pe-partner iv_b = lv_oldp ) = abap_true.
+          rv = ls_pe-key.
+          RETURN.
+        ENDIF.
+      ENDLOOP.
+      rv = |{ lv_pre }\|{ gc_nopar }|.
+      RETURN.
+    ENDIF.
     IF lt_pe IS INITIAL.
       RETURN.                                    " the function is new for the record: counter 000
     ENDIF.
@@ -1077,7 +1100,7 @@ CLASS lcl_ul IMPLEMENTATION.
 
   METHOD map_cols.
     rv = abap_true.
-    CLEAR: mt_col, mv_act, mt_empty.
+    CLEAR: mt_col, mv_act, mv_old, mt_empty.
     TYPES: BEGIN OF ty_pend,
              idx  TYPE i,
              head TYPE string,
@@ -1105,6 +1128,21 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
       IF to_upper( lv_hc ) = gc_action.
         mv_act = lv_i.
+        CONTINUE.
+      ENDIF.
+      " The partner to be replaced. The LSMW objects UPD_KNVP / UPD_KNVP_3
+      " (VD02) positioned the partner screen on function PARVW with partner
+      " KTONR1 and typed KTONR2 over it. Until 11.12.2026 both columns were
+      " refused as "several entries in one row" - they are one entry, before
+      " and after. KTONR1 is no field: it names the entry (PART_ENTRY);
+      " KTONR2 is the entry's partner (LCL_CAT=>ADD_ALIAS).
+      IF gc_side = 'C' AND to_upper( lv_hc ) = gc_oldpar
+         AND col_empty( it_rows = it_rows iv_idx = lv_i ) = abap_false.
+        mv_old = lv_i.
+        mo_log->add( iv_field = lv_hc iv_type = 'I'
+                     iv_msg = |Column { lcl_util=>col_letter( lv_i ) } "{ lv_hc }" is read as the partner to be | &&
+                              |replaced: the entry of the partner function that has this partner gets the partner | &&
+                              |of column { gc_newpar } ({ lcl_cat=>partner_name( ) }) - as the LSMW object did| ).
         CONTINUE.
       ENDIF.
       " A column with no value in any row changes nothing - an empty cell
@@ -1411,8 +1449,16 @@ CLASS lcl_ul IMPLEMENTATION.
     " old LSMW files): which entry of the record the row means is read from
     " the record. With the column in the file nothing changes - an empty
     " cell is counter 000, as before.
+    " A row that names the partner to be replaced (KTONR1) means the entry
+    " with that partner, whatever the counter column says.
+    DATA lv_repl TYPE abap_bool.
+    CLEAR lv_repl.
+    IF mv_old > 0.
+      DATA(lv_oldc) = condense( cell( is_row = is_row iv_idx = mv_old ) ).
+      lv_repl = xsdbool( lv_oldc IS NOT INITIAL ).
+    ENDIF.
     IF iv_grp = 'PART' AND iv_num IS NOT INITIAL AND mo_db IS BOUND
-       AND col_of( |{ lcl_cat=>grp( 'PART' )-tab }-PARZA| ) = 0
+       AND ( col_of( |{ lcl_cat=>grp( 'PART' )-tab }-PARZA| ) = 0 OR lv_repl = abap_true )
        AND own_blank( iv_grp = 'PART' iv_key = rv ) = abap_false.
       rv = part_entry( is_row = is_row iv_num = iv_num iv_key = rv ).
     ENDIF.
@@ -1561,6 +1607,34 @@ CLASS lcl_ul IMPLEMENTATION.
         IF own_blank( iv_grp = lv_g iv_key = lv_k ) = abap_true.
           CONTINUE.
         ENDIF.
+        IF lv_k CS gc_nopar.
+          mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_part = ls_g-text iv_field = gc_oldpar
+                       iv_new = condense( cell( is_row = ls_r iv_idx = mv_old ) ) iv_type = 'E'
+                       iv_msg = |The record has no partner { condense( cell( is_row = ls_r iv_idx = mv_old ) ) } | &&
+                                |in this partner function ({ lv_k }) - nothing to replace. Check the partner | &&
+                                |function, the sales area and the partner of column { gc_oldpar }| ).
+          cs_obj-err = abap_true.
+          CONTINUE.
+        ENDIF.
+        " A partner to be replaced, and no new one: the row changes nothing
+        " and must not pass as done.
+        IF lv_g = 'PART' AND mv_old > 0 AND condense( cell( is_row = ls_r iv_idx = mv_old ) ) <> ``.
+          DATA lv_newc TYPE i.
+          DATA lv_newp TYPE string.
+          CLEAR: lv_newc, lv_newp.
+          lv_newc = col_of( lcl_cat=>partner_name( ) ).
+          IF lv_newc > 0.
+            lv_newp = condense( cell( is_row = ls_r iv_idx = lv_newc ) ).
+          ENDIF.
+          IF lv_newp IS INITIAL.
+            mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_part = ls_g-text iv_field = gc_oldpar
+                         iv_new = condense( cell( is_row = ls_r iv_idx = mv_old ) ) iv_type = 'E'
+                         iv_msg = |Column { gc_oldpar } names the partner to be replaced, but the row gives no new | &&
+                                  |partner - fill column { gc_newpar } ({ lcl_cat=>partner_name( ) })| ).
+            cs_obj-err = abap_true.
+            CONTINUE.
+          ENDIF.
+        ENDIF.
         IF lv_k CS gc_which.
           mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_part = ls_g-text iv_type = 'E'
                        iv_msg = |The file has no counter column ({ ls_g-tab }-PARZA) and this row does not say which | &&
@@ -1638,7 +1712,7 @@ CLASS lcl_ul IMPLEMENTATION.
                                     WHEN lv_rg = 'CENT' THEN ``
                                     ELSE row_key( is_row = ls_r iv_grp = lv_rg ) ).
         " The entry the row could not name: said above, once.
-        IF lv_key CS gc_which.
+        IF lv_key CS gc_which OR lv_key CS gc_nopar.
           CONTINUE.
         ENDIF.
         " A deleted entry takes no values.

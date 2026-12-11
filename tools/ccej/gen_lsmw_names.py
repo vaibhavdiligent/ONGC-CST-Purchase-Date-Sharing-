@@ -39,6 +39,10 @@ SIDE_TABS = {'C': ('KNA1', 'KNB1', 'KNVV', 'KNVI', 'KNVP', 'KNVA', 'KNBK', 'KNVK
              'V': ('LFA1', 'LFB1', 'LFM1', 'WYT3', 'LFBK', 'KNVK', 'LFB5', 'LFBW', 'ADR')}
 KEYNAMES = {'C': {'KUNNR', 'BUKRS', 'VKORG', 'VTWEG', 'SPART'}, 'V': {'LIFNR', 'BUKRS', 'EKORG'}}
 # The names the programs already know themselves (LCL_CAT=>ADD_ALIAS): not repeated here.
+# The partner to be replaced and the new one, of the customer objects UPD_KNVP / UPD_KNVP_3:
+# one entry before and after, not "several entries in one row" - read by the upload itself
+# (LCL_UL=>MAP_COLS, LCL_CAT=>ADD_ALIAS).
+REPLACE = {'C': ('KTONR1', 'KTONR2'), 'V': ()}
 OWN = {'POST', 'POST_CODE', 'SUPPL2', 'SUPPL3', 'TEL', 'FAX', 'MOB_NUMBER', 'ZTERM_B', 'ZTERMB',
        'ZTERM_V', 'ZTERMV', 'KTONR', 'KNA1_LOEVM', 'KNB1_LOEVM', 'LFA1_LOEVM', 'LFB1_LOEVM'}
 
@@ -122,6 +126,9 @@ def main():
             # The field's own name is kept too: where two tables have it (NAME1 of the
             # address and of the contact person), this says which one the LSMW meant.
             alias[n] = t
+        for n in REPLACE[key]:
+            note.pop(n, None)
+            alias.pop(n, None)
         skip -= set(means) | set(note)
         # a key column of a recording that is no key here (the customer number in a
         # supplier file): no field is known for it

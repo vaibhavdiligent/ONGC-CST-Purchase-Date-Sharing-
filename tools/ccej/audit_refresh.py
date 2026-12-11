@@ -148,8 +148,8 @@ if not m or not kept <= {x.strip().lower() for x in m.group(1).split(',')}:
     fail.append('BUILD does not start by clearing ES_EXT, EV_GUID, MT_LINE, MT_BK, MV_BKNEXT, MT_BKUSED and MT_SKIP - '
                 'the lines and bank details IDs of the record before would be used again')
 # what MAP_COLS keeps of a file is emptied when the next file's headings are read
-if not re.match(r'\s*rv = abap_true\.\s*\n\s*CLEAR: mt_col, mv_act, mt_empty\.', body('map_cols')):
-    fail.append('MAP_COLS does not start by clearing MT_COL, MV_ACT and MT_EMPTY - the columns of the file before stay')
+if not re.match(r'\s*rv = abap_true\.\s*\n\s*CLEAR: mt_col, mv_act, mv_old, mt_empty\.', body('map_cols')):
+    fail.append('MAP_COLS does not start by clearing MT_COL, MV_ACT, MV_OLD and MT_EMPTY - the columns of the file before stay')
 # the contact persons of a file are emptied when the next file is read
 if not re.match(r'\s*rv = abap_true\.\s*\n\s*CLEAR: mt_cp, mv_cpgrp\.', body('take_contacts')):
     fail.append('TAKE_CONTACTS does not start by clearing MT_CP and MV_CPGRP - the contact persons of the file before stay')
@@ -180,12 +180,12 @@ if not re.search(r'CLEAR lv_have\.\s*\n\s*SELECT SINGLE parnr FROM knvk', ac):
 # class data of LCL_UL that BUILD or the row loop must reset
 for cd in re.findall(r'CLASS-DATA\s+(\w+)\s+TYPE', re.search(r'CLASS lcl_ul DEFINITION.*?ENDCLASS\.', SRC, re.S).group(0)):
     cd = cd.lower()
-    if cd in ('mo_log', 'mo_db', 'mt_col', 'mv_act', 'mv_rep', 'mt_grp', 'mt_empty', 'mt_cp', 'mv_cpgrp'):
+    if cd in ('mo_log', 'mo_db', 'mt_col', 'mv_act', 'mv_old', 'mv_rep', 'mt_grp', 'mt_empty', 'mt_cp', 'mv_cpgrp'):
         continue                      # one per run: set in RUN / MAP_COLS / CHECK_COLS / TAKE_CONTACTS before the row loop
     if cd not in kept:
         fail.append(f'LCL_UL class data {cd.upper()} is neither per run nor cleared at the start of BUILD')
 for per_run, where in (('mo_log', 'run'), ('mo_db', 'run'), ('mt_grp', 'run'), ('mt_col', 'map_cols'),
-                       ('mv_act', 'map_cols'), ('mv_rep', 'check_cols')):
+                       ('mv_act', 'map_cols'), ('mv_old', 'map_cols'), ('mv_rep', 'check_cols')):
     if not re.search(rf'(CLEAR:?[^.]*\b{per_run}\b|\b{per_run}\s*=)', body(where)):
         fail.append(f'{per_run.upper()} is not set afresh in {where.upper()} - a second upload would start with the first one\'s')
 

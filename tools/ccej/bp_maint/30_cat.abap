@@ -784,6 +784,9 @@ CLASS lcl_cat IMPLEMENTATION.
     IF gc_side = 'C'.
       APPEND VALUE #( alias = `KTONR` name = `KNVP-PARTNER` ) TO lt_a.
       APPEND VALUE #( alias = `KNVP-KUNN2` name = `KNVP-PARTNER` ) TO lt_a.
+      " The new partner of the LSMW objects UPD_KNVP / UPD_KNVP_3; the one it
+      " replaces (KTONR1) is no field - see LCL_UL=>MAP_COLS.
+      APPEND VALUE #( alias = gc_newpar name = `KNVP-PARTNER` ) TO lt_a.
     ELSE.
       " the partner of a supplier's partner function, by the table's and
       " the LSMW recording's names

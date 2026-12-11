@@ -124,6 +124,15 @@
 *&     address services (ADDR_GET / ADDR_UPDATE / ADDR_MEMORY_SAVE), which
 *&     the address screen itself uses - no direct table update. The read
 *&     after the save says when a value did not arrive (11.12.2026).
+*&   - Every column of the LSMW objects was traced again through the
+*&     LSMW exports (11.12.2026). Two were not handled as the LSMW did:
+*&     KUNNR of the supplier object BIG_XK01_VENGEN is LFA1-KUNNR
+*&     ("Customer") - it was listed as a key and ignored; KTONR1 / KTONR2
+*&     of the customer objects UPD_KNVP / UPD_KNVP_3 replace the partner
+*&     of a partner function (old -> new) - they were refused as "several
+*&     entries in one row". KTONR1 names the entry, KTONR2 is its new
+*&     partner; a partner the record does not have is reported, never
+*&     another entry overwritten.
 *&   - A change of address, telephone, fax or e-mail goes to the business
 *&     partner's standard address, keyed by its GUID (BUT020): SAP takes
 *&     the address of a customer / supplier from its partner.
@@ -249,6 +258,13 @@ CONSTANTS:
   " In an entry's key: the row does not say which entry of the record it
   " means (see LCL_UL=>ROW_KEY, partner functions without their counter).
   gc_which  TYPE string VALUE '<?>',
+  " In an entry's key: the row names a partner to be replaced (column
+  " KTONR1 of the LSMW objects UPD_KNVP / UPD_KNVP_3) that the record does
+  " not have in that partner function (see LCL_UL=>PART_ENTRY).
+  gc_nopar  TYPE string VALUE '<!>',
+  " The LSMW column of the partner to be replaced, and of the new one.
+  gc_oldpar TYPE string VALUE 'KTONR1',
+  gc_newpar TYPE string VALUE 'KTONR2',
   " The API's tasks.
   gc_ins    TYPE c LENGTH 1 VALUE 'I',
   gc_upd    TYPE c LENGTH 1 VALUE 'U',

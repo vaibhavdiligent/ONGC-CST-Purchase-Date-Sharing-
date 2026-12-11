@@ -79,6 +79,31 @@ KEYS = {'C': {'KNA1': 'KUNNR', 'KNB1': 'BUKRS', 'KNVV': 'VKORG VTWEG SPART', 'KN
               'LFBK': 'BANKS BANKL BANKN', 'KNVK': 'PARNR', 'LFB5': 'MABER', 'LFBW': 'WITHT'}}
 
 
+# A column an LSMW recording posted to a field is not a key. BIG_XK01_VENGEN fills LFA1-KUNNR
+# ("Customer", the supplier's customer number) from its column KUNNR; the catalogue had it as
+# "Key", so the column was ignored as "key of the customer" (CCBJI, 11.12.2026). The number of
+# the other master record is a field here (LFA1-KUNNR, KNA1-LIFNR); only the organisational keys
+# of the other side (the sales organisation in the supplier file of UPD_VEND) are keys without
+# a field.
+ORGKEYS = {'C': {'KUNNR', 'BUKRS', 'VKORG', 'VTWEG', 'SPART'}, 'V': {'LIFNR', 'BUKRS', 'EKORG'}}
+OTHERNUM = {'C': ('LIFNR', 'KNA1-LIFNR'), 'V': ('KUNNR', 'LFA1-KUNNR')}
+for _r in REC:
+    _s = 'C' if _r['Side'] == 'Customer' else 'V'
+    _n = (_r['LSMW field'] or '').strip().upper()
+    if (_r['How resolved'] or '') == 'Key' and _n == OTHERNUM[_s][0]:
+        fail.append(f"{_r['Side']} {_r['LSMW object']}: column {_n} is listed as a key - it is the field "
+                    f"{OTHERNUM[_s][1]} of the general data, which the LSMW recording fills")
+    if (_r['How resolved'] or '') == 'Key' and _n not in ORGKEYS['C'] | ORGKEYS['V']:
+        fail.append(f"{_r['Side']} {_r['LSMW object']}: column {_n} is listed as a key and is none")
+for _s in ('C', 'V'):
+    _n, _t = OTHERNUM[_s]
+    _used = any((_r['LSMW field'] or '').strip().upper() == _n and (_r['SAP table-field'] or '').strip() == _t
+                for _r in REC if (_r['Side'] == 'Customer') == (_s == 'C'))
+    if _used and (L[_s]['alias'].get(_n) != _t or _n in L[_s]['note'] or _n in L[_s]['skip']):
+        fail.append(f'the LSMW column {_n} is not read as {_t} - the LSMW recording posted it there '
+                    f'(tools/ccej/lsmw_names.json)')
+
+
 def catalogue(side):
     """name -> fld, as LCL_CAT builds it (BP parts left out: asked after the others)."""
     P = {f'ADRC-{a}': a for a in ADRC}
@@ -131,6 +156,7 @@ def own_alias(side):
     if side == 'C':
         A['KTONR'] = 'KNVP-PARTNER'
         A['KNVP-KUNN2'] = 'KNVP-PARTNER'
+        A['KTONR2'] = 'KNVP-PARTNER'             # the new partner of UPD_KNVP / UPD_KNVP_3 (gc_newpar)
     else:
         A.update({'WYT3-LIFN2': 'WYT3-PARTNER', 'WYT3-GPARN': 'WYT3-PARTNER', 'GPARN': 'WYT3-PARTNER'})
     return A
@@ -154,6 +180,9 @@ def resolve(h, P, A, side, have=None):
     """HAVE: the fields the file's other columns were read as - the key rule
     is applied only once they are known (MAP_COLS, second pass)."""
     h = h.upper().replace(' ', '')
+    if side == 'C' and h == 'KTONR1':
+        # the partner to be replaced of UPD_KNVP / UPD_KNVP_3: names the entry (LCL_UL=>MAP_COLS)
+        return 'KNVP-PARTNER', 'replaced partner'
     if h in P:
         return h, 'field'
     if h in A and A[h] in P:
@@ -324,6 +353,40 @@ for what, text, pat in (
 ):
     if not re.search(pat, text, re.S):
         fail.append(what)
+
+# ---- the partner replaced by another (UPD_KNVP / UPD_KNVP_3: KTONR1 -> KTONR2). The LSMW did it;
+# until 11.12.2026 the columns were refused as "several entries in one row".
+HEAD = open(os.path.join(ROOT, 'tools', 'ccej', 'bp_maint', '10_head.abap'), encoding='utf-8').read()
+for what, text, pat in (
+    ('the LSMW columns of a partner replacement have no name in the program', HEAD,
+     r"gc_oldpar TYPE string VALUE 'KTONR1',\s*\n\s*gc_newpar TYPE string VALUE 'KTONR2',"),
+    ('KTONR2, the new partner of UPD_KNVP, is not read as the partner of the entry', CAT,
+     r"APPEND VALUE #\( alias = gc_newpar name = `KNVP-PARTNER` \) TO lt_a\."),
+    ('KTONR1, the partner to be replaced, is not taken as the column that names the entry', UL,
+     r"IF gc_side = 'C' AND to_upper\( lv_hc \) = gc_oldpar\s*\n\s*AND col_empty\( it_rows = it_rows "
+     r"iv_idx = lv_i \) = abap_false\.\s*\n\s*mv_old = lv_i\."),
+    ('the column of the replaced partner carries over from one file to the next', UL,
+     r"CLEAR: mt_col, mv_act, mv_old, mt_empty\."),
+    ('the entry of a partner replacement is not the one that has the old partner', UL,
+     r"IF lv_oldp IS NOT INITIAL\.\s*\n\s*LOOP AT lt_pe INTO ls_pe\.\s*\n\s*IF alike\( iv_a = ls_pe-partner "
+     r"iv_b = lv_oldp \) = abap_true\.\s*\n\s*rv = ls_pe-key\.\s*\n\s*RETURN\.\s*\n\s*ENDIF\.\s*\n\s*ENDLOOP\.\s*\n"
+     r"\s*rv = \|\{ lv_pre \}\\\|\{ gc_nopar \}\|\.\s*\n\s*RETURN\."),
+    ('a partner to be replaced that the record does not have falls to "function is new" - another entry is written',
+     UL, r"rv = \|\{ lv_pre \}\\\|\{ gc_nopar \}\|\.\s*\n\s*RETURN\.\s*\n\s*ENDIF\.\s*\n\s*IF lt_pe IS INITIAL\."),
+    ('a partner to be replaced that the record does not have is not reported', UL,
+     r"IF lv_k CS gc_nopar\.\s*\n\s*mo_log->add\(.*?iv_type = 'E'.*?nothing to replace.*?cs_obj-err = abap_true\.\s*\n\s*CONTINUE\."),
+    ('a row with a partner to be replaced and no new partner passes as done', UL,
+     r"IF lv_newp IS INITIAL\.\s*\n\s*mo_log->add\(.*?iv_type = 'E'.*?gives no new.*?cs_obj-err = abap_true\.\s*\n\s*CONTINUE\."),
+    ('values of a row whose partner to be replaced was not found are compared all the same', UL,
+     r"IF lv_key CS gc_which OR lv_key CS gc_nopar\.\s*\n\s*CONTINUE\."),
+    ('with a counter column in the file the partner to be replaced is not looked at', UL,
+     r"AND \( col_of\( \|\{ lcl_cat=>grp\( 'PART' \)-tab \}-PARZA\| \) = 0 OR lv_repl = abap_true \)"),
+):
+    if not re.search(pat, text, re.S):
+        fail.append(what)
+for _n in ('KTONR1', 'KTONR2'):
+    if _n in L['C']['note'] or _n in L['C']['alias']:
+        fail.append(f'{_n} of UPD_KNVP is in the generated LSMW names - the upload reads it itself (gen_lsmw_names.py)')
 
 if 'IF lcl_cat=>key_optional( ls_f-name ) = abap_true.\n          CONTINUE.' not in UL:
     fail.append('a key that may be blank still needs its column in the file')
