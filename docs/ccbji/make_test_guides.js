@@ -129,7 +129,7 @@ function build(side) {
     [[['Transaction', 'b']], [[c.tcode, 'c'], ' (if created in the system)']],
     [[['What it maintains', 'b']], `The ${c.whol} master in SAP S/4HANA: the business partner with the ${c.whol} roles ${c.roles}.`],
     [[['Audience', 'b']], 'Functional consultant / key user testing the program'],
-    [[['Date', 'b']], '01.12.2026'],
+    [[['Date', 'b']], '12.12.2026 (first issued 01.12.2026)'],
   ]));
   body.push(new Paragraph({ children: [new PageBreak()] }));
   body.push(new Paragraph({ children: [b('Contents', { size: 28, color: ACCENT })], spacing: { after: 120 } }));
@@ -250,7 +250,8 @@ function build(side) {
     [[['D', 'b']], 'Delete - remove the entry.'],
     [[['empty', 'b']], 'Update if the entry exists, otherwise insert.'],
   ]));
-  body.push(P([['One repeating part per file', 'b'], ' - for example bank details and partner functions are uploaded in two files. The program says so if the choice mixes them.']));
+  body.push(P([['Change: one repeating part per file', 'b'], ' - for example bank details and partner functions of existing records are uploaded in two files. The program says so if the choice mixes them.']));
+  body.push(P([[`Create: several repeating parts may be in one file`, 'b'], ` (since 10.12.2026) - one bank account, one partner function, one contact person ... per row, next to company code and ${side === 'C' ? 'sales' : 'purchasing'} data. Such a file has no ACTION column. Downloaded without numbers it is an empty template; with a number (since 11.12.2026) it is a sample that shows the first entry of each repeating part of that record, and the message after the download says so.`]));
   body.push(H2('3.4 What Excel does to values'));
   body.push(BUL(`Excel drops leading zeros (0008 becomes 8, 01 becomes 1). The program reads such a value as SAP has it when exactly one SAP value matches. To be safe, format key columns as Text in Excel.`));
   body.push(BUL('Dates: DD.MM.YYYY, DD/MM/YYYY, YYYY-MM-DD, YYYYMMDD or a real Excel date.'));
@@ -486,7 +487,7 @@ function build(side) {
     ['T15', 'Industry key', [`Change `, [`${c.gen}-BRSCH`, 'c'], '.'], `Information line about the standard industry; new key in ${c.disp}. If SAP refuses with CVI_MAPPING 002, the industry is not assigned in CVI customising (Assign Industries).`],
     ['T16', 'Tax number', [`Change `, [`${c.gen}-STCD1`, 'c'], ' (or another tax number).'], 'Shown in BP > Identification > Tax Numbers.'],
     ['T17', 'Long text', 'Change a text, several lines in one cell.', `All lines in BP / ${c.disp}.`],
-    ['T18', 'Two repeating parts', 'Choose bank and partner function fields together.', 'Message: one repeating part per file.'],
+    ['T18', 'Two repeating parts', 'Choose bank and partner function fields together. (a) Change > Download. (b) Create > Download without numbers. (c) Create > Download with a number.', '(a) Message: one repeating part per file. (b) Template written, no ACTION column. (c) File written, one row per company code / organisation with the first entry of each part; message "... sample: the first entry of each repeating part".'],
     ['T19', 'Good and bad records mixed', '10 records, 2 with errors.', '8 posted, 2 "NOT POSTED" with reasons; totals in the list title.'],
     ['T20', 'Text file', 'Save as Unicode Text (.txt), choose "Text", upload.', 'Same result as .xlsx.'],
     ['T21', 'BP general data', 'Section 8.1.', 'Legal form and partner type changed in BP; "Changed" and "Saved".'],
@@ -506,6 +507,7 @@ function build(side) {
     ['T35', 'Fixed value twice', 'Give a fixed value for a column the file has (filled).', 'Red line "the file has the column ... already - remove the fixed value or the column". Nothing posted.'],
     ['T36', 'Communication details', [`Change > Upload `, ['ADR2-TEL_NUMBER', 'c'], ', ', ['ADR2-COUNTRY', 'c'], ' and ', ['ADR2-FLG_NOUSE', 'c'], ` for a ${c.whol}; then a row with `, ['ADR3-COUNTRY', 'c'], ' only, for a record without a fax number.'], 'First: number, country and flag changed (check in BP). Second: red line "belongs to a number the record does not have", NOT POSTED.'],
     ['T37', 'Required column without values', 'Create > Upload a file whose column ADRC-NAME1 is there but empty in every row.', 'Red line "Column ADRC-NAME1 ... has no value in any row - a new record needs it". Nothing posted.'],
+    ...(side === 'V' ? [['T38', 'Data line / telebox', [`Create and change with `, ['ADRC-EXTENSION1', 'c'], ' / ', ['ADRC-EXTENSION2', 'c'], ' filled.'], 'Written to the address after the save (SE16N ADRC, fields EXTENSION1 / EXTENSION2). No "NOT taken over" line. Since 11.12.2026; before, the value was dropped with "NOT taken over - SAP shows \"\"".']] : []),
   ];
   body.push(table([700, 2000, 3300, W - 6000], ['ID', 'Scenario', 'Steps', 'Expected result'], S));
 
