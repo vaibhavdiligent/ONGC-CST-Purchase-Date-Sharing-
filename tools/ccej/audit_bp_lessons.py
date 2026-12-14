@@ -97,7 +97,7 @@ need('SAP\'s supplier / customer API buffer is not emptied after a record - WY 1
      r"METHOD reset_bp\..*?CALL METHOD \('CMD_EI_API'\)=>\('INITIALIZE'\)\..*?"
      r"CALL METHOD \('VMD_EI_API'\)=>\('INITIALIZE'\)\..*?ENDMETHOD\.")
 need('the record is not read again after the save - a value SAP dropped or parked (MDS_PPO2) is reported as changed',
-     r"IF lv_posted = abap_true AND p_test = abap_false\.\s*\n\s*addr_direct\([^.]*\.\s*\n\s*dsd_direct\([^.]*\.\s*\n\s*lt_bad = verify\( is_obj = ls_o iv_num = lv_saved \)\.")
+     r"IF lv_posted = abap_true AND p_test = abap_false\.\s*\n\s*addr_direct\([^.]*\.\s*\n\s*dsd_direct\([^.]*\.\s*\n\s*ukm_direct\([^.]*\.\s*\n\s*cpn_direct\([^.]*\.\s*\n\s*lt_bad = verify\( is_obj = ls_o iv_num = lv_saved \)\.")
 need('a value SAP did not take is still logged as "Changed"',
      r"WHEN lv_posted = abap_false OR lv_nottaken = abap_true THEN 'W'")
 need('an added entry (bank account, partner function ...) that is not there after the save is logged as added',
@@ -527,9 +527,11 @@ need('the driver\'s transportation planning point (SAP DSD, /DSD/RP_DRVTPLST-TPL
 need('the driver\'s transportation planning point is never added to the field list (ADD_DSD not called for the general data)',
      r"IF is_g-grp = 'CENT'\.\s*add_dsd\( \)\.")
 need('the planning point is sent in the business partner request - the interface has no place for it',
-     r"LOOP AT is_obj-chg INTO DATA\(ls_c\)\.\s*IF ls_c-fld-dsd = abap_true\.\s*CONTINUE\.\s*ENDIF\.")
+     r"LOOP AT is_obj-chg INTO DATA\(ls_c\)\.\s*IF ls_c-fld-dsd = abap_true OR ls_c-fld-ukm = abap_true "
+     r"OR ls_c-fld-cpn = abap_true\.\s*CONTINUE\.\s*ENDIF\.")
 need('the planning point is not read from its own table - every driver shows an empty cell / every value a change',
-     r"lr_rec = rec\( iv_grp = COND #\( WHEN is_f-dsd = abap_true THEN 'DSDT' ELSE is_f-grp \)")
+     r"lr_rec = rec\( iv_grp = COND #\( WHEN is_f-dsd = abap_true THEN 'DSDT'\s*"
+     r"WHEN is_f-ukm = abap_true THEN 'UKMC'\s*ELSE is_f-grp \)")
 need('the driver\'s other DSD data (licences, lock times, geo coordinates, vehicle space data) is sent as a change '
      '- the save function may overwrite it',
      r"i_upd_vso_cust\s*= space\s*i_upd_dsd_drvtplst = 'U'\s*i_upd_dsd_drvlic\s*= space\s*"
@@ -544,6 +546,46 @@ need('a planning point the driver already has is deleted and inserted again',
      r"IF lv_tplst IS NOT INITIAL AND <lv_otp> = lv_tplst\.\s*lv_have = abap_true\.\s*CONTINUE\.")
 need('the work fields of the planning point carry over from the record before',
      r"CLEAR: lv_why, lv_dgone, lv_kunnr, lv_tplst\.")
+# ---- 14.12.2026: the risk class of SAP Credit Management (LSMW UPD_RSK_CLS, RISK_CLASS) and the names of
+# existing contact persons (KNVK-NAME1 / NAMEV). Neither is in the customer / supplier interface: both are
+# written after the save - the risk class through the credit management classes, the names on the contact's
+# own business partner.
+need('the risk class (SAP Credit Management, UKMBP_CMS-RISK_CLASS) is not offered to the customer',
+     r"METHOD add_ukm\..*?IF gc_side <> 'C'\.\s*RETURN\..*?ddic\( gc_ukmtab \).*?ls_uf-ukm = abap_true\..*?add\( ls_uf \)\.")
+need('the risk class is never added to the field list (ADD_UKM not called for the general data)',
+     r"IF is_g-grp = 'CENT'\.\s*add_dsd\( \)\.\s*add_ukm\( \)\.")
+need('the risk class is not read for the download - every customer shows an empty cell / every value a change',
+     r"METHOD load_ukm\..*?INNER JOIN ukmbp_cms AS c ON c~partner = b~partner.*?put\( iv_grp = 'UKMC'")
+need('the risk class is written for a partner without credit data - a credit profile would be invented',
+     r"METHOD ukm_direct\..*?SELECT SINGLE \* FROM ukmbp_cms WHERE partner = @lv_bp INTO @ls_cms0\.\s*"
+     r"IF sy-subrc <> 0\.\s*CLEAR ls_cms0\.\s*lv_why = ")
+need('the risk class is not written through the credit management classes (read, set, save, commit)',
+     r"METHOD ukm_direct\..*?cl_ukm_facade=>create\(.*?get_bupa_factory\( \).*?get_business_partner\( lv_bp \).*?"
+     r"get_bp_cms\(.*?ls_ucms-risk_class = lv_rc\..*?set_bp_cms\( is_bp_cms = ls_ucms \).*?"
+     r"CALL METHOD lo_ubf->save_all.*?failed\s*= 1.*?BAPI_TRANSACTION_COMMIT")
+need('the risk class is not read again after the save, or a failure is not said',
+     r"SELECT SINGLE risk_class FROM ukmbp_cms WHERE partner = @lv_bp INTO @lv_rnow\.\s*IF sy-subrc <> 0\..*?"
+     r"ELSEIF lv_rnow <> lv_rc\..*?IF lv_why IS NOT INITIAL\.\s*discard\( \)\.\s*mo_log->add\(.*?iv_msg = \|NOT written")
+need('the credit data of a partner stays in the buffer of the credit management classes for the next record',
+     r"IF lo_ubf IS BOUND\.\s*TRY\.\s*lo_ubf->free_all\( \)\.")
+need('the last / first name of a contact person is not offered (KNVK-NAME1 / NAMEV: "missing in Choose fields")',
+     r"IF is_g-grp = 'CONT' AND \( ls_d-fieldname = 'NAME1' OR ls_d-fieldname = 'NAMEV' \)\.\s*"
+     r"ls_f-cpn = abap_true\.\s*add\( ls_f \)\.\s*CONTINUE\.")
+need('a file downloaded with contact numbers and names is refused on upload',
+     r"IF lv_parnr = abap_true\.\s*LOOP AT ct_rows INTO DATA\(ls_pr\)\..*?ENDLOOP\.\s*RETURN\.\s*ENDIF\.\s*"
+     r"(?:\s*\"[^\n]*\n)*\s*IF lv_cl = 0\.")
+need('the name of an existing contact person is not written to the contact\'s own business partner',
+     r"METHOD cpn_direct\..*?FROM cvi_cust_ct_link WHERE customer_cont = @lv_parnr INTO @lv_pg\..*?"
+     r"FROM cvi_vend_ct_link WHERE vendor_cont = @lv_parnr INTO @lv_pg\.\s*ENDIF\.\s*"
+     r"IF sy-subrc <> 0 OR lv_pg IS INITIAL\.\s*CLEAR lv_pg\.\s*lv_why = .*?BP_PERSON-LASTNAME.*?"
+     r"post\( is_ext = ls_p is_obj = ls_po \) = abap_false")
+need('the last name of a contact person can be emptied - its business partner needs one',
+     r"ELSEIF lv_hl = abap_true AND lv_last IS INITIAL\.\s*lv_why = ")
+need('the work fields of a contact person\'s name carry over to the next contact',
+     r"CLEAR: lv_why, lv_parnr, lv_pg, lv_pbp, lv_last, lv_first, lv_hl, lv_hf, ls_nrow, ls_p, ls_po, lr_p\.\s*ENDLOOP\.")
+need('a change that is only a risk class or a contact name is sent through the business partner request empty',
+     r"IF ls_oc-fld-bas = abap_false AND ls_oc-fld-dsd = abap_false\s*AND ls_oc-fld-ukm = abap_false "
+     r"AND ls_oc-fld-cpn = abap_false\.")
 
 if fail:
     print(f'{len(fail)} problem(s):')

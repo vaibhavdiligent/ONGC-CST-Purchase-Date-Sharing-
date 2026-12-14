@@ -120,6 +120,8 @@ def catalogue(side):
         P['KNVP-PARTNER'] = 'PARTNER'
         # SAP DSD: the driver's transportation planning point (LCL_CAT=>ADD_DSD), 14.12.2026
         P['/DSD/RP_DRVTPLST-TPLST'] = 'TPLST'
+        # SAP Credit Management: the risk class (LCL_CAT=>ADD_UKM), 14.12.2026
+        P['UKMBP_CMS-RISK_CLASS'] = 'RISK_CLASS'
         for t, api in (('KNA1', 'CMDS_EI_VMD_CENTRAL_DATA'), ('KNB1', 'CMDS_EI_COMPANY_DATA'),
                        ('KNVV', 'CMDS_EI_SALES_DATA')):
             a = set(flds(api))
@@ -153,7 +155,8 @@ def own_alias(side):
     for a, n in re.findall(r"\( alias = (.+?) name = (.+?) \)", body):
         k = 'KNBK' if side == 'C' else 'LFBK'
         fix = lambda x: x.replace('{ lv_g }', g).replace('{ lv_b }', b).replace('{ lv_s }', s) \
-                         .replace('{ lv_k }', k).replace('{ gc_dsdtab }', '/DSD/RP_DRVTPLST').strip('`|')
+                         .replace('{ lv_k }', k).replace('{ gc_dsdtab }', '/DSD/RP_DRVTPLST') \
+                         .replace('{ gc_ukmtab }', 'UKMBP_CMS').strip('`|')
         A[fix(a)] = fix(n)
     if side == 'C':
         A['KTONR'] = 'KNVP-PARTNER'

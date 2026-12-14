@@ -104,6 +104,9 @@ CLASS lcl_cat DEFINITION FINAL.
     CLASS-METHODS add_table IMPORTING is_g TYPE ty_gdef.
     CLASS-METHODS add_addr.
     CLASS-METHODS add_dsd.
+    "! The risk class of SAP Credit Management (UKMBP_CMS-RISK_CLASS) -
+    "! customer only, written after the save (LCL_UL=>UKM_DIRECT).
+    CLASS-METHODS add_ukm.
     CLASS-METHODS add_comm.
     CLASS-METHODS add_text.
     CLASS-METHODS add_alias.
@@ -494,6 +497,17 @@ CLASS lcl_cat IMPLEMENTATION.
         " function's plant, for instance) stays out of the data fields.
         CONTINUE.
       ENDIF.
+      " The last and first name of a contact person are not in the API's
+      " contact data: in S/4HANA they are the names of the contact's own
+      " business partner (a person). Offered all the same (CCBJI, missing
+      " in Choose fields, 14.12.2026): a new contact person is created from
+      " them (LCL_UL=>TAKE_CONTACTS), an existing one is renamed on its
+      " business partner (LCL_UL=>CPN_DIRECT).
+      IF is_g-grp = 'CONT' AND ( ls_d-fieldname = 'NAME1' OR ls_d-fieldname = 'NAMEV' ).
+        ls_f-cpn = abap_true.
+        add( ls_f ).
+        CONTINUE.
+      ENDIF.
       " The name and address of a customer / supplier are its business
       " partner's address in S/4HANA; CVI writes KNA1 / LFA1 from it. Two of
       " these fields (district ORT02, transport zone LZONE) are still in the
@@ -529,6 +543,7 @@ CLASS lcl_cat IMPLEMENTATION.
     " "WYT3-PARVW, WYT3-PARZA are missing" - with them, the partner).
     IF is_g-grp = 'CENT'.
       add_dsd( ).
+      add_ukm( ).
     ENDIF.
     IF is_g-grp = 'PART'.
       DATA(ls_p) = VALUE ty_fld( name = partner_name( ) grp = 'PART' tab = is_g-tab
@@ -561,6 +576,26 @@ CLASS lcl_cat IMPLEMENTATION.
     ls_df-key = abap_false.
     ls_df-text = `Transportation planning point of the driver (SAP DSD)`.
     add( ls_df ).
+  ENDMETHOD.
+
+  METHOD add_ukm.
+    " SAP Credit Management: the risk class of the business partner (BP,
+    " role UKM000, or UKM_BP - LSMW object UPD_RSK_CLS, column RISK_CLASS).
+    " The customer interface has no place for it: LCL_UL=>UKM_DIRECT writes
+    " it after the save through the credit management classes.
+    IF gc_side <> 'C'.
+      RETURN.
+    ENDIF.
+    DATA(lt_ud) = ddic( gc_ukmtab ).
+    READ TABLE lt_ud INTO DATA(ls_ud) WITH KEY fieldname = 'RISK_CLASS'.
+    IF sy-subrc <> 0.
+      RETURN.
+    ENDIF.
+    DATA(ls_uf) = from_dfies( is_d = ls_ud iv_grp = 'CENT' iv_api = 'RISK_CLASS' ).
+    ls_uf-ukm = abap_true.
+    ls_uf-key = abap_false.
+    ls_uf-text = `Risk class (SAP Credit Management)`.
+    add( ls_uf ).
   ENDMETHOD.
 
   METHOD add_addr.
@@ -815,6 +850,8 @@ CLASS lcl_cat IMPLEMENTATION.
       " by the screen's.
       APPEND VALUE #( alias = `TPLST_01` name = |{ gc_dsdtab }-TPLST| ) TO lt_a.
       APPEND VALUE #( alias = `TPLST` name = |{ gc_dsdtab }-TPLST| ) TO lt_a.
+      " The risk class by its LSMW name (UPD_RSK_CLS).
+      APPEND VALUE #( alias = `RISK_CLASS` name = |{ gc_ukmtab }-RISK_CLASS| ) TO lt_a.
       " The new partner of the LSMW objects UPD_KNVP / UPD_KNVP_3; the one it
       " replaces (KTONR1) is no field - see LCL_UL=>MAP_COLS.
       APPEND VALUE #( alias = gc_newpar name = `KNVP-PARTNER` ) TO lt_a.

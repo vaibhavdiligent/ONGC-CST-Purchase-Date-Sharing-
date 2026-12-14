@@ -138,6 +138,21 @@
 *&     XD02 saves it, and read again. The cell is the driver's planning
 *&     point: a new value replaces the driver's planning points, #CLEAR
 *&     removes them. Offered only where the system has the table.
+*&   - Customer: the risk class of SAP Credit Management
+*&     (UKMBP_CMS-RISK_CLASS; LSMW object UPD_RSK_CLS, column RISK_CLASS)
+*&     is offered (14.12.2026). Not in the customer interface either:
+*&     written after the save through the credit management classes
+*&     (CL_UKM_FACADE / CL_UKM_BUSINESS_PARTNER, as transaction UKM_BP)
+*&     and read again. Only for a partner that has credit management data
+*&     already (role UKM000); a manual risk class is kept by SAP until it
+*&     is changed again.
+*&   - Customer and supplier: the last and first name of an existing
+*&     contact person (KNVK-NAME1 / KNVK-NAMEV) are offered (14.12.2026).
+*&     In S/4HANA they are the names of the contact's own business partner
+*&     (a person, linked by CVI_CUST_CT_LINK / CVI_VEND_CT_LINK): written
+*&     to that partner after the save, from which SAP writes KNVK. A row
+*&     with a contact number changes that contact; rows without one create
+*&     new contact persons as before - not both in one file.
 *&   - Every column of the LSMW objects was traced again through the
 *&     LSMW exports (11.12.2026). Two were not handled as the LSMW did:
 *&     KUNNR of the supplier object BIG_XK01_VENGEN is LFA1-KUNNR
@@ -219,6 +234,14 @@ TYPES: BEGIN OF ty_fld,
                                    " of the business partner interface -
                                    " written after the save with DSD's own
                                    " save function (LCL_UL=>DSD_DIRECT)
+         ukm      TYPE abap_bool,  " SAP Credit Management data of the
+                                   " partner (UKMBP_CMS-RISK_CLASS): written
+                                   " after the save through the credit
+                                   " management classes (LCL_UL=>UKM_DIRECT)
+         cpn      TYPE abap_bool,  " name of an existing contact person
+                                   " (KNVK-NAME1 / NAMEV): the name of the
+                                   " contact's own business partner, written
+                                   " after the save (LCL_UL=>CPN_DIRECT)
          curtab   TYPE tabname,    " an amount only: the table and field of
          curfld   TYPE fieldname,  " the currency it is kept in (LFM1-WAERS)
          tdobj    TYPE tdobject,   " texts only
@@ -284,6 +307,8 @@ CONSTANTS:
   " SAP Direct Store Delivery: the transportation planning points a driver
   " (a customer) may be planned for - XD02, tab of DSD route planning.
   gc_dsdtab TYPE tabname VALUE '/DSD/RP_DRVTPLST',
+  " SAP Credit Management: the credit data of a business partner.
+  gc_ukmtab TYPE tabname VALUE 'UKMBP_CMS',
   " In an entry's key: the row names a partner to be replaced (column
   " KTONR1 of the LSMW objects UPD_KNVP / UPD_KNVP_3) that the record does
   " not have in that partner function (see LCL_UL=>PART_ENTRY).
@@ -1468,6 +1493,9 @@ CLASS lcl_cat DEFINITION FINAL.
     CLASS-METHODS add_table IMPORTING is_g TYPE ty_gdef.
     CLASS-METHODS add_addr.
     CLASS-METHODS add_dsd.
+    "! The risk class of SAP Credit Management (UKMBP_CMS-RISK_CLASS) -
+    "! customer only, written after the save (LCL_UL=>UKM_DIRECT).
+    CLASS-METHODS add_ukm.
     CLASS-METHODS add_comm.
     CLASS-METHODS add_text.
     CLASS-METHODS add_alias.
@@ -1858,6 +1886,17 @@ CLASS lcl_cat IMPLEMENTATION.
         " function's plant, for instance) stays out of the data fields.
         CONTINUE.
       ENDIF.
+      " The last and first name of a contact person are not in the API's
+      " contact data: in S/4HANA they are the names of the contact's own
+      " business partner (a person). Offered all the same (CCBJI, missing
+      " in Choose fields, 14.12.2026): a new contact person is created from
+      " them (LCL_UL=>TAKE_CONTACTS), an existing one is renamed on its
+      " business partner (LCL_UL=>CPN_DIRECT).
+      IF is_g-grp = 'CONT' AND ( ls_d-fieldname = 'NAME1' OR ls_d-fieldname = 'NAMEV' ).
+        ls_f-cpn = abap_true.
+        add( ls_f ).
+        CONTINUE.
+      ENDIF.
       " The name and address of a customer / supplier are its business
       " partner's address in S/4HANA; CVI writes KNA1 / LFA1 from it. Two of
       " these fields (district ORT02, transport zone LZONE) are still in the
@@ -1893,6 +1932,7 @@ CLASS lcl_cat IMPLEMENTATION.
     " "WYT3-PARVW, WYT3-PARZA are missing" - with them, the partner).
     IF is_g-grp = 'CENT'.
       add_dsd( ).
+      add_ukm( ).
     ENDIF.
     IF is_g-grp = 'PART'.
       DATA(ls_p) = VALUE ty_fld( name = partner_name( ) grp = 'PART' tab = is_g-tab
@@ -1925,6 +1965,26 @@ CLASS lcl_cat IMPLEMENTATION.
     ls_df-key = abap_false.
     ls_df-text = `Transportation planning point of the driver (SAP DSD)`.
     add( ls_df ).
+  ENDMETHOD.
+
+  METHOD add_ukm.
+    " SAP Credit Management: the risk class of the business partner (BP,
+    " role UKM000, or UKM_BP - LSMW object UPD_RSK_CLS, column RISK_CLASS).
+    " The customer interface has no place for it: LCL_UL=>UKM_DIRECT writes
+    " it after the save through the credit management classes.
+    IF gc_side <> 'C'.
+      RETURN.
+    ENDIF.
+    DATA(lt_ud) = ddic( gc_ukmtab ).
+    READ TABLE lt_ud INTO DATA(ls_ud) WITH KEY fieldname = 'RISK_CLASS'.
+    IF sy-subrc <> 0.
+      RETURN.
+    ENDIF.
+    DATA(ls_uf) = from_dfies( is_d = ls_ud iv_grp = 'CENT' iv_api = 'RISK_CLASS' ).
+    ls_uf-ukm = abap_true.
+    ls_uf-key = abap_false.
+    ls_uf-text = `Risk class (SAP Credit Management)`.
+    add( ls_uf ).
   ENDMETHOD.
 
   METHOD add_addr.
@@ -2179,6 +2239,8 @@ CLASS lcl_cat IMPLEMENTATION.
       " by the screen's.
       APPEND VALUE #( alias = `TPLST_01` name = |{ gc_dsdtab }-TPLST| ) TO lt_a.
       APPEND VALUE #( alias = `TPLST` name = |{ gc_dsdtab }-TPLST| ) TO lt_a.
+      " The risk class by its LSMW name (UPD_RSK_CLS).
+      APPEND VALUE #( alias = `RISK_CLASS` name = |{ gc_ukmtab }-RISK_CLASS| ) TO lt_a.
       " The new partner of the LSMW objects UPD_KNVP / UPD_KNVP_3; the one it
       " replaces (KTONR1) is no field - see LCL_UL=>MAP_COLS.
       APPEND VALUE #( alias = gc_newpar name = `KNVP-PARTNER` ) TO lt_a.
@@ -4176,6 +4238,10 @@ CLASS lcl_db DEFINITION FINAL.
     "! part DSDT: the first in key order is the value of the field.
     METHODS load_dsd
       IMPORTING it_num TYPE string_table.
+    "! The risk class of SAP Credit Management of each customer's business
+    "! partner, filed under part UKMC.
+    METHODS load_ukm
+      IMPORTING it_num TYPE string_table.
     METHODS load_bp
       IMPORTING is_g   TYPE ty_gdef
                 it_num TYPE string_table.
@@ -4218,6 +4284,9 @@ CLASS lcl_db IMPLEMENTATION.
     ENDIF.
     IF line_exists( it_grp[ table_line = `CENT` ] ) AND lcl_cat=>by_name( |{ gc_dsdtab }-TPLST| )-name IS NOT INITIAL.
       load_dsd( it_num ).
+    ENDIF.
+    IF line_exists( it_grp[ table_line = `CENT` ] ) AND lcl_cat=>by_name( |{ gc_ukmtab }-RISK_CLASS| )-name IS NOT INITIAL.
+      load_ukm( it_num ).
     ENDIF.
   ENDMETHOD.
 
@@ -4596,6 +4665,45 @@ CLASS lcl_db IMPLEMENTATION.
     ENDLOOP.
   ENDMETHOD.
 
+  METHOD load_ukm.
+    IF gc_side <> 'C'.
+      RETURN.
+    ENDIF.
+    DATA lt_uk TYPE RANGE OF kna1-kunnr.
+    CLEAR lt_uk.
+    LOOP AT it_num INTO DATA(lv_un).
+      IF lv_un IS NOT INITIAL.
+        APPEND VALUE #( sign = 'I' option = 'EQ' low = CONV kna1-kunnr( lv_un ) ) TO lt_uk.
+      ENDIF.
+    ENDLOOP.
+    IF lt_uk IS INITIAL.
+      RETURN.
+    ENDIF.
+    " Customer -> its business partner -> the partner's credit data. A
+    " partner without credit data has no record: its cell stays empty.
+    TYPES: BEGIN OF ty_uk,
+             customer   TYPE kunnr,
+             risk_class TYPE ukmbp_cms-risk_class,
+           END OF ty_uk.
+    DATA lt_ur TYPE STANDARD TABLE OF ty_uk WITH EMPTY KEY.
+    CLEAR lt_ur.
+    SELECT l~customer, c~risk_class
+      FROM cvi_cust_link AS l
+      INNER JOIN but000 AS b ON b~partner_guid = l~partner_guid
+      INNER JOIN ukmbp_cms AS c ON c~partner = b~partner
+      WHERE l~customer IN @lt_uk
+      INTO TABLE @lt_ur.
+    LOOP AT lt_ur INTO DATA(ls_ur).
+      DATA lr_uc TYPE REF TO data.
+      CLEAR lr_uc.
+      CREATE DATA lr_uc TYPE ty_uk.
+      ASSIGN lr_uc->* TO FIELD-SYMBOL(<ls_uc>).
+      <ls_uc> = ls_ur.
+      put( iv_grp = 'UKMC' iv_num = CONV string( ls_ur-customer ) iv_key = `` ir_rec = lr_uc ).
+      CLEAR ls_ur.
+    ENDLOOP.
+  ENDMETHOD.
+
   METHOD records.
     LOOP AT mt_rec INTO DATA(ls_r) WHERE grp = iv_grp AND num = iv_num.
       INSERT ls_r INTO TABLE rt.
@@ -4688,7 +4796,10 @@ CLASS lcl_db IMPLEMENTATION.
         lr_rec = rec( iv_grp = 'COMM' iv_num = iv_num iv_key = lv_ck ).
       WHEN OTHERS.
         " The driver's planning point (SAP DSD) has a table of its own.
-        lr_rec = rec( iv_grp = COND #( WHEN is_f-dsd = abap_true THEN 'DSDT' ELSE is_f-grp )
+        " The risk class (SAP Credit Management) too.
+        lr_rec = rec( iv_grp = COND #( WHEN is_f-dsd = abap_true THEN 'DSDT'
+                                       WHEN is_f-ukm = abap_true THEN 'UKMC'
+                                       ELSE is_f-grp )
                       iv_num = iv_num iv_key = iv_key ).
     ENDCASE.
     IF lr_rec IS NOT BOUND.
@@ -6012,6 +6123,22 @@ CLASS lcl_ul DEFINITION FINAL.
       IMPORTING is_obj TYPE ty_obj
                 iv_num TYPE string
                 iv_obj TYPE string.
+    "! The risk class of SAP Credit Management (TY_FLD-UKM,
+    "! UKMBP_CMS-RISK_CLASS): written once the record is saved through the
+    "! credit management classes, as transaction UKM_BP saves it - only for
+    "! a partner that has credit data already. What does not arrive is said
+    "! here with its reason, and found again by VERIFY.
+    CLASS-METHODS ukm_direct
+      IMPORTING is_obj TYPE ty_obj
+                iv_num TYPE string
+                iv_obj TYPE string.
+    "! The names of existing contact persons (TY_FLD-CPN, KNVK-NAME1 /
+    "! KNVK-NAMEV): written once the record is saved to the contact's own
+    "! business partner (a person), from which SAP writes KNVK.
+    CLASS-METHODS cpn_direct
+      IMPORTING is_obj TYPE ty_obj
+                iv_num TYPE string
+                iv_obj TYPE string.
     "! A change that is nothing but such address fields (or the driver's
     "! planning point): there is nothing to send through the business
     "! partner interface.
@@ -6155,8 +6282,9 @@ CLASS lcl_ul IMPLEMENTATION.
           lv_cf    TYPE i,
           lv_ca    TYPE i,
           lv_cp    TYPE i,
+          lv_pn    TYPE i,
           lv_parnr TYPE abap_bool.
-    CLEAR: lv_cl, lv_cf, lv_ca, lv_cp, lv_parnr.
+    CLEAR: lv_cl, lv_cf, lv_ca, lv_cp, lv_pn, lv_parnr.
     LOOP AT ct_head INTO DATA(lv_h).
       DATA(lv_i) = sy-tabix.
       DATA(lv_u) = to_upper( condense( lv_h ) ).
@@ -6183,24 +6311,44 @@ CLASS lcl_ul IMPLEMENTATION.
         WHEN `KNVK-PAFKT`.
           lv_cp = lv_i.
         WHEN `KNVK-PARNR`.
+          lv_pn = lv_i.
           IF col_empty( it_rows = ct_rows iv_idx = lv_i ) = abap_false.
             lv_parnr = abap_true.
           ENDIF.
       ENDCASE.
     ENDLOOP.
+    " Contact persons named by their number (a file downloaded for a
+    " change): the name columns are the names of these contacts - changed
+    " on their business partners after the save (LCL_UL=>CPN_DIRECT, since
+    " 14.12.2026; refused before). A row with a name and no number would be
+    " a new contact person: not in such a file.
+    IF lv_parnr = abap_true.
+      LOOP AT ct_rows INTO DATA(ls_pr).
+        DATA(lv_pnr) = condense( cell( is_row = ls_pr iv_idx = lv_pn ) ).
+        IF lv_pnr IS NOT INITIAL.
+          CONTINUE.
+        ENDIF.
+        DATA(lv_pnm) = COND string( WHEN lv_cl > 0 THEN condense( cell( is_row = ls_pr iv_idx = lv_cl ) ) ).
+        IF lv_pnm IS INITIAL AND lv_cf > 0.
+          lv_pnm = condense( cell( is_row = ls_pr iv_idx = lv_cf ) ).
+        ENDIF.
+        IF lv_pnm IS NOT INITIAL.
+          mo_log->add( iv_row = ls_pr-row iv_field = ct_head[ lv_pn ] iv_type = 'E'
+                       iv_msg = |This row names a contact person ({ lv_pnm }) without a contact number, in a file | &&
+                                |that names contact persons by their number (column { lcl_util=>col_letter( lv_pn ) }) | &&
+                                |- a new contact person has no number yet: put new contact persons in a file of | &&
+                                |their own| ).
+          rv = abap_false.
+        ENDIF.
+        CLEAR: lv_pnm, lv_pnr.
+      ENDLOOP.
+      RETURN.
+    ENDIF.
     " No last name in any row: the file has no new contact person.
     IF lv_cl = 0.
       RETURN.
     ENDIF.
     IF col_empty( it_rows = ct_rows iv_idx = lv_cl ) = abap_true.
-      RETURN.
-    ENDIF.
-    IF lv_parnr = abap_true.
-      mo_log->add( iv_field = ct_head[ lv_cl ] iv_type = 'E'
-                   iv_msg = |The file names contact persons by their number (KNVK-PARNR) and has a name column | &&
-                            |({ lcl_util=>col_letter( lv_cl ) }) for new ones - a new contact person has no number | &&
-                            |yet: put new contact persons in a file of their own| ).
-      rv = abap_false.
       RETURN.
     ENDIF.
     " ---- the grouping of the new partners, if the screen gives one
@@ -7948,7 +8096,8 @@ CLASS lcl_ul IMPLEMENTATION.
       RETURN.
     ENDLOOP.
     LOOP AT is_obj-chg INTO DATA(ls_oc).
-      IF ls_oc-fld-bas = abap_false AND ls_oc-fld-dsd = abap_false.
+      IF ls_oc-fld-bas = abap_false AND ls_oc-fld-dsd = abap_false
+         AND ls_oc-fld-ukm = abap_false AND ls_oc-fld-cpn = abap_false.
         RETURN.
       ENDIF.
     ENDLOOP.
@@ -8263,6 +8412,294 @@ CLASS lcl_ul IMPLEMENTATION.
                    iv_msg = |Planning point(s) { lv_dgone } of the driver replaced by { COND string(
                               WHEN lv_tplst IS INITIAL THEN `none (#CLEAR)` ELSE CONV string( lv_tplst ) ) }| ).
     ENDIF.
+  ENDMETHOD.
+
+  METHOD ukm_direct.
+    DATA ls_uc TYPE ty_chg.
+    CLEAR ls_uc.
+    LOOP AT is_obj-chg INTO DATA(ls_u1) WHERE grp = 'CENT'.
+      IF ls_u1-fld-ukm = abap_true.
+        ls_uc = ls_u1.
+        EXIT.
+      ENDIF.
+    ENDLOOP.
+    IF ls_uc-fld-name IS INITIAL OR iv_num IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(lv_upart) = CONV string( lcl_cat=>grp( 'CENT' )-text ).
+    DATA: lv_why  TYPE string,
+          lv_umsg TYPE string,
+          lv_bp   TYPE bu_partner,
+          lv_rc   TYPE ukmbp_cms-risk_class,
+          lv_rnow TYPE ukmbp_cms-risk_class,
+          ls_cms0 TYPE ukmbp_cms.
+    CLEAR: lv_why, lv_umsg, lv_bp, lv_rc, lv_rnow, ls_cms0.
+    IF ls_uc-new IS BOUND.
+      ASSIGN ls_uc-new->* TO FIELD-SYMBOL(<lv_unew>).
+      IF sy-subrc = 0.
+        lv_rc = <lv_unew>.
+      ENDIF.
+    ENDIF.
+
+    " Only a partner with credit data (role UKM000): the credit profile
+    " - rules, limits, segments - is not the file's to invent.
+    lv_bp = lcl_cfg=>bp_of( CONV #( iv_num ) ).
+    IF lv_bp IS INITIAL.
+      lv_why = `the customer has no business partner`.
+    ELSE.
+      SELECT SINGLE * FROM ukmbp_cms WHERE partner = @lv_bp INTO @ls_cms0.
+      IF sy-subrc <> 0.
+        CLEAR ls_cms0.
+        lv_why = |business partner { lv_bp ALPHA = OUT } has no credit management data - give it the role | &&
+                 |UKM000 (credit profile) in BP or UKM_BP first, then upload the risk class again|.
+      ENDIF.
+    ENDIF.
+
+    DATA lo_ubf TYPE REF TO cl_ukm_bupa_factory.
+    CLEAR lo_ubf.
+    IF lv_why IS INITIAL.
+      TRY.
+          " As UKM_BP does it: the partner's credit data read, the risk class
+          " set, everything else as it stands, saved in the update task.
+          DATA(lo_ufc) = cl_ukm_facade=>create( i_activity           = cl_ukm_cnst_eventing=>bp_maintenance
+                                                i_default_limit_rule = ls_cms0-limit_rule ).
+          lo_ubf = lo_ufc->get_bupa_factory( ).
+          DATA(lo_ubp) = lo_ubf->get_business_partner( lv_bp ).
+          IF lo_ubp IS NOT BOUND.
+            lv_why = |the credit data of business partner { lv_bp ALPHA = OUT } could not be read|.
+          ELSE.
+            DATA ls_ucms TYPE ukm_s_bp_cms.
+            CLEAR ls_ucms.
+            lo_ubp->get_bp_cms( EXPORTING i_check_validity = space
+                                IMPORTING es_bp_cms        = ls_ucms ).
+            ls_ucms-risk_class = lv_rc.
+            lo_ubp->set_bp_cms( is_bp_cms = ls_ucms ).
+            DATA lt_uret TYPE ukm_t_monitor_return.
+            CLEAR lt_uret.
+            CALL METHOD lo_ubf->save_all
+              RECEIVING
+                et_return = lt_uret
+              EXCEPTIONS
+                failed    = 1
+                OTHERS    = 2.
+            DATA(lv_usub) = sy-subrc.
+            " SAP's messages, by component name: the line type of the
+            " return table is not the BAPI's.
+            LOOP AT lt_uret ASSIGNING FIELD-SYMBOL(<ls_urt>).
+              ASSIGN COMPONENT 'MSGTY' OF STRUCTURE <ls_urt> TO FIELD-SYMBOL(<lv_uty>).
+              IF sy-subrc <> 0.
+                CONTINUE.
+              ENDIF.
+              ASSIGN COMPONENT 'MSGID' OF STRUCTURE <ls_urt> TO FIELD-SYMBOL(<lv_uid>).
+              IF sy-subrc <> 0.
+                CONTINUE.
+              ENDIF.
+              ASSIGN COMPONENT 'MSGNO' OF STRUCTURE <ls_urt> TO FIELD-SYMBOL(<lv_uno>).
+              IF sy-subrc <> 0.
+                CONTINUE.
+              ENDIF.
+              IF <lv_uty> NA 'EAX'.
+                CONTINUE.
+              ENDIF.
+              DATA: lv_uv1 TYPE symsgv, lv_uv2 TYPE symsgv, lv_uv3 TYPE symsgv, lv_uv4 TYPE symsgv,
+                    lv_ut  TYPE string.
+              CLEAR: lv_uv1, lv_uv2, lv_uv3, lv_uv4, lv_ut.
+              ASSIGN COMPONENT 'MSGV1' OF STRUCTURE <ls_urt> TO FIELD-SYMBOL(<lv_uv>).
+              IF sy-subrc = 0.
+                lv_uv1 = <lv_uv>.
+              ENDIF.
+              ASSIGN COMPONENT 'MSGV2' OF STRUCTURE <ls_urt> TO <lv_uv>.
+              IF sy-subrc = 0.
+                lv_uv2 = <lv_uv>.
+              ENDIF.
+              ASSIGN COMPONENT 'MSGV3' OF STRUCTURE <ls_urt> TO <lv_uv>.
+              IF sy-subrc = 0.
+                lv_uv3 = <lv_uv>.
+              ENDIF.
+              ASSIGN COMPONENT 'MSGV4' OF STRUCTURE <ls_urt> TO <lv_uv>.
+              IF sy-subrc = 0.
+                lv_uv4 = <lv_uv>.
+              ENDIF.
+              DATA lv_uidc TYPE symsgid.
+              DATA lv_unoc TYPE symsgno.
+              CLEAR: lv_uidc, lv_unoc.
+              lv_uidc = <lv_uid>.
+              lv_unoc = <lv_uno>.
+              MESSAGE ID lv_uidc TYPE 'I' NUMBER lv_unoc WITH lv_uv1 lv_uv2 lv_uv3 lv_uv4 INTO lv_ut.
+              lv_umsg = COND #( WHEN lv_umsg IS INITIAL THEN lv_ut ELSE |{ lv_umsg }; { lv_ut }| ).
+              CLEAR: lv_uv1, lv_uv2, lv_uv3, lv_uv4, lv_ut, lv_uidc, lv_unoc.
+            ENDLOOP.
+            IF lv_usub <> 0 OR lv_umsg IS NOT INITIAL.
+              lv_why = |SAP refused the risk class (CL_UKM_BUPA_FACTORY->SAVE_ALL, return code { lv_usub })| &&
+                       |{ COND string( WHEN lv_umsg IS NOT INITIAL THEN |: { lv_umsg }| ) }|.
+            ELSE.
+              DATA ls_ucr TYPE bapiret2.
+              CLEAR ls_ucr.
+              CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'
+                EXPORTING
+                  wait   = abap_true
+                IMPORTING
+                  return = ls_ucr.
+              IF ls_ucr-type CA 'EAX'.
+                lv_why = |the update did not go through: { ls_ucr-message }|.
+              ENDIF.
+            ENDIF.
+          ENDIF.
+        CATCH cx_root INTO DATA(lx_ukm).
+          lv_why = lx_ukm->get_text( ).
+      ENDTRY.
+    ENDIF.
+    " The credit data of this partner leaves the buffer: a later row of
+    " the file reads it from the database again.
+    IF lo_ubf IS BOUND.
+      TRY.
+          lo_ubf->free_all( ).
+        CATCH cx_root INTO DATA(lx_ufree).
+          IF lv_why IS INITIAL.
+            lv_why = |the credit data buffer could not be released: { lx_ufree->get_text( ) }|.
+          ENDIF.
+      ENDTRY.
+    ENDIF.
+
+    " What SAP holds now.
+    IF lv_why IS INITIAL.
+      SELECT SINGLE risk_class FROM ukmbp_cms WHERE partner = @lv_bp INTO @lv_rnow.
+      IF sy-subrc <> 0.
+        lv_why = |business partner { lv_bp ALPHA = OUT } has no credit data after the save|.
+      ELSEIF lv_rnow <> lv_rc.
+        lv_why = |SAP shows risk class '{ lv_rnow }' after the save|.
+      ENDIF.
+    ENDIF.
+
+    IF lv_why IS NOT INITIAL.
+      discard( ).
+      mo_log->add( iv_row = ls_uc-row iv_obj = iv_obj iv_part = lv_upart iv_field = ls_uc-fld-name
+                   iv_old = ls_uc-oldx iv_new = ls_uc-newx iv_type = 'W'
+                   iv_msg = |NOT written - { lv_why }. Enter the risk class in BP (role UKM000) or UKM_BP| ).
+      RETURN.
+    ENDIF.
+    mo_log->add( iv_row = ls_uc-row iv_obj = iv_obj iv_part = lv_upart iv_field = ls_uc-fld-name
+                 iv_old = ls_uc-oldx iv_new = ls_uc-newx iv_type = 'I'
+                 iv_msg = |Risk class of business partner { lv_bp ALPHA = OUT } set by hand - SAP keeps it | &&
+                          |until it is changed again, its own risk class calculation no longer replaces it| ).
+  ENDMETHOD.
+
+  METHOD cpn_direct.
+    DATA lt_cn TYPE tt_chg.
+    CLEAR lt_cn.
+    LOOP AT is_obj-chg INTO DATA(ls_n1) WHERE grp = 'CONT'.
+      IF ls_n1-fld-cpn = abap_true.
+        APPEND ls_n1 TO lt_cn.
+      ENDIF.
+    ENDLOOP.
+    IF lt_cn IS INITIAL OR iv_num IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(lv_npart) = CONV string( lcl_cat=>grp( 'CONT' )-text ).
+    " One contact person per key (its number), both names in one change.
+    DATA lt_nk TYPE string_table.
+    CLEAR lt_nk.
+    LOOP AT lt_cn INTO DATA(ls_n2).
+      IF NOT line_exists( lt_nk[ table_line = ls_n2-key ] ).
+        APPEND ls_n2-key TO lt_nk.
+      ENDIF.
+    ENDLOOP.
+    LOOP AT lt_nk INTO DATA(lv_nkey).
+      DATA: lv_why   TYPE string,
+            lv_parnr TYPE knvk-parnr,
+            lv_pg    TYPE bu_partner_guid,
+            lv_pbp   TYPE bu_partner,
+            lv_last  TYPE string,
+            lv_first TYPE string,
+            lv_hl    TYPE abap_bool,
+            lv_hf    TYPE abap_bool,
+            ls_nrow  TYPE ty_chg,
+            ls_p     TYPE cvis_ei_extern,
+            ls_po    TYPE ty_obj,
+            lr_p     TYPE REF TO data.
+      CLEAR: lv_why, lv_parnr, lv_pg, lv_pbp, lv_last, lv_first, lv_hl, lv_hf, ls_nrow, ls_p, ls_po, lr_p.
+      LOOP AT lt_cn INTO DATA(ls_n3) WHERE key = lv_nkey.
+        DATA lv_nv TYPE string.
+        CLEAR lv_nv.
+        IF ls_n3-new IS BOUND.
+          ASSIGN ls_n3-new->* TO FIELD-SYMBOL(<lv_nn>).
+          IF sy-subrc = 0.
+            lv_nv = condense( CONV string( <lv_nn> ) ).
+          ENDIF.
+        ENDIF.
+        CASE ls_n3-fld-api.
+          WHEN 'NAME1'.
+            lv_hl   = abap_true.
+            lv_last = lv_nv.
+          WHEN 'NAMEV'.
+            lv_hf    = abap_true.
+            lv_first = lv_nv.
+        ENDCASE.
+        IF ls_nrow-fld-name IS INITIAL OR ls_n3-fld-api = 'NAME1'.
+          ls_nrow = ls_n3.
+        ENDIF.
+        CLEAR: ls_n3, lv_nv.
+      ENDLOOP.
+      TRY.
+          lv_parnr = condense( lv_nkey ).
+          IF lv_parnr IS INITIAL.
+            lv_why = `the row has no contact number`.
+          ELSEIF lv_hl = abap_true AND lv_last IS INITIAL.
+            lv_why = `a contact person is a business partner of its own and needs a last name - it cannot be emptied`.
+          ENDIF.
+          " The contact's own business partner (a person).
+          IF lv_why IS INITIAL.
+            IF gc_side = 'C'.
+              SELECT SINGLE person_guid FROM cvi_cust_ct_link WHERE customer_cont = @lv_parnr INTO @lv_pg.
+            ELSE.
+              SELECT SINGLE person_guid FROM cvi_vend_ct_link WHERE vendor_cont = @lv_parnr INTO @lv_pg.
+            ENDIF.
+            IF sy-subrc <> 0 OR lv_pg IS INITIAL.
+              CLEAR lv_pg.
+              lv_why = |contact { lv_parnr ALPHA = OUT } has no business partner of its own (| &&
+                       |{ COND string( WHEN gc_side = 'C' THEN `CVI_CUST_CT_LINK` ELSE `CVI_VEND_CT_LINK` ) })|.
+            ELSE.
+              lv_pbp = lcl_cfg=>bp_by_guid( lv_pg ).
+              IF lv_pbp IS INITIAL.
+                lv_why = |the business partner of contact { lv_parnr ALPHA = OUT } was not found|.
+              ENDIF.
+            ENDIF.
+          ENDIF.
+          IF lv_why IS INITIAL.
+            GET REFERENCE OF ls_p INTO lr_p.
+            put( ir = lr_p iv_path = `PARTNER-HEADER-OBJECT_TASK`                  iv_val = gc_upd ).
+            put( ir = lr_p iv_path = `PARTNER-HEADER-OBJECT_INSTANCE-BPARTNER`     iv_val = lv_pbp ).
+            put( ir = lr_p iv_path = `PARTNER-HEADER-OBJECT_INSTANCE-BPARTNERGUID` iv_val = lv_pg ).
+            IF lv_hl = abap_true.
+              put( ir = lr_p iv_path = `PARTNER-CENTRAL_DATA-COMMON-DATA-BP_PERSON-LASTNAME`  iv_val = lv_last ).
+              put( ir = lr_p iv_path = `PARTNER-CENTRAL_DATA-COMMON-DATAX-BP_PERSON-LASTNAME` iv_val = abap_true ).
+            ENDIF.
+            IF lv_hf = abap_true.
+              put( ir = lr_p iv_path = `PARTNER-CENTRAL_DATA-COMMON-DATA-BP_PERSON-FIRSTNAME`  iv_val = lv_first ).
+              put( ir = lr_p iv_path = `PARTNER-CENTRAL_DATA-COMMON-DATAX-BP_PERSON-FIRSTNAME` iv_val = abap_true ).
+            ENDIF.
+            " The messages are logged with the contact's row; EXISTS keeps
+            " POST from asking for a customer / supplier of the person.
+            ls_po-tag    = is_obj-tag.
+            ls_po-num    = iv_num.
+            ls_po-row    = ls_nrow-row.
+            ls_po-exists = abap_true.
+            IF post( is_ext = ls_p is_obj = ls_po ) = abap_false.
+              lv_why = |SAP refused the name of business partner { lv_pbp ALPHA = OUT } for the reason(s) | &&
+                       |above (lines starting "SAP:")|.
+            ENDIF.
+          ENDIF.
+        CATCH cx_root INTO DATA(lx_cpn).
+          discard( ).
+          lv_why = lx_cpn->get_text( ).
+      ENDTRY.
+      IF lv_why IS NOT INITIAL.
+        mo_log->add( iv_row = ls_nrow-row iv_obj = iv_obj iv_part = lv_npart iv_field = ls_nrow-fld-name
+                     iv_old = ls_nrow-oldx iv_new = ls_nrow-newx iv_type = 'W'
+                     iv_msg = |NOT written - { lv_why }. Change the name of contact person { lv_nkey } in BP| ).
+      ENDIF.
+      CLEAR: lv_why, lv_parnr, lv_pg, lv_pbp, lv_last, lv_first, lv_hl, lv_hf, ls_nrow, ls_p, ls_po, lr_p.
+    ENDLOOP.
   ENDMETHOD.
 
   METHOD no_place.
@@ -8613,9 +9050,11 @@ CLASS lcl_ul IMPLEMENTATION.
     DATA lv_brs TYPE abap_bool.
     CLEAR: ls_brs, lv_brs.
     LOOP AT is_obj-chg INTO DATA(ls_c).
-      " The driver's planning point (SAP DSD): no place in the request -
-      " written after the save (DSD_DIRECT).
-      IF ls_c-fld-dsd = abap_true.
+      " The driver's planning point (SAP DSD), the risk class (SAP Credit
+      " Management) and the names of existing contact persons: no place in
+      " the request - written after the save (DSD_DIRECT, UKM_DIRECT,
+      " CPN_DIRECT).
+      IF ls_c-fld-dsd = abap_true OR ls_c-fld-ukm = abap_true OR ls_c-fld-cpn = abap_true.
         CONTINUE.
       ENDIF.
       ASSIGN ls_c-new->* TO FIELD-SYMBOL(<lv_new>).
@@ -9814,6 +10253,10 @@ CLASS lcl_ul IMPLEMENTATION.
             addr_direct( is_obj = ls_o iv_num = lv_saved
                          iv_obj = COND string( WHEN lv_saved IS NOT INITIAL THEN lv_saved ELSE lv_obj ) ).
             dsd_direct( is_obj = ls_o iv_num = lv_saved
+                        iv_obj = COND string( WHEN lv_saved IS NOT INITIAL THEN lv_saved ELSE lv_obj ) ).
+            ukm_direct( is_obj = ls_o iv_num = lv_saved
+                        iv_obj = COND string( WHEN lv_saved IS NOT INITIAL THEN lv_saved ELSE lv_obj ) ).
+            cpn_direct( is_obj = ls_o iv_num = lv_saved
                         iv_obj = COND string( WHEN lv_saved IS NOT INITIAL THEN lv_saved ELSE lv_obj ) ).
             lt_bad = verify( is_obj = ls_o iv_num = lv_saved ).
           ENDIF.

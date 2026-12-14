@@ -138,6 +138,21 @@
 *&     XD02 saves it, and read again. The cell is the driver's planning
 *&     point: a new value replaces the driver's planning points, #CLEAR
 *&     removes them. Offered only where the system has the table.
+*&   - Customer: the risk class of SAP Credit Management
+*&     (UKMBP_CMS-RISK_CLASS; LSMW object UPD_RSK_CLS, column RISK_CLASS)
+*&     is offered (14.12.2026). Not in the customer interface either:
+*&     written after the save through the credit management classes
+*&     (CL_UKM_FACADE / CL_UKM_BUSINESS_PARTNER, as transaction UKM_BP)
+*&     and read again. Only for a partner that has credit management data
+*&     already (role UKM000); a manual risk class is kept by SAP until it
+*&     is changed again.
+*&   - Customer and supplier: the last and first name of an existing
+*&     contact person (KNVK-NAME1 / KNVK-NAMEV) are offered (14.12.2026).
+*&     In S/4HANA they are the names of the contact's own business partner
+*&     (a person, linked by CVI_CUST_CT_LINK / CVI_VEND_CT_LINK): written
+*&     to that partner after the save, from which SAP writes KNVK. A row
+*&     with a contact number changes that contact; rows without one create
+*&     new contact persons as before - not both in one file.
 *&   - Every column of the LSMW objects was traced again through the
 *&     LSMW exports (11.12.2026). Two were not handled as the LSMW did:
 *&     KUNNR of the supplier object BIG_XK01_VENGEN is LFA1-KUNNR
@@ -219,6 +234,14 @@ TYPES: BEGIN OF ty_fld,
                                    " of the business partner interface -
                                    " written after the save with DSD's own
                                    " save function (LCL_UL=>DSD_DIRECT)
+         ukm      TYPE abap_bool,  " SAP Credit Management data of the
+                                   " partner (UKMBP_CMS-RISK_CLASS): written
+                                   " after the save through the credit
+                                   " management classes (LCL_UL=>UKM_DIRECT)
+         cpn      TYPE abap_bool,  " name of an existing contact person
+                                   " (KNVK-NAME1 / NAMEV): the name of the
+                                   " contact's own business partner, written
+                                   " after the save (LCL_UL=>CPN_DIRECT)
          curtab   TYPE tabname,    " an amount only: the table and field of
          curfld   TYPE fieldname,  " the currency it is kept in (LFM1-WAERS)
          tdobj    TYPE tdobject,   " texts only
@@ -284,6 +307,8 @@ CONSTANTS:
   " SAP Direct Store Delivery: the transportation planning points a driver
   " (a customer) may be planned for - XD02, tab of DSD route planning.
   gc_dsdtab TYPE tabname VALUE '/DSD/RP_DRVTPLST',
+  " SAP Credit Management: the credit data of a business partner.
+  gc_ukmtab TYPE tabname VALUE 'UKMBP_CMS',
   " In an entry's key: the row names a partner to be replaced (column
   " KTONR1 of the LSMW objects UPD_KNVP / UPD_KNVP_3) that the record does
   " not have in that partner function (see LCL_UL=>PART_ENTRY).

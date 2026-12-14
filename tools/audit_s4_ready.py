@@ -58,6 +58,9 @@ KNOWN = {
     'TSTL', 'TVV3', 'TVKO', 'TVKOV', 'TSPA', 'SKB1', 'DD02L',
     # business partner, and the link to the customer and the supplier
     'BUT000', 'BUT100', 'BUT0ID', 'BUT0BK', 'BUT020', 'BUT021_FS', 'CVI_CUST_LINK', 'CVI_VEND_LINK',
+    # the link of a contact person to its own business partner (field lists checked 14.12.2026 on
+    # sapdatasheet.org: PARTNER_GUID, PERSON_GUID, CUSTOMER_CONT / VENDOR_CONT)
+    'CVI_CUST_CT_LINK', 'CVI_VEND_CT_LINK',
     # the notes on an address and on its numbers (Business Address Services; field lists checked
     # 08.12.2026: ADRCT = ADDRNUMBER, DATE_FROM, NATION, LANGU, REMARK; ADRT = ADDRNUMBER,
     # PERSNUMBER, COMM_TYPE, DATE_FROM, CONSNUMBER, LANGU, REMARK)

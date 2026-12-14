@@ -83,6 +83,10 @@ CLASS lcl_db DEFINITION FINAL.
     "! part DSDT: the first in key order is the value of the field.
     METHODS load_dsd
       IMPORTING it_num TYPE string_table.
+    "! The risk class of SAP Credit Management of each customer's business
+    "! partner, filed under part UKMC.
+    METHODS load_ukm
+      IMPORTING it_num TYPE string_table.
     METHODS load_bp
       IMPORTING is_g   TYPE ty_gdef
                 it_num TYPE string_table.
@@ -125,6 +129,9 @@ CLASS lcl_db IMPLEMENTATION.
     ENDIF.
     IF line_exists( it_grp[ table_line = `CENT` ] ) AND lcl_cat=>by_name( |{ gc_dsdtab }-TPLST| )-name IS NOT INITIAL.
       load_dsd( it_num ).
+    ENDIF.
+    IF line_exists( it_grp[ table_line = `CENT` ] ) AND lcl_cat=>by_name( |{ gc_ukmtab }-RISK_CLASS| )-name IS NOT INITIAL.
+      load_ukm( it_num ).
     ENDIF.
   ENDMETHOD.
 
@@ -503,6 +510,45 @@ CLASS lcl_db IMPLEMENTATION.
     ENDLOOP.
   ENDMETHOD.
 
+  METHOD load_ukm.
+    IF gc_side <> 'C'.
+      RETURN.
+    ENDIF.
+    DATA lt_uk TYPE RANGE OF kna1-kunnr.
+    CLEAR lt_uk.
+    LOOP AT it_num INTO DATA(lv_un).
+      IF lv_un IS NOT INITIAL.
+        APPEND VALUE #( sign = 'I' option = 'EQ' low = CONV kna1-kunnr( lv_un ) ) TO lt_uk.
+      ENDIF.
+    ENDLOOP.
+    IF lt_uk IS INITIAL.
+      RETURN.
+    ENDIF.
+    " Customer -> its business partner -> the partner's credit data. A
+    " partner without credit data has no record: its cell stays empty.
+    TYPES: BEGIN OF ty_uk,
+             customer   TYPE kunnr,
+             risk_class TYPE ukmbp_cms-risk_class,
+           END OF ty_uk.
+    DATA lt_ur TYPE STANDARD TABLE OF ty_uk WITH EMPTY KEY.
+    CLEAR lt_ur.
+    SELECT l~customer, c~risk_class
+      FROM cvi_cust_link AS l
+      INNER JOIN but000 AS b ON b~partner_guid = l~partner_guid
+      INNER JOIN ukmbp_cms AS c ON c~partner = b~partner
+      WHERE l~customer IN @lt_uk
+      INTO TABLE @lt_ur.
+    LOOP AT lt_ur INTO DATA(ls_ur).
+      DATA lr_uc TYPE REF TO data.
+      CLEAR lr_uc.
+      CREATE DATA lr_uc TYPE ty_uk.
+      ASSIGN lr_uc->* TO FIELD-SYMBOL(<ls_uc>).
+      <ls_uc> = ls_ur.
+      put( iv_grp = 'UKMC' iv_num = CONV string( ls_ur-customer ) iv_key = `` ir_rec = lr_uc ).
+      CLEAR ls_ur.
+    ENDLOOP.
+  ENDMETHOD.
+
   METHOD records.
     LOOP AT mt_rec INTO DATA(ls_r) WHERE grp = iv_grp AND num = iv_num.
       INSERT ls_r INTO TABLE rt.
@@ -595,7 +641,10 @@ CLASS lcl_db IMPLEMENTATION.
         lr_rec = rec( iv_grp = 'COMM' iv_num = iv_num iv_key = lv_ck ).
       WHEN OTHERS.
         " The driver's planning point (SAP DSD) has a table of its own.
-        lr_rec = rec( iv_grp = COND #( WHEN is_f-dsd = abap_true THEN 'DSDT' ELSE is_f-grp )
+        " The risk class (SAP Credit Management) too.
+        lr_rec = rec( iv_grp = COND #( WHEN is_f-dsd = abap_true THEN 'DSDT'
+                                       WHEN is_f-ukm = abap_true THEN 'UKMC'
+                                       ELSE is_f-grp )
                       iv_num = iv_num iv_key = iv_key ).
     ENDCASE.
     IF lr_rec IS NOT BOUND.
