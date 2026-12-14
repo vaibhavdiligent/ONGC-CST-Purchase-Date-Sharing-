@@ -122,6 +122,10 @@ def catalogue(side):
         P['/DSD/RP_DRVTPLST-TPLST'] = 'TPLST'
         # SAP Credit Management: the risk class (LCL_CAT=>ADD_UKM), 14.12.2026
         P['UKMBP_CMS-RISK_CLASS'] = 'RISK_CLASS'
+        # Sales texts by their text ID (LCL_CAT=>ADD_TEXT, read from TTXID at run time): the IDs of
+        # CCBJI's driver / dispatcher instructions, from BP > Customer: Texts (14.12.2026)
+        for _t in ('Z910', 'Z911', 'Z918'):
+            P[f'TEXT-KNVV-{_t}'] = f'TEXT-KNVV-{_t}'
         for t, api in (('KNA1', 'CMDS_EI_VMD_CENTRAL_DATA'), ('KNB1', 'CMDS_EI_COMPANY_DATA'),
                        ('KNVV', 'CMDS_EI_SALES_DATA')):
             a = set(flds(api))
@@ -392,6 +396,25 @@ for what, text, pat in (
 for _n in ('KTONR1', 'KTONR2'):
     if _n in L['C']['note'] or _n in L['C']['alias']:
         fail.append(f'{_n} of UPD_KNVP is in the generated LSMW names - the upload reads it itself (gen_lsmw_names.py)')
+
+# ---- 14.12.2026: lines 1 and 2 of one text in two columns (XD02_CCEJ_SD8: TXLINE_01 / TXLINE_02).
+# Both are read as the dispatcher instructions; without the join they were two columns for one field.
+for what, pat in (
+    ('TXLINE_01 / TXLINE_02 are not joined into one text before the columns are read',
+     r"join_lines\( CHANGING ct_head = lt_head ct_rows = lt_rows \)\.\s*\n\s*\n\s*\" ---- 0\. several partners"),
+    ('line 2 of a text is not put after line 1 on a line of its own',
+     r"IF condense\( lv_l2 \) <> ``\.\s*\n\s*lv_l1 = \|\{ lv_l1 \}\{ lv_nl \}\{ lv_l2 \}\|\."),
+    ('the second line column stays in the file - two columns for one text',
+     r"IF lv_j1 > 0\.\s*\n\s*MODIFY ct_head FROM lv_jb INDEX lv_j2\."),
+    ('the lines of one row are carried over to the next row',
+     r"CLEAR: lv_l1, lv_l2, lv_jt\.\s*\n\s*ENDLOOP\."),
+):
+    if not re.search(pat, UL, re.S):
+        fail.append(what)
+for _n, _t in (('LTEXT_11', 'TEXT-KNVV-Z911'), ('LTEXT_12', 'TEXT-KNVV-Z910'), ('LTEXT_14', 'TEXT-KNVV-Z918'),
+               ('TXLINE_01', 'TEXT-KNVV-Z910'), ('TXLINE_02', 'TEXT-KNVV-Z910')):
+    if L['C']['alias'].get(_n) != _t:
+        fail.append(f'LSMW column {_n} is not read as {_t} (BP > Customer: Texts, 14.12.2026)')
 
 if 'IF lcl_cat=>key_optional( ls_f-name ) = abap_true.\n          CONTINUE.' not in UL:
     fail.append('a key that may be blank still needs its column in the file')

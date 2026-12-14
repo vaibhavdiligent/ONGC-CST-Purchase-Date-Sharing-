@@ -43,6 +43,10 @@ KEYNAMES = {'C': {'KUNNR', 'BUKRS', 'VKORG', 'VTWEG', 'SPART'}, 'V': {'LIFNR', '
 # one entry before and after, not "several entries in one row" - read by the upload itself
 # (LCL_UL=>MAP_COLS, LCL_CAT=>ADD_ALIAS).
 REPLACE = {'C': ('KTONR1', 'KTONR2'), 'V': ()}
+# Lines of one long text in columns of their own (XD02_CCEJ_SD8: TXLINE_01, TXLINE_02 - lines 1
+# and 2 of the dispatcher instructions): the upload joins them into one cell (LCL_UL=>JOIN_LINES)
+# before the columns are read - one text, not "several entries in one row".
+JOIN = {'C': ('TXLINE_01', 'TXLINE_02'), 'V': ()}
 OWN = {'POST', 'POST_CODE', 'SUPPL2', 'SUPPL3', 'TEL', 'FAX', 'MOB_NUMBER', 'ZTERM_B', 'ZTERMB',
        'ZTERM_V', 'ZTERMV', 'KTONR', 'KNA1_LOEVM', 'KNB1_LOEVM', 'LFA1_LOEVM', 'LFB1_LOEVM'}
 
@@ -94,6 +98,11 @@ def main():
                 skip.add(n)
             elif how.startswith('OPEN') or not tgt:
                 note.setdefault(n, 'OPEN')
+            elif tgt.startswith('TEXT-'):
+                # a long text by its text ID (TEXT-KNVV-Z911): the program's own text column
+                means[n].add(tgt)
+                if n not in JOIN[key]:
+                    per_obj[(r['LSMW project'], r['Subproject'], r['LSMW object'])][tgt].add(n)
             elif tgt.startswith('TEXT'):
                 note.setdefault(n, 'TEXT')
             elif tgt.startswith('ISJP'):

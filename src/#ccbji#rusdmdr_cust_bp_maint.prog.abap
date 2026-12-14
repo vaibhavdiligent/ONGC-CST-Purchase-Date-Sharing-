@@ -2327,6 +2327,9 @@ CLASS lcl_cat IMPLEMENTATION.
       ( alias = `LAND1` name = `ADRC-COUNTRY` )
       ( alias = `LANGU` name = `ADRC-LANGU` )
       ( alias = `LOCATION` name = `ADRC-LOCATION` )
+      ( alias = `LTEXT_11` name = `TEXT-KNVV-Z911` )
+      ( alias = `LTEXT_12` name = `TEXT-KNVV-Z910` )
+      ( alias = `LTEXT_14` name = `TEXT-KNVV-Z918` )
       ( alias = `MIAB1` name = `KNVA-MIAB1` )
       ( alias = `MIAB2` name = `KNVA-MIAB2` )
       ( alias = `MIBI1` name = `KNVA-MIBI1` )
@@ -2374,6 +2377,8 @@ CLASS lcl_cat IMPLEMENTATION.
       ( alias = `TELF1` name = `ADR2-TEL_NUMBER` )
       ( alias = `TELFX` name = `ADR3-FAX_NUMBER` )
       ( alias = `TITLE` name = `ADRC-TITLE` )
+      ( alias = `TXLINE_01` name = `TEXT-KNVV-Z910` )
+      ( alias = `TXLINE_02` name = `TEXT-KNVV-Z910` )
       ( alias = `VKBUR` name = `KNVV-VKBUR` )
       ( alias = `VRSDG` name = `KNB1-VRSDG` )
       ( alias = `VWERK` name = `KNVV-VWERK` )
@@ -2431,9 +2436,6 @@ CLASS lcl_cat IMPLEMENTATION.
       ( name = `LOT_CU_KNVV_FZG_LOTLRTYP9` code = `LEO` tgt = `` )
       ( name = `LOT_CU_KNVV_ST_UOM` code = `LEO` tgt = `` )
       ( name = `LOT_SC_SLOTTIME` code = `LEO` tgt = `` )
-      ( name = `LTEXT_11` code = `TEXT` tgt = `` )
-      ( name = `LTEXT_12` code = `TEXT` tgt = `` )
-      ( name = `LTEXT_14` code = `TEXT` tgt = `` )
       ( name = `MINRNR` code = `ISJP` tgt = `` )
       ( name = `NODAYS` code = `LEO` tgt = `` )
       ( name = `OVTDUR` code = `LEO` tgt = `` )
@@ -2442,8 +2444,6 @@ CLASS lcl_cat IMPLEMENTATION.
       ( name = `PERNR` code = `LEO` tgt = `` )
       ( name = `SPART` code = `LEO` tgt = `` )
       ( name = `STDATE` code = `LEO` tgt = `` )
-      ( name = `TXLINE_01` code = `TEXT` tgt = `` )
-      ( name = `TXLINE_02` code = `TEXT` tgt = `` )
       ( name = `VBREN_01` code = `OPEN` tgt = `` )
       ( name = `VIRTACCTNR` code = `ISJP` tgt = `` )
       ( name = `VKORG` code = `LEO` tgt = `` )
@@ -5919,6 +5919,13 @@ CLASS lcl_ul DEFINITION FINAL.
     "! NAMEV_01, ABTNR_01, PAFKT_01 - no contact number): their columns are
     "! taken out of the file and kept per row. False: a contact without a
     "! last name, or contacts named by number and by name in one file.
+    "! Lines of one long text in columns of their own (LSMW object
+    "! XD02_CCEJ_SD8: TXLINE_01, TXLINE_02 - lines 1 and 2 of the
+    "! dispatcher instructions): joined into the first column, one line
+    "! each, before the columns are read. The second column leaves the file.
+    CLASS-METHODS join_lines
+      CHANGING ct_head TYPE tt_cell
+               ct_rows TYPE tt_row.
     CLASS-METHODS take_contacts
       CHANGING  ct_head   TYPE tt_cell
                 ct_rows   TYPE tt_row
@@ -6192,6 +6199,61 @@ CLASS lcl_ul IMPLEMENTATION.
         RETURN.
       ENDIF.
     ENDLOOP.
+  ENDMETHOD.
+
+  METHOD join_lines.
+    IF gc_side <> 'C'.
+      RETURN.
+    ENDIF.
+    DATA: lv_j1 TYPE i,
+          lv_j2 TYPE i.
+    CLEAR: lv_j1, lv_j2.
+    LOOP AT ct_head INTO DATA(lv_jh).
+      DATA(lv_ju) = to_upper( condense( lv_jh ) ).
+      IF lv_ju = `TXLINE_01`.
+        lv_j1 = sy-tabix.
+      ELSEIF lv_ju = `TXLINE_02`.
+        lv_j2 = sy-tabix.
+      ENDIF.
+      CLEAR lv_ju.
+    ENDLOOP.
+    " Line 1 alone is the whole text: read as it is (LSMW name).
+    IF lv_j2 = 0.
+      RETURN.
+    ENDIF.
+    DATA(lv_nl) = cl_abap_char_utilities=>newline.
+    DATA(lv_jb) = ``.
+    LOOP AT ct_rows ASSIGNING FIELD-SYMBOL(<ls_jr>).
+      DATA: lv_l1 TYPE string,
+            lv_l2 TYPE string.
+      CLEAR: lv_l1, lv_l2.
+      IF lv_j1 > 0.
+        lv_l1 = cell( is_row = <ls_jr> iv_idx = lv_j1 ).
+      ENDIF.
+      lv_l2 = cell( is_row = <ls_jr> iv_idx = lv_j2 ).
+      " Line 2 without line 1 keeps line 1 empty, as the LSMW wrote it.
+      IF condense( lv_l2 ) <> ``.
+        lv_l1 = |{ lv_l1 }{ lv_nl }{ lv_l2 }|.
+      ENDIF.
+      DATA(lv_jt) = COND i( WHEN lv_j1 > 0 THEN lv_j1 ELSE lv_j2 ).
+      WHILE lines( <ls_jr>-cells ) < lv_jt.
+        APPEND lv_jb TO <ls_jr>-cells.
+      ENDWHILE.
+      MODIFY <ls_jr>-cells FROM lv_l1 INDEX lv_jt.
+      IF lv_j1 > 0 AND lv_j2 <= lines( <ls_jr>-cells ).
+        MODIFY <ls_jr>-cells FROM lv_jb INDEX lv_j2.
+      ENDIF.
+      CLEAR: lv_l1, lv_l2, lv_jt.
+    ENDLOOP.
+    IF lv_j1 > 0.
+      MODIFY ct_head FROM lv_jb INDEX lv_j2.
+    ELSE.
+      DATA(lv_jn) = `TXLINE_01`.
+      MODIFY ct_head FROM lv_jn INDEX lv_j2.
+    ENDIF.
+    mo_log->add( iv_type = 'I'
+                 iv_msg = |Columns TXLINE_01 and TXLINE_02 (LSMW object XD02_CCEJ_SD8) are lines 1 and 2 of one | &&
+                          |text: read together as the dispatcher instructions (TEXT-KNVV-Z910)| ).
   ENDMETHOD.
 
   METHOD take_contacts.
@@ -10003,6 +10065,9 @@ CLASS lcl_ul IMPLEMENTATION.
       mo_log->show( 'The contact person columns of the file cannot be read - nothing was posted'(029) ).
       RETURN.
     ENDIF.
+
+    " ---- 0. lines of one text in two columns (TXLINE_01 / TXLINE_02)
+    join_lines( CHANGING ct_head = lt_head ct_rows = lt_rows ).
 
     " ---- 0. several partners in one row, each to a row of its own
     IF split_partners( CHANGING ct_head = lt_head ct_rows = lt_rows ) = abap_false.
