@@ -276,6 +276,22 @@ CLASS lcl_ul DEFINITION FINAL.
       IMPORTING is_obj TYPE ty_obj
                 iv_num TYPE string
                 iv_obj TYPE string.
+    "! The invoice summary data of Japan (TY_FLD-ISJ, ISJPHIERARCHY): once
+    "! the record is saved, the customer's rows with the file's values are
+    "! handed to the BP interface's route for tables of their own
+    "! (MAINTAIN_NON_CORE_VALUE -> CVIS_EI_EXTERN-EXT_APPL_DATA) and saved
+    "! with a BP call of their own; then read again. SAP's checks of the BP
+    "! tab apply. What does not arrive is said here with its reason.
+    CLASS-METHODS isj_direct
+      IMPORTING is_obj TYPE ty_obj
+                iv_num TYPE string
+                iv_obj TYPE string.
+    "! The file of LSMW object ASG_VIR_ACC: its bank country and bank key
+    "! (BANKS, BANKL) are those of the virtual account, not bank details -
+    "! read as ISJPHIERARCHY-BANKS / -BANKK where the file has the virtual
+    "! account and no bank account number.
+    CLASS-METHODS isj_columns
+      CHANGING ct_head TYPE tt_cell.
     "! The names of existing contact persons (TY_FLD-CPN, KNVK-NAME1 /
     "! KNVK-NAMEV): written once the record is saved to the contact's own
     "! business partner (a person), from which SAP writes KNVK.
@@ -2371,7 +2387,8 @@ CLASS lcl_ul IMPLEMENTATION.
     ENDLOOP.
     LOOP AT is_obj-chg INTO DATA(ls_oc).
       IF ls_oc-fld-bas = abap_false AND ls_oc-fld-dsd = abap_false
-         AND ls_oc-fld-ukm = abap_false AND ls_oc-fld-cpn = abap_false.
+         AND ls_oc-fld-ukm = abap_false AND ls_oc-fld-cpn = abap_false
+         AND ls_oc-fld-isj = abap_false.
         RETURN.
       ENDIF.
     ENDLOOP.
@@ -2858,6 +2875,247 @@ CLASS lcl_ul IMPLEMENTATION.
                           |until it is changed again, its own risk class calculation no longer replaces it| ).
   ENDMETHOD.
 
+  METHOD isj_columns.
+    IF gc_side <> 'C'.
+      RETURN.
+    ENDIF.
+    DATA: lv_cv TYPE i,
+          lv_cn TYPE i,
+          lv_cs TYPE i,
+          lv_cl TYPE i.
+    CLEAR: lv_cv, lv_cn, lv_cs, lv_cl.
+    LOOP AT ct_head INTO DATA(lv_ch).
+      DATA(lv_cu) = to_upper( condense( lv_ch ) ).
+      CASE lv_cu.
+        WHEN `VIRTACCTNR` OR `ISJPHIERARCHY-VIRTACCTNR`.
+          lv_cv = sy-tabix.
+        WHEN `BANKN` OR `KNBK-BANKN`.
+          lv_cn = sy-tabix.
+        WHEN `BANKS`.
+          lv_cs = sy-tabix.
+        WHEN `BANKL`.
+          lv_cl = sy-tabix.
+      ENDCASE.
+      CLEAR lv_cu.
+    ENDLOOP.
+    " Bank details need the account number: a file with it is one of bank
+    " details, and its BANKS / BANKL stay what they are.
+    IF lv_cv = 0 OR lv_cn > 0 OR ( lv_cs = 0 AND lv_cl = 0 ).
+      RETURN.
+    ENDIF.
+    IF lv_cs > 0.
+      DATA(lv_ns) = |{ gc_isjtab }-BANKS|.
+      MODIFY ct_head FROM lv_ns INDEX lv_cs.
+    ENDIF.
+    IF lv_cl > 0.
+      DATA(lv_nl) = |{ gc_isjtab }-BANKK|.
+      MODIFY ct_head FROM lv_nl INDEX lv_cl.
+    ENDIF.
+    mo_log->add( iv_type = 'I'
+                 iv_msg = |The file has the virtual account (VIRTACCTNR) and no bank account number: its columns | &&
+                          |BANKS / BANKL are read as the bank of the virtual account ({ gc_isjtab }-BANKS / | &&
+                          |{ gc_isjtab }-BANKK), not as bank details| ).
+  ENDMETHOD.
+
+  METHOD isj_direct.
+    IF gc_side <> 'C'.
+      RETURN.
+    ENDIF.
+    DATA lt_jc TYPE tt_chg.
+    CLEAR lt_jc.
+    LOOP AT is_obj-chg INTO DATA(ls_j1) WHERE grp = 'COMP'.
+      IF ls_j1-fld-isj = abap_true.
+        APPEND ls_j1 TO lt_jc.
+      ENDIF.
+    ENDLOOP.
+    IF lt_jc IS INITIAL OR iv_num IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(lv_jpart) = CONV string( lcl_cat=>grp( 'COMP' )-text ).
+    DATA: lv_why   TYPE string,
+          lv_kunnr TYPE kna1-kunnr,
+          lv_jbp   TYPE bu_partner,
+          lv_jgd   TYPE bu_partner_guid,
+          lv_jtn   TYPE table_name,
+          lt_jext  TYPE tt_ext_data,
+          lt_jmsg  TYPE bapiret2_t,
+          ls_jx    TYPE cvis_ei_extern,
+          ls_jpo   TYPE ty_obj,
+          lr_jx    TYPE REF TO data,
+          lr_jall  TYPE REF TO data,
+          lr_jnow  TYPE REF TO data.
+    FIELD-SYMBOLS: <lt_jall> TYPE STANDARD TABLE,
+                   <lt_jnow> TYPE STANDARD TABLE,
+                   <ls_jrow> TYPE any.
+    CLEAR: lv_why, lv_kunnr, lv_jbp, lv_jgd, lv_jtn, lt_jext, lt_jmsg, ls_jx, ls_jpo, lr_jx, lr_jall, lr_jnow.
+    lv_kunnr = iv_num.
+    lv_jtn   = gc_isjtab.
+    lv_jbp   = lcl_cfg=>bp_of( lv_kunnr ).
+    lv_jgd   = lcl_cfg=>guid_of( lv_kunnr ).
+    IF lv_jbp IS INITIAL OR lv_jgd IS INITIAL.
+      lv_why = `the customer has no business partner`.
+    ENDIF.
+
+    IF lv_why IS INITIAL.
+      TRY.
+          " ---- the customer's rows as they stand (every company code), with
+          " the file's values put in: what is not in the file does not move
+          CREATE DATA lr_jall TYPE STANDARD TABLE OF (gc_isjtab).
+          ASSIGN lr_jall->* TO <lt_jall>.
+          SELECT * FROM (gc_isjtab)
+            WHERE kunnr = @lv_kunnr
+            ORDER BY PRIMARY KEY
+            INTO TABLE @<lt_jall>.
+          LOOP AT lt_jc INTO DATA(ls_j2).
+            UNASSIGN <ls_jrow>.
+            LOOP AT <lt_jall> ASSIGNING FIELD-SYMBOL(<ls_ja>).
+              ASSIGN COMPONENT 'BUKRS' OF STRUCTURE <ls_ja> TO FIELD-SYMBOL(<lv_jab>).
+              IF sy-subrc = 0 AND condense( CONV string( <lv_jab> ) ) = ls_j2-key.
+                ASSIGN <ls_ja> TO <ls_jrow>.
+                EXIT.
+              ENDIF.
+            ENDLOOP.
+            IF <ls_jrow> IS NOT ASSIGNED.
+              " No invoice summary data in this company code yet.
+              APPEND INITIAL LINE TO <lt_jall> ASSIGNING <ls_jrow>.
+              ASSIGN COMPONENT 'MANDT' OF STRUCTURE <ls_jrow> TO FIELD-SYMBOL(<lv_jm>).
+              IF sy-subrc = 0.
+                <lv_jm> = sy-mandt.
+              ENDIF.
+              ASSIGN COMPONENT 'BUKRS' OF STRUCTURE <ls_jrow> TO FIELD-SYMBOL(<lv_jb>).
+              IF sy-subrc = 0.
+                <lv_jb> = ls_j2-key.
+              ENDIF.
+              ASSIGN COMPONENT 'KUNNR' OF STRUCTURE <ls_jrow> TO FIELD-SYMBOL(<lv_jk>).
+              IF sy-subrc = 0.
+                <lv_jk> = lv_kunnr.
+              ENDIF.
+            ENDIF.
+            ASSIGN COMPONENT ls_j2-fld-fld OF STRUCTURE <ls_jrow> TO FIELD-SYMBOL(<lv_jf>).
+            IF sy-subrc <> 0.
+              lv_why = |table { gc_isjtab } has no field { ls_j2-fld-fld }|.
+              EXIT.
+            ENDIF.
+            IF ls_j2-new IS BOUND AND ls_j2-clear = abap_false.
+              ASSIGN ls_j2-new->* TO FIELD-SYMBOL(<lv_jnew>).
+              IF sy-subrc = 0.
+                <lv_jf> = <lv_jnew>.
+              ENDIF.
+            ELSE.
+              CLEAR <lv_jf>.
+            ENDIF.
+            CLEAR ls_j2.
+          ENDLOOP.
+
+          " ---- handed to the BP interface: SAP packs the rows, the request
+          " carries them with the customer, SAP's own save writes them
+          IF lv_why IS INITIAL.
+            cl_md_bp_maintain=>maintain_non_core_value(
+              EXPORTING i_tabname    = lv_jtn
+                        i_table      = <lt_jall>
+              IMPORTING et_table_ext = lt_jext
+                        e_messages   = lt_jmsg ).
+            LOOP AT lt_jmsg INTO DATA(ls_jm) WHERE type CA 'EAX'.
+              lv_why = |SAP did not take the invoice summary data over (MAINTAIN_NON_CORE_VALUE): { ls_jm-message }|.
+              EXIT.
+            ENDLOOP.
+            IF lv_why IS INITIAL AND lt_jext IS INITIAL.
+              lv_why = `SAP did not take the invoice summary data over (MAINTAIN_NON_CORE_VALUE gave nothing back)`.
+            ENDIF.
+          ENDIF.
+          IF lv_why IS INITIAL.
+            GET REFERENCE OF ls_jx INTO lr_jx.
+            put( ir = lr_jx iv_path = `PARTNER-HEADER-OBJECT_TASK`                  iv_val = gc_upd ).
+            put( ir = lr_jx iv_path = `PARTNER-HEADER-OBJECT_INSTANCE-BPARTNER`     iv_val = lv_jbp ).
+            put( ir = lr_jx iv_path = `PARTNER-HEADER-OBJECT_INSTANCE-BPARTNERGUID` iv_val = lv_jgd ).
+            put( ir = lr_jx iv_path = `CUSTOMER-HEADER-OBJECT_TASK`                 iv_val = gc_upd ).
+            put( ir = lr_jx iv_path = `CUSTOMER-HEADER-OBJECT_INSTANCE-KUNNR`       iv_val = lv_kunnr ).
+            " The company codes the data belongs to, named as changed.
+            DATA lt_jbk TYPE string_table.
+            CLEAR lt_jbk.
+            DATA(lr_jcos) = sub( ir = lr_jx iv_path = `CUSTOMER-COMPANY_DATA-COMPANY` ).
+            LOOP AT lt_jc INTO DATA(ls_j4).
+              IF line_exists( lt_jbk[ table_line = ls_j4-key ] ) OR lr_jcos IS NOT BOUND.
+                CONTINUE.
+              ENDIF.
+              APPEND ls_j4-key TO lt_jbk.
+              DATA(lr_jco) = new_line( lr_jcos ).
+              IF lr_jco IS BOUND.
+                put( ir = lr_jco iv_path = `TASK`           iv_val = gc_upd ).
+                put( ir = lr_jco iv_path = `DATA_KEY-BUKRS` iv_val = ls_j4-key ).
+              ENDIF.
+              CLEAR ls_j4.
+            ENDLOOP.
+            ls_jx-ext_appl_data = lt_jext.
+            " The messages are logged with the record's row; EXISTS: the
+            " customer is there.
+            ls_jpo-tag    = is_obj-tag.
+            ls_jpo-num    = iv_num.
+            ls_jpo-row    = lt_jc[ 1 ]-row.
+            ls_jpo-exists = abap_true.
+            IF post( is_ext = ls_jx is_obj = ls_jpo ) = abap_false.
+              lv_why = `SAP refused the invoice summary data for the reason(s) above (lines starting "SAP:")`.
+            ENDIF.
+          ENDIF.
+        CATCH cx_root INTO DATA(lx_isjw).
+          discard( ).
+          lv_why = lx_isjw->get_text( ).
+      ENDTRY.
+    ENDIF.
+
+    " ---- what SAP holds now, field by field
+    IF lv_why IS INITIAL.
+      TRY.
+          CREATE DATA lr_jnow TYPE STANDARD TABLE OF (gc_isjtab).
+          ASSIGN lr_jnow->* TO <lt_jnow>.
+          SELECT * FROM (gc_isjtab)
+            WHERE kunnr = @lv_kunnr
+            ORDER BY PRIMARY KEY
+            INTO TABLE @<lt_jnow>.
+        CATCH cx_root INTO DATA(lx_isjr).
+          lv_why = |the invoice summary data could not be read again: { lx_isjr->get_text( ) }|.
+      ENDTRY.
+    ENDIF.
+    LOOP AT lt_jc INTO DATA(ls_j3).
+      DATA: lv_jbad TYPE string,
+            lv_jhit TYPE abap_bool.
+      CLEAR: lv_jbad, lv_jhit.
+      lv_jbad = lv_why.
+      IF lv_jbad IS INITIAL.
+        LOOP AT <lt_jnow> ASSIGNING FIELD-SYMBOL(<ls_jn>).
+          ASSIGN COMPONENT 'BUKRS' OF STRUCTURE <ls_jn> TO FIELD-SYMBOL(<lv_jnb>).
+          IF sy-subrc <> 0 OR condense( CONV string( <lv_jnb> ) ) <> ls_j3-key.
+            CONTINUE.
+          ENDIF.
+          lv_jhit = abap_true.
+          ASSIGN COMPONENT ls_j3-fld-fld OF STRUCTURE <ls_jn> TO FIELD-SYMBOL(<lv_jnf>).
+          IF sy-subrc <> 0.
+            lv_jbad = |table { gc_isjtab } has no field { ls_j3-fld-fld }|.
+          ELSEIF ls_j3-new IS BOUND AND ls_j3-clear = abap_false.
+            ASSIGN ls_j3-new->* TO FIELD-SYMBOL(<lv_jwant>).
+            IF sy-subrc = 0 AND <lv_jnf> <> <lv_jwant>.
+              lv_jbad = |SAP shows "{ <lv_jnf> }" after the save|.
+            ENDIF.
+          ELSEIF <lv_jnf> IS NOT INITIAL.
+            lv_jbad = |SAP shows "{ <lv_jnf> }" after the save|.
+          ENDIF.
+          EXIT.
+        ENDLOOP.
+        " No row at all: right only where the file emptied the field.
+        IF lv_jhit = abap_false AND ls_j3-clear = abap_false.
+          lv_jbad = |company code { ls_j3-key } has no invoice summary data after the save|.
+        ENDIF.
+      ENDIF.
+      IF lv_jbad IS NOT INITIAL.
+        mo_log->add( iv_row = ls_j3-row iv_obj = iv_obj iv_part = lv_jpart iv_field = ls_j3-fld-name
+                     iv_old = ls_j3-oldx iv_new = ls_j3-newx iv_type = 'W'
+                     iv_msg = |NOT written - { lv_jbad }. Enter it in BP (role FI Customer, company code | &&
+                              |{ ls_j3-key }, tab "Customer: Ctry-Spec. Enh.")| ).
+      ENDIF.
+      CLEAR: ls_j3, lv_jbad, lv_jhit.
+    ENDLOOP.
+  ENDMETHOD.
+
   METHOD cpn_direct.
     DATA lt_cn TYPE tt_chg.
     CLEAR lt_cn.
@@ -3329,6 +3587,11 @@ CLASS lcl_ul IMPLEMENTATION.
       " the request - written after the save (DSD_DIRECT, UKM_DIRECT,
       " CPN_DIRECT).
       IF ls_c-fld-dsd = abap_true OR ls_c-fld-ukm = abap_true OR ls_c-fld-cpn = abap_true.
+        CONTINUE.
+      ENDIF.
+      " The invoice summary data of Japan: a table of its own - handed to
+      " the BP interface in a call of its own after the save (ISJ_DIRECT).
+      IF ls_c-fld-isj = abap_true.
         CONTINUE.
       ENDIF.
       ASSIGN ls_c-new->* TO FIELD-SYMBOL(<lv_new>).
@@ -4364,6 +4627,9 @@ CLASS lcl_ul IMPLEMENTATION.
       RETURN.
     ENDIF.
 
+    " ---- 0. bank of the virtual account (ASG_VIR_ACC: BANKS / BANKL)
+    isj_columns( CHANGING ct_head = lt_head ).
+
     " ---- 0. lines of one text in two columns (TXLINE_01 / TXLINE_02)
     join_lines( CHANGING ct_head = lt_head ct_rows = lt_rows ).
 
@@ -4540,6 +4806,8 @@ CLASS lcl_ul IMPLEMENTATION.
             ukm_direct( is_obj = ls_o iv_num = lv_saved
                         iv_obj = COND string( WHEN lv_saved IS NOT INITIAL THEN lv_saved ELSE lv_obj ) ).
             cpn_direct( is_obj = ls_o iv_num = lv_saved
+                        iv_obj = COND string( WHEN lv_saved IS NOT INITIAL THEN lv_saved ELSE lv_obj ) ).
+            isj_direct( is_obj = ls_o iv_num = lv_saved
                         iv_obj = COND string( WHEN lv_saved IS NOT INITIAL THEN lv_saved ELSE lv_obj ) ).
             lt_bad = verify( is_obj = ls_o iv_num = lv_saved ).
           ENDIF.

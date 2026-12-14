@@ -97,7 +97,7 @@ need('SAP\'s supplier / customer API buffer is not emptied after a record - WY 1
      r"METHOD reset_bp\..*?CALL METHOD \('CMD_EI_API'\)=>\('INITIALIZE'\)\..*?"
      r"CALL METHOD \('VMD_EI_API'\)=>\('INITIALIZE'\)\..*?ENDMETHOD\.")
 need('the record is not read again after the save - a value SAP dropped or parked (MDS_PPO2) is reported as changed',
-     r"IF lv_posted = abap_true AND p_test = abap_false\.\s*\n\s*addr_direct\([^.]*\.\s*\n\s*dsd_direct\([^.]*\.\s*\n\s*ukm_direct\([^.]*\.\s*\n\s*cpn_direct\([^.]*\.\s*\n\s*lt_bad = verify\( is_obj = ls_o iv_num = lv_saved \)\.")
+     r"IF lv_posted = abap_true AND p_test = abap_false\.\s*\n\s*addr_direct\([^.]*\.\s*\n\s*dsd_direct\([^.]*\.\s*\n\s*ukm_direct\([^.]*\.\s*\n\s*cpn_direct\([^.]*\.\s*\n\s*isj_direct\([^.]*\.\s*\n\s*lt_bad = verify\( is_obj = ls_o iv_num = lv_saved \)\.")
 need('a value SAP did not take is still logged as "Changed"',
      r"WHEN lv_posted = abap_false OR lv_nottaken = abap_true THEN 'W'")
 need('an added entry (bank account, partner function ...) that is not there after the save is logged as added',
@@ -531,7 +531,7 @@ need('the planning point is sent in the business partner request - the interface
      r"OR ls_c-fld-cpn = abap_true\.\s*CONTINUE\.\s*ENDIF\.")
 need('the planning point is not read from its own table - every driver shows an empty cell / every value a change',
      r"lr_rec = rec\( iv_grp = COND #\( WHEN is_f-dsd = abap_true THEN 'DSDT'\s*"
-     r"WHEN is_f-ukm = abap_true THEN 'UKMC'\s*ELSE is_f-grp \)")
+     r"WHEN is_f-ukm = abap_true THEN 'UKMC'\s*WHEN is_f-isj = abap_true THEN 'ISJH'\s*ELSE is_f-grp \)")
 need('the driver\'s other DSD data (licences, lock times, geo coordinates, vehicle space data) is sent as a change '
      '- the save function may overwrite it',
      r"i_upd_vso_cust\s*= space\s*i_upd_dsd_drvtplst = 'U'\s*i_upd_dsd_drvlic\s*= space\s*"
@@ -585,7 +585,7 @@ need('the work fields of a contact person\'s name carry over to the next contact
      r"CLEAR: lv_why, lv_parnr, lv_pg, lv_pbp, lv_last, lv_first, lv_hl, lv_hf, ls_nrow, ls_p, ls_po, lr_p\.\s*ENDLOOP\.")
 need('a change that is only a risk class or a contact name is sent through the business partner request empty',
      r"IF ls_oc-fld-bas = abap_false AND ls_oc-fld-dsd = abap_false\s*AND ls_oc-fld-ukm = abap_false "
-     r"AND ls_oc-fld-cpn = abap_false\.")
+     r"AND ls_oc-fld-cpn = abap_false\s*AND ls_oc-fld-isj = abap_false\.")
 # ---- 14.12.2026: the file of LSMW object UPD_RSK_CLS names its records by business partner (column BP).
 need('a file that names its records by business partner (column BP of UPD_RSK_CLS) is not read',
      r"IF bp_column\( CHANGING ct_head = lt_head ct_rows = lt_rows \) = abap_false\.\s*mo_log->show\(.*?\(034\) \)\.\s*RETURN\.")
@@ -596,6 +596,43 @@ need('a row without a business partner in a BP file goes on without a number - a
      r"IF lv_bv IS INITIAL\.\s*mo_log->add\([^.]*?the record cannot be found\| \)\.\s*rv = abap_false\.\s*CONTINUE\.")
 need('the business partner of one row carries over to the next',
      r"MODIFY <ls_br>-cells FROM lt_bn\[ 1 \] INDEX lv_bi\.\s*CLEAR: lv_bv, lv_bp, lt_bn, lt_bq\.\s*ENDLOOP\.")
+# ---- 14.12.2026: the invoice summary data of Japan (IS-JP, table ISJPHIERARCHY; LSMW UPD_BIL, UPD_INV_SUM_BIL,
+# ASG_VIR_ACC). A table of its own on the BP tab "Ctry-Spec. Enh.": it goes through the BP interface's route
+# for such tables (MAINTAIN_NON_CORE_VALUE -> EXT_APPL_DATA; signature read from the class in Q4R), never by a
+# write of the table itself.
+need('the invoice summary data of Japan (ISJPHIERARCHY) is not offered with the company code data',
+     r"METHOD add_isj\..*?IF gc_side <> 'C'\.\s*RETURN\..*?ddic\( gc_isjtab \).*?iv_grp = 'COMP'.*?ls_jf-isj  = abap_true\."
+     r"\s*ls_jf-qual = abap_true\..*?add\( ls_jf \)\.")
+need('the invoice summary data is never added to the field list (ADD_ISJ not called for the company code data)',
+     r"IF is_g-grp = 'COMP'\.\s*add_isj\( \)\.")
+need('a field of ISJPHIERARCHY takes over a plain column name of another part (BANKS of the bank details)',
+     r"ls_jf-qual = abap_true\.")
+need('the invoice summary data is not read for the download, or not under its company code',
+     r"METHOD load_isj\..*?SELECT \* FROM \(gc_isjtab\)\s*WHERE kunnr IN @lt_jk.*?CATCH cx_root INTO DATA\(lx_isj\)\.\s*"
+     r"APPEND \|Table.*?TO mt_err\..*?put\( iv_grp = 'ISJH' iv_num = CONV string\( <lv_jku> \) "
+     r"iv_key = condense\( CONV string\( <lv_jbu> \) \)")
+need('the invoice summary data is sent in the customer request - the customer structures have no place for it',
+     r"IF ls_c-fld-isj = abap_true\.\s*CONTINUE\.\s*ENDIF\.")
+need('the invoice summary data is not handed to the BP interface (MAINTAIN_NON_CORE_VALUE -> EXT_APPL_DATA -> POST)',
+     r"METHOD isj_direct\..*?cl_md_bp_maintain=>maintain_non_core_value\(\s*EXPORTING i_tabname\s*= lv_jtn\s*"
+     r"i_table\s*= <lt_jall>\s*IMPORTING et_table_ext = lt_jext\s*e_messages\s*= lt_jmsg \)\..*?"
+     r"ls_jx-ext_appl_data = lt_jext\..*?post\( is_ext = ls_jx is_obj = ls_jpo \) = abap_false")
+need('the invoice summary data of the customer\'s other company codes is not handed over as it stands',
+     r"SELECT \* FROM \(gc_isjtab\)\s*WHERE kunnr = @lv_kunnr\s*ORDER BY PRIMARY KEY\s*INTO TABLE @<lt_jall>\.")
+need('a message of MAINTAIN_NON_CORE_VALUE is passed over',
+     r"LOOP AT lt_jmsg INTO DATA\(ls_jm\) WHERE type CA 'EAX'\.\s*lv_why = ")
+need('the invoice summary data is not read again after the save, or what did not arrive is not said',
+     r"INTO TABLE @<lt_jnow>\..*?IF sy-subrc = 0 AND <lv_jnf> <> <lv_jwant>\.\s*lv_jbad = .*?"
+     r"IF lv_jbad IS NOT INITIAL\.\s*mo_log->add\(.*?iv_type = 'W'.*?iv_msg = \|NOT written")
+need('ISJPHIERARCHY is written by the program itself - master data goes through the BP interface only',
+     r"^(?!.*(?:INSERT|UPDATE|MODIFY|DELETE FROM)\s+\(?\s*(?:gc_isjtab|isjphierarchy)\b)", re.S | re.I)
+need('the work fields of one invoice summary field carry over to the next',
+     r"CLEAR: ls_j3, lv_jbad, lv_jhit\.\s*ENDLOOP\.")
+need('BANKS / BANKL of a virtual account file (ASG_VIR_ACC) are read as bank details',
+     r"METHOD isj_columns\..*?IF lv_cv = 0 OR lv_cn > 0 OR \( lv_cs = 0 AND lv_cl = 0 \)\.\s*RETURN\..*?"
+     r"\|\{ gc_isjtab \}-BANKS\|.*?\|\{ gc_isjtab \}-BANKK\|")
+need('the bank columns of a virtual account file are never looked at (ISJ_COLUMNS not called before the columns are read)',
+     r"isj_columns\( CHANGING ct_head = lt_head \)\.\s*(?:\"[^\n]*\n\s*)*join_lines\(")
 
 if fail:
     print(f'{len(fail)} problem(s):')

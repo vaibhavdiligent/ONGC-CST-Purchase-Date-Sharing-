@@ -104,6 +104,10 @@ CLASS lcl_cat DEFINITION FINAL.
     CLASS-METHODS add_table IMPORTING is_g TYPE ty_gdef.
     CLASS-METHODS add_addr.
     CLASS-METHODS add_dsd.
+    "! The invoice summary data of Japan (ISJPHIERARCHY) - customer only,
+    "! with the company code data; written after the save
+    "! (LCL_UL=>ISJ_DIRECT). Offered only where the system has the table.
+    CLASS-METHODS add_isj.
     "! The risk class of SAP Credit Management (UKMBP_CMS-RISK_CLASS) -
     "! customer only, written after the save (LCL_UL=>UKM_DIRECT).
     CLASS-METHODS add_ukm.
@@ -545,6 +549,9 @@ CLASS lcl_cat IMPLEMENTATION.
       add_dsd( ).
       add_ukm( ).
     ENDIF.
+    IF is_g-grp = 'COMP'.
+      add_isj( ).
+    ENDIF.
     IF is_g-grp = 'PART'.
       DATA(ls_p) = VALUE ty_fld( name = partner_name( ) grp = 'PART' tab = is_g-tab
                                  api = 'PARTNER' rollname = 'GPANR' inttype = 'C' leng = 10
@@ -576,6 +583,32 @@ CLASS lcl_cat IMPLEMENTATION.
     ls_df-key = abap_false.
     ls_df-text = `Transportation planning point of the driver (SAP DSD)`.
     add( ls_df ).
+  ENDMETHOD.
+
+  METHOD add_isj.
+    " IS-JP: the invoice summary data of a customer in a company code (BP,
+    " role FI Customer, company code, tab "Customer: Ctry-Spec. Enh." -
+    " LSMW objects UPD_BIL, UPD_INV_SUM_BIL, ASG_VIR_ACC). A table of its
+    " own, keyed by company code and customer: part of the company code
+    " data here, written by LCL_UL=>ISJ_DIRECT. Its fields are named by
+    " table and field only (QUAL): BANKS stays the bank details' country.
+    IF gc_side <> 'C'.
+      RETURN.
+    ENDIF.
+    DATA(lt_jd) = ddic( gc_isjtab ).
+    LOOP AT lt_jd INTO DATA(ls_jd).
+      IF ls_jd-fieldname = 'MANDT' OR ls_jd-fieldname = 'BUKRS' OR ls_jd-fieldname = 'KUNNR'
+         OR ls_jd-fieldname(1) = '.' OR ls_jd-datatype = 'CLNT'.
+        CONTINUE.
+      ENDIF.
+      DATA(ls_jf) = from_dfies( is_d = ls_jd iv_grp = 'COMP' iv_api = ls_jd-fieldname ).
+      ls_jf-isj  = abap_true.
+      ls_jf-qual = abap_true.
+      ls_jf-key  = abap_false.
+      ls_jf-text = |Invoice summary (Japan): { ls_jf-text }|.
+      add( ls_jf ).
+      CLEAR: ls_jd, ls_jf.
+    ENDLOOP.
   ENDMETHOD.
 
   METHOD add_ukm.

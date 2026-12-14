@@ -35,7 +35,8 @@ ADDR = {'NAME1': 'ADRC-NAME1', 'NAME2': 'ADRC-NAME2', 'NAME3': 'ADRC-NAME3', 'NA
         'PSTLZ': 'ADRC-POST_CODE1', 'PSTL2': 'ADRC-POST_CODE2', 'PFACH': 'ADRC-PO_BOX', 'REGIO': 'ADRC-REGION',
         'LAND1': 'ADRC-COUNTRY', 'SPRAS': 'ADRC-LANGU', 'LZONE': 'ADRC-TRANSPZONE', 'TELF1': 'ADR2-TEL_NUMBER',
         'TELFX': 'ADR3-FAX_NUMBER', 'ANRED': 'ADRC-TITLE'}
-SIDE_TABS = {'C': ('KNA1', 'KNB1', 'KNVV', 'KNVI', 'KNVP', 'KNVA', 'KNBK', 'KNVK', 'KNB5', 'KNBW', 'ADR'),
+SIDE_TABS = {'C': ('KNA1', 'KNB1', 'KNVV', 'KNVI', 'KNVP', 'KNVA', 'KNBK', 'KNVK', 'KNB5', 'KNBW', 'ADR',
+                   'ISJPHIERARCHY'),
              'V': ('LFA1', 'LFB1', 'LFM1', 'WYT3', 'LFBK', 'KNVK', 'LFB5', 'LFBW', 'ADR')}
 KEYNAMES = {'C': {'KUNNR', 'BUKRS', 'VKORG', 'VTWEG', 'SPART'}, 'V': {'LIFNR', 'BUKRS', 'EKORG'}}
 # The names the programs already know themselves (LCL_CAT=>ADD_ALIAS): not repeated here.
@@ -43,6 +44,8 @@ KEYNAMES = {'C': {'KUNNR', 'BUKRS', 'VKORG', 'VTWEG', 'SPART'}, 'V': {'LIFNR', '
 # one entry before and after, not "several entries in one row" - read by the upload itself
 # (LCL_UL=>MAP_COLS, LCL_CAT=>ADD_ALIAS).
 REPLACE = {'C': ('KTONR1', 'KTONR2'), 'V': ()}
+# IS-JP invoice summary data (ISJPHIERARCHY, since 14.12.2026 a part of the customer program).
+ISJ_BANK = ('BANKS', 'BANKL')
 # Lines of one long text in columns of their own (XD02_CCEJ_SD8: TXLINE_01, TXLINE_02 - lines 1
 # and 2 of the dispatcher instructions): the upload joins them into one cell (LCL_UL=>JOIN_LINES)
 # before the columns are read - one text, not "several entries in one row".
@@ -105,7 +108,12 @@ def main():
                     per_obj[(r['LSMW project'], r['Subproject'], r['LSMW object'])][tgt].add(n)
             elif tgt.startswith('TEXT'):
                 note.setdefault(n, 'TEXT')
-            elif tgt.startswith('ISJP'):
+            elif tgt.startswith('ISJPHIERARCHY-') and n in ISJ_BANK:
+                # the bank of the virtual account (ASG_VIR_ACC: BANKS, BANKL): the upload reads
+                # these two itself where the file has the virtual account (LCL_UL=>ISJ_COLUMNS) -
+                # in every other file they are the bank details'
+                continue
+            elif tgt.startswith('ISJP') and not tgt.startswith('ISJPHIERARCHY-'):
                 note.setdefault(n, 'ISJP')
             else:
                 ts = norm(tgt, key)

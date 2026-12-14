@@ -83,6 +83,10 @@ CLASS lcl_db DEFINITION FINAL.
     "! part DSDT: the first in key order is the value of the field.
     METHODS load_dsd
       IMPORTING it_num TYPE string_table.
+    "! The invoice summary data of Japan (ISJPHIERARCHY) of each customer,
+    "! filed under part ISJH with the company code as its key.
+    METHODS load_isj
+      IMPORTING it_num TYPE string_table.
     "! The risk class of SAP Credit Management of each customer's business
     "! partner, filed under part UKMC.
     METHODS load_ukm
@@ -129,6 +133,9 @@ CLASS lcl_db IMPLEMENTATION.
     ENDIF.
     IF line_exists( it_grp[ table_line = `CENT` ] ) AND lcl_cat=>by_name( |{ gc_dsdtab }-TPLST| )-name IS NOT INITIAL.
       load_dsd( it_num ).
+    ENDIF.
+    IF line_exists( it_grp[ table_line = `COMP` ] ) AND lcl_cat=>by_name( |{ gc_isjtab }-INVSUMROLE| )-name IS NOT INITIAL.
+      load_isj( it_num ).
     ENDIF.
     IF line_exists( it_grp[ table_line = `CENT` ] ) AND lcl_cat=>by_name( |{ gc_ukmtab }-RISK_CLASS| )-name IS NOT INITIAL.
       load_ukm( it_num ).
@@ -510,6 +517,55 @@ CLASS lcl_db IMPLEMENTATION.
     ENDLOOP.
   ENDMETHOD.
 
+  METHOD load_isj.
+    IF gc_side <> 'C'.
+      RETURN.
+    ENDIF.
+    DATA lt_jk TYPE RANGE OF kna1-kunnr.
+    CLEAR lt_jk.
+    LOOP AT it_num INTO DATA(lv_jn).
+      IF lv_jn IS NOT INITIAL.
+        APPEND VALUE #( sign = 'I' option = 'EQ' low = CONV kna1-kunnr( lv_jn ) ) TO lt_jk.
+      ENDIF.
+    ENDLOOP.
+    IF lt_jk IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA lr_jt TYPE REF TO data.
+    FIELD-SYMBOLS <lt_jt> TYPE STANDARD TABLE.
+    " Named at run time: a system without IS-JP has no such table - said,
+    " not taken for "no invoice summary data".
+    TRY.
+        CREATE DATA lr_jt TYPE STANDARD TABLE OF (gc_isjtab).
+        ASSIGN lr_jt->* TO <lt_jt>.
+        SELECT * FROM (gc_isjtab)
+          WHERE kunnr IN @lt_jk
+          ORDER BY PRIMARY KEY
+          INTO TABLE @<lt_jt>.
+      CATCH cx_root INTO DATA(lx_isj).
+        APPEND |Table { gc_isjtab } (invoice summary data, Japan) could not be read: { lx_isj->get_text( ) }| TO mt_err.
+        RETURN.
+    ENDTRY.
+    LOOP AT <lt_jt> ASSIGNING FIELD-SYMBOL(<ls_jr>).
+      ASSIGN COMPONENT 'KUNNR' OF STRUCTURE <ls_jr> TO FIELD-SYMBOL(<lv_jku>).
+      IF sy-subrc <> 0.
+        CONTINUE.
+      ENDIF.
+      ASSIGN COMPONENT 'BUKRS' OF STRUCTURE <ls_jr> TO FIELD-SYMBOL(<lv_jbu>).
+      IF sy-subrc <> 0.
+        CONTINUE.
+      ENDIF.
+      DATA lr_jc TYPE REF TO data.
+      CLEAR lr_jc.
+      CREATE DATA lr_jc LIKE <ls_jr>.
+      ASSIGN lr_jc->* TO FIELD-SYMBOL(<ls_jc>).
+      <ls_jc> = <ls_jr>.
+      " Keyed as the company code data is (KEY_OF): the company code.
+      put( iv_grp = 'ISJH' iv_num = CONV string( <lv_jku> ) iv_key = condense( CONV string( <lv_jbu> ) )
+           ir_rec = lr_jc ).
+    ENDLOOP.
+  ENDMETHOD.
+
   METHOD load_ukm.
     IF gc_side <> 'C'.
       RETURN.
@@ -644,6 +700,7 @@ CLASS lcl_db IMPLEMENTATION.
         " The risk class (SAP Credit Management) too.
         lr_rec = rec( iv_grp = COND #( WHEN is_f-dsd = abap_true THEN 'DSDT'
                                        WHEN is_f-ukm = abap_true THEN 'UKMC'
+                                       WHEN is_f-isj = abap_true THEN 'ISJH'
                                        ELSE is_f-grp )
                       iv_num = iv_num iv_key = iv_key ).
     ENDCASE.

@@ -122,6 +122,10 @@ def catalogue(side):
         P['/DSD/RP_DRVTPLST-TPLST'] = 'TPLST'
         # SAP Credit Management: the risk class (LCL_CAT=>ADD_UKM), 14.12.2026
         P['UKMBP_CMS-RISK_CLASS'] = 'RISK_CLASS'
+        # IS-JP invoice summary data (LCL_CAT=>ADD_ISJ), 14.12.2026: named by table and field only
+        # (QUAL in the program) - the LSMW names reach them through the generated name table
+        for _f in ('INVSUMROLE', 'INVSUMRECIP', 'INVSUMPAYER', 'PINRNR', 'MINRNR', 'BANKS', 'BANKK', 'VIRTACCTNR'):
+            P[f'ISJPHIERARCHY-{_f}'] = f'ISJPHIERARCHY-{_f}'
         # Sales texts by their text ID (LCL_CAT=>ADD_TEXT, read from TTXID at run time): the IDs of
         # CCBJI's driver / dispatcher instructions, from BP > Customer: Texts (14.12.2026)
         for _t in ('Z910', 'Z911', 'Z918'):

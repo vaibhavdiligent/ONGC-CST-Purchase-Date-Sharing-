@@ -150,6 +150,20 @@
 *&     (column BP): read as the partner's customer where the file has no
 *&     customer number; a partner without a customer, or with several,
 *&     stops the file.
+*&   - Customer: the invoice summary data of Japan (IS-JP, table
+*&     ISJPHIERARCHY: IS role, payer, recipient, number ranges, virtual
+*&     account ... - BP, role FI Customer, company code, tab "Customer:
+*&     Ctry-Spec. Enh."; LSMW objects UPD_BIL, UPD_INV_SUM_BIL,
+*&     ASG_VIR_ACC) is offered with the company code data (14.12.2026).
+*&     It is a table of its own, not in the customer structures: it goes
+*&     through the route SAP's BP interface has for such tables
+*&     (CL_MD_BP_MAINTAIN=>MAINTAIN_NON_CORE_VALUE, handed over in
+*&     CVIS_EI_EXTERN-EXT_APPL_DATA - SAP Help "Central API (Inbound)",
+*&     scenario A; signature read from the class in Q4R), in a call of
+*&     its own after the record is saved, and is read again. SAP's own
+*&     checks of the BP tab apply. The fields are named by table and
+*&     field (ISJPHIERARCHY-INVSUMROLE); the LSMW names INVSUMROLE,
+*&     INVSUMPAYER, MINRNR and VIRTACCTNR are read as them.
 *&   - Customer and supplier: the last and first name of an existing
 *&     contact person (KNVK-NAME1 / KNVK-NAMEV) are offered (14.12.2026).
 *&     In S/4HANA they are the names of the contact's own business partner
@@ -242,6 +256,12 @@ TYPES: BEGIN OF ty_fld,
                                    " partner (UKMBP_CMS-RISK_CLASS): written
                                    " after the save through the credit
                                    " management classes (LCL_UL=>UKM_DIRECT)
+         isj      TYPE abap_bool,  " Japan invoice summary data of a company
+                                   " code (ISJPHIERARCHY): a table of its
+                                   " own on the BP tab "Ctry-Spec. Enh." -
+                                   " written after the save through the BP
+                                   " interface's route for such tables
+                                   " (LCL_UL=>ISJ_DIRECT)
          cpn      TYPE abap_bool,  " name of an existing contact person
                                    " (KNVK-NAME1 / NAMEV): the name of the
                                    " contact's own business partner, written
@@ -311,6 +331,9 @@ CONSTANTS:
   " SAP Direct Store Delivery: the transportation planning points a driver
   " (a customer) may be planned for - XD02, tab of DSD route planning.
   gc_dsdtab TYPE tabname VALUE '/DSD/RP_DRVTPLST',
+  " IS-JP: the invoice summary data of a customer in a company code (BP,
+  " role FI Customer, tab "Customer: Ctry-Spec. Enh.").
+  gc_isjtab TYPE tabname VALUE 'ISJPHIERARCHY',
   " SAP Credit Management: the credit data of a business partner.
   gc_ukmtab TYPE tabname VALUE 'UKMBP_CMS',
   " In an entry's key: the row names a partner to be replaced (column
