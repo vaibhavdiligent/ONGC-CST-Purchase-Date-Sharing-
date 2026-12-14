@@ -586,6 +586,16 @@ need('the work fields of a contact person\'s name carry over to the next contact
 need('a change that is only a risk class or a contact name is sent through the business partner request empty',
      r"IF ls_oc-fld-bas = abap_false AND ls_oc-fld-dsd = abap_false\s*AND ls_oc-fld-ukm = abap_false "
      r"AND ls_oc-fld-cpn = abap_false\.")
+# ---- 14.12.2026: the file of LSMW object UPD_RSK_CLS names its records by business partner (column BP).
+need('a file that names its records by business partner (column BP of UPD_RSK_CLS) is not read',
+     r"IF bp_column\( CHANGING ct_head = lt_head ct_rows = lt_rows \) = abap_false\.\s*mo_log->show\(.*?\(034\) \)\.\s*RETURN\.")
+need('a business partner without a customer, or with several, is not refused - another record could be changed',
+     r"lt_bn = lcl_cfg=>nums_of_bp\( lt_bq \)\.\s*IF lines\( lt_bn \) <> 1\.\s*mo_log->add\(.*?iv_type = 'E'.*?"
+     r"rv = abap_false\.")
+need('a row without a business partner in a BP file goes on without a number - a new record could be created',
+     r"IF lv_bv IS INITIAL\.\s*mo_log->add\([^.]*?the record cannot be found\| \)\.\s*rv = abap_false\.\s*CONTINUE\.")
+need('the business partner of one row carries over to the next',
+     r"MODIFY <ls_br>-cells FROM lt_bn\[ 1 \] INDEX lv_bi\.\s*CLEAR: lv_bv, lv_bp, lt_bn, lt_bq\.\s*ENDLOOP\.")
 
 if fail:
     print(f'{len(fail)} problem(s):')

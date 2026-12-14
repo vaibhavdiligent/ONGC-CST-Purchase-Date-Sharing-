@@ -26,12 +26,11 @@ for r in list(wb['Columns not read'].iter_rows(values_only=True))[1:]:
         cols[(r[1], r[2])].append(r)
 
 # scenarios the LSMW field list (65 objects) does not have
-OWN = {'UPD_RSK_CLS': ('Customer', 'Covered - file needs changes',
+OWN = {'UPD_RSK_CLS': ('Customer', 'Covered - runs as it is',
                        'Credit management (UKM_BP, risk class): field UKMBP_CMS-RISK_CLASS of the customer program '
                        'since 14.12.2026 - written after the save through the credit management classes, for a '
                        'partner that has credit data (role UKM000). To be tested in the system before use',
-                       'The file names the business partner (column BP): name the customer in a column KUNNR '
-                       'instead; column RISK_CLASS is read as it is')}
+                       'Column BP (business partner) is read as its customer, column RISK_CLASS as the risk class')}
 # said in addition to what the replay finds
 ALSO = {'XD02_LFB1A': 'Replayed from the field mapping sent on 08.12.2026 (structure XK02_LFB1A)',
         'CRT_VEND': 'Supplier half (structure XK01_WD) replayed from the field mapping sent on 08.12.2026. The customer '

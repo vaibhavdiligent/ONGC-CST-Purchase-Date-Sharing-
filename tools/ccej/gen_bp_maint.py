@@ -119,6 +119,8 @@ def texts(side):
         ('032', 'Records at most must be 1 or more', '最大レコード数は 1 以上にしてください'),
         ('033', 'Give the numbers or business partners too - company code and organization only limit their entries',
          '番号またはビジネスパートナも指定してください - 会社コードと組織は出力する明細を絞り込むだけです'),
+        ('034', 'The business partner column (BP) of the file cannot be read - nothing was posted',
+         'ファイルのビジネスパートナの列 (BP) を読み込めません - 転記は行われていません'),
         ('040', 'Status', 'ステータス'),
         ('041', 'Row', '行'),
         ('042', 'Number', '番号'),

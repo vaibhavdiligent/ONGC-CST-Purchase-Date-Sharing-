@@ -146,6 +146,10 @@
 *&     and read again. Only for a partner that has credit management data
 *&     already (role UKM000); a manual risk class is kept by SAP until it
 *&     is changed again.
+*&     The file of UPD_RSK_CLS names its records by business partner
+*&     (column BP): read as the partner's customer where the file has no
+*&     customer number; a partner without a customer, or with several,
+*&     stops the file.
 *&   - Customer and supplier: the last and first name of an existing
 *&     contact person (KNVK-NAME1 / KNVK-NAMEV) are offered (14.12.2026).
 *&     In S/4HANA they are the names of the contact's own business partner

@@ -217,6 +217,12 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>034</KEY>
+     <ENTRY>The business partner column (BP) of the file cannot be read - nothing was posted</ENTRY>
+     <LENGTH>80</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>040</KEY>
      <ENTRY>Status</ENTRY>
      <LENGTH>6</LENGTH>
@@ -572,6 +578,12 @@
        <KEY>033</KEY>
        <ENTRY>番号またはビジネスパートナも指定してください - 会社コードと組織は出力する明細を絞り込むだけです</ENTRY>
        <LENGTH>98</LENGTH>
+      </item>
+      <item>
+       <ID>I</ID>
+       <KEY>034</KEY>
+       <ENTRY>ファイルのビジネスパートナの列 (BP) を読み込めません - 転記は行われていません</ENTRY>
+       <LENGTH>80</LENGTH>
       </item>
       <item>
        <ID>I</ID>

@@ -146,6 +146,10 @@
 *&     and read again. Only for a partner that has credit management data
 *&     already (role UKM000); a manual risk class is kept by SAP until it
 *&     is changed again.
+*&     The file of UPD_RSK_CLS names its records by business partner
+*&     (column BP): read as the partner's customer where the file has no
+*&     customer number; a partner without a customer, or with several,
+*&     stops the file.
 *&   - Customer and supplier: the last and first name of an existing
 *&     contact person (KNVK-NAME1 / KNVK-NAMEV) are offered (14.12.2026).
 *&     In S/4HANA they are the names of the contact's own business partner
@@ -5999,6 +6003,15 @@ CLASS lcl_ul DEFINITION FINAL.
     "! NAMEV_01, ABTNR_01, PAFKT_01 - no contact number): their columns are
     "! taken out of the file and kept per row. False: a contact without a
     "! last name, or contacts named by number and by name in one file.
+    "! A file that names its records by business partner (column BP of
+    "! the LSMW object UPD_RSK_CLS, transaction UKM_BP) and has no column
+    "! of the number: each business partner is replaced by its supplier
+    "! and the column becomes the number's. False: a business partner
+    "! without one, or with several - nothing is posted then.
+    CLASS-METHODS bp_column
+      CHANGING  ct_head   TYPE tt_cell
+                ct_rows   TYPE tt_row
+      RETURNING VALUE(rv) TYPE abap_bool.
     "! Lines of one long text in columns of their own (LSMW object
     "! XD02_CCEJ_SD8: TXLINE_01, TXLINE_02 - lines 1 and 2 of the
     "! dispatcher instructions): joined into the first column, one line
@@ -6279,6 +6292,81 @@ CLASS lcl_ul IMPLEMENTATION.
         RETURN.
       ENDIF.
     ENDLOOP.
+  ENDMETHOD.
+
+  METHOD bp_column.
+    rv = abap_true.
+    DATA(ls_bg)   = lcl_cat=>grp( 'CENT' ).
+    DATA(lv_bkey) = |{ ls_bg-tab }-{ ls_bg-numfld }|.
+    DATA: lv_bi TYPE i,
+          lv_ki TYPE i.
+    CLEAR: lv_bi, lv_ki.
+    LOOP AT ct_head INTO DATA(lv_bh).
+      DATA(lv_bu) = to_upper( condense( lv_bh ) ).
+      IF lv_bu = `BP`.
+        lv_bi = sy-tabix.
+      ELSEIF lv_bu = lv_bkey OR lv_bu = ls_bg-numfld.
+        lv_ki = sy-tabix.
+      ENDIF.
+      CLEAR lv_bu.
+    ENDLOOP.
+    IF lv_bi = 0.
+      RETURN.
+    ENDIF.
+    DATA(lv_bw) = COND string( WHEN gc_side = 'C' THEN `customer` ELSE `supplier` ).
+    DATA(lv_bb) = ``.
+    " The file names the record itself as well: that column decides.
+    IF lv_ki > 0.
+      MODIFY ct_head FROM lv_bb INDEX lv_bi.
+      mo_log->add( iv_type = 'I'
+                   iv_msg = |Column BP ({ lcl_util=>col_letter( lv_bi ) }) is not read: the file names its | &&
+                            |records by { lv_bw } number (column { lcl_util=>col_letter( lv_ki ) })| ).
+      RETURN.
+    ENDIF.
+    LOOP AT ct_rows ASSIGNING FIELD-SYMBOL(<ls_br>).
+      DATA: lv_bv  TYPE string,
+            lv_bp  TYPE bu_partner,
+            lt_bn  TYPE string_table,
+            lt_bq  TYPE string_table.
+      CLEAR: lv_bv, lv_bp, lt_bn, lt_bq.
+      lv_bv = to_upper( condense( cell( is_row = <ls_br> iv_idx = lv_bi ) ) ).
+      IF lv_bv IS INITIAL.
+        mo_log->add( iv_row = <ls_br>-row iv_field = ct_head[ lv_bi ] iv_type = 'E'
+                     iv_msg = |This row has no business partner (column { lcl_util=>col_letter( lv_bi ) }) - | &&
+                              |the record cannot be found| ).
+        rv = abap_false.
+        CONTINUE.
+      ENDIF.
+      IF strlen( lv_bv ) > 10.
+        mo_log->add( iv_row = <ls_br>-row iv_field = ct_head[ lv_bi ] iv_new = lv_bv iv_type = 'E'
+                     iv_msg = |"{ lv_bv }" is no business partner number (longer than 10 characters)| ).
+        rv = abap_false.
+        CONTINUE.
+      ENDIF.
+      lv_bp = lv_bv.
+      lv_bp = |{ lv_bp ALPHA = IN }|.
+      APPEND CONV string( lv_bp ) TO lt_bq.
+      lt_bn = lcl_cfg=>nums_of_bp( lt_bq ).
+      IF lines( lt_bn ) <> 1.
+        mo_log->add( iv_row = <ls_br>-row iv_field = ct_head[ lv_bi ] iv_new = lv_bv iv_type = 'E'
+                     iv_msg = COND string( WHEN lt_bn IS INITIAL
+                                THEN |Business partner { lv_bv } does not exist or has no { lv_bw }|
+                                ELSE |Business partner { lv_bv } has { lines( lt_bn ) } { lv_bw }s - name the | &&
+                                     |{ lv_bw } in a column { ls_bg-numfld } instead| ) ).
+        rv = abap_false.
+        CLEAR: lv_bv, lv_bp, lt_bn, lt_bq.
+        CONTINUE.
+      ENDIF.
+      MODIFY <ls_br>-cells FROM lt_bn[ 1 ] INDEX lv_bi.
+      CLEAR: lv_bv, lv_bp, lt_bn, lt_bq.
+    ENDLOOP.
+    IF rv = abap_false.
+      RETURN.
+    ENDIF.
+    MODIFY ct_head FROM lv_bkey INDEX lv_bi.
+    mo_log->add( iv_type = 'I'
+                 iv_msg = |Column BP ({ lcl_util=>col_letter( lv_bi ) }) names business partners: each was read | &&
+                          |as its { lv_bw } ({ lv_bkey })| ).
   ENDMETHOD.
 
   METHOD join_lines.
@@ -10143,6 +10231,12 @@ CLASS lcl_ul IMPLEMENTATION.
     " ---- 0. new contact persons: their columns out of the file
     IF take_contacts( CHANGING ct_head = lt_head ct_rows = lt_rows ) = abap_false.
       mo_log->show( 'The contact person columns of the file cannot be read - nothing was posted'(029) ).
+      RETURN.
+    ENDIF.
+
+    " ---- 0. records named by business partner (column BP)
+    IF bp_column( CHANGING ct_head = lt_head ct_rows = lt_rows ) = abap_false.
+      mo_log->show( 'The business partner column (BP) of the file cannot be read - nothing was posted'(034) ).
       RETURN.
     ENDIF.
 
