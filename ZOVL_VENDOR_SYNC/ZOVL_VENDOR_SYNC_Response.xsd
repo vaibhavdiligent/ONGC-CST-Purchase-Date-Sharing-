@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Response structure CPI returns to ONGC PI/PO for ZOVL_VENDOR_SYNC_SRV
+  (agreed with ONGC, Dec 2026): ONLY these 5 fields.
+  CPI maps them from the OData create response (VendorSet/Vendor).
+    J_1IPANNO  PAN
+    MESSAGE    e.g. "Vendor 7010857 updated in company code OVL."
+    STATUS     S = success (errors come as HTTP 400 with the message)
+    SORTL      sort field
+    ANRED      title
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified" attributeFormDefault="unqualified">
+  <xs:element name="VendorSet">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="Vendor" minOccurs="1" maxOccurs="1">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="J_1IPANNO" minOccurs="0" maxOccurs="1"><xs:simpleType><xs:restriction base="xs:string"><xs:maxLength value="40"/></xs:restriction></xs:simpleType></xs:element>
+              <xs:element name="MESSAGE"   minOccurs="0" maxOccurs="1"><xs:simpleType><xs:restriction base="xs:string"><xs:maxLength value="220"/></xs:restriction></xs:simpleType></xs:element>
+              <xs:element name="STATUS"    minOccurs="0" maxOccurs="1"><xs:simpleType><xs:restriction base="xs:string"><xs:maxLength value="1"/></xs:restriction></xs:simpleType></xs:element>
+              <xs:element name="SORTL"     minOccurs="0" maxOccurs="1"><xs:simpleType><xs:restriction base="xs:string"><xs:maxLength value="10"/></xs:restriction></xs:simpleType></xs:element>
+              <xs:element name="ANRED"     minOccurs="0" maxOccurs="1"><xs:simpleType><xs:restriction base="xs:string"><xs:maxLength value="15"/></xs:restriction></xs:simpleType></xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

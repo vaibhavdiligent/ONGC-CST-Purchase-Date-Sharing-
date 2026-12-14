@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Request CPI posts to ZOVL_VENDOR_SYNC_SRV/VendorSet (Create, Sub Levels = 1).
+     ToBank now carries exactly ONE Bank. No "link" node. -->
+<VendorSet>
+  <Vendor>
+    <LIFNR>7010857</LIFNR>
+    <LAND1>IN</LAND1>
+    <NAME1>HARENDRAPRASAD M YAGNIK</NAME1>
+    <ORT01></ORT01>
+    <ORT02></ORT02>
+    <PSTLZ></PSTLZ>
+    <REGIO></REGIO>
+    <SORTL>EMPLOYEE1</SORTL>
+    <STRAS></STRAS>
+    <ADRNR></ADRNR>
+    <MCOD1>HARENDRAPRASAD M YAGNIK</MCOD1>
+    <MCOD3></MCOD3>
+    <ANRED>Mr.</ANRED>
+    <KONZS>SBIPCSN0</KONZS>
+    <SPRAS>EN</SPRAS>
+    <TELF1></TELF1>
+    <GBORT></GBORT>
+    <J_1IPANNO>AAMPY3931G</J_1IPANNO>
+    <NAME_FIRST></NAME_FIRST>
+    <NAME_LAST></NAME_LAST>
+    <BP_CATEGORY></BP_CATEGORY>
+    <STATUS></STATUS>
+    <ACTION></ACTION>
+    <MESSAGE></MESSAGE>
+    <ToCompanyCode>
+      <CompanyCode>
+        <LIFNR>7010857</LIFNR>
+        <BUKRS>OVL</BUKRS>
+      </CompanyCode>
+    </ToCompanyCode>
+    <ToBank>
+      <Bank>
+        <LIFNR>7010857</LIFNR>
+        <BANKS>IN</BANKS>
+        <BANKL>SBIN0007476</BANKL>
+        <BANKN>10529107519</BANKN>
+      </Bank>
+    </ToBank>
+  </Vendor>
+</VendorSet>

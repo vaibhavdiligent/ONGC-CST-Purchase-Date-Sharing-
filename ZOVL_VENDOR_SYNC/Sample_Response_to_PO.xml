@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Response CPI returns to ONGC PI/PO - only the 5 agreed fields. -->
+<VendorSet>
+  <Vendor>
+    <J_1IPANNO>AAMPY3931G</J_1IPANNO>
+    <MESSAGE>Vendor 7010857 updated in company code OVL.</MESSAGE>
+    <STATUS>S</STATUS>
+    <SORTL>EMPLOYEE1</SORTL>
+    <ANRED>Mr.</ANRED>
+  </Vendor>
+</VendorSet>
