@@ -129,7 +129,7 @@ function build(side) {
     [[['Transaction', 'b']], [[c.tcode, 'c'], ' (if created in the system)']],
     [[['What it maintains', 'b']], `The ${c.whol} master in SAP S/4HANA: the business partner with the ${c.whol} roles ${c.roles}.`],
     [[['Audience', 'b']], 'Functional consultant / key user testing the program'],
-    [[['Date', 'b']], '12.12.2026 (first issued 01.12.2026)'],
+    [[['Date', 'b']], '14.12.2026 (first issued 01.12.2026)'],
   ]));
   body.push(new Paragraph({ children: [new PageBreak()] }));
   body.push(new Paragraph({ children: [b('Contents', { size: 28, color: ACCENT })], spacing: { after: 120 } }));
@@ -508,6 +508,7 @@ function build(side) {
     ['T36', 'Communication details', [`Change > Upload `, ['ADR2-TEL_NUMBER', 'c'], ', ', ['ADR2-COUNTRY', 'c'], ' and ', ['ADR2-FLG_NOUSE', 'c'], ` for a ${c.whol}; then a row with `, ['ADR3-COUNTRY', 'c'], ' only, for a record without a fax number.'], 'First: number, country and flag changed (check in BP). Second: red line "belongs to a number the record does not have", NOT POSTED.'],
     ['T37', 'Required column without values', 'Create > Upload a file whose column ADRC-NAME1 is there but empty in every row.', 'Red line "Column ADRC-NAME1 ... has no value in any row - a new record needs it". Nothing posted.'],
     ...(side === 'V' ? [['T38', 'Data line / telebox', [`Create and change with `, ['ADRC-EXTENSION1', 'c'], ' / ', ['ADRC-EXTENSION2', 'c'], ' filled.'], 'Written to the address after the save (SE16N ADRC, fields EXTENSION1 / EXTENSION2). No "NOT taken over" line. Since 11.12.2026; before, the value was dropped with "NOT taken over - SAP shows \"\"".']] : []),
+    ...(side === 'C' ? [['T39', 'Driver planning point (SAP DSD)', [`Change a driver with `, ['/DSD/RP_DRVTPLST-TPLST', 'c'], ' (or the LSMW column ', ['TPLST_01', 'c'], ') = an existing planning point; then #CLEAR.'], 'Written after the save (XD02 > DSD route planning; SE16N /DSD/RP_DRVTPLST). A driver with other planning points keeps only the file\'s; the list says which were replaced. #CLEAR removes them. Since 14.12.2026.']] : []),
   ];
   body.push(table([700, 2000, 3300, W - 6000], ['ID', 'Scenario', 'Steps', 'Expected result'], S));
 

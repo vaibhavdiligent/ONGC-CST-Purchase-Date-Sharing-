@@ -103,6 +103,7 @@ CLASS lcl_cat DEFINITION FINAL.
     CLASS-METHODS build.
     CLASS-METHODS add_table IMPORTING is_g TYPE ty_gdef.
     CLASS-METHODS add_addr.
+    CLASS-METHODS add_dsd.
     CLASS-METHODS add_comm.
     CLASS-METHODS add_text.
     CLASS-METHODS add_alias.
@@ -526,6 +527,9 @@ CLASS lcl_cat IMPLEMENTATION.
     " only the customer program had the field: a supplier's partner function
     " could be named by its keys but not be given its partner (CCBJI:
     " "WYT3-PARVW, WYT3-PARZA are missing" - with them, the partner).
+    IF is_g-grp = 'CENT'.
+      add_dsd( ).
+    ENDIF.
     IF is_g-grp = 'PART'.
       DATA(ls_p) = VALUE ty_fld( name = partner_name( ) grp = 'PART' tab = is_g-tab
                                  api = 'PARTNER' rollname = 'GPANR' inttype = 'C' leng = 10
@@ -534,6 +538,29 @@ CLASS lcl_cat IMPLEMENTATION.
                                                 ELSE `Partner number (supplier, personnel or contact)` ) ).
       add( ls_p ).
     ENDIF.
+  ENDMETHOD.
+
+  METHOD add_dsd.
+    " SAP Direct Store Delivery: the transportation planning point of a
+    " driver, who is a customer (XD02, tab of DSD route planning, table
+    " /DSD/RP_DRVTPLST - LSMW object XD02_CCEJ_TPPT, column TPLST_01).
+    " Classed with ORTEC LEO until 14.12.2026 because it stands in the same
+    " LSMW object as the LEO depot; it is SAP's own data. The business
+    " partner interface has no place for it: LCL_UL=>DSD_DIRECT writes it
+    " after the save. Offered only where the system has the table.
+    IF gc_side <> 'C'.
+      RETURN.
+    ENDIF.
+    DATA(lt_dd) = ddic( gc_dsdtab ).
+    READ TABLE lt_dd INTO DATA(ls_dd) WITH KEY fieldname = 'TPLST'.
+    IF sy-subrc <> 0.
+      RETURN.
+    ENDIF.
+    DATA(ls_df) = from_dfies( is_d = ls_dd iv_grp = 'CENT' iv_api = 'TPLST' ).
+    ls_df-dsd = abap_true.
+    ls_df-key = abap_false.
+    ls_df-text = `Transportation planning point of the driver (SAP DSD)`.
+    add( ls_df ).
   ENDMETHOD.
 
   METHOD add_addr.
@@ -784,6 +811,10 @@ CLASS lcl_cat IMPLEMENTATION.
     IF gc_side = 'C'.
       APPEND VALUE #( alias = `KTONR` name = `KNVP-PARTNER` ) TO lt_a.
       APPEND VALUE #( alias = `KNVP-KUNN2` name = `KNVP-PARTNER` ) TO lt_a.
+      " The driver's planning point by its LSMW name (XD02_CCEJ_TPPT) and
+      " by the screen's.
+      APPEND VALUE #( alias = `TPLST_01` name = |{ gc_dsdtab }-TPLST| ) TO lt_a.
+      APPEND VALUE #( alias = `TPLST` name = |{ gc_dsdtab }-TPLST| ) TO lt_a.
       " The new partner of the LSMW objects UPD_KNVP / UPD_KNVP_3; the one it
       " replaces (KTONR1) is no field - see LCL_UL=>MAP_COLS.
       APPEND VALUE #( alias = gc_newpar name = `KNVP-PARTNER` ) TO lt_a.

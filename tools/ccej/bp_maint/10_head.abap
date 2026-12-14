@@ -130,6 +130,14 @@
 *&     Until 11.12.2026 it was refused with "Fields of one repeating part
 *&     per file only", although the same choice without a number was
 *&     written (Q4R, variant TEST1_CREAT_DO).
+*&   - Customer: the driver's transportation planning point of SAP
+*&     Direct Store Delivery (/DSD/RP_DRVTPLST-TPLST; LSMW object
+*&     XD02_CCEJ_TPPT, column TPLST_01) is offered (14.12.2026). It is no
+*&     part of the business partner interface: written after the save
+*&     with DSD's own function /DSD/RP_CUST_SAVE_DEBI_DATA, as transaction
+*&     XD02 saves it, and read again. The cell is the driver's planning
+*&     point: a new value replaces the driver's planning points, #CLEAR
+*&     removes them. Offered only where the system has the table.
 *&   - Every column of the LSMW objects was traced again through the
 *&     LSMW exports (11.12.2026). Two were not handled as the LSMW did:
 *&     KUNNR of the supplier object BIG_XK01_VENGEN is LFA1-KUNNR
@@ -206,6 +214,11 @@ TYPES: BEGIN OF ty_fld,
                                    " interface has no place for: written
                                    " through Business Address Services
                                    " after the save (ADRC-EXTENSION1)
+         dsd      TYPE abap_bool,  " SAP Direct Store Delivery data of a
+                                   " driver (/DSD/RP_DRVTPLST-TPLST): no part
+                                   " of the business partner interface -
+                                   " written after the save with DSD's own
+                                   " save function (LCL_UL=>DSD_DIRECT)
          curtab   TYPE tabname,    " an amount only: the table and field of
          curfld   TYPE fieldname,  " the currency it is kept in (LFM1-WAERS)
          tdobj    TYPE tdobject,   " texts only
@@ -268,6 +281,9 @@ CONSTANTS:
   " repeating part the record has no entry of: no record has this key, so
   " the cells stay empty.
   gc_noentry TYPE string VALUE '<->',
+  " SAP Direct Store Delivery: the transportation planning points a driver
+  " (a customer) may be planned for - XD02, tab of DSD route planning.
+  gc_dsdtab TYPE tabname VALUE '/DSD/RP_DRVTPLST',
   " In an entry's key: the row names a partner to be replaced (column
   " KTONR1 of the LSMW objects UPD_KNVP / UPD_KNVP_3) that the record does
   " not have in that partner function (see LCL_UL=>PART_ENTRY).

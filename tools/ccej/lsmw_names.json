@@ -151,7 +151,6 @@
    "PERNR": "LEO",
    "SPART": "LEO",
    "STDATE": "LEO",
-   "TPLST_01": "LEO",
    "TXLINE_01": "TEXT",
    "TXLINE_02": "TEXT",
    "VBREN_01": "OPEN",

@@ -908,6 +908,13 @@ CASES = [
     # ---- MMS, 11.12.2026: syntax error at activation - a field of dictionary type LOCATION in TO_UPPER ----
     ('"IS_DOC-STREET4" must be a character-like data object - ZSD_MMS_SUCC_FACT_UPLD does not activate (11.12.2026)', 'src/zsd_mms_succ_fact_upld.prog.abap', 'cipla/audit_mms_doc.py', [('src/zsd_mms_succ_fact_upld.prog.abap', 'to_upper( ls_adrc_now-location )   <> to_upper( lv_line5 )', 'to_upper( ls_adrc_now-location )   <> to_upper( is_doc-street4 )')]),
     ('"IS_DOC-STREET4" must be a character-like data object - ZSD_MMS_DOC_UPLD does not activate (11.12.2026)', 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py', [('src/zsd_mms_doc_upld.prog.abap', 'to_upper( ls_adrc_now-location )   <> to_upper( lv_line5 )', 'to_upper( ls_adrc_now-location )   <> to_upper( is_doc-street4 )')]),
+    # ---- CCBJI, 14.12.2026: the driver's transportation planning point of SAP DSD ----
+    ("CCBJI: driver's transportation planning point (TPLST_01) not offered - classed with ORTEC LEO (14.12.2026)", 'tools/ccej/bp_maint/30_cat.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/30_cat.abap', "    IF is_g-grp = 'CENT'.\n      add_dsd( ).\n    ENDIF.\n", '')]),
+    ("CCBJI LSMW files: column TPLST_01 of XD02_CCEJ_TPPT not read as the driver's planning point", 'tools/ccej/bp_maint/30_cat.abap', 'ccej/audit_lsmw_headings.py', [('tools/ccej/bp_maint/30_cat.abap', '      APPEND VALUE #( alias = `TPLST_01` name = |{ gc_dsdtab }-TPLST| ) TO lt_a.\n', '')]),
+    ('CCBJI: planning point sent in the business partner request', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/60_ul.abap', '      IF ls_c-fld-dsd = abap_true.\n        CONTINUE.\n      ENDIF.\n      ASSIGN ls_c-new->* TO FIELD-SYMBOL(<lv_new>).', '      ASSIGN ls_c-new->* TO FIELD-SYMBOL(<lv_new>).')]),
+    ('CCBJI: planning point not written after the save', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/60_ul.abap', '            dsd_direct( is_obj = ls_o iv_num = lv_saved\n', '            CLEAR lv_saved.\n            dsd_direct( is_obj = ls_o iv_num = lv_saved\n')]),
+    ("CCBJI: driver's geo coordinates sent as a change with the planning point - overwritten", 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/60_ul.abap', '              i_upd_dsd_geo      = space\n', "              i_upd_dsd_geo      = 'U'\n")]),
+    ('CCBJI: planning point read from KNA1 - empty for every driver', 'tools/ccej/bp_maint/40_data.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/40_data.abap', "COND #( WHEN is_f-dsd = abap_true THEN 'DSDT' ELSE is_f-grp )", 'is_f-grp')]),
 ]
 
 

@@ -79,6 +79,10 @@ CLASS lcl_db DEFINITION FINAL.
                 it_num TYPE string_table.
     METHODS load_addr
       IMPORTING it_num TYPE string_table.
+    "! The driver's transportation planning points (SAP DSD), filed under
+    "! part DSDT: the first in key order is the value of the field.
+    METHODS load_dsd
+      IMPORTING it_num TYPE string_table.
     METHODS load_bp
       IMPORTING is_g   TYPE ty_gdef
                 it_num TYPE string_table.
@@ -118,6 +122,9 @@ CLASS lcl_db IMPLEMENTATION.
     ENDLOOP.
     IF line_exists( it_grp[ table_line = `ADDR` ] ) OR line_exists( it_grp[ table_line = `COMM` ] ).
       load_addr( it_num ).
+    ENDIF.
+    IF line_exists( it_grp[ table_line = `CENT` ] ) AND lcl_cat=>by_name( |{ gc_dsdtab }-TPLST| )-name IS NOT INITIAL.
+      load_dsd( it_num ).
     ENDIF.
   ENDMETHOD.
 
@@ -449,6 +456,53 @@ CLASS lcl_db IMPLEMENTATION.
     ENDLOOP.
   ENDMETHOD.
 
+  METHOD load_dsd.
+    DATA lt_dk TYPE RANGE OF kna1-kunnr.
+    CLEAR lt_dk.
+    LOOP AT it_num INTO DATA(lv_dn).
+      IF lv_dn IS NOT INITIAL.
+        APPEND VALUE #( sign = 'I' option = 'EQ' low = CONV kna1-kunnr( lv_dn ) ) TO lt_dk.
+      ENDIF.
+    ENDLOOP.
+    IF lt_dk IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA lr_dt TYPE REF TO data.
+    FIELD-SYMBOLS <lt_dt> TYPE STANDARD TABLE.
+    " Named at run time: a system without SAP DSD has no such table - said,
+    " not taken for "no planning point".
+    TRY.
+        CREATE DATA lr_dt TYPE STANDARD TABLE OF (gc_dsdtab).
+        ASSIGN lr_dt->* TO <lt_dt>.
+        SELECT * FROM (gc_dsdtab)
+          WHERE kunnr IN @lt_dk
+          ORDER BY PRIMARY KEY
+          INTO TABLE @<lt_dt>.
+      CATCH cx_root INTO DATA(lx_dsd).
+        APPEND |Table { gc_dsdtab } (planning points of a driver) could not be read: { lx_dsd->get_text( ) }| TO mt_err.
+        RETURN.
+    ENDTRY.
+    DATA lv_last TYPE string.
+    CLEAR lv_last.
+    LOOP AT <lt_dt> ASSIGNING FIELD-SYMBOL(<ls_dr>).
+      ASSIGN COMPONENT 'KUNNR' OF STRUCTURE <ls_dr> TO FIELD-SYMBOL(<lv_dk>).
+      IF sy-subrc <> 0.
+        CONTINUE.
+      ENDIF.
+      " The first planning point of each driver (key order) is the value.
+      IF CONV string( <lv_dk> ) = lv_last.
+        CONTINUE.
+      ENDIF.
+      lv_last = <lv_dk>.
+      DATA lr_dc TYPE REF TO data.
+      CLEAR lr_dc.
+      CREATE DATA lr_dc LIKE <ls_dr>.
+      ASSIGN lr_dc->* TO FIELD-SYMBOL(<ls_dc>).
+      <ls_dc> = <ls_dr>.
+      put( iv_grp = 'DSDT' iv_num = CONV string( <lv_dk> ) iv_key = `` ir_rec = lr_dc ).
+    ENDLOOP.
+  ENDMETHOD.
+
   METHOD records.
     LOOP AT mt_rec INTO DATA(ls_r) WHERE grp = iv_grp AND num = iv_num.
       INSERT ls_r INTO TABLE rt.
@@ -540,7 +594,9 @@ CLASS lcl_db IMPLEMENTATION.
         DATA(lv_ck) = COND string( WHEN is_f-api = 'MOBILE' THEN `MOB` ELSE CONV string( is_f-tab ) ).
         lr_rec = rec( iv_grp = 'COMM' iv_num = iv_num iv_key = lv_ck ).
       WHEN OTHERS.
-        lr_rec = rec( iv_grp = is_f-grp iv_num = iv_num iv_key = iv_key ).
+        " The driver's planning point (SAP DSD) has a table of its own.
+        lr_rec = rec( iv_grp = COND #( WHEN is_f-dsd = abap_true THEN 'DSDT' ELSE is_f-grp )
+                      iv_num = iv_num iv_key = iv_key ).
     ENDCASE.
     IF lr_rec IS NOT BOUND.
       RETURN.

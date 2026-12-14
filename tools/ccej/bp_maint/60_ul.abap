@@ -241,8 +241,19 @@ CLASS lcl_ul DEFINITION FINAL.
       IMPORTING is_obj TYPE ty_obj
                 iv_num TYPE string
                 iv_obj TYPE string.
-    "! A change that is nothing but such address fields: there is nothing
-    "! to send through the business partner interface.
+    "! The driver's transportation planning point of SAP Direct Store
+    "! Delivery (TY_FLD-DSD, /DSD/RP_DRVTPLST-TPLST): written once the
+    "! record is saved with DSD's own save function, as XD02 saves it. The
+    "! cell is the driver's planning point: a new value replaces the
+    "! planning points the driver has, #CLEAR removes them. What does not
+    "! arrive is said here with its reason, and found again by VERIFY.
+    CLASS-METHODS dsd_direct
+      IMPORTING is_obj TYPE ty_obj
+                iv_num TYPE string
+                iv_obj TYPE string.
+    "! A change that is nothing but such address fields (or the driver's
+    "! planning point): there is nothing to send through the business
+    "! partner interface.
     CLASS-METHODS only_bas
       IMPORTING is_obj    TYPE ty_obj
       RETURNING VALUE(rv) TYPE abap_bool.
@@ -2176,7 +2187,7 @@ CLASS lcl_ul IMPLEMENTATION.
       RETURN.
     ENDLOOP.
     LOOP AT is_obj-chg INTO DATA(ls_oc).
-      IF ls_oc-fld-bas = abap_false.
+      IF ls_oc-fld-bas = abap_false AND ls_oc-fld-dsd = abap_false.
         RETURN.
       ENDIF.
     ENDLOOP.
@@ -2315,6 +2326,181 @@ CLASS lcl_ul IMPLEMENTATION.
                      iv_old = ls_bc-oldx iv_new = ls_bc-newx iv_type = 'W'
                      iv_msg = |NOT written - { lv_why }. Enter the value in BP (address)| ).
       ENDLOOP.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD dsd_direct.
+    DATA ls_dc TYPE ty_chg.
+    CLEAR ls_dc.
+    LOOP AT is_obj-chg INTO DATA(ls_d1) WHERE grp = 'CENT'.
+      IF ls_d1-fld-dsd = abap_true.
+        ls_dc = ls_d1.
+        EXIT.
+      ENDIF.
+    ENDLOOP.
+    IF ls_dc-fld-name IS INITIAL OR iv_num IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(lv_dpart) = CONV string( lcl_cat=>grp( 'CENT' )-text ).
+    DATA: lv_why  TYPE string,
+          lv_dgone TYPE string,
+          lv_kunnr TYPE kna1-kunnr,
+          lv_tplst TYPE c LENGTH 4.
+    CLEAR: lv_why, lv_dgone, lv_kunnr, lv_tplst.
+    lv_kunnr = iv_num.
+    IF ls_dc-new IS BOUND.
+      ASSIGN ls_dc-new->* TO FIELD-SYMBOL(<lv_dnew>).
+      lv_tplst = <lv_dnew>.
+    ENDIF.
+
+    DATA: lr_all TYPE REF TO data, lr_ins TYPE REF TO data, lr_del TYPE REF TO data,
+          lr_li  TYPE REF TO data, lr_ld  TYPE REF TO data,
+          lr_ki  TYPE REF TO data, lr_kd  TYPE REF TO data, lr_ku TYPE REF TO data,
+          lr_vso TYPE REF TO data, lr_geo TYPE REF TO data.
+    FIELD-SYMBOLS: <lt_all> TYPE STANDARD TABLE, <lt_ins> TYPE STANDARD TABLE,
+                   <lt_del> TYPE STANDARD TABLE, <lt_li> TYPE STANDARD TABLE,
+                   <lt_ld>  TYPE STANDARD TABLE, <lt_ki> TYPE STANDARD TABLE,
+                   <lt_kd>  TYPE STANDARD TABLE, <lt_ku> TYPE STANDARD TABLE,
+                   <ls_vso> TYPE any, <ls_geo> TYPE any.
+    TRY.
+        " The tables and structures of SAP DSD, named at run time: a
+        " system without DSD gives a reason here, not a dump.
+        CREATE DATA lr_all TYPE STANDARD TABLE OF (gc_dsdtab).
+        CREATE DATA lr_ins TYPE STANDARD TABLE OF (gc_dsdtab).
+        CREATE DATA lr_del TYPE STANDARD TABLE OF (gc_dsdtab).
+        CREATE DATA lr_li  TYPE STANDARD TABLE OF ('/DSD/RP_DRVLIC').
+        CREATE DATA lr_ld  TYPE STANDARD TABLE OF ('/DSD/RP_DRVLIC').
+        CREATE DATA lr_ki  TYPE STANDARD TABLE OF ('/DSD/RP_DRVLOCK').
+        CREATE DATA lr_kd  TYPE STANDARD TABLE OF ('/DSD/RP_DRVLOCK').
+        CREATE DATA lr_ku  TYPE STANDARD TABLE OF ('/DSD/RP_DRVLOCK').
+        DATA(lv_tvso) = `/VSO/R_CUST`.
+        DATA(lv_tgeo) = `/DSD/RP_DEBGEO`.
+        CREATE DATA lr_vso TYPE (lv_tvso).
+        CREATE DATA lr_geo TYPE (lv_tgeo).
+        ASSIGN: lr_all->* TO <lt_all>, lr_ins->* TO <lt_ins>, lr_del->* TO <lt_del>,
+                lr_li->* TO <lt_li>, lr_ld->* TO <lt_ld>, lr_ki->* TO <lt_ki>,
+                lr_kd->* TO <lt_kd>, lr_ku->* TO <lt_ku>,
+                lr_vso->* TO <ls_vso>, lr_geo->* TO <ls_geo>.
+
+        SELECT * FROM (gc_dsdtab)
+          WHERE kunnr = @lv_kunnr
+          ORDER BY PRIMARY KEY
+          INTO TABLE @<lt_all>.
+        " The other DSD data of the driver goes to the save function as it
+        " stands, with "no change": nothing of it may move.
+        SELECT SINGLE * FROM (lv_tvso) WHERE kunnr = @lv_kunnr INTO @<ls_vso>.
+        IF sy-subrc <> 0.
+          CLEAR <ls_vso>.
+        ENDIF.
+        SELECT SINGLE * FROM (lv_tgeo) WHERE kunnr = @lv_kunnr INTO @<ls_geo>.
+        IF sy-subrc <> 0.
+          CLEAR <ls_geo>.
+        ENDIF.
+
+        " ---- what goes, what comes: the driver keeps the file's planning
+        " point only (#CLEAR: none)
+        DATA lv_have TYPE abap_bool.
+        CLEAR lv_have.
+        LOOP AT <lt_all> ASSIGNING FIELD-SYMBOL(<ls_old>).
+          ASSIGN COMPONENT 'TPLST' OF STRUCTURE <ls_old> TO FIELD-SYMBOL(<lv_otp>).
+          IF sy-subrc <> 0.
+            CONTINUE.
+          ENDIF.
+          IF lv_tplst IS NOT INITIAL AND <lv_otp> = lv_tplst.
+            lv_have = abap_true.
+            CONTINUE.
+          ENDIF.
+          APPEND <ls_old> TO <lt_del>.
+          lv_dgone = COND #( WHEN lv_dgone IS INITIAL THEN |{ <lv_otp> }| ELSE |{ lv_dgone }, { <lv_otp> }| ).
+        ENDLOOP.
+        IF lv_tplst IS NOT INITIAL AND lv_have = abap_false.
+          APPEND INITIAL LINE TO <lt_ins> ASSIGNING FIELD-SYMBOL(<ls_new>).
+          ASSIGN COMPONENT 'MANDT' OF STRUCTURE <ls_new> TO FIELD-SYMBOL(<lv_nm>).
+          IF sy-subrc = 0.
+            <lv_nm> = sy-mandt.
+          ENDIF.
+          ASSIGN COMPONENT 'KUNNR' OF STRUCTURE <ls_new> TO FIELD-SYMBOL(<lv_nk>).
+          IF sy-subrc = 0.
+            <lv_nk> = lv_kunnr.
+          ENDIF.
+          ASSIGN COMPONENT 'TPLST' OF STRUCTURE <ls_new> TO FIELD-SYMBOL(<lv_nt>).
+          IF sy-subrc = 0.
+            <lv_nt> = lv_tplst.
+          ELSE.
+            lv_why = |table { gc_dsdtab } has no field TPLST|.
+          ENDIF.
+        ENDIF.
+
+        IF lv_why IS INITIAL AND ( <lt_ins> IS NOT INITIAL OR <lt_del> IS NOT INITIAL ).
+          " As XD02 does it: the driver's DSD data read into the function
+          " group first, then saved - planning points with "update", the
+          " rest without a change indicator.
+          CALL FUNCTION '/DSD/RP_CUST_READ_DEBI_DATA'
+            EXPORTING
+              i_kunnr       = lv_kunnr
+            EXCEPTIONS
+              error_message = 1
+              OTHERS        = 2.
+          IF sy-subrc <> 0.
+            lv_why = |the driver's DSD data could not be read (/DSD/RP_CUST_READ_DEBI_DATA, return code { sy-subrc })|.
+          ENDIF.
+        ENDIF.
+        IF lv_why IS INITIAL AND ( <lt_ins> IS NOT INITIAL OR <lt_del> IS NOT INITIAL ).
+          CALL FUNCTION '/DSD/RP_CUST_SAVE_DEBI_DATA'
+            EXPORTING
+              i_activity         = 'V'
+              i_kunnr            = lv_kunnr
+              i_vso_cust         = <ls_vso>
+              i_dsd_geo          = <ls_geo>
+              i_upd_vso_cust     = space
+              i_upd_dsd_drvtplst = 'U'
+              i_upd_dsd_drvlic   = space
+              i_upd_dsd_drvlock  = space
+              i_upd_dsd_geo      = space
+            TABLES
+              t_drvtplst_ins     = <lt_ins>
+              t_drvtplst_del     = <lt_del>
+              t_drvlic_ins       = <lt_li>
+              t_drvlic_del       = <lt_ld>
+              t_drvlock_ins      = <lt_ki>
+              t_drvlock_del      = <lt_kd>
+              t_drvlock_upd      = <lt_ku>
+            EXCEPTIONS
+              error_message      = 1
+              OTHERS             = 2.
+          IF sy-subrc <> 0.
+            lv_why = |SAP refused the planning point (/DSD/RP_CUST_SAVE_DEBI_DATA, return code { sy-subrc }| &&
+                      |{ COND string( WHEN sy-msgid IS NOT INITIAL THEN |, { sy-msgid } { sy-msgno }| ) })|.
+          ELSE.
+            DATA ls_dcr TYPE bapiret2.
+            CLEAR ls_dcr.
+            CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'
+              EXPORTING
+                wait   = abap_true
+              IMPORTING
+                return = ls_dcr.
+            IF ls_dcr-type CA 'EAX'.
+              lv_why = |the update did not go through: { ls_dcr-message }|.
+            ENDIF.
+          ENDIF.
+        ENDIF.
+      CATCH cx_root INTO DATA(lx_dsdw).
+        lv_why = lx_dsdw->get_text( ).
+    ENDTRY.
+
+    IF lv_why IS NOT INITIAL.
+      " Nothing half done stays behind.
+      discard( ).
+      mo_log->add( iv_row = ls_dc-row iv_obj = iv_obj iv_part = lv_dpart iv_field = ls_dc-fld-name
+                   iv_old = ls_dc-oldx iv_new = ls_dc-newx iv_type = 'W'
+                   iv_msg = |NOT written - { lv_why }. Enter the planning point in XD02 / BP (DSD route planning)| ).
+      RETURN.
+    ENDIF.
+    IF lv_dgone IS NOT INITIAL.
+      mo_log->add( iv_row = ls_dc-row iv_obj = iv_obj iv_part = lv_dpart iv_field = ls_dc-fld-name
+                   iv_old = ls_dc-oldx iv_new = ls_dc-newx iv_type = 'I'
+                   iv_msg = |Planning point(s) { lv_dgone } of the driver replaced by { COND string(
+                              WHEN lv_tplst IS INITIAL THEN `none (#CLEAR)` ELSE CONV string( lv_tplst ) ) }| ).
     ENDIF.
   ENDMETHOD.
 
@@ -2666,6 +2852,11 @@ CLASS lcl_ul IMPLEMENTATION.
     DATA lv_brs TYPE abap_bool.
     CLEAR: ls_brs, lv_brs.
     LOOP AT is_obj-chg INTO DATA(ls_c).
+      " The driver's planning point (SAP DSD): no place in the request -
+      " written after the save (DSD_DIRECT).
+      IF ls_c-fld-dsd = abap_true.
+        CONTINUE.
+      ENDIF.
       ASSIGN ls_c-new->* TO FIELD-SYMBOL(<lv_new>).
       CASE ls_c-fld-grp.
         WHEN 'CENT'.
@@ -3861,6 +4052,8 @@ CLASS lcl_ul IMPLEMENTATION.
             " the record and its address exist; VERIFY reads them as well.
             addr_direct( is_obj = ls_o iv_num = lv_saved
                          iv_obj = COND string( WHEN lv_saved IS NOT INITIAL THEN lv_saved ELSE lv_obj ) ).
+            dsd_direct( is_obj = ls_o iv_num = lv_saved
+                        iv_obj = COND string( WHEN lv_saved IS NOT INITIAL THEN lv_saved ELSE lv_obj ) ).
             lt_bad = verify( is_obj = ls_o iv_num = lv_saved ).
           ENDIF.
         CATCH cx_root INTO DATA(lx_rec).

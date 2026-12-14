@@ -801,6 +801,48 @@
    ],
    "source": "https://www.sapdatasheet.org/abap/func/addr_memory_save.html",
    "checked": "2026-12-11"
+  },
+  "/DSD/RP_CUST_READ_DEBI_DATA": {
+   "group": "/DSD/RP_CUST",
+   "importing": [
+    "I_KUNNR"
+   ],
+   "exporting": [],
+   "changing": [],
+   "tables": [],
+   "exceptions": [],
+   "source": "https://www.sapdatasheet.org/abap/func//dsd/rp_cust_read_debi_data.html",
+   "checked": "2026-12-14",
+   "note": "Reads the DSD additional data of a customer (driver) into function group /DSD/RP_CUST, as XD02 does before a save. Processing type not shown on the page."
+  },
+  "/DSD/RP_CUST_SAVE_DEBI_DATA": {
+   "group": "/DSD/RP_CUST",
+   "importing": [
+    "I_ACTIVITY",
+    "I_KUNNR",
+    "I_VSO_CUST",
+    "I_DSD_GEO",
+    "I_UPD_VSO_CUST",
+    "I_UPD_DSD_DRVTPLST",
+    "I_UPD_DSD_DRVLIC",
+    "I_UPD_DSD_DRVLOCK",
+    "I_UPD_DSD_GEO"
+   ],
+   "exporting": [],
+   "changing": [],
+   "tables": [
+    "T_DRVTPLST_INS",
+    "T_DRVTPLST_DEL",
+    "T_DRVLIC_INS",
+    "T_DRVLIC_DEL",
+    "T_DRVLOCK_INS",
+    "T_DRVLOCK_DEL",
+    "T_DRVLOCK_UPD"
+   ],
+   "exceptions": [],
+   "source": "https://www.sapdatasheet.org/abap/func//dsd/rp_cust_save_debi_data.html",
+   "checked": "2026-12-14",
+   "note": "Saves the DSD additional data of a customer (/DSD/RP_DRVTPLST, /DSD/RP_DRVLIC, /DSD/RP_DRVLOCK, /DSD/RP_DEBGEO, /VSO/R_CUST); I_UPD_* = CDPOS-CHNGIND per kind of data. No parameter marked optional on the page, so all are passed. Processing type (update module or not) not shown on the page: called directly, then BAPI_TRANSACTION_COMMIT."
   }
  },
  "_other_names_looked_up": {

@@ -97,7 +97,7 @@ need('SAP\'s supplier / customer API buffer is not emptied after a record - WY 1
      r"METHOD reset_bp\..*?CALL METHOD \('CMD_EI_API'\)=>\('INITIALIZE'\)\..*?"
      r"CALL METHOD \('VMD_EI_API'\)=>\('INITIALIZE'\)\..*?ENDMETHOD\.")
 need('the record is not read again after the save - a value SAP dropped or parked (MDS_PPO2) is reported as changed',
-     r"IF lv_posted = abap_true AND p_test = abap_false\.\s*\n\s*addr_direct\([^.]*\.\s*\n\s*lt_bad = verify\( is_obj = ls_o iv_num = lv_saved \)\.")
+     r"IF lv_posted = abap_true AND p_test = abap_false\.\s*\n\s*addr_direct\([^.]*\.\s*\n\s*dsd_direct\([^.]*\.\s*\n\s*lt_bad = verify\( is_obj = ls_o iv_num = lv_saved \)\.")
 need('a value SAP did not take is still logged as "Changed"',
      r"WHEN lv_posted = abap_false OR lv_nottaken = abap_true THEN 'W'")
 need('an added entry (bank account, partner function ...) that is not there after the save is logged as added',
@@ -519,6 +519,31 @@ if re.search(r'p_lsmw', UL2 + HD2, re.I):
     fail.append('the upload still has the switch "File in LSMW layout" - one rule holds for every file (08.12.2026)')
 if re.search(r'confirm_clears|POPUP_TO_CONFIRM', UL2):
     fail.append('the upload still asks one question for all cleared fields - a field is emptied by #CLEAR only')
+
+# ---- 14.12.2026: the driver's transportation planning point of SAP DSD (LSMW XD02_CCEJ_TPPT, TPLST_01).
+# Classed with ORTEC LEO and not offered; it is SAP's own data, written by DSD's save function after the save.
+need('the driver\'s transportation planning point (SAP DSD, /DSD/RP_DRVTPLST-TPLST) is not offered to the customer',
+     r"METHOD add_dsd\..*?IF gc_side <> 'C'\.\s*RETURN\..*?ddic\( gc_dsdtab \).*?ls_df-dsd = abap_true\..*?add\( ls_df \)\.")
+need('the driver\'s transportation planning point is never added to the field list (ADD_DSD not called for the general data)',
+     r"IF is_g-grp = 'CENT'\.\s*add_dsd\( \)\.")
+need('the planning point is sent in the business partner request - the interface has no place for it',
+     r"LOOP AT is_obj-chg INTO DATA\(ls_c\)\.\s*IF ls_c-fld-dsd = abap_true\.\s*CONTINUE\.\s*ENDIF\.")
+need('the planning point is not read from its own table - every driver shows an empty cell / every value a change',
+     r"lr_rec = rec\( iv_grp = COND #\( WHEN is_f-dsd = abap_true THEN 'DSDT' ELSE is_f-grp \)")
+need('the driver\'s other DSD data (licences, lock times, geo coordinates, vehicle space data) is sent as a change '
+     '- the save function may overwrite it',
+     r"i_upd_vso_cust\s*= space\s*i_upd_dsd_drvtplst = 'U'\s*i_upd_dsd_drvlic\s*= space\s*"
+     r"i_upd_dsd_drvlock\s*= space\s*i_upd_dsd_geo\s*= space")
+need('the geo coordinates / vehicle space data handed to the save function are not those of the driver (a miss not cleared)',
+     r"SELECT SINGLE \* FROM \(lv_tvso\) WHERE kunnr = @lv_kunnr INTO @<ls_vso>\.\s*IF sy-subrc <> 0\.\s*CLEAR <ls_vso>\."
+     r".*?SELECT SINGLE \* FROM \(lv_tgeo\) WHERE kunnr = @lv_kunnr INTO @<ls_geo>\.\s*IF sy-subrc <> 0\.\s*CLEAR <ls_geo>\.")
+need('the planning point is not written after the save, or a failure leaves it half done without a word',
+     r"METHOD dsd_direct\..*?CALL FUNCTION '/DSD/RP_CUST_SAVE_DEBI_DATA'.*?BAPI_TRANSACTION_COMMIT.*?"
+     r"IF lv_why IS NOT INITIAL\.\s*discard\( \)\.\s*mo_log->add\(.*?iv_msg = \|NOT written")
+need('a planning point the driver already has is deleted and inserted again',
+     r"IF lv_tplst IS NOT INITIAL AND <lv_otp> = lv_tplst\.\s*lv_have = abap_true\.\s*CONTINUE\.")
+need('the work fields of the planning point carry over from the record before',
+     r"CLEAR: lv_why, lv_dgone, lv_kunnr, lv_tplst\.")
 
 if fail:
     print(f'{len(fail)} problem(s):')
