@@ -1149,6 +1149,11 @@ FORM create_order USING p_appr TYPE ycis_apprvl
 * GST credit note Phase 1B: opted customer -> one item per plant
   PERFORM gst_plant_split USING p_appr CHANGING lt_split gv_gst_note.
   IF lt_split IS NOT INITIAL.
+*   every plant must be usable on the order - else stop with the reason
+    PERFORM gst_plant_check USING p_appr lt_split CHANGING p_msg.
+    IF p_msg IS NOT INITIAL.
+      RETURN.
+    ENDIF.
     PERFORM gst_fill_items USING    p_appr lt_split
                            CHANGING lt_gitems lv_hdrclr gv_gst_note.
     i_items[] = lt_gitems.

@@ -210,6 +210,11 @@ Initial entries: `ZP01 10 + X`, `RE 10 − X`, `RE 20 − X`.
 | `H` (delivered) | Header ZCMU as today; each item carries its quantity; SAP distributes the header value. |
 | `I` | Header ZCMU cleared; each item gets ZCMU = its `cd_value` through BAPIITEMIN COND_TYPE / COND_VALUE (filled with ASSIGN COMPONENT – if the fields do not exist the program falls back to `H` and says so). |
 
+**Pre-check (`gst_plant_check`, before the BAPI):** for each split plant the material must exist in
+MARC (not flagged for deletion) and the plant must be in TVKWZ for the order's sales org /
+channel. Any failure → no order, the line stays Pending L3 with Remarks "Order creation failed:
+GST plant split: Plant 5195: material … not set up in plant (MM01); … maintain and run again".
+
 After every split order `gst_split_save` compares each item's VBAP-NETWR with the split amount;
 a difference > Rs. 1 is written to Remarks ("CHECK: item values differ …") and is visible in
 YRVA_GST_PLSPLIT-ORD_NETWR. **The QAR test decides H or I.**
@@ -218,6 +223,7 @@ YRVA_GST_PLSPLIT-ORD_NETWR. **The QAR test decides H or I.**
 | # | Check | Where |
 |---|---|---|
 | V5 | Material `REBATE(POLYMER)` exists in the plants that will appear (5010, GAIL depots, CS plants 51xx/52xx) – otherwise the order fails with "material not maintained in plant" | MARC / MM03 |
+| V8 | Every plant that can appear is allowed for sales org 5000 / the ZP09 distribution channel | TVKWZ (SPRO: assign sales org – distribution channel – plant) |
 | V6 | BAPIITEMIN has fields ITM_NUMBER, PLANT, TARGET_QTY (and COND_TYPE / COND_VALUE for mode I) | SE11 |
 | V7 | Item category G2N / ZCMU: how a header ZCMU is distributed on several items | V/06 ZCMU, test order |
 

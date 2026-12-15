@@ -29,6 +29,12 @@
 *&         with ASSIGN COMPONENT so the include activates either way).
 *& Which one GAIL's ZCMU set-up needs is decided by the QAR test.
 *&
+*& Before the order is created every split plant is checked (FORM
+*& gst_plant_check): the rebate material must exist in the plant (MARC,
+*& not flagged for deletion) and the plant must be allowed for the
+*& order's sales organisation / distribution channel (TVKWZ). If not, no
+*& order is created and the line stays at L3 with a clear message.
+*&
 *& L6 (YCIS_DISBURSE): billing ZP09 -> G2 splits by business place
 *& (VBRK-BUPLA, one GSTIN per document), so one split order can give
 *& several credit notes. Each G2 number is stored on its plant rows in
@@ -234,6 +240,55 @@ FORM gst_plant_split USING    ps_appr  TYPE ycis_apprvl
   ENDLOOP.
   pv_note = |Plant split: { lv_cnt } plant(s)|.
 ENDFORM.
+
+*&---------------------------------------------------------------------*
+*&      Form  gst_plant_check   (before the order is created)
+*&---------------------------------------------------------------------*
+*  A split item names its plant, so SAP refuses the whole order if the
+*  rebate material is not set up in that plant or the plant is not
+*  allowed for the sales area. Checked here first, so the user gets one
+*  clear message naming every plant to fix. PV_MSG empty = all plants OK.
+*----------------------------------------------------------------------*
+FORM gst_plant_check USING    ps_appr  TYPE ycis_apprvl
+                              pt_split TYPE ty_t_gst_split
+                     CHANGING pv_msg   TYPE bapi_msg.
+  DATA: ls_split TYPE ty_gst_split,
+        lv_matnr TYPE matnr,
+        lv_lvorm TYPE marc-lvorm,
+        lv_werks TYPE werks_d,
+        lv_err   TYPE string.
+
+  CLEAR pv_msg.
+  lv_matnr = ps_appr-material.
+  LOOP AT pt_split INTO ls_split.
+*   1. rebate material set up in the plant
+    CLEAR lv_lvorm.
+    SELECT SINGLE lvorm FROM marc
+      WHERE matnr = @lv_matnr AND werks = @ls_split-werks
+      INTO @lv_lvorm.
+    IF sy-subrc <> 0.
+      lv_err = |{ lv_err }Plant { ls_split-werks }: material | &&
+               |{ lv_matnr ALPHA = OUT } not set up in plant (MM01); |.
+    ELSEIF lv_lvorm IS NOT INITIAL.
+      lv_err = |{ lv_err }Plant { ls_split-werks }: material | &&
+               |{ lv_matnr ALPHA = OUT } flagged for deletion in plant; |.
+    ENDIF.
+*   2. plant allowed for the sales organisation / distribution channel
+    CLEAR lv_werks.
+    SELECT SINGLE werks FROM tvkwz
+      WHERE vkorg = @ps_appr-sales_org
+        AND vtweg = @ps_appr-distr_chan
+        AND werks = @ls_split-werks
+      INTO @lv_werks.
+    IF sy-subrc <> 0.
+      lv_err = |{ lv_err }Plant { ls_split-werks }: not allowed for | &&
+               |{ ps_appr-sales_org }/{ ps_appr-distr_chan } (TVKWZ); |.
+    ENDIF.
+  ENDLOOP.
+  IF lv_err IS NOT INITIAL.
+    pv_msg = |GST plant split: { lv_err }maintain and run again|.
+  ENDIF.
+ENDFORM.                    "gst_plant_check
 
 *&---------------------------------------------------------------------*
 *&      Form  gst_fill_items   (one BAPI item per plant)
