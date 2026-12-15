@@ -1,0 +1,337 @@
+*&---------------------------------------------------------------------*
+*& Include  YRV_GST_PLANT_SPLIT
+*&---------------------------------------------------------------------*
+*& GST credit note (Phase 1B) - plant split of the rebate order (ZP09).
+*&
+*& For a customer who opted for the GST credit note (KNA1-KATR10 = 'X',
+*& set by YRVR_GST_CONSENT) the approved discount of one YCIS_APPRVL line
+*& is split over the plants that supplied the customer in the period:
+*&
+*&   plant qty  = invoice qty - returns, per VBRP-WERKS (invoice prevails
+*&                over S922 - GAIL 15.12.2026), billing types from the
+*&                SM30 table YRVA_GST_BILTYP (sign + / -), cancelled
+*&                invoices (VBRK-FKSTO) left out, same grades (KONDM) as
+*&                the discounted grades of YCIS_APPRVL_GRD;
+*&   share qty  = ELIG_QTY   x plant qty / total plant qty
+*&   amount     = REBATE_VAL x plant qty / total plant qty
+*&   rounding   : the remainder goes to the plant with the largest qty,
+*&                so the totals equal the approved figures exactly.
+*&
+*& One ZP09 item per plant (item plant = supplying plant). L1-L6 are not
+*& changed. No invoice found / not opted -> no split (one item, as today).
+*& After the order is created the split is stored in YRVA_GST_PLSPLIT
+*& together with the item net values SAP calculated (check of ZCMU).
+*&
+*& ZCMU on a multi-item order (GC_GST_CND_MODE):
+*&   'H' = header ZCMU as today (CD_TYPE1/CD_VALUE1), SAP distributes it
+*&         over the items; the result is checked against the split.
+*&   'I' = item ZCMU per plant (BAPIITEMIN COND_TYPE / COND_VALUE, filled
+*&         with ASSIGN COMPONENT so the include activates either way).
+*& Which one GAIL's ZCMU set-up needs is decided by the QAR test.
+*&
+*& Used by YCIS_EXECUTE (L3, FORM create_order). Needs tables
+*& YRVA_GST_BILTYP and YRVA_GST_PLSPLIT (GAIL_GST_CN_PHASE1_TECHNICAL_
+*& DESIGN.md, section 1B).
+*&---------------------------------------------------------------------*
+
+CONSTANTS:
+* 'H' header ZCMU distributed by SAP / 'I' item ZCMU per plant
+  gc_gst_cnd_mode TYPE c LENGTH 1 VALUE 'H',
+  gc_gst_opted    TYPE c LENGTH 1 VALUE 'X',
+  gc_gst_vkorg    TYPE vkorg      VALUE '5000'.
+
+TYPES: BEGIN OF ty_gst_split,
+         werks      TYPE werks_d,
+         inv_qty    TYPE p LENGTH 13 DECIMALS 3,   " invoices (TO)
+         ret_qty    TYPE p LENGTH 13 DECIMALS 3,   " returns  (TO)
+         net_qty    TYPE p LENGTH 13 DECIMALS 3,   " invoices - returns
+         share_qty  TYPE p LENGTH 13 DECIMALS 3,   " part of ELIG_QTY
+         amount     TYPE p LENGTH 15 DECIMALS 2,   " part of REBATE_VAL
+         target_qty TYPE p LENGTH 15 DECIMALS 3,   " part of TARGET_QTY
+         cd_value   TYPE p LENGTH 15 DECIMALS 3,   " part of CD_VALUE
+         posnr      TYPE posnr_va,
+       END OF ty_gst_split.
+TYPES: ty_t_gst_split TYPE STANDARD TABLE OF ty_gst_split WITH DEFAULT KEY,
+       ty_t_gst_items TYPE STANDARD TABLE OF bapiitemin WITH DEFAULT KEY.
+
+* Note for the Remarks of the YCIS_APPRVL line (set per order)
+DATA gv_gst_note TYPE string.
+
+*&---------------------------------------------------------------------*
+*&      Form  gst_plant_split
+*&---------------------------------------------------------------------*
+*  Returns the plant lines for one approved line, or an empty table
+*  (= no split: customer not opted, no invoice, only one line wanted).
+*----------------------------------------------------------------------*
+FORM gst_plant_split USING    ps_appr  TYPE ycis_apprvl
+                     CHANGING pt_split TYPE ty_t_gst_split
+                              pv_note  TYPE string.
+  TYPES: BEGIN OF lty_bt,
+           fkart TYPE fkart,
+           vtweg TYPE vtweg,
+           sign  TYPE c LENGTH 1,
+         END OF lty_bt.
+  DATA: lt_bt     TYPE STANDARD TABLE OF lty_bt,
+        ls_bt     TYPE lty_bt,
+        lr_fkart  TYPE RANGE OF fkart,
+        ls_fkart  LIKE LINE OF lr_fkart,
+        lr_kondm  TYPE RANGE OF kondm,
+        ls_kondm  LIKE LINE OF lr_kondm,
+        lt_kondm  TYPE STANDARD TABLE OF kondm,
+        lv_kondm  TYPE kondm,
+        lv_katr10 TYPE kna1-katr10,
+        lv_qty    TYPE p LENGTH 13 DECIMALS 3,
+        lv_totq   TYPE p LENGTH 13 DECIMALS 3,
+        lv_sumq   TYPE p LENGTH 13 DECIMALS 3,
+        lv_suma   TYPE p LENGTH 15 DECIMALS 2,
+        lv_sumt   TYPE p LENGTH 15 DECIMALS 3,
+        lv_sumc   TYPE p LENGTH 15 DECIMALS 3,
+        lv_big    TYPE sy-tabix,
+        lv_bigq   TYPE p LENGTH 13 DECIMALS 3,
+        ls_split  TYPE ty_gst_split,
+        lv_cnt    TYPE i.
+  FIELD-SYMBOLS <ls_split> TYPE ty_gst_split.
+
+  CLEAR: pt_split, pv_note.
+
+* 1. Only customers who opted for the GST credit note
+  SELECT SINGLE katr10 FROM kna1 WHERE kunnr = @ps_appr-kunnr
+    INTO @lv_katr10.
+  IF lv_katr10 <> gc_gst_opted.
+    RETURN.
+  ENDIF.
+  IF ps_appr-elig_qty <= 0 OR ps_appr-rebate_val IS INITIAL.
+    RETURN.
+  ENDIF.
+
+* 2. Billing types that count (SM30 YRVA_GST_BILTYP)
+  SELECT fkart, vtweg, sign FROM yrva_gst_biltyp
+    WHERE active = 'X'
+    INTO TABLE @lt_bt.
+  IF lt_bt IS INITIAL.
+    pv_note = 'Plant split: no billing type in YRVA_GST_BILTYP - one item'.
+    RETURN.
+  ENDIF.
+  ls_fkart-sign = 'I'. ls_fkart-option = 'EQ'.
+  LOOP AT lt_bt INTO ls_bt.
+    ls_fkart-low = ls_bt-fkart.
+    COLLECT ls_fkart INTO lr_fkart.
+  ENDLOOP.
+
+* 3. Grades: the discounted grades staged at L1 (YCIS_APPRVL_GRD);
+*    if none were staged, all CIS grades (YRVA_GRADE_CISD)
+  SELECT kondm FROM ycis_apprvl_grd
+    WHERE qais_no     = @ps_appr-qais_no
+      AND scheme_type = @ps_appr-scheme_type
+      AND period_from = @ps_appr-period_from
+      AND period_to   = @ps_appr-period_to
+      AND kunnr       = @ps_appr-kunnr
+      AND kvgr2       = @ps_appr-kvgr2
+      AND rebate_val  <> 0
+    INTO TABLE @lt_kondm.
+  IF lt_kondm IS INITIAL.
+    SELECT yy_grade FROM yrva_grade_cisd INTO TABLE @lt_kondm.
+  ENDIF.
+  SORT lt_kondm.
+  DELETE ADJACENT DUPLICATES FROM lt_kondm.
+  ls_kondm-sign = 'I'. ls_kondm-option = 'EQ'.
+  LOOP AT lt_kondm INTO lv_kondm.
+    ls_kondm-low = lv_kondm.
+    APPEND ls_kondm TO lr_kondm.
+  ENDLOOP.
+
+* 4. Invoice / return items of the customer in the period
+  SELECT k~vbeln, k~fkart, k~vtweg, p~werks, p~fkimg, p~vrkme, p~kondm
+    FROM vbrk AS k
+    INNER JOIN vbrp AS p ON p~vbeln = k~vbeln
+    WHERE k~kunag = @ps_appr-kunnr
+      AND k~vkorg = @gc_gst_vkorg
+      AND k~fkdat BETWEEN @ps_appr-period_from AND @ps_appr-period_to
+      AND k~fkart IN @lr_fkart
+      AND k~fksto = @space
+      AND p~kondm IN @lr_kondm
+    INTO TABLE @DATA(lt_item).
+
+  LOOP AT lt_item INTO DATA(ls_item).
+    READ TABLE lt_bt INTO ls_bt
+      WITH KEY fkart = ls_item-fkart vtweg = ls_item-vtweg.
+    IF sy-subrc <> 0.
+      CONTINUE.                      " billing type not for this channel
+    ENDIF.
+*   quantity in TO (the PC invoices are billed in TO; KG converted)
+    CASE ls_item-vrkme.
+      WHEN 'TO'.
+        lv_qty = ls_item-fkimg.
+      WHEN 'KG'.
+        lv_qty = ls_item-fkimg / 1000.
+      WHEN OTHERS.
+        pv_note = |Plant split: unit { ls_item-vrkme } on invoice | &&
+                  |{ ls_item-vbeln } - one item|.
+        CLEAR pt_split.
+        RETURN.
+    ENDCASE.
+    CLEAR ls_split.
+    ls_split-werks = ls_item-werks.
+    IF ls_bt-sign = '-'.
+      ls_split-ret_qty = lv_qty.
+      ls_split-net_qty = - lv_qty.
+    ELSE.
+      ls_split-inv_qty = lv_qty.
+      ls_split-net_qty = lv_qty.
+    ENDIF.
+    COLLECT ls_split INTO pt_split.
+  ENDLOOP.
+
+* plants with nothing left after returns take no share
+  DELETE pt_split WHERE net_qty <= 0.
+  CLEAR lv_totq.
+  LOOP AT pt_split INTO ls_split.
+    lv_totq = lv_totq + ls_split-net_qty.
+  ENDLOOP.
+  IF lv_totq <= 0.
+    CLEAR pt_split.
+    pv_note = 'Plant split: no invoice found in the period - one item'.
+    RETURN.
+  ENDIF.
+
+* 5. Shares; the remainder goes to the plant with the largest quantity
+  SORT pt_split BY werks.
+  CLEAR: lv_sumq, lv_suma, lv_sumt, lv_sumc, lv_big, lv_bigq.
+  LOOP AT pt_split ASSIGNING <ls_split>.
+    <ls_split>-share_qty  = ps_appr-elig_qty   * <ls_split>-net_qty / lv_totq.
+    <ls_split>-amount     = ps_appr-rebate_val * <ls_split>-net_qty / lv_totq.
+    <ls_split>-target_qty = ps_appr-target_qty * <ls_split>-net_qty / lv_totq.
+    <ls_split>-cd_value   = ps_appr-cd_value   * <ls_split>-net_qty / lv_totq.
+    lv_sumq = lv_sumq + <ls_split>-share_qty.
+    lv_suma = lv_suma + <ls_split>-amount.
+    lv_sumt = lv_sumt + <ls_split>-target_qty.
+    lv_sumc = lv_sumc + <ls_split>-cd_value.
+    IF <ls_split>-net_qty > lv_bigq.
+      lv_bigq = <ls_split>-net_qty.
+      lv_big  = sy-tabix.
+    ENDIF.
+  ENDLOOP.
+  READ TABLE pt_split ASSIGNING <ls_split> INDEX lv_big.
+  IF sy-subrc = 0.
+    <ls_split>-share_qty  = <ls_split>-share_qty  + ps_appr-elig_qty   - lv_sumq.
+    <ls_split>-amount     = <ls_split>-amount     + ps_appr-rebate_val - lv_suma.
+    <ls_split>-target_qty = <ls_split>-target_qty + ps_appr-target_qty - lv_sumt.
+    <ls_split>-cd_value   = <ls_split>-cd_value   + ps_appr-cd_value   - lv_sumc.
+  ENDIF.
+
+* item numbers 10, 20, ...
+  LOOP AT pt_split ASSIGNING <ls_split>.
+    lv_cnt = lv_cnt + 1.
+    <ls_split>-posnr = lv_cnt * 10.
+  ENDLOOP.
+  pv_note = |Plant split: { lv_cnt } plant(s)|.
+ENDFORM.
+
+*&---------------------------------------------------------------------*
+*&      Form  gst_fill_items   (one BAPI item per plant)
+*&---------------------------------------------------------------------*
+*  The header ZCMU (CD_TYPE1 / CD_VALUE1) is cleared by the caller when
+*  GC_GST_CND_MODE = 'I' (PV_HDR_CLEAR = 'X' on return).
+*----------------------------------------------------------------------*
+FORM gst_fill_items USING    ps_appr      TYPE ycis_apprvl
+                             pt_split     TYPE ty_t_gst_split
+                    CHANGING pt_items     TYPE ty_t_gst_items
+                             pv_hdr_clear TYPE c
+                             pv_note      TYPE string.
+  DATA: ls_item  TYPE bapiitemin,
+        ls_split TYPE ty_gst_split,
+        lv_ok    TYPE c LENGTH 1.
+  FIELD-SYMBOLS: <lv_ctype> TYPE any,
+                 <lv_cval>  TYPE any.
+
+  CLEAR: pt_items, pv_hdr_clear.
+  lv_ok = 'X'.
+  LOOP AT pt_split INTO ls_split.
+    CLEAR ls_item.
+    ls_item-itm_number = ls_split-posnr.
+    ls_item-material   = ps_appr-material.
+    ls_item-plant      = ls_split-werks.
+    ls_item-target_qty = ls_split-target_qty.
+    IF gc_gst_cnd_mode = 'I'.
+      ASSIGN COMPONENT 'COND_TYPE' OF STRUCTURE ls_item TO <lv_ctype>.
+      IF sy-subrc = 0.
+        ASSIGN COMPONENT 'COND_VALUE' OF STRUCTURE ls_item TO <lv_cval>.
+      ENDIF.
+      IF sy-subrc = 0.
+        <lv_ctype> = ps_appr-cd_type.
+        <lv_cval>  = ls_split-cd_value.
+      ELSE.
+        CLEAR lv_ok.
+      ENDIF.
+    ENDIF.
+    APPEND ls_item TO pt_items.
+  ENDLOOP.
+
+  IF gc_gst_cnd_mode = 'I'.
+    IF lv_ok = 'X'.
+      pv_hdr_clear = 'X'.
+    ELSE.
+*     BAPIITEMIN has no item condition fields - keep the header ZCMU
+      LOOP AT pt_items INTO ls_item.
+        ASSIGN COMPONENT 'COND_TYPE' OF STRUCTURE ls_item TO <lv_ctype>.
+        IF sy-subrc = 0.
+          CLEAR <lv_ctype>.
+          MODIFY pt_items FROM ls_item.
+        ENDIF.
+      ENDLOOP.
+      pv_note = |{ pv_note }; item ZCMU not possible - header ZCMU used|.
+    ENDIF.
+  ENDIF.
+ENDFORM.
+
+*&---------------------------------------------------------------------*
+*&      Form  gst_split_save   (after the order exists; no commit here)
+*&---------------------------------------------------------------------*
+*  Stores the split in YRVA_GST_PLSPLIT with the item net value SAP
+*  calculated, and notes in PV_NOTE if the ZCMU distribution differs
+*  from the split by more than Rs. 1 on any item.
+*----------------------------------------------------------------------*
+FORM gst_split_save USING    ps_appr  TYPE ycis_apprvl
+                             pv_vbeln TYPE vbeln
+                             pt_split TYPE ty_t_gst_split
+                    CHANGING pv_note  TYPE string.
+  DATA: ls_row   TYPE yrva_gst_plsplit,
+        ls_split TYPE ty_gst_split,
+        lv_netwr TYPE vbap-netwr,
+        lv_diff  TYPE p LENGTH 15 DECIMALS 2,
+        lv_bad   TYPE c LENGTH 1.
+
+  LOOP AT pt_split INTO ls_split.
+    CLEAR: ls_row, lv_netwr.
+    SELECT SINGLE netwr FROM vbap
+      WHERE vbeln = @pv_vbeln AND posnr = @ls_split-posnr
+      INTO @lv_netwr.
+    ls_row-mandt       = sy-mandt.
+    ls_row-vbeln       = pv_vbeln.
+    ls_row-werks       = ls_split-werks.
+    ls_row-posnr       = ls_split-posnr.
+    ls_row-kunnr       = ps_appr-kunnr.
+    ls_row-qais_no     = ps_appr-qais_no.
+    ls_row-scheme_type = ps_appr-scheme_type.
+    ls_row-period_from = ps_appr-period_from.
+    ls_row-period_to   = ps_appr-period_to.
+    ls_row-inv_qty     = ls_split-inv_qty.
+    ls_row-ret_qty     = ls_split-ret_qty.
+    ls_row-net_qty     = ls_split-net_qty.
+    ls_row-share_qty   = ls_split-share_qty.
+    ls_row-amount      = ls_split-amount.
+    ls_row-ord_netwr   = lv_netwr.
+    ls_row-ernam       = sy-uname.
+    ls_row-erdat       = sy-datum.
+    MODIFY yrva_gst_plsplit FROM ls_row.
+
+    lv_diff = abs( lv_netwr ) - ls_split-amount.
+    IF abs( lv_diff ) > 1.
+      lv_bad = 'X'.
+    ENDIF.
+  ENDLOOP.
+  IF lv_bad = 'X'.
+    pv_note = |{ pv_note }; CHECK: item values differ from plant split | &&
+              |(see YRVA_GST_PLSPLIT)|.
+  ENDIF.
+ENDFORM.

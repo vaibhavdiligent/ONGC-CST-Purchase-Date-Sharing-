@@ -7,7 +7,7 @@ Inputs used: meeting 11.12.2026, GAIL BIS replies 1–3 (14–15.12.2026), PLANT
 | Part | Content | Status |
 |---|---|---|
 | 1A | Consent screen: ZO uploads the customer's consent PDF to DMS and sets the BP flag | **Design final – program 1 built** |
-| 1B | Plant split: opted-in customers get one ZP09 item per supplying plant | Design ready, build next |
+| 1B | Plant split: opted-in customers get one ZP09 item per supplying plant | **Built – include YRV_GST_PLANT_SPLIT + YCIS_EXECUTE** |
 | 1C | Credit-note print (YRVS005 / YRV_CREDIT_NOTE): sum of items + new layout | Design ready |
 | 2 | GST credit note per GSTIN (IRN) | Later phase – not in this document |
 
@@ -135,43 +135,98 @@ current KATR10 is read again from KNA1 (another user may have changed it).
 
 ---
 
-## 1B. Plant split – design (to build after 1A)
+## 1B. Plant split – built (include `YRV_GST_PLANT_SPLIT` + `YCIS_EXECUTE`)
 
 ### 1B.1 Rules (GAIL + system data)
 - Only customers with KNA1-KATR10 = X. Others: ZP09 unchanged (one item).
-- Applies to all schemes that create ZP09 (CIS M/Q/A, SMD T, Addl CIS N; PSD U after check).
-- L1–L6 unchanged – plant lines appear only in the ZP09 and the credit note.
-- Plant quantity from **invoices** (GAIL: invoice prevails over S922); plant = VBRP-WERKS
+- Built for the CIS workflow L3 (`YCIS_EXECUTE`: schemes M / Q / A / C / T / N).
+  PSD (`YCIS_REB_EXECUTE`, scheme U) reuses the same include in a next step.
+- L1–L6 screens unchanged – plant lines appear only in the ZP09 / G2.
+- Plant quantity from **invoices** (invoice prevails over S922); plant = VBRP-WERKS
   (5011 is a profit centre, not a plant).
-- Invoice billing types kept in a new config table (GAIL to confirm ZP06):
-
-  **`YRVA_GST_BILTYP`** (SM30): MANDT, FKART (key), VTWEG (key), SIGN (+/–), ACTIVE.
-  Initial rows: ZP01/10 +, RE/10 –, RE/20 –. **ZP02/40 excluded** (stock transfer to CS).
-  ZP06/20 to be added once GAIL confirms. Cancelled invoices (VBRK-FKSTO = X) and S1 are excluded.
-- Same customer, same period (PERIOD_FROM–TO of YCIS_APPRVL), sales org 5000, division 20,
-  the scheme's grades (same KONDM set the scheme used), sold-to = the customer.
+- Invoices: VBRK-KUNAG = customer, sales org 5000, FKDAT in the line's period,
+  VBRK-FKSTO blank (cancelled invoices out), VBRP-KONDM in the line's **discounted grades**
+  (YCIS_APPRVL_GRD rows with REBATE_VAL ≠ 0; none staged → all YRVA_GRADE_CISD grades).
+  Quantity in TO (KG ÷ 1000; any other unit → no split, note on the line).
+- Billing types from SM30 table `YRVA_GST_BILTYP` (sign + / –).
 
 ### 1B.2 Calculation
 ```
-plant_qty(p)  = Σ invoice qty (+) − Σ returns (−) per VBRP-WERKS
-share_qty(p)  = ELIG_QTY × plant_qty(p) / Σ plant_qty      (3 decimals)
-amount(p)     = share_qty(p) × rate,  rate = REBATE_VAL / ELIG_QTY
-rounding      : the remainder of qty and amount goes to the largest plant, so the
-                totals equal the approved ELIG_QTY / REBATE_VAL exactly
-no invoices   : one item on the current plant (as today) + warning in Remarks
+net_qty(p)    = Σ invoice qty (+) − Σ return qty (−) per plant; plants ≤ 0 dropped
+share_qty(p)  = ELIG_QTY   × net_qty(p) / Σ net_qty
+amount(p)     = REBATE_VAL × net_qty(p) / Σ net_qty
+target_qty(p) = TARGET_QTY × net_qty(p) / Σ net_qty      (BAPI quantity, same scale as today)
+cd_value(p)   = CD_VALUE   × net_qty(p) / Σ net_qty      (BAPI value,    same scale as today)
+rounding      : remainder of all four goes to the plant with the largest net_qty,
+                so the totals equal the approved line exactly
+no invoices   : one item as today + note in Remarks
 ```
+Example (GAIL requirement): lifted 200 MT = 125 MT plant A + 75 MT plant B, eligible 180 MT
+→ A 180 × 125/200 = 112.5 MT, B 180 × 75/200 = 67.5 MT; the amount in the same proportion.
 
-### 1B.3 Changes
-| Object | Change |
+### 1B.3 Objects
+| Object | Type | Detail |
+|---|---|---|
+| `YRV_GST_PLANT_SPLIT` | Include (SE38, type I) | FORMs `gst_plant_split`, `gst_fill_items`, `gst_split_save` |
+| `YCIS_EXECUTE` | Changed (base: branch `claude/yrvg004-23-sync-status-t2y07m`, commit 18970df) | `INCLUDE yrv_gst_plant_split`; `create_order` builds one item per plant; after the order: `gst_split_save`; Remarks show "Plant split: n plant(s)" |
+| `YRVA_GST_BILTYP` | Table + SM30 | billing types that count |
+| `YRVA_GST_PLSPLIT` | Table | plant lines per rebate order |
+
+**Table `YRVA_GST_BILTYP`** (delivery class C, SM30 maintenance view / generator, auth group &NC&)
+
+| Field | Key | Type | Description |
+|---|---|---|---|
+| MANDT | ✔ | MANDT | Client |
+| FKART | ✔ | FKART | Billing type |
+| VTWEG | ✔ | VTWEG | Distribution channel |
+| SIGN |   | CHAR 1 (`YYGST_SIGN`, values + / −) | + invoice, − return |
+| ACTIVE |   | FLAG | X = used |
+
+Initial entries: `ZP01 10 + X`, `RE 10 − X`, `RE 20 − X`.
+**Not** ZP02/40 (stock transfer to CS). ZP06/20 is added when GAIL confirms (no code change).
+
+**Table `YRVA_GST_PLSPLIT`** (delivery class A)
+
+| Field | Key | Type | Description |
+|---|---|---|---|
+| MANDT | ✔ | MANDT | Client |
+| VBELN | ✔ | VBELN_VA | Rebate order (ZP09) |
+| WERKS | ✔ | WERKS_D | Plant |
+| POSNR |   | POSNR_VA | ZP09 item |
+| KUNNR |   | KUNNR | Customer |
+| QAIS_NO |   | as YCIS_APPRVL-QAIS_NO | CIS number |
+| SCHEME_TYPE |   | as YCIS_APPRVL-SCHEME_TYPE | Scheme |
+| PERIOD_FROM / PERIOD_TO |   | DATS | Period |
+| INV_QTY / RET_QTY / NET_QTY / SHARE_QTY |   | `YYGST_QTY` DEC 15,3 | MT |
+| AMOUNT |   | `YYGST_AMT` DEC 15,2 | Split amount (Rs.) |
+| ORD_NETWR |   | `YYGST_AMT` DEC 15,2 | Item net value SAP calculated |
+| ERNAM / ERDAT |   | ERNAM / ERDAT | Created by / on |
+
+### 1B.4 ZCMU on a multi-item order – switch `GC_GST_CND_MODE` in the include
+| Value | Behaviour |
 |---|---|
-| New FM / class `YRV_GST_PLANT_SPLIT` | input customer, period, elig qty, value, grades → plant lines |
-| New table `YRVA_GST_PLSPLIT` | ZP09 VBELN, POSNR, WERKS, KUNNR, period, INV_QTY, SHARE_QTY, AMOUNT (audit, print, Phase 2) |
-| YCIS_EXECUTE `create_order` (L3) and YCIS_REB_EXECUTE | opted customer → one item per plant (ITEM-PLANT, TARGET_QTY, item condition) instead of one item |
-| YCIS_DISBURSE (L6) | no change – billing copies all items into the G2 |
+| `H` (delivered) | Header ZCMU as today; each item carries its quantity; SAP distributes the header value. |
+| `I` | Header ZCMU cleared; each item gets ZCMU = its `cd_value` through BAPIITEMIN COND_TYPE / COND_VALUE (filled with ASSIGN COMPONENT – if the fields do not exist the program falls back to `H` and says so). |
 
-**Open technical check (B1):** the ZP09 today carries ZCMU as a *header* condition. With several
-items I need either item-level ZCMU (check `BAPIITEMIN` cond fields) or header ZCMU distributed by
-quantity (check V/06 ZCMU). Test in QAR with one 2-plant order before building.
+After every split order `gst_split_save` compares each item's VBAP-NETWR with the split amount;
+a difference > Rs. 1 is written to Remarks ("CHECK: item values differ …") and is visible in
+YRVA_GST_PLSPLIT-ORD_NETWR. **The QAR test decides H or I.**
+
+### 1B.5 Before testing in QAR
+| # | Check | Where |
+|---|---|---|
+| V5 | Material `REBATE(POLYMER)` exists in the plants that will appear (5010, GAIL depots, CS plants 51xx/52xx) – otherwise the order fails with "material not maintained in plant" | MARC / MM03 |
+| V6 | BAPIITEMIN has fields ITM_NUMBER, PLANT, TARGET_QTY (and COND_TYPE / COND_VALUE for mode I) | SE11 |
+| V7 | Item category G2N / ZCMU: how a header ZCMU is distributed on several items | V/06 ZCMU, test order |
+
+### 1B.6 QAR test cases
+1. Opted customer, invoices from one plant → one item, plant filled, value = approved.
+2. Opted customer, invoices from 2 plants (e.g. 5010 + a CS plant) → 2 items, quantities/values
+   in proportion; check G2 at L6 has 2 items and the same total.
+3. Opted customer with an RE return in the period → the plant quantity is reduced.
+4. Not-opted customer → one item, exactly as before.
+5. Opted customer, no invoice in the period (group member) → one item + note.
+6. Mode H vs mode I on case 2 → compare YRVA_GST_PLSPLIT-AMOUNT with ORD_NETWR.
 
 ## 1C. Credit-note print `YRVS005_CREDIT_NOTE` / `YRV_CREDIT_NOTE`
 - Quantity: **sum** of all VBRP items (today only the first item is read).
