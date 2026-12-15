@@ -51,7 +51,9 @@
 *&     the first is kept in YCIS_APPRVL-CN_DOC, each one is stored on its
 *&     plant rows in YRVA_GST_PLSPLIT-CN_DOC (include YRV_GST_PLANT_SPLIT);
 *&   - every credit note gets its G/L text and its customer e-mail;
-*&   - the quantity on the credit note PDF is the sum of all its items.
+*&   - the quantity on the credit note PDF is the sum of all its items;
+*&   - a split order whose value is not the approved discount is not
+*&     billed (FORM gst_order_check) - the line stays Pending L6.
 *&---------------------------------------------------------------------*
 REPORT  ycis_disburse.
 
@@ -883,6 +885,13 @@ FORM post_disbursement USING    ps_appr  TYPE ycis_apprvl
     RETURN.
   ENDIF.
 
+*   GST plant split: a split order whose value is not the approved
+*   discount is never billed (include YRV_GST_PLANT_SPLIT)
+  PERFORM gst_order_check USING ps_appr CHANGING p_msg.
+  IF p_msg IS NOT INITIAL.
+    RETURN.
+  ENDIF.
+
   ls_bill-salesorg   = ps_appr-sales_org.
   ls_bill-ref_doc    = ps_appr-order_no.    " ZP09 credit-memo request
   ls_bill-ref_doc_ca = 'C'.                 " order-related billing
@@ -1293,7 +1302,8 @@ FORM send_cn_mail USING    p_cndoc TYPE vbeln_vf
   w_fkdat = ls_vbrk-fkdat.
   w_netwr = ls_vbrk-netwr.
 * GST plant split: a credit note can have one item per plant - the
-* quantity is the sum of all items (order, sales office from item 1)
+* quantity is the sum of all items (order and sales office are the
+* same on every item)
   CLEAR w_fkimg.
   SELECT aubel fkimg vkbur INTO (w_aubel, lv_fkimg, w_vkbur) FROM vbrp
     WHERE vbeln = w_bill ORDER BY PRIMARY KEY.

@@ -148,7 +148,23 @@ current KATR10 is read again from KNA1 (another user may have changed it).
   VBRK-FKSTO blank (cancelled invoices out), VBRP-KONDM in the line's **discounted grades**
   (YCIS_APPRVL_GRD rows with REBATE_VAL ≠ 0; none staged → all YRVA_GRADE_CISD grades).
   Quantity in TO (KG ÷ 1000; any other unit → no split, note on the line).
+- Draft billing documents are left out (VBRK-DRAFT blank, as in N1).
 - Billing types from SM30 table `YRVA_GST_BILTYP` (sign + / –).
+- Reconciliation note: on an individual line (KVGR2 blank), if the invoice total differs from
+  YCIS_APPRVL-LFT_QTY the Remarks say "invoice qty … differs from lifted qty … – check
+  YRVA_GST_BILTYP". Typical cause: CS sales ZP06/20 (32,203 documents Apr–Nov 2026) are not
+  counted, so the whole discount would go to the GAIL plants. **ZP06/20 must be decided by GAIL
+  before go-live** – the GST credit note may only cover the quantity sold under GAIL GSTIN.
+
+**Deviations from GAIL's mail answers (to confirm):**
+- Billing types: GAIL listed ZP01, ZP02, ZFST. Counted: ZP01 only – ZP02/40 is the stock transfer
+  to the CS (sold-to = CS plant), ZFST has no documents.
+- DMS customer link: GAIL answered "No"; the document is linked to KNA1 because QAI is customised
+  with that object link only. Remove if GAIL insists.
+- Radio button: the list uses a checkbox column with "exactly one row" enforced.
+- PSD rebate is in GAIL's scope list; parked for now – PSD orders stay single-item.
+- Phase boundary: Phase 1 = rebate order split by plant (+ L6 able to handle several G2s).
+  GST tax / IRN, CS lines as commercial credit and the new print formats are Phase 2.
 
 ### 1B.2 Calculation
 ```
@@ -207,12 +223,20 @@ Initial entries: `ZP01 10 + X`, `RE 10 − X`, `RE 20 − X`.
 ### 1B.4 ZCMU on a multi-item order – switch `GC_GST_CND_MODE` in the include
 | Value | Behaviour |
 |---|---|
-| `H` (delivered) | Header ZCMU as today; each item carries its quantity; SAP distributes the header value. |
-| `I` | Header ZCMU cleared; each item gets ZCMU = its `cd_value` through BAPIITEMIN COND_TYPE / COND_VALUE (filled with ASSIGN COMPONENT – if the fields do not exist the program falls back to `H` and says so). |
+| `I` (delivered) | Header ZCMU cleared; each item gets ZCMU = its `cd_value` through BAPIITEMIN COND_TYPE / COND_VALUE (filled with ASSIGN COMPONENT – if the fields do not exist the program falls back to `H` and says so). Nothing is left to SAP's distribution. |
+| `H` | Header ZCMU as today. ZCMU is a fixed amount (test order 29484833: 37,500 for 25 TO); unless it is a group condition SAP copies the **full** amount to every item. Use only after the QAR test proves the distribution. |
+
+**Safety net (both modes):** `gst_order_check`, called in `YCIS_DISBURSE` before billing – for an
+order with rows in YRVA_GST_PLSPLIT, Σ VBAP-NETWR must equal YCIS_APPRVL-REBATE_VAL (± Rs. 1).
+If not, no credit note is created, the line stays Pending L6 with the two values in Remarks; L6
+rejects it and the order is created again. Open in QAR: whether item COND_VALUE needs the same
+÷ 10 scaling as header CD_VALUE1 (the split shares CD_VALUE, so it is passed scaled).
 
 **Pre-check (`gst_plant_check`, before the BAPI):** for each split plant the material must exist in
-MARC (not flagged for deletion) and the plant must be in TVKWZ for the order's sales org /
-channel. Any failure → no order, the line stays Pending L3 with Remarks "Order creation failed:
+MARC (not flagged for deletion), the plant must be in TVKWZ for the order's sales org /
+channel (ZP09 is 5000/10 – CS plants sell on channel 20, so GAIL must assign them to 5000/10),
+and the plant must have a business place (T001W-J_1BBRANCH; blank today for 5090, 5138–5140,
+5600–5603). Any failure → no order, the line stays Pending L3 with Remarks "Order creation failed:
 GST plant split: Plant 5195: material … not set up in plant (MM01); … maintain and run again".
 
 After every split order `gst_split_save` compares each item's VBAP-NETWR with the split amount;

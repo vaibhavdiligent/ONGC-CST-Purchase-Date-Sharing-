@@ -23,17 +23,23 @@
 *& together with the item net values SAP calculated (check of ZCMU).
 *&
 *& ZCMU on a multi-item order (GC_GST_CND_MODE):
-*&   'H' = header ZCMU as today (CD_TYPE1/CD_VALUE1), SAP distributes it
-*&         over the items; the result is checked against the split.
 *&   'I' = item ZCMU per plant (BAPIITEMIN COND_TYPE / COND_VALUE, filled
 *&         with ASSIGN COMPONENT so the include activates either way).
-*& Which one GAIL's ZCMU set-up needs is decided by the QAR test.
+*&         Delivered value: each item carries its own amount, nothing is
+*&         left to SAP's distribution of a header condition.
+*&   'H' = header ZCMU as today (CD_TYPE1/CD_VALUE1). ZCMU is a fixed
+*&         amount - unless it is a group condition SAP copies the full
+*&         amount to EVERY item, so use 'H' only after the QAR test.
+*& Safety net in both modes: FORM gst_order_check (called at L6 before
+*& billing) refuses to post when the order value of a split order is not
+*& the approved discount.
 *&
 *& Before the order is created every split plant is checked (FORM
 *& gst_plant_check): the rebate material must exist in the plant (MARC,
-*& not flagged for deletion) and the plant must be allowed for the
-*& order's sales organisation / distribution channel (TVKWZ). If not, no
-*& order is created and the line stays at L3 with a clear message.
+*& not flagged for deletion), the plant must be allowed for the order's
+*& sales organisation / distribution channel (TVKWZ) and it must have a
+*& business place (T001W-J_1BBRANCH). If not, no order is created and
+*& the line stays at L3 with a clear message.
 *&
 *& L6 (YCIS_DISBURSE): billing ZP09 -> G2 splits by business place
 *& (VBRK-BUPLA, one GSTIN per document), so one split order can give
@@ -48,8 +54,8 @@
 *&---------------------------------------------------------------------*
 
 CONSTANTS:
-* 'H' header ZCMU distributed by SAP / 'I' item ZCMU per plant
-  gc_gst_cnd_mode TYPE c LENGTH 1 VALUE 'H',
+* 'I' item ZCMU per plant (delivered) / 'H' header ZCMU distributed by SAP
+  gc_gst_cnd_mode TYPE c LENGTH 1 VALUE 'I',
   gc_gst_opted    TYPE c LENGTH 1 VALUE 'X',
   gc_gst_vkorg    TYPE vkorg      VALUE '5000'.
 
@@ -163,6 +169,7 @@ FORM gst_plant_split USING    ps_appr  TYPE ycis_apprvl
       AND k~fkdat BETWEEN @ps_appr-period_from AND @ps_appr-period_to
       AND k~fkart IN @lr_fkart
       AND k~fksto = @space
+      AND k~draft = @space
       AND p~kondm IN @lr_kondm
     INTO TABLE @DATA(lt_item).
 
@@ -239,6 +246,15 @@ FORM gst_plant_split USING    ps_appr  TYPE ycis_apprvl
     <ls_split>-posnr = lv_cnt * 10.
   ENDLOOP.
   pv_note = |Plant split: { lv_cnt } plant(s)|.
+* invoices should reconcile with the scheme lifting (S922). A difference
+* usually means sales through a billing type that is not in
+* YRVA_GST_BILTYP (e.g. CS sales) - say so on the line. Individual
+* lines only: on a group line LFT_QTY is the lifting of the whole group.
+  IF ps_appr-kvgr2 IS INITIAL AND ps_appr-lft_qty > 0
+     AND abs( lv_totq - ps_appr-lft_qty ) > '0.001'.
+    pv_note = |{ pv_note }; invoice qty { lv_totq } differs from lifted | &&
+              |qty { ps_appr-lft_qty } - check YRVA_GST_BILTYP|.
+  ENDIF.
 ENDFORM.
 
 *&---------------------------------------------------------------------*
@@ -256,6 +272,7 @@ FORM gst_plant_check USING    ps_appr  TYPE ycis_apprvl
         lv_matnr TYPE matnr,
         lv_lvorm TYPE marc-lvorm,
         lv_werks TYPE werks_d,
+        lv_bupla TYPE t001w-j_1bbranch,
         lv_err   TYPE string.
 
   CLEAR pv_msg.
@@ -283,6 +300,15 @@ FORM gst_plant_check USING    ps_appr  TYPE ycis_apprvl
     IF sy-subrc <> 0.
       lv_err = |{ lv_err }Plant { ls_split-werks }: not allowed for | &&
                |{ ps_appr-sales_org }/{ ps_appr-distr_chan } (TVKWZ); |.
+    ENDIF.
+*   3. plant has a business place (needed by billing for the GSTIN)
+    CLEAR lv_bupla.
+    SELECT SINGLE j_1bbranch FROM t001w
+      WHERE werks = @ls_split-werks
+      INTO @lv_bupla.
+    IF lv_bupla IS INITIAL.
+      lv_err = |{ lv_err }Plant { ls_split-werks }: no business place | &&
+               |(T001W); |.
     ENDIF.
   ENDLOOP.
   IF lv_err IS NOT INITIAL.
@@ -395,7 +421,7 @@ FORM gst_split_save USING    ps_appr  TYPE ycis_apprvl
   ENDLOOP.
   IF lv_bad = 'X'.
     pv_note = |{ pv_note }; CHECK: item values differ from plant split | &&
-              |(see YRVA_GST_PLSPLIT)|.
+              |(see YRVA_GST_PLSPLIT) - L6 will not post this order|.
   ENDIF.
 ENDFORM.
 
@@ -471,3 +497,39 @@ FORM gst_cn_read USING    pv_order TYPE ycis_apprvl-order_no
     ENDIF.
   ENDLOOP.
 ENDFORM.                    "gst_cn_read
+
+*&---------------------------------------------------------------------*
+*&      Form  gst_order_check   (L6 - before the credit note is created)
+*&---------------------------------------------------------------------*
+*  Safety net for a split order: the net value of the rebate order must
+*  be the approved discount (YCIS_APPRVL-REBATE_VAL). If SAP priced the
+*  items differently (e.g. a header ZCMU copied to every item) the credit
+*  note must not be posted. PV_MSG empty = order is fine, or it is not a
+*  split order (no rows in YRVA_GST_PLSPLIT -> behaviour as before).
+*----------------------------------------------------------------------*
+FORM gst_order_check USING    ps_appr TYPE ycis_apprvl
+                     CHANGING pv_msg  TYPE bapi_msg.
+  DATA: lv_vbeln TYPE vbeln_va,
+        lv_cnt   TYPE i,
+        lv_netwr TYPE vbak-netwr,
+        lv_ord   TYPE p LENGTH 15 DECIMALS 2,
+        lv_appr  TYPE p LENGTH 15 DECIMALS 2,
+        lv_diff  TYPE p LENGTH 15 DECIMALS 2.
+
+  CLEAR pv_msg.
+  lv_vbeln = ps_appr-order_no.
+  SELECT COUNT(*) FROM yrva_gst_plsplit WHERE vbeln = @lv_vbeln
+    INTO @lv_cnt.
+  CHECK lv_cnt > 0.
+
+  SELECT SUM( netwr ) FROM vbap WHERE vbeln = @lv_vbeln
+    INTO @lv_netwr.
+  lv_ord  = abs( lv_netwr ).
+  lv_appr = abs( ps_appr-rebate_val ).
+  lv_diff = lv_ord - lv_appr.
+  IF abs( lv_diff ) > 1.
+    pv_msg = |Rebate order { ps_appr-order_no }: value { lv_ord } is not | &&
+             |the approved discount { lv_appr } (plant split) - | &&
+             |Credit Note not created; reject the line and create the order again|.
+  ENDIF.
+ENDFORM.                    "gst_order_check
