@@ -17,8 +17,8 @@
 *&   rounding   : the remainder goes to the plant with the largest qty,
 *&                so the totals equal the approved figures exactly.
 *&
-*& One ZP09 item per plant (item plant = supplying plant). L1-L6 are not
-*& changed. No invoice found / not opted -> no split (one item, as today).
+*& One ZP09 item per plant (item plant = supplying plant). No invoice
+*& found / not opted -> no split (one item, as today).
 *& After the order is created the split is stored in YRVA_GST_PLSPLIT
 *& together with the item net values SAP calculated (check of ZCMU).
 *&
@@ -29,7 +29,14 @@
 *&         with ASSIGN COMPONENT so the include activates either way).
 *& Which one GAIL's ZCMU set-up needs is decided by the QAR test.
 *&
-*& Used by YCIS_EXECUTE (L3, FORM create_order). Needs tables
+*& L6 (YCIS_DISBURSE): billing ZP09 -> G2 splits by business place
+*& (VBRK-BUPLA, one GSTIN per document), so one split order can give
+*& several credit notes. Each G2 number is stored on its plant rows in
+*& YRVA_GST_PLSPLIT-CN_DOC (FORM gst_cn_save) and read back by
+*& FORM gst_cn_read.
+*&
+*& Used by YCIS_EXECUTE (L3, FORM create_order) and YCIS_DISBURSE (L6).
+*& Needs tables
 *& YRVA_GST_BILTYP and YRVA_GST_PLSPLIT (GAIL_GST_CN_PHASE1_TECHNICAL_
 *& DESIGN.md, section 1B).
 *&---------------------------------------------------------------------*
@@ -52,7 +59,8 @@ TYPES: BEGIN OF ty_gst_split,
          posnr      TYPE posnr_va,
        END OF ty_gst_split.
 TYPES: ty_t_gst_split TYPE STANDARD TABLE OF ty_gst_split WITH DEFAULT KEY,
-       ty_t_gst_items TYPE STANDARD TABLE OF bapiitemin WITH DEFAULT KEY.
+       ty_t_gst_items TYPE STANDARD TABLE OF bapiitemin WITH DEFAULT KEY,
+       ty_t_gst_cndoc TYPE STANDARD TABLE OF vbeln_vf WITH DEFAULT KEY.
 
 * Note for the Remarks of the YCIS_APPRVL line (set per order)
 DATA gv_gst_note TYPE string.
@@ -335,3 +343,76 @@ FORM gst_split_save USING    ps_appr  TYPE ycis_apprvl
               |(see YRVA_GST_PLSPLIT)|.
   ENDIF.
 ENDFORM.
+
+*&---------------------------------------------------------------------*
+*&      Form  gst_cn_save   (L6 - credit note per plant)
+*&---------------------------------------------------------------------*
+*  Writes each G2 credit note number on the plant rows of the split
+*  table (plant of the G2 = VBRP-WERKS). Field CN_DOC is new in
+*  YRVA_GST_PLSPLIT, so it is filled with ASSIGN COMPONENT. No split rows
+*  for the order (customer not opted) -> nothing to do. The caller
+*  commits.
+*----------------------------------------------------------------------*
+FORM gst_cn_save USING pv_order TYPE ycis_apprvl-order_no
+                       pt_cndoc TYPE ty_t_gst_cndoc.
+  DATA: lt_ps    TYPE STANDARD TABLE OF yrva_gst_plsplit,
+        lt_werks TYPE STANDARD TABLE OF werks_d,
+        lv_vbeln TYPE vbeln_va,
+        lv_cndoc TYPE vbeln_vf,
+        lv_chg   TYPE flag.
+  FIELD-SYMBOLS: <ls_ps> TYPE yrva_gst_plsplit,
+                 <lv_cn> TYPE any.
+
+  CHECK pt_cndoc IS NOT INITIAL.
+  lv_vbeln = pv_order.
+  SELECT * FROM yrva_gst_plsplit INTO TABLE lt_ps WHERE vbeln = lv_vbeln.
+  CHECK sy-subrc = 0.
+
+  LOOP AT pt_cndoc INTO lv_cndoc.
+    CLEAR lt_werks.
+    SELECT werks FROM vbrp INTO TABLE lt_werks WHERE vbeln = lv_cndoc.
+    LOOP AT lt_ps ASSIGNING <ls_ps>.
+      READ TABLE lt_werks WITH KEY table_line = <ls_ps>-werks
+           TRANSPORTING NO FIELDS.
+      CHECK sy-subrc = 0.
+      ASSIGN COMPONENT 'CN_DOC' OF STRUCTURE <ls_ps> TO <lv_cn>.
+      IF sy-subrc = 0.
+        <lv_cn> = lv_cndoc.
+        lv_chg  = 'X'.
+      ENDIF.
+    ENDLOOP.
+  ENDLOOP.
+  IF lv_chg = 'X'.
+    MODIFY yrva_gst_plsplit FROM TABLE lt_ps.
+  ENDIF.
+ENDFORM.                    "gst_cn_save
+
+*&---------------------------------------------------------------------*
+*&      Form  gst_cn_read   (L6 - all credit notes of one order)
+*&---------------------------------------------------------------------*
+*  Adds the G2 numbers stored in YRVA_GST_PLSPLIT-CN_DOC for the order to
+*  pt_cndoc (no duplicates). Used when L6 is run again for a line whose
+*  credit note(s) already exist.
+*----------------------------------------------------------------------*
+FORM gst_cn_read USING    pv_order TYPE ycis_apprvl-order_no
+                 CHANGING pt_cndoc TYPE ty_t_gst_cndoc.
+  DATA: lt_ps    TYPE STANDARD TABLE OF yrva_gst_plsplit,
+        lv_vbeln TYPE vbeln_va,
+        lv_cndoc TYPE vbeln_vf.
+  FIELD-SYMBOLS: <ls_ps> TYPE yrva_gst_plsplit,
+                 <lv_cn> TYPE any.
+
+  lv_vbeln = pv_order.
+  SELECT * FROM yrva_gst_plsplit INTO TABLE lt_ps WHERE vbeln = lv_vbeln.
+  LOOP AT lt_ps ASSIGNING <ls_ps>.
+    ASSIGN COMPONENT 'CN_DOC' OF STRUCTURE <ls_ps> TO <lv_cn>.
+    CHECK sy-subrc = 0.
+    lv_cndoc = <lv_cn>.
+    CHECK lv_cndoc IS NOT INITIAL.
+    READ TABLE pt_cndoc WITH KEY table_line = lv_cndoc
+         TRANSPORTING NO FIELDS.
+    IF sy-subrc <> 0.
+      APPEND lv_cndoc TO pt_cndoc.
+    ENDIF.
+  ENDLOOP.
+ENDFORM.                    "gst_cn_read

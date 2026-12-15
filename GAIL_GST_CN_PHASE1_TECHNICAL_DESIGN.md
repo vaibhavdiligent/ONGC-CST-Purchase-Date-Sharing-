@@ -167,8 +167,9 @@ Example (GAIL requirement): lifted 200 MT = 125 MT plant A + 75 MT plant B, elig
 ### 1B.3 Objects
 | Object | Type | Detail |
 |---|---|---|
-| `YRV_GST_PLANT_SPLIT` | Include (SE38, type I) | FORMs `gst_plant_split`, `gst_fill_items`, `gst_split_save` |
+| `YRV_GST_PLANT_SPLIT` | Include (SE38, type I) | FORMs `gst_plant_split`, `gst_fill_items`, `gst_split_save` (L3); `gst_cn_save`, `gst_cn_read` (L6) |
 | `YCIS_EXECUTE` | Changed (base: branch `claude/yrvg004-23-sync-status-t2y07m`, commit 18970df) | `INCLUDE yrv_gst_plant_split`; `create_order` builds one item per plant; after the order: `gst_split_save`; Remarks show "Plant split: n plant(s)" |
+| `YCIS_DISBURSE` | Changed (base: same branch, commit 18970df) | `INCLUDE yrv_gst_plant_split`; all G2s of the order taken (see 1B.7) |
 | `YRVA_GST_BILTYP` | Table + SM30 | billing types that count |
 | `YRVA_GST_PLSPLIT` | Table | plant lines per rebate order |
 
@@ -201,6 +202,7 @@ Initial entries: `ZP01 10 + X`, `RE 10 − X`, `RE 20 − X`.
 | AMOUNT |   | `YYGST_AMT` DEC 15,2 | Split amount (Rs.) |
 | ORD_NETWR |   | `YYGST_AMT` DEC 15,2 | Item net value SAP calculated |
 | ERNAM / ERDAT |   | ERNAM / ERDAT | Created by / on |
+| CN_DOC |   | VBELN_VF | G2 credit note of this plant (filled at L6) |
 
 ### 1B.4 ZCMU on a multi-item order – switch `GC_GST_CND_MODE` in the include
 | Value | Behaviour |
@@ -227,6 +229,26 @@ YRVA_GST_PLSPLIT-ORD_NETWR. **The QAR test decides H or I.**
 4. Not-opted customer → one item, exactly as before.
 5. Opted customer, no invoice in the period (group member) → one item + note.
 6. Mode H vs mode I on case 2 → compare YRVA_GST_PLSPLIT-AMOUNT with ORD_NETWR.
+
+### 1B.7 L6 – one credit note per GSTIN (`YCIS_DISBURSE`)
+The business place (VBRK-BUPLA) is a billing header field taken from the plant, and GST needs one
+document per GSTIN. A split ZP09 with plants in different GSTINs (e.g. 5010 UP + 5190 Karnataka) is
+therefore billed into **several G2s** by `BAPI_BILLINGDOC_CREATEMULTIPLE` (unchanged: only the
+order number is passed, so all items are billed).
+- `post_disbursement` takes every distinct BILL_DOC from the SUCCESS table (before: only row 1).
+  The first stays in YCIS_APPRVL-CN_DOC; each one is written on its plant rows in
+  YRVA_GST_PLSPLIT-CN_DOC (`gst_cn_save`, plant = VBRP-WERKS of the G2). The accounting document
+  is read for each; any not posted are named in Remarks.
+- Run again on a line that already has CN_DOC → the other G2s are read back (`gst_cn_read`).
+- Every G2 gets the G/L text (`set_gl_text`) and its own customer e-mail (`send_cn_mail`).
+- Remarks: "Posted - n Credit Notes created (one per GSTIN) …" when n > 1.
+- `send_cn_mail`: PDF quantity = **sum** of FKIMG of all items of the G2 (before: item 1 only).
+- CN_DOC is a new field, so it is filled with ASSIGN COMPONENT: the program activates even before
+  the field is added (the G2 numbers are then not stored per plant).
+
+QAR test 7: opted customer with invoices from 5010 and 5190 → L6 gives 2 G2s (UP / KAR GSTIN),
+both posted, both e-mailed, CN_DOC filled on both plant rows, each PDF shows its own quantity.
+If PDR puts both plants in one business place, one G2 with 2 items is created – also correct.
 
 ## 1C. Credit-note print `YRVS005_CREDIT_NOTE` / `YRV_CREDIT_NOTE`
 - Quantity: **sum** of all VBRP items (today only the first item is read).
