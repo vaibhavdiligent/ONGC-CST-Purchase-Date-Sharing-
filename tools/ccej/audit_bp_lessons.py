@@ -173,6 +173,36 @@ need('ADDR_UPDATE is given the address without reading it first - every field it
      r"CALL FUNCTION 'ADDR_GET'(?:(?!CALL FUNCTION 'ADDR_UPDATE').)*MOVE-CORRESPONDING ls_val TO ls_dat\.")
 need('a value the address services did not write is not said',
      r"IF lv_why IS NOT INITIAL\..*?discard\( \)\..*?CALL FUNCTION 'ADDR_MEMORY_CLEAR'.*?iv_msg = \|NOT written - \{ lv_why \}")
+# ---- CCBJI, M4R, 15.12.2026: EXTENSION1 of three NEW suppliers "NOT taken over", no reason given.
+# The address services returned no error and ADRC stayed as it was: the address of a record created a
+# moment ago is still in their memory as the business partner left it.
+need('the address services work on what an earlier save left in their memory - the memory is not emptied before '
+     'the address is read (ADDR_MEMORY_CLEAR before ADDR_GET, in every attempt)',
+     r"METHOD addr_direct\..*?DO 2 TIMES\.(?:(?!CALL FUNCTION 'ADDR_GET').)*CALL FUNCTION 'ADDR_MEMORY_CLEAR'\s*\n\s*EXPORTING\s*\n"
+     r"\s*force\s*=\s*abap_true(?:(?!CALL FUNCTION 'ADDR_GET').)*IF lv_why IS INITIAL\.(?:(?!ENDIF\.).)*CALL FUNCTION 'ADDR_GET'")
+need('"no error" of the address services is taken for "written" - the address is not read again from the database '
+     'after the save, and a value that is not there is not tried a second time',
+     r"METHOD addr_direct\..*?DO 2 TIMES\..*?CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'.*?ENDTRY\.\s*\n\s*IF lv_why IS NOT INITIAL\.\s*\n"
+     r"\s*EXIT\.\s*\n\s*ENDIF\.\s*\n\s*lv_miss = addr_missing\( iv_adr = lv_adr it_bas = lt_bas \)\.\s*\n"
+     r"\s*IF lv_miss IS INITIAL\.\s*\n\s*EXIT\.\s*\n\s*ENDIF\.\s*\n\s*ENDDO\.")
+need('a value the address services lost without an error is not said with what they returned',
+     r"IF lv_why IS INITIAL AND lv_miss IS NOT INITIAL\.\s*\n\s*lv_why = \|SAP's address services reported no error, but address "
+     r"\{ lv_adr \} does not hold the value: \{ lv_miss \}.*?\{ lv_try \}.*?\{ lv_chg \}.*?\{ lv_rc \}")
+need('the attempts of one address carry over into each other - what one attempt filled is not cleared for the next',
+     r"DO 2 TIMES\.\s*\n\s*lv_try = sy-index\.\s*\n\s*CLEAR: ls_sel, ls_val, ls_dat, lt_err, lv_rc, lv_chg, lv_miss, lv_why\.")
+need('ADDR_UPDATE does not say whether it saw a change (DATA_HAS_CHANGED not taken)',
+     r"CALL FUNCTION 'ADDR_UPDATE'(?:(?!CALL FUNCTION).)*IMPORTING\s*\n\s*returncode\s*=\s*lv_rc\s*\n\s*data_has_changed\s*=\s*lv_chg")
+need('ADDR_MISSING does not read the address of today from the database (ADRC, standard version)',
+     r"METHOD addr_missing\.(?:(?!ENDMETHOD).)*FROM adrc\s*\n\s*WHERE addrnumber = @iv_adr AND nation = @space\s*\n"
+     r"\s*AND date_from <= @sy-datum AND date_to >= @sy-datum(?:(?!ENDMETHOD).)*IF sy-subrc <> 0 OR lt_now IS INITIAL\.\s*\n"
+     r"\s*rv = `a row valid today \(table ADRC\)`\.\s*\n\s*RETURN\.")
+need('ADDR_MISSING does not compare the fields the address services were given',
+     r"METHOD addr_missing\.(?:(?!ENDMETHOD).)*LOOP AT it_bas INTO DATA\(ls_b\)\.(?:(?!ENDMETHOD).)*"
+     r"IF to_upper\( \|\{ <lv_db> \}\| \) <> to_upper\( \|\{ <lv_nw> \}\| \)\.\s*\n\s*rv = COND")
+need('the address of a record stays in the memory of the address services for the record that follows',
+     r"iv_msg = \|NOT written - \{ lv_why \}[^\n]*\n\s*ENDLOOP\.\s*\n\s*ELSE\.\s*\n\s*TRY\.\s*\n\s*CALL FUNCTION 'ADDR_MEMORY_CLEAR'"
+     r"(?:(?!ENDTRY).)*IF sy-subrc <> 0\.\s*\n\s*lcl_note=>add\((?:(?!ENDTRY).)*CATCH cx_sy_dyn_call_illegal_func INTO DATA\(lx_mc2\)\.\s*\n"
+     r"\s*lcl_note=>add\(")
 need('such a field is placed in the request to the business partner interface as well',
      r"WHEN 'ADDR'\.\s*\n\s*IF ls_c-fld-bas = abap_true\.\s*\n\s*CONTINUE\.")
 need('a change of nothing but such fields is sent to the business partner interface as an empty change',

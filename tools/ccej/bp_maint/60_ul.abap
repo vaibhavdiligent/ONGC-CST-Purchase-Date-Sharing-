@@ -300,6 +300,13 @@ CLASS lcl_ul DEFINITION FINAL.
       IMPORTING is_obj TYPE ty_obj
                 iv_num TYPE string
                 iv_obj TYPE string.
+    "! The fields of IT_BAS the address does not hold as the file gives
+    "! them, read from the database (ADRC) after the address services
+    "! saved - their names, empty when all are there.
+    CLASS-METHODS addr_missing
+      IMPORTING iv_adr    TYPE ad_addrnum
+                it_bas    TYPE tt_chg
+      RETURNING VALUE(rv) TYPE string.
     "! The driver's transportation planning point of SAP Direct Store
     "! Delivery (TY_FLD-DSD, /DSD/RP_DRVTPLST-TPLST): written once the
     "! record is saved with DSD's own save function, as XD02 saves it. The
@@ -2664,92 +2671,129 @@ CLASS lcl_ul IMPLEMENTATION.
     IF lv_adr IS INITIAL.
       lv_why = `the record has no address of its business partner (BUT020)`.
     ELSE.
-      DATA: ls_sel TYPE addr1_sel,
-            ls_val TYPE addr1_val,
-            ls_dat TYPE addr1_data,
-            lt_err TYPE STANDARD TABLE OF addr_error WITH EMPTY KEY,
-            lv_rc  TYPE szad_field-returncode.
-      CLEAR: ls_sel, ls_val, ls_dat, lt_err, lv_rc.
-      ls_sel-addrnumber = lv_adr.
-      TRY.
-          " The whole address as it stands: ADDR_UPDATE takes every field.
-          CALL FUNCTION 'ADDR_GET'
-            EXPORTING
-              address_selection = ls_sel
-            IMPORTING
-              address_value     = ls_val
-            EXCEPTIONS
-              parameter_error   = 1
-              address_not_exist = 2
-              version_not_exist = 3
-              internal_error    = 4
-              address_blocked   = 5
-              OTHERS            = 6.
-          IF sy-subrc <> 0.
-            lv_why = |address { lv_adr } could not be read (ADDR_GET, return code { sy-subrc })|.
-          ELSE.
-            MOVE-CORRESPONDING ls_val TO ls_dat.
-            LOOP AT lt_bas INTO ls_bc.
-              ASSIGN COMPONENT ls_bc-fld-fld OF STRUCTURE ls_dat TO FIELD-SYMBOL(<lv_bd>).
-              IF sy-subrc <> 0.
-                lv_why = |SAP's address services have no field { ls_bc-fld-fld }|.
-                EXIT.
-              ENDIF.
-              ASSIGN ls_bc-new->* TO FIELD-SYMBOL(<lv_bn>).
-              <lv_bd> = <lv_bn>.
-            ENDLOOP.
-          ENDIF.
-          IF lv_why IS INITIAL.
-            " No new check of the postal data: nothing of it is changed here.
-            CALL FUNCTION 'ADDR_UPDATE'
+      DATA: ls_sel  TYPE addr1_sel,
+            ls_val  TYPE addr1_val,
+            ls_dat  TYPE addr1_data,
+            lt_err  TYPE STANDARD TABLE OF addr_error WITH EMPTY KEY,
+            lv_rc   TYPE szad_field-returncode,
+            lv_chg  TYPE c LENGTH 1,
+            lv_miss TYPE string,
+            lv_try  TYPE i.
+      " Two attempts, each from an empty memory of the address services and
+      " each read again from the database. The address of a record created
+      " a moment ago is still in that memory as the business partner left
+      " it: ADDR_UPDATE and ADDR_MEMORY_SAVE returned no error and ADRC
+      " stayed as it was - EXTENSION1 of three new suppliers "NOT taken
+      " over" with no reason given (CCBJI, M4R, 15.12.2026).
+      DO 2 TIMES.
+        lv_try = sy-index.
+        CLEAR: ls_sel, ls_val, ls_dat, lt_err, lv_rc, lv_chg, lv_miss, lv_why.
+        ls_sel-addrnumber = lv_adr.
+        TRY.
+            CALL FUNCTION 'ADDR_MEMORY_CLEAR'
               EXPORTING
-                address_data      = ls_dat
-                address_number    = lv_adr
-                check_address     = space
-              IMPORTING
-                returncode        = lv_rc
-              TABLES
-                error_table       = lt_err
+                force              = abap_true
               EXCEPTIONS
-                address_not_exist = 1
-                parameter_error   = 2
-                version_not_exist = 3
-                internal_error    = 4
-                address_blocked   = 5
-                OTHERS            = 6.
+                unsaved_data_exist = 1
+                internal_error     = 2
+                OTHERS             = 3.
             IF sy-subrc <> 0.
-              lv_why = |address { lv_adr } could not be changed (ADDR_UPDATE, return code { sy-subrc })|.
-            ELSEIF lv_rc = 'E'.
-              lv_why = |SAP refused the change of address { lv_adr } (ADDR_UPDATE, { lines( lt_err ) } message(s))|.
+              lv_why = |the memory of the address services could not be emptied before the change (ADDR_MEMORY_CLEAR, return code { sy-subrc })|.
             ENDIF.
-          ENDIF.
-          IF lv_why IS INITIAL.
-            CALL FUNCTION 'ADDR_MEMORY_SAVE'
-              EXCEPTIONS
-                address_number_missing = 1
-                person_number_missing  = 2
-                internal_error         = 3
-                database_error         = 4
-                reference_missing      = 5
-                OTHERS                 = 6.
-            IF sy-subrc <> 0.
-              lv_why = |address { lv_adr } could not be saved (ADDR_MEMORY_SAVE, return code { sy-subrc })|.
-            ELSE.
-              DATA ls_cr TYPE bapiret2.
-              CLEAR ls_cr.
-              CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'
+            IF lv_why IS INITIAL.
+              " The whole address as it stands: ADDR_UPDATE takes every field.
+              CALL FUNCTION 'ADDR_GET'
                 EXPORTING
-                  wait   = abap_true
+                  address_selection = ls_sel
                 IMPORTING
-                  return = ls_cr.
-              IF ls_cr-type CA 'EAX'.
-                lv_why = |the update of address { lv_adr } did not go through: { ls_cr-message }|.
+                  address_value     = ls_val
+                EXCEPTIONS
+                  parameter_error   = 1
+                  address_not_exist = 2
+                  version_not_exist = 3
+                  internal_error    = 4
+                  address_blocked   = 5
+                  OTHERS            = 6.
+              IF sy-subrc <> 0.
+                lv_why = |address { lv_adr } could not be read (ADDR_GET, return code { sy-subrc })|.
+              ELSE.
+                MOVE-CORRESPONDING ls_val TO ls_dat.
+                LOOP AT lt_bas INTO ls_bc.
+                  ASSIGN COMPONENT ls_bc-fld-fld OF STRUCTURE ls_dat TO FIELD-SYMBOL(<lv_bd>).
+                  IF sy-subrc <> 0.
+                    lv_why = |SAP's address services have no field { ls_bc-fld-fld }|.
+                    EXIT.
+                  ENDIF.
+                  ASSIGN ls_bc-new->* TO FIELD-SYMBOL(<lv_bn>).
+                  <lv_bd> = <lv_bn>.
+                ENDLOOP.
               ENDIF.
             ENDIF.
-          ENDIF.
-        CATCH cx_root INTO DATA(lx_bas).
-          lv_why = lx_bas->get_text( ).
-      ENDTRY.
+            IF lv_why IS INITIAL.
+              " No new check of the postal data: nothing of it is changed here.
+              CALL FUNCTION 'ADDR_UPDATE'
+                EXPORTING
+                  address_data      = ls_dat
+                  address_number    = lv_adr
+                  check_address     = space
+                IMPORTING
+                  returncode        = lv_rc
+                  data_has_changed  = lv_chg
+                TABLES
+                  error_table       = lt_err
+                EXCEPTIONS
+                  address_not_exist = 1
+                  parameter_error   = 2
+                  version_not_exist = 3
+                  internal_error    = 4
+                  address_blocked   = 5
+                  OTHERS            = 6.
+              IF sy-subrc <> 0.
+                lv_why = |address { lv_adr } could not be changed (ADDR_UPDATE, return code { sy-subrc })|.
+              ELSEIF lv_rc = 'E'.
+                lv_why = |SAP refused the change of address { lv_adr } (ADDR_UPDATE, { lines( lt_err ) } message(s))|.
+              ENDIF.
+            ENDIF.
+            IF lv_why IS INITIAL.
+              CALL FUNCTION 'ADDR_MEMORY_SAVE'
+                EXCEPTIONS
+                  address_number_missing = 1
+                  person_number_missing  = 2
+                  internal_error         = 3
+                  database_error         = 4
+                  reference_missing      = 5
+                  OTHERS                 = 6.
+              IF sy-subrc <> 0.
+                lv_why = |address { lv_adr } could not be saved (ADDR_MEMORY_SAVE, return code { sy-subrc })|.
+              ELSE.
+                DATA ls_cr TYPE bapiret2.
+                CLEAR ls_cr.
+                CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'
+                  EXPORTING
+                    wait   = abap_true
+                  IMPORTING
+                    return = ls_cr.
+                IF ls_cr-type CA 'EAX'.
+                  lv_why = |the update of address { lv_adr } did not go through: { ls_cr-message }|.
+                ENDIF.
+              ENDIF.
+            ENDIF.
+          CATCH cx_root INTO DATA(lx_bas).
+            lv_why = lx_bas->get_text( ).
+        ENDTRY.
+        IF lv_why IS NOT INITIAL.
+          EXIT.
+        ENDIF.
+        " ---- what the database holds now: no error is not yet a value
+        lv_miss = addr_missing( iv_adr = lv_adr it_bas = lt_bas ).
+        IF lv_miss IS INITIAL.
+          EXIT.
+        ENDIF.
+      ENDDO.
+      IF lv_why IS INITIAL AND lv_miss IS NOT INITIAL.
+        lv_why = |SAP's address services reported no error, but address { lv_adr } does not hold the value: { lv_miss } | &&
+                 |({ lv_try } attempt(s), ADDR_UPDATE: changed "{ lv_chg }", return code "{ lv_rc }")|.
+      ENDIF.
     ENDIF.
 
     IF lv_why IS NOT INITIAL.
@@ -2775,7 +2819,60 @@ CLASS lcl_ul IMPLEMENTATION.
                      iv_old = ls_bc-oldx iv_new = ls_bc-newx iv_type = 'W'
                      iv_msg = |NOT written - { lv_why }. Enter the value in BP (address)| ).
       ENDLOOP.
+    ELSE.
+      " Written: nothing of this record's address stays in the memory of
+      " the address services for the record that follows.
+      TRY.
+          CALL FUNCTION 'ADDR_MEMORY_CLEAR'
+            EXPORTING
+              force              = abap_true
+            EXCEPTIONS
+              unsaved_data_exist = 1
+              internal_error     = 2
+              OTHERS             = 3.
+          IF sy-subrc <> 0.
+            lcl_note=>add( |The memory of the address services could not be emptied after address { lv_adr } was written (return code { sy-subrc }). | &&
+                           |Check the address fields of the records after { iv_obj } in BP| ).
+          ENDIF.
+        CATCH cx_sy_dyn_call_illegal_func INTO DATA(lx_mc2).
+          lcl_note=>add( |The memory of the address services could not be emptied after address { lv_adr } was written ({ lx_mc2->get_text( ) }). | &&
+                         |Check the address fields of the records after { iv_obj } in BP| ).
+      ENDTRY.
     ENDIF.
+  ENDMETHOD.
+
+  METHOD addr_missing.
+    CLEAR rv.
+    " The address valid today, in the standard version - the row LCL_DB
+    " reads, and the one VERIFY will look at.
+    SELECT * FROM adrc
+      WHERE addrnumber = @iv_adr AND nation = @space
+        AND date_from <= @sy-datum AND date_to >= @sy-datum
+      INTO TABLE @DATA(lt_now).
+    IF sy-subrc <> 0 OR lt_now IS INITIAL.
+      rv = `a row valid today (table ADRC)`.
+      RETURN.
+    ENDIF.
+    SORT lt_now BY date_from DESCENDING.
+    READ TABLE lt_now INTO DATA(ls_now) INDEX 1.
+    IF sy-subrc <> 0.
+      rv = `a row valid today (table ADRC)`.
+      RETURN.
+    ENDIF.
+    LOOP AT it_bas INTO DATA(ls_b).
+      IF ls_b-new IS NOT BOUND.
+        CONTINUE.
+      ENDIF.
+      ASSIGN COMPONENT ls_b-fld-fld OF STRUCTURE ls_now TO FIELD-SYMBOL(<lv_db>).
+      IF sy-subrc <> 0.
+        CONTINUE.
+      ENDIF.
+      ASSIGN ls_b-new->* TO FIELD-SYMBOL(<lv_nw>).
+      " Upper and lower case are SAP's to decide, not a value lost.
+      IF to_upper( |{ <lv_db> }| ) <> to_upper( |{ <lv_nw> }| ).
+        rv = COND #( WHEN rv IS INITIAL THEN |{ ls_b-fld-fld }| ELSE |{ rv }, { ls_b-fld-fld }| ).
+      ENDIF.
+    ENDLOOP.
   ENDMETHOD.
 
   METHOD dsd_direct.
