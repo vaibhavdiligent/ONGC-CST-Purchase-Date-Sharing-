@@ -77,7 +77,7 @@ for d in SC:
         prog = PROG[side]
     else:
         side, verdict, why, todo = OWN[k[2]]
-        cat = ORDER[3] if verdict == 'Not covered' else ORDER[2]
+        cat = verdict if verdict in ORDER else ORDER[2]
         prog = PROG[side]
     rows.append([d['Project'], d['Subproject'], d['Object (Scenario)'], d['Recording(s)'], d['Transaction(s)'],
                  runs, d['Last Used'], prog, cat, verdict, why, todo])
