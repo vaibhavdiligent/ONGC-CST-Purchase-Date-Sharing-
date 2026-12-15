@@ -2554,6 +2554,13 @@ CLASS lcl_cfg IMPLEMENTATION.
     IF lv_rule = '3' OR lv_rule = '4' OR lv_rule = '7' OR lv_rule = '8'.
       rv = lv_len.
     ENDIF.
+    " Japan: an account number has seven digits, written with its leading
+    " zeros (Zengin format) - also where the country's rule in T005 only
+    " gives a maximum length (M4R, 15.12.2026: account 0202108 of the file
+    " as 202108 stayed 202108).
+    IF rv = 0 AND lv_land = 'JP'.
+      rv = 7.
+    ENDIF.
   ENDMETHOD.
 
   METHOD post_len.

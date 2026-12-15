@@ -13,6 +13,13 @@ import glob, json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PARTS = sorted(glob.glob(os.path.join(ROOT, 'tools', 'ccej', 'bp_maint', '*.abap')))
 
+# The Japanese texts of the list, the part names and the messages (CCBJI, M4R, 15.12.2026: "translation not
+# maintained for the output fields and messages"): tools/ccej/texts_ja.json, put into the programs by
+# abap_texts.apply - see there.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import abap_texts                                                               # noqa: E402
+JA_TEXTS = json.load(open(os.path.join(ROOT, 'tools', 'ccej', 'texts_ja.json'), encoding='utf-8'))
+
 SIDES = {
     # CCBJI's report convention /CCBJI/R<U|D><module><submodule>R_<name>, as in
     # /CCBJI/RUSDSLSR_LSA_UPLOAD: U for a report that updates, SD or MM, MD for
@@ -56,6 +63,15 @@ def source(side):
     left = [l for l in out.split('\n') if '@@' in l]
     if left:
         sys.exit(f'unreplaced placeholder: {left[0]}')
+    return abap_texts.apply(out, JA_TEXTS)
+
+
+def source_en(side):
+    """The program as the parts give it, before the Japanese texts are put in (audit_texts_ja.py)."""
+    v = dict(SIDES[side], **lsmw(side))
+    out = '\n'.join(open(p, encoding='utf-8').read().rstrip('\n') + '\n' for p in PARTS)
+    for k, val in v.items():
+        out = out.replace('@@' + k + '@@', val)
     return out
 
 

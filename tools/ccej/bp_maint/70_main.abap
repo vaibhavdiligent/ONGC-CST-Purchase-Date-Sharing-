@@ -73,7 +73,10 @@ CLASS lcl_app IMPLEMENTATION.
         MESSAGE 'Creation needs an account group'(016) TYPE 'E'.
       ENDIF.
       IF lcl_cfg=>ok_ktogr( p_ktogr ) = abap_false.
-        MESSAGE |Account group { p_ktogr } does not exist| TYPE 'E'.
+        " In a variable first: MESSAGE takes its text from a data object,
+        " and the text has a Japanese form (LCL_T).
+        DATA(lv_nokto) = |Account group { p_ktogr } does not exist|.
+        MESSAGE lv_nokto TYPE 'E'.
       ENDIF.
       " The BP grouping is mandatory for a creation (CCBJI, 09.12.2026): it
       " decides the number range of the new partner, and is no longer left
@@ -82,7 +85,8 @@ CLASS lcl_app IMPLEMENTATION.
         MESSAGE 'Creation needs a BP grouping'(031) TYPE 'E'.
       ENDIF.
       IF lcl_cfg=>ok_bpgrp( p_bpgrp ) = abap_false.
-        MESSAGE |BP grouping { p_bpgrp } does not exist| TYPE 'E'.
+        DATA(lv_nogrp) = |BP grouping { p_bpgrp } does not exist|.
+        MESSAGE lv_nogrp TYPE 'E'.
       ENDIF.
     ENDIF.
     " A change needs to know what to change. A creation does not: without

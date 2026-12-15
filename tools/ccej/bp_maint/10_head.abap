@@ -150,6 +150,19 @@
 *&     (column BP): read as the partner's customer where the file has no
 *&     customer number; a partner without a customer, or with several,
 *&     stops the file.
+*&   - Japanese (15.12.2026; M4R, logged on in JA: "translation not
+*&     maintained for the output fields and messages"). Until now only
+*&     the selection screen and the headings of the list were Japanese
+*&     (text elements). Now the part names, the row labels ("new (row
+*&     2)") and every message of the list have a Japanese text, shown
+*&     when the logon language is Japanese; every other language reads
+*&     English as before. The texts are in tools/ccej/texts_ja.json and
+*&     are put into the program when it is generated: a text stands as
+*&     COND string( WHEN lcl_t=>ja ... THEN <Japanese> ELSE <English> ),
+*&     the Japanese itself in class LCL_T as UTF-8 in hexadecimal - the
+*&     source stays plain ASCII. The texts of SAP ("SAP: ...") come from
+*&     SAP in the logon language. Japan: a bank account number is filled
+*&     up to seven digits also where T005 gives a maximum length only.
 *&   - Leading zeros (15.12.2026; M4R: "Bank key 1001 does not exist for
 *&     country JP" for bank 0001001, account 0202108). Excel drops them
 *&     from a cell that is not text. Now, for every field:

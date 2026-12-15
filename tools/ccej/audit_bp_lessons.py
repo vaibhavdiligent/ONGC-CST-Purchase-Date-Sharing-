@@ -336,7 +336,7 @@ need('business partners of the selection without a customer / supplier are left 
 need('a creation is accepted without a BP grouping - it is mandatory (CCBJI, 09.12.2026)',
      r"IF p_crt = abap_true\..*?IF p_bpgrp IS INITIAL\.\s*\n\s*MESSAGE 'Creation needs a BP grouping'\(031\) TYPE 'E'\.")
 need('a BP grouping that does not exist is accepted on the selection screen',
-     r"IF lcl_cfg=>ok_bpgrp\( p_bpgrp \) = abap_false\.\s*\n\s*MESSAGE")
+     r"IF lcl_cfg=>ok_bpgrp\( p_bpgrp \) = abap_false\.\s*\n\s*DATA\(lv_nogrp\) = [^\n]*\n\s*MESSAGE lv_nogrp TYPE 'E'")
 need('a new partner is created with another grouping than the one of the selection screen',
      r"bp_control-grouping =\s*\n\s*COND #\( WHEN p_bpgrp IS NOT INITIAL THEN p_bpgrp")
 need('a field of the partner\'s general data is offered without a change flag in the API - SAP would ignore it',
@@ -693,6 +693,9 @@ need('SAP\'s own rule for a field without a check table is not asked (ZERO_RULE:
      r"mo_log->add\(.*?iv_type = 'I'.*?Leading zeros restored.*?lv_fix = lv_zr\.")
 need('a postal code is filled up without the address\'s country',
      r"READ TABLE it_ctx INTO DATA\(ls_rc\) WITH TABLE KEY fld = 'COUNTRY'\..*?IF lv_rland IS INITIAL\.\s*RETURN\.")
+need('an account number of Japan is not filled up to its seven digits where T005 only gives a maximum length '
+     '(M4R: 0202108 of the file as 202108 stayed 202108)',
+     r"IF rv = 0 AND lv_land = 'JP'\.\s*rv = 7\.")
 
 if fail:
     print(f'{len(fail)} problem(s):')

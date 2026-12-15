@@ -685,7 +685,8 @@ CLASS lcl_dl IMPLEMENTATION.
                       |headings only{ lv_nl }|.
       MESSAGE lv_none TYPE 'S' DISPLAY LIKE 'W'.
     ELSEIF lt_rows IS INITIAL.
-      MESSAGE |Template with { lines( lt_head ) } columns{ lv_added } written to { p_file }| TYPE 'S'.
+      DATA(lv_tmpl) = |Template with { lines( lt_head ) } columns{ lv_added } written to { p_file }|.
+      MESSAGE lv_tmpl TYPE 'S'.
     ELSE.
       DATA(lv_done) = |{ lines( lt_rows ) } rows, { lines( lt_head ) } columns{ lv_added } written to | &&
                       |{ p_file }{ lv_nl }| &&
