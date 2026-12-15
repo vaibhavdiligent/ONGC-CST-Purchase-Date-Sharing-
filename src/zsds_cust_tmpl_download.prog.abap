@@ -4900,6 +4900,22 @@ CLASS lcl_cvis IMPLEMENTATION.
   METHOD post.
     rv = abap_true.
 
+    " ---- 0. a change names the partner by its GUID. A customer that has
+    "         no business partner has none, and SAP answers such a row with
+    "         "Business partner GUID is blank" (R11 119), which names neither
+    "         the customer nor the cure (seen in the supplier program,
+    "         Cipla, CRS, 15.12.2026).
+    IF is_data-partner-header-object_task = gc_u
+       AND is_data-partner-header-object_instance-bpartnerguid IS INITIAL
+       AND is_data-partner-header-object_instance-bpartner IS INITIAL.
+      mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'E'
+                   iv_text = |Customer { iv_kunnr } has no business partner linked to it (CVI_CUST_LINK) - | &&
+                             |SAP cannot change it through the business partner interface. Synchronise the | &&
+                             |customer to a business partner first (MDS_LOAD_COCKPIT), then upload the row again| ).
+      rv = abap_false.
+      RETURN.
+    ENDIF.
+
     " ---- 1. validate. ET_RETURN_MAP carries BAPISTRUCNAME / BAPIFLDNM so
     "         the user can be pointed at the offending template column.
     DATA lt_map TYPE mdg_bs_bp_msgmap_t.

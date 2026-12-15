@@ -972,6 +972,27 @@ CASES = [
     ("CCBJI: name of a contact written although the contact has no business partner (miss not leaving)", 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/60_ul.abap', '            IF sy-subrc <> 0 OR lv_pg IS INITIAL.\n              CLEAR lv_pg.', '            IF lv_pg IS INITIAL.\n              CLEAR lv_pg.')]),
     ('CCBJI: last name of a contact person emptied with #CLEAR', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/60_ul.abap', '          ELSEIF lv_hl = abap_true AND lv_last IS INITIAL.', '          ELSEIF lv_hl = abap_false AND lv_last IS INITIAL.')]),
     ("CCBJI: names of one contact person carried over to the next contact of the record", 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/60_ul.abap', '      CLEAR: lv_why, lv_parnr, lv_pg, lv_pbp, lv_last, lv_first, lv_hl, lv_hf, ls_nrow, ls_p, ls_po, lr_p.\n    ENDLOOP.', '    ENDLOOP.')]),
+    # ---- 15.12.2026: a row has to name its partner, or say why it cannot ----
+    ('ZMMS: "Business partner GUID is blank" (R11 119) on every row - a number in column 2 that is no vendor yet sent as a change (Cipla, CRS, ZBP_CREATE_SUPP, employee vendors Z008, 15.12.2026)', 'src/zmms_bp_mass_upload.prog.abap', 'audit_partner_identity.py',
+     [('src/zmms_bp_mass_upload.prog.abap', '                        iv_task     = COND #( WHEN lv_lifnr IS INITIAL OR lv_newext = abap_true\n', '                        iv_task     = COND #( WHEN lv_lifnr IS INITIAL\n')]),
+    ('ZMMS: new vendor with the number of the file - number not handed to the partner', 'src/zmms_bp_mass_upload.prog.abap', 'audit_partner_identity.py',
+     [('src/zmms_bp_mass_upload.prog.abap', '                        iv_bpartner = lv_newbp\n', '')]),
+    ('ZMMS: change of a vendor without business partner sent on to SAP - bare R11 119 instead of the reason', 'src/zmms_bp_mass_upload.prog.abap', 'audit_partner_identity.py',
+     [('src/zmms_bp_mass_upload.prog.abap', '    IF is_data-partner-header-object_task = gc_u\n       AND is_data-partner-header-object_instance-bpartnerguid IS INITIAL\n       AND is_data-partner-header-object_instance-bpartner IS INITIAL.\n      mo_log->add( iv_row = iv_row iv_k1 = iv_k1', '    IF is_data-partner-header-object_task = gc_d\n       AND is_data-partner-header-object_instance-bpartnerguid IS INITIAL\n       AND is_data-partner-header-object_instance-bpartner IS INITIAL.\n      mo_log->add( iv_row = iv_row iv_k1 = iv_k1')]),
+    ('ZMMS: change of a vendor without business partner reported, but the row goes on to SAP (no RETURN)', 'src/zmms_bp_mass_upload.prog.abap', 'audit_partner_identity.py',
+     [('src/zmms_bp_mass_upload.prog.abap', 'then upload the row again| ).\n      rv_ok = abap_false.\n      RETURN.\n', 'then upload the row again| ).\n      rv_ok = abap_false.\n')]),
+    ('ZMMS: new vendor created with a number a business partner already has', 'src/zmms_bp_mass_upload.prog.abap', 'audit_partner_identity.py',
+     [('src/zmms_bp_mass_upload.prog.abap', '        IF mo_cfg->bp_exists( CONV bu_partner( lv_lifnr ) ) = abap_true.\n', "        IF lv_lifnr = '0000000000'.\n")]),
+    ('ZMMS: new vendor created with the number of the file although the number range is internal', 'src/zmms_bp_mass_upload.prog.abap', 'audit_partner_identity.py',
+     [('src/zmms_bp_mass_upload.prog.abap', "        ELSEIF lv_gext = 'X' OR lv_kext = abap_true.\n", "        ELSEIF lv_gext <> 'Z'.\n")]),
+    ('ZMMS: number of a new vendor carried over from one row to the next (LV_NEWEXT / LV_NEWBP not cleared)', 'src/zmms_bp_mass_upload.prog.abap', 'audit_partner_identity.py',
+     [('src/zmms_bp_mass_upload.prog.abap', '      CLEAR: lv_newext, lv_newbp.\n', '')]),
+    ('ZMMS: vendor created with the number of the file not read back after the save', 'src/zmms_bp_mass_upload.prog.abap', 'audit_partner_identity.py',
+     [('src/zmms_bp_mass_upload.prog.abap', '      IF lv_ok = abap_true AND ( lv_lifnr IS INITIAL OR lv_newext = abap_true ) AND p_test = abap_false.\n', '      IF lv_ok = abap_true AND lv_lifnr IS INITIAL AND p_test = abap_false.\n')]),
+    ('ZMMS: number of the file put into the request of a change as well', 'src/zmms_bp_mass_upload.prog.abap', 'audit_partner_identity.py',
+     [('src/zmms_bp_mass_upload.prog.abap', '    IF iv_task = gc_i AND iv_bpartner IS NOT INITIAL.\n', '    IF iv_bpartner IS NOT INITIAL.\n')]),
+    ('ZSDS: change of a customer without business partner sent on to SAP - bare R11 119 instead of the reason', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_partner_identity.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', 'then upload the row again| ).\n      rv = abap_false.\n      RETURN.\n', 'then upload the row again| ).\n      rv = abap_false.\n')]),
 ]
 
 

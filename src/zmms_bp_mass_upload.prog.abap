@@ -20,6 +20,16 @@
 *&   writes is a file it reads back. This replaces ZBCS_MASS_UPLOAD_EXTRACT,
 *&   which did the download on its own from a copy of the same headings.
 *&
+*& 15.12.2026 - Cipla, CRS, employee creation template (ZBP_CREATE_SUPP):
+*&   "Business partner GUID is blank" (R11 119) on every row. Tab "Vendor
+*&   creation for All CC" took every number in column 2 (LIFNR) for an
+*&   existing vendor and sent a change; the employee vendors of account
+*&   group Z008 are new and numbered by employee code. A number that is
+*&   no vendor yet is now a creation with that number, where the account
+*&   group or its BP grouping takes numbers from outside (T077K / TB001 /
+*&   NRIV); otherwise the row says why not. A change of a vendor that has
+*&   no business partner (CVI_VEND_LINK) is said as that, not as R11 119.
+*&
 *& Why the engine changed
 *&   The templates are ECC-era LSMW/BDC recordings (ZSD_XK05, ZXD01_PFADD_VND,
 *&   ZXK02_CIN, ZLSMW_BANK ...) against XK01/XK02/XK05/XD01. Under the S/4HANA
@@ -1784,6 +1794,13 @@ CLASS lcl_cfg DEFINITION FINAL CREATE PRIVATE.
     METHODS title_key IMPORTING iv_text  TYPE clike RETURNING VALUE(rv) TYPE tsad3t-title.
 
     METHODS vend_exists IMPORTING iv_lifnr TYPE lifnr RETURNING VALUE(rv) TYPE abap_bool.
+    "! A business partner of this number exists (BUT000).
+    METHODS bp_exists IMPORTING iv_bp TYPE bu_partner RETURNING VALUE(rv) TYPE abap_bool.
+    "! The BP grouping takes its numbers from outside: X yes, space no,
+    "! ? its number range could not be read (TB001 / NRIV).
+    METHODS grp_external IMPORTING iv_group TYPE bu_group RETURNING VALUE(rv) TYPE char1.
+    "! The vendor account group takes its numbers from outside (T077K / NRIV).
+    METHODS ktokk_external IMPORTING iv_ktokk TYPE ktokk RETURNING VALUE(rv) TYPE abap_bool.
 
     "! The API takes no "modify" task, so every node has to say insert or
     "! update. These answer which one it is.
@@ -2042,6 +2059,56 @@ CLASS lcl_cfg IMPLEMENTATION.
     rv = xsdbool( lv = abap_true ).
   ENDMETHOD.
 
+  METHOD bp_exists.
+    DATA lv TYPE abap_bool.
+    CLEAR lv.
+    SELECT SINGLE @abap_true FROM but000 WHERE partner = @iv_bp INTO @lv.
+    rv = xsdbool( sy-subrc = 0 AND lv = abap_true ).
+  ENDMETHOD.
+
+  METHOD grp_external.
+    DATA: lv_nr TYPE nrnr,
+          lv_x  TYPE nriv-externind.
+    CLEAR: rv, lv_nr, lv_x.
+    IF iv_group IS INITIAL.
+      RETURN.
+    ENDIF.
+    " The number range of the grouping, by the field's name at run time: a
+    " release that names it otherwise answers "?", not a syntax error.
+    TRY.
+        SELECT SINGLE ('NRRNG') FROM tb001 WHERE bu_group = @iv_group INTO @lv_nr.
+        IF sy-subrc <> 0.
+          rv = '?'.
+          RETURN.
+        ENDIF.
+      CATCH cx_root.
+        rv = '?'.
+        RETURN.
+    ENDTRY.
+    SELECT SINGLE externind FROM nriv
+      WHERE object = 'BU_PARTNER' AND nrrangenr = @lv_nr INTO @lv_x.
+    IF sy-subrc <> 0.
+      rv = '?'.
+      RETURN.
+    ENDIF.
+    rv = COND #( WHEN lv_x = abap_true THEN 'X' ELSE space ).
+  ENDMETHOD.
+
+  METHOD ktokk_external.
+    DATA: lv_nk TYPE t077k-numkr,
+          lv_kx TYPE nriv-externind.
+    CLEAR: rv, lv_nk, lv_kx.
+    SELECT SINGLE numkr FROM t077k WHERE ktokk = @iv_ktokk INTO @lv_nk.
+    IF sy-subrc <> 0 OR lv_nk IS INITIAL.
+      RETURN.
+    ENDIF.
+    SELECT SINGLE externind FROM nriv
+      WHERE object = 'KREDITOR' AND nrrangenr = @lv_nk INTO @lv_kx.
+    IF sy-subrc = 0 AND lv_kx = abap_true.
+      rv = abap_true.
+    ENDIF.
+  ENDMETHOD.
+
   METHOD vend_land1.
     SELECT SINGLE land1 FROM lfa1 WHERE lifnr = @iv_lifnr INTO @rv.
   ENDMETHOD.
@@ -2281,6 +2348,21 @@ CLASS lcl_cvis IMPLEMENTATION.
   METHOD post.
     rv_ok = abap_true.
 
+    " ---- 0. a change names the partner by its GUID (HEADER). A vendor
+    "      that has no business partner has none, and SAP answers every such
+    "      row with "Business partner GUID is blank" (R11 119), which names
+    "      neither the vendor nor the cure (Cipla, CRS, 15.12.2026).
+    IF is_data-partner-header-object_task = gc_u
+       AND is_data-partner-header-object_instance-bpartnerguid IS INITIAL
+       AND is_data-partner-header-object_instance-bpartner IS INITIAL.
+      mo_log->add( iv_row = iv_row iv_k1 = iv_k1 iv_k2 = iv_k2 iv_k3 = iv_k3 iv_ty = 'E'
+                   iv_txt = |Vendor { iv_k1 } has no business partner linked to it (CVI_VEND_LINK) - | &&
+                            |SAP cannot change it through the business partner interface. Synchronise the | &&
+                            |vendor to a business partner first (MDS_LOAD_COCKPIT), then upload the row again| ).
+      rv_ok = abap_false.
+      RETURN.
+    ENDIF.
+
     " ---- 1. validation. Runs in test AND productive mode. --------------
     "      ET_RETURN_MAP carries BAPISTRUCNAME / BAPIFLDNM so the user can be
     "      pointed at the offending template column.
@@ -2448,6 +2530,9 @@ CLASS lcl_base DEFINITION ABSTRACT.
     METHODS header
       IMPORTING iv_lifnr TYPE lifnr
                 iv_task  TYPE cmd_ei_object_task
+                " A new partner whose grouping takes its number from
+                " outside: the number it is created with.
+                iv_bpartner TYPE bu_partner OPTIONAL
       " The GUID is handed back rather than read off the header again:
       " BUS_EI_INSTANCE-BPARTNERGUID is BU_PARTNER_GUID_BAPI, a CHAR 32
       " holding the hexadecimal digits, and the link table's PARTNER_GUID
@@ -2557,6 +2642,9 @@ CLASS lcl_base IMPLEMENTATION.
     ENDIF.
     IF lv_guid IS NOT INITIAL.
       cs_data-partner-header-object_instance-bpartnerguid = lv_guid.
+    ENDIF.
+    IF iv_task = gc_i AND iv_bpartner IS NOT INITIAL.
+      cs_data-partner-header-object_instance-bpartner = iv_bpartner.
     ENDIF.
     ev_guid = lv_guid.
   ENDMETHOD.
@@ -3117,6 +3205,47 @@ CLASS lcl_h_create IMPLEMENTATION.
         ENDIF.
       ENDIF.
 
+      " A number in column 2 that is no vendor yet: a vendor to be created
+      " with that number - the employee vendors of account group Z008,
+      " numbered by employee code. Until 15.12.2026 every number in column 2
+      " was taken for an existing vendor and sent as a change: the partner
+      " had no GUID and SAP answered "Business partner GUID is blank"
+      " (R11 119) for every row (Cipla, CRS, employee creation template,
+      " vendors 177268 / 176498 / 178103 / 177733).
+      DATA: lv_newext TYPE abap_bool,
+            lv_newbp  TYPE bu_partner.
+      CLEAR: lv_newext, lv_newbp.
+      IF lv_bad = abap_false AND lv_lifnr IS NOT INITIAL
+         AND mo_cfg->vend_exists( CONV lifnr( lv_lifnr ) ) = abap_false.
+        DATA(lv_gext) = mo_cfg->grp_external( lv_grp ).
+        DATA(lv_kext) = mo_cfg->ktokk_external( lv_ktokk ).
+        IF mo_cfg->bp_exists( CONV bu_partner( lv_lifnr ) ) = abap_true.
+          mo_log->add( iv_row = ls_row-row iv_k1 = lv_lifnr iv_ty = 'E'
+                       iv_txt = |Vendor { lv_lifnr ALPHA = OUT } does not exist, but a business partner of | &&
+                                |that number does - a new vendor cannot be created under it. Give that | &&
+                                |business partner the vendor roles in BP, or use another number (column 2, LIFNR)| ).
+          lv_bad = abap_true.
+        ELSEIF lv_gext = 'X' OR lv_kext = abap_true.
+          lv_newext = abap_true.
+          " The partner takes the same number where its grouping takes
+          " numbers from outside; otherwise SAP numbers the partner itself
+          " and the vendor alone gets the number of the file.
+          lv_newbp = COND #( WHEN lv_gext = 'X' THEN lv_lifnr ).
+          mo_log->add( iv_row = ls_row-row iv_k1 = lv_lifnr iv_ty = 'I'
+                       iv_txt = |Vendor { lv_lifnr ALPHA = OUT } does not exist yet: it is created with this | &&
+                                |number (account group { lv_ktokk }, BP grouping { lv_grp })| ).
+        ELSE.
+          mo_log->add( iv_row = ls_row-row iv_k1 = lv_lifnr iv_ty = 'E'
+                       iv_txt = |Vendor { lv_lifnr ALPHA = OUT } does not exist, and it cannot be created with | &&
+                                |this number: account group { lv_ktokk } and BP grouping { lv_grp } | &&
+                                COND string( WHEN lv_gext = '?'
+                                             THEN `(number range of the grouping could not be read) `
+                                             ELSE `assign their numbers themselves ` ) &&
+                                |- leave column 2 (LIFNR) empty for a new vendor, or correct the number| ).
+          lv_bad = abap_true.
+        ENDIF.
+      ENDIF.
+
       IF lv_bad = abap_true.
         IF p_stop = abap_true.
           EXIT.
@@ -3129,10 +3258,12 @@ CLASS lcl_h_create IMPLEMENTATION.
       CLEAR ls_data.
       DATA lv_guid TYPE bu_partner_guid.
       CLEAR lv_guid.
-      header( EXPORTING iv_lifnr = lv_lifnr
-                        iv_task  = COND #( WHEN lv_lifnr IS INITIAL THEN gc_i ELSE gc_u )
-              IMPORTING ev_guid  = lv_guid
-              CHANGING  cs_data  = ls_data ).
+      header( EXPORTING iv_lifnr    = lv_lifnr
+                        iv_task     = COND #( WHEN lv_lifnr IS INITIAL OR lv_newext = abap_true
+                                              THEN gc_i ELSE gc_u )
+                        iv_bpartner = lv_newbp
+              IMPORTING ev_guid     = lv_guid
+              CHANGING  cs_data     = ls_data ).
 
       DATA lv_nocty TYPE abap_bool.
       CLEAR lv_nocty.
@@ -3260,7 +3391,7 @@ CLASS lcl_h_create IMPLEMENTATION.
       " save is through. The GUID the header put in the message is the way
       " back to it, so the run says which vendor it made instead of leaving
       " the column empty.
-      IF lv_ok = abap_true AND lv_lifnr IS INITIAL AND p_test = abap_false.
+      IF lv_ok = abap_true AND ( lv_lifnr IS INITIAL OR lv_newext = abap_true ) AND p_test = abap_false.
         DATA(lv_new) = mo_cfg->vend_by_guid( lv_guid ).
         DATA(lv_bp)  = mo_cfg->bp_by_guid( lv_guid ).
         IF lv_new IS INITIAL.
