@@ -633,6 +633,30 @@ need('BANKS / BANKL of a virtual account file (ASG_VIR_ACC) are read as bank det
      r"\|\{ gc_isjtab \}-BANKS\|.*?\|\{ gc_isjtab \}-BANKK\|")
 need('the bank columns of a virtual account file are never looked at (ISJ_COLUMNS not called before the columns are read)',
      r"isj_columns\( CHANGING ct_head = lt_head \)\.\s*(?:\"[^\n]*\n\s*)*join_lines\(")
+# ---- 15.12.2026 (M4R): "Bank key 1001 does not exist for country JP" for a new supplier whose file lost the
+# leading zeros of bank key (0001001) and account (0202108). The code claimed to fill a bank key up from its
+# check table - KNBK / LFBK-BANKL has none in the dictionary (looked up 15.12.2026), so nothing was filled up.
+need('the bank key of a new bank account is not read from the bank master when the file lost its leading zeros',
+     r"METHOD bank_key_full\..*?IF bank_exists\( iv_banks = iv_banks iv_bankl = rv \) = abap_true\.\s*RETURN\..*?"
+     r"WHILE lv_w <= 15\..*?IF bank_exists\( iv_banks = iv_banks iv_bankl = lv_pad \) = abap_true\.\s*"
+     r"lv_hits = lv_hits \+ 1\..*?ENDWHILE\.\s*IF lv_hits = 1\.\s*rv = lv_hit\.\s*ENDIF\.\s*ENDMETHOD\.")
+need('an account number is filled up with zeros although the country gives no exact length for it',
+     r"METHOD bank_acct_len\..*?SELECT SINGLE lnbkn, prbkn FROM t005 WHERE land1 = @lv_land INTO \(@lv_len, @lv_rule\)\."
+     r"\s*IF sy-subrc <> 0\.\s*RETURN\.\s*ENDIF\..*?"
+     r"IF lv_rule = '3' OR lv_rule = '4' OR lv_rule = '7' OR lv_rule = '8'\.\s*rv = lv_len\.")
+need('the leading zeros of bank key and account number of a new bank account are not restored (ROW_KEY)',
+     r"IF iv_grp = 'BANK'\s*AND \( iv_num IS INITIAL OR mo_db IS NOT BOUND\s*OR mo_db->rec\( iv_grp = 'BANK' "
+     r"iv_num = iv_num iv_key = rv \) IS NOT BOUND \)\..*?"
+     r"lv_zl = lcl_cfg=>bank_key_full\( iv_banks = lv_z1 iv_bankl = lv_z2 \)\..*?"
+     r"lv_zlen = lcl_cfg=>bank_acct_len\( lv_z1 \)\.\s*IF lv_zlen > 0 AND strlen\( lv_z3 \) < lv_zlen\.\s*"
+     r"lv_zn = \|\{ lv_z3 WIDTH = lv_zlen ALIGN = RIGHT PAD = '0' \}\|\..*?rv = lv_zkey\.")
+need('restored leading zeros of a bank account are not said in the list',
+     r"IF NOT line_exists\( mt_zero\[ table_line = lv_zonce \] \)\.\s*APPEND lv_zonce TO mt_zero\.\s*"
+     r"mo_log->add\(.*?iv_type = 'I'\s*iv_msg = \|Leading zeros restored")
+need('the rows whose zeros were restored carry over from one file to the next',
+     r"CLEAR: mt_col, mv_act, mv_old, mt_empty\.\s*CLEAR mt_zero\.")
+if re.search(r"123 for bank key 0000123", RAW):
+    fail.append('the code still says a bank key is filled up from its check table - KNBK / LFBK-BANKL has none')
 
 if fail:
     print(f'{len(fail)} problem(s):')

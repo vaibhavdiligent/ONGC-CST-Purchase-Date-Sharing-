@@ -3758,6 +3758,20 @@ CLASS lcl_cfg DEFINITION FINAL.
       IMPORTING iv_banks      TYPE clike
                 iv_bankl      TYPE clike
       RETURNING VALUE(rv)     TYPE abap_bool.
+    " The bank key as the bank master has it, where the file's lost its
+    " leading zeros (Excel: 1001 for 0001001): the key filled up with zeros
+    " that exists for the country - taken only when exactly one does. The
+    " dictionary has no check table on KNBK / LFBK-BANKL to read it from.
+    CLASS-METHODS bank_key_full
+      IMPORTING iv_banks      TYPE clike
+                iv_bankl      TYPE clike
+      RETURNING VALUE(rv)     TYPE string.
+    " The length a bank account number of this country must have exactly
+    " (T005-LNBKN with a rule "length to be kept to exactly"); 0: the country
+    " gives no exact length.
+    CLASS-METHODS bank_acct_len
+      IMPORTING iv_banks      TYPE clike
+      RETURNING VALUE(rv)     TYPE i.
     " ---- industry. In S/4HANA the industry key of a customer / supplier
     " (KNA1 / LFA1-BRSCH) is not kept on its own: at every save SAP derives
     " it from the business partner's STANDARD industry through the CVI
@@ -4061,6 +4075,52 @@ CLASS lcl_cfg IMPLEMENTATION.
     DATA(lv_bankl) = CONV bankk( to_upper( condense( CONV string( iv_bankl ) ) ) ).
     SELECT SINGLE @abap_true FROM bnka
       WHERE banks = @lv_banks AND bankl = @lv_bankl INTO @rv.
+  ENDMETHOD.
+
+  METHOD bank_key_full.
+    rv = to_upper( condense( CONV string( iv_bankl ) ) ).
+    IF rv IS INITIAL OR iv_banks IS INITIAL OR rv CN '0123456789' OR strlen( rv ) >= 15.
+      RETURN.
+    ENDIF.
+    " Known as it stands: nothing to restore.
+    IF bank_exists( iv_banks = iv_banks iv_bankl = rv ) = abap_true.
+      RETURN.
+    ENDIF.
+    DATA: lv_w    TYPE i,
+          lv_hits TYPE i,
+          lv_hit  TYPE string.
+    CLEAR: lv_w, lv_hits, lv_hit.
+    lv_w = strlen( rv ) + 1.
+    WHILE lv_w <= 15.
+      DATA(lv_pad) = |{ rv WIDTH = lv_w ALIGN = RIGHT PAD = '0' }|.
+      IF bank_exists( iv_banks = iv_banks iv_bankl = lv_pad ) = abap_true.
+        lv_hits = lv_hits + 1.
+        lv_hit  = lv_pad.
+      ENDIF.
+      lv_w = lv_w + 1.
+    ENDWHILE.
+    IF lv_hits = 1.
+      rv = lv_hit.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD bank_acct_len.
+    DATA: lv_land TYPE t005-land1,
+          lv_len  TYPE t005-lnbkn,
+          lv_rule TYPE t005-prbkn.
+    CLEAR: rv, lv_land, lv_len, lv_rule.
+    lv_land = to_upper( condense( CONV string( iv_banks ) ) ).
+    IF lv_land IS INITIAL.
+      RETURN.
+    ENDIF.
+    SELECT SINGLE lnbkn, prbkn FROM t005 WHERE land1 = @lv_land INTO (@lv_len, @lv_rule).
+    IF sy-subrc <> 0.
+      RETURN.
+    ENDIF.
+    " Rules 3, 4, 7, 8: "length to be kept to exactly" (domain PR005).
+    IF lv_rule = '3' OR lv_rule = '4' OR lv_rule = '7' OR lv_rule = '8'.
+      rv = lv_len.
+    ENDIF.
   ENDMETHOD.
 
   METHOD bp_inds.
@@ -5967,6 +6027,9 @@ CLASS lcl_ul DEFINITION FINAL.
     " Fields whose column is in the file without a value in any row: the
     " column is not read, and CHECK_COLS says so where it needs it.
     CLASS-DATA mt_empty TYPE string_table.
+    " Bank keys / account numbers whose leading zeros were restored, by row:
+    " said once per row (ROW_KEY is asked several times for one row).
+    CLASS-DATA mt_zero TYPE string_table.
     " New contact persons of the file: one per row, taken out of the file
     " before its headings are read (TAKE_CONTACTS) and created after the
     " row's record is saved (ADD_CONTACTS).
@@ -7220,6 +7283,7 @@ CLASS lcl_ul IMPLEMENTATION.
   METHOD map_cols.
     rv = abap_true.
     CLEAR: mt_col, mv_act, mv_old, mt_empty.
+    CLEAR mt_zero.
     TYPES: BEGIN OF ty_pend,
              idx  TYPE i,
              head TYPE string,
@@ -7548,8 +7612,10 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
       APPEND ls_kv TO lt_kv.
     ENDLOOP.
-    " ---- a key Excel shortened: 1 for 01, 123 for bank key 0000123. Taken
-    " as it stood it named a sales area or a bank that does not exist.
+    " ---- a key Excel shortened: 1 for 01, 8 for 0008. Taken as it stood
+    " it named a sales area that does not exist. (A bank key is not
+    " restored here: KNBK / LFBK-BANKL has no check table in the dictionary
+    " - see "a new bank account" below.)
     DATA lv_n TYPE i.
     LOOP AT lt_kv INTO ls_kv.
       lv_n = lv_n + 1.
@@ -7601,6 +7667,49 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDLOOP.
       IF lv_hits = 1.
         rv = lv_hit.
+      ENDIF.
+    ENDIF.
+    " ---- a new bank account whose bank key and account number lost their
+    " leading zeros in Excel (M4R, 15.12.2026: "Bank key 1001 does not exist
+    " for country JP", account 202108 - the bank is 0001001, the account
+    " 0202108). Until then the comment above claimed the bank key was
+    " filled up from its check table; it has none, so nothing was. The bank
+    " key is read from the bank master (the one key filled up with zeros
+    " that exists for the country), the account number filled up to the
+    " length the country demands exactly (T005). Said in the list.
+    IF iv_grp = 'BANK'
+       AND ( iv_num IS INITIAL OR mo_db IS NOT BOUND
+             OR mo_db->rec( iv_grp = 'BANK' iv_num = iv_num iv_key = rv ) IS NOT BOUND ).
+      DATA: lv_z1 TYPE string, lv_z2 TYPE string, lv_z3 TYPE string,
+            lv_zl TYPE string, lv_zn TYPE string, lv_zlen TYPE i.
+      CLEAR: lv_z1, lv_z2, lv_z3, lv_zl, lv_zn, lv_zlen.
+      SPLIT rv AT `|` INTO lv_z1 lv_z2 lv_z3.
+      lv_zl = lv_z2.
+      lv_zn = lv_z3.
+      IF lv_z1 IS NOT INITIAL AND lv_z2 IS NOT INITIAL.
+        lv_zl = lcl_cfg=>bank_key_full( iv_banks = lv_z1 iv_bankl = lv_z2 ).
+      ENDIF.
+      IF lv_z1 IS NOT INITIAL AND lv_z3 IS NOT INITIAL AND lv_z3 CO '0123456789'.
+        lv_zlen = lcl_cfg=>bank_acct_len( lv_z1 ).
+        IF lv_zlen > 0 AND strlen( lv_z3 ) < lv_zlen.
+          lv_zn = |{ lv_z3 WIDTH = lv_zlen ALIGN = RIGHT PAD = '0' }|.
+        ENDIF.
+      ENDIF.
+      IF lv_zl <> lv_z2 OR lv_zn <> lv_z3.
+        DATA(lv_zkey) = |{ lv_z1 }\|{ lv_zl }\|{ lv_zn }|.
+        DATA(lv_zonce) = |{ is_row-row }/{ lv_zkey }|.
+        IF NOT line_exists( mt_zero[ table_line = lv_zonce ] ).
+          APPEND lv_zonce TO mt_zero.
+          mo_log->add( iv_row = is_row-row iv_part = lcl_cat=>grp( 'BANK' )-text iv_field = lv_zkey iv_type = 'I'
+                       iv_msg = |Leading zeros restored: the file's bank key { lv_z2 } / account { lv_z3 } is read | &&
+                                |as { lv_zl } / { lv_zn }| &&
+                                COND string( WHEN lv_zl <> lv_z2 THEN | - bank { lv_zl } is the one in the bank | &&
+                                                                      |master of { lv_z1 }| ) &&
+                                COND string( WHEN lv_zn <> lv_z3 THEN | - an account number of { lv_z1 } has | &&
+                                                                      |{ lv_zlen } digits| ) &&
+                                |. Format the columns as text in Excel to keep the zeros| ).
+        ENDIF.
+        rv = lv_zkey.
       ENDIF.
     ENDIF.
     " ---- the same for an identification number made of digits: 0012345

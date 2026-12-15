@@ -2185,6 +2185,20 @@ CLASS lcl_cfg DEFINITION FINAL.
       IMPORTING iv_banks      TYPE clike
                 iv_bankl      TYPE clike
       RETURNING VALUE(rv)     TYPE abap_bool.
+    " The bank key as the bank master has it, where the file's lost its
+    " leading zeros (Excel: 1001 for 0001001): the key filled up with zeros
+    " that exists for the country - taken only when exactly one does. The
+    " dictionary has no check table on KNBK / LFBK-BANKL to read it from.
+    CLASS-METHODS bank_key_full
+      IMPORTING iv_banks      TYPE clike
+                iv_bankl      TYPE clike
+      RETURNING VALUE(rv)     TYPE string.
+    " The length a bank account number of this country must have exactly
+    " (T005-LNBKN with a rule "length to be kept to exactly"); 0: the country
+    " gives no exact length.
+    CLASS-METHODS bank_acct_len
+      IMPORTING iv_banks      TYPE clike
+      RETURNING VALUE(rv)     TYPE i.
     " ---- industry. In S/4HANA the industry key of a customer / supplier
     " (KNA1 / LFA1-BRSCH) is not kept on its own: at every save SAP derives
     " it from the business partner's STANDARD industry through the CVI
@@ -2488,6 +2502,52 @@ CLASS lcl_cfg IMPLEMENTATION.
     DATA(lv_bankl) = CONV bankk( to_upper( condense( CONV string( iv_bankl ) ) ) ).
     SELECT SINGLE @abap_true FROM bnka
       WHERE banks = @lv_banks AND bankl = @lv_bankl INTO @rv.
+  ENDMETHOD.
+
+  METHOD bank_key_full.
+    rv = to_upper( condense( CONV string( iv_bankl ) ) ).
+    IF rv IS INITIAL OR iv_banks IS INITIAL OR rv CN '0123456789' OR strlen( rv ) >= 15.
+      RETURN.
+    ENDIF.
+    " Known as it stands: nothing to restore.
+    IF bank_exists( iv_banks = iv_banks iv_bankl = rv ) = abap_true.
+      RETURN.
+    ENDIF.
+    DATA: lv_w    TYPE i,
+          lv_hits TYPE i,
+          lv_hit  TYPE string.
+    CLEAR: lv_w, lv_hits, lv_hit.
+    lv_w = strlen( rv ) + 1.
+    WHILE lv_w <= 15.
+      DATA(lv_pad) = |{ rv WIDTH = lv_w ALIGN = RIGHT PAD = '0' }|.
+      IF bank_exists( iv_banks = iv_banks iv_bankl = lv_pad ) = abap_true.
+        lv_hits = lv_hits + 1.
+        lv_hit  = lv_pad.
+      ENDIF.
+      lv_w = lv_w + 1.
+    ENDWHILE.
+    IF lv_hits = 1.
+      rv = lv_hit.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD bank_acct_len.
+    DATA: lv_land TYPE t005-land1,
+          lv_len  TYPE t005-lnbkn,
+          lv_rule TYPE t005-prbkn.
+    CLEAR: rv, lv_land, lv_len, lv_rule.
+    lv_land = to_upper( condense( CONV string( iv_banks ) ) ).
+    IF lv_land IS INITIAL.
+      RETURN.
+    ENDIF.
+    SELECT SINGLE lnbkn, prbkn FROM t005 WHERE land1 = @lv_land INTO (@lv_len, @lv_rule).
+    IF sy-subrc <> 0.
+      RETURN.
+    ENDIF.
+    " Rules 3, 4, 7, 8: "length to be kept to exactly" (domain PR005).
+    IF lv_rule = '3' OR lv_rule = '4' OR lv_rule = '7' OR lv_rule = '8'.
+      rv = lv_len.
+    ENDIF.
   ENDMETHOD.
 
   METHOD bp_inds.

@@ -180,12 +180,14 @@ if not re.search(r'CLEAR lv_have\.\s*\n\s*SELECT SINGLE parnr FROM knvk', ac):
 # class data of LCL_UL that BUILD or the row loop must reset
 for cd in re.findall(r'CLASS-DATA\s+(\w+)\s+TYPE', re.search(r'CLASS lcl_ul DEFINITION.*?ENDCLASS\.', SRC, re.S).group(0)):
     cd = cd.lower()
-    if cd in ('mo_log', 'mo_db', 'mt_col', 'mv_act', 'mv_old', 'mv_rep', 'mt_grp', 'mt_empty', 'mt_cp', 'mv_cpgrp'):
+    if cd in ('mo_log', 'mo_db', 'mt_col', 'mv_act', 'mv_old', 'mv_rep', 'mt_grp', 'mt_empty', 'mt_cp', 'mv_cpgrp',
+              'mt_zero'):
         continue                      # one per run: set in RUN / MAP_COLS / CHECK_COLS / TAKE_CONTACTS before the row loop
     if cd not in kept:
         fail.append(f'LCL_UL class data {cd.upper()} is neither per run nor cleared at the start of BUILD')
 for per_run, where in (('mo_log', 'run'), ('mo_db', 'run'), ('mt_grp', 'run'), ('mt_col', 'map_cols'),
-                       ('mv_act', 'map_cols'), ('mv_old', 'map_cols'), ('mv_rep', 'check_cols')):
+                       ('mv_act', 'map_cols'), ('mv_old', 'map_cols'), ('mv_rep', 'check_cols'),
+                       ('mt_zero', 'map_cols')):
     if not re.search(rf'(CLEAR:?[^.]*\b{per_run}\b|\b{per_run}\s*=)', body(where)):
         fail.append(f'{per_run.upper()} is not set afresh in {where.upper()} - a second upload would start with the first one\'s')
 
