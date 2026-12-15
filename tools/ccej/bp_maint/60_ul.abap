@@ -253,6 +253,13 @@ CLASS lcl_ul DEFINITION FINAL.
       IMPORTING is_obj    TYPE ty_obj
                 iv_num    TYPE string
       RETURNING VALUE(rt) TYPE tt_bad.
+    "! Why a number of a change file is no record here: the number of the
+    "! other master record (a customer in the supplier program), a business
+    "! partner whose customer / supplier has another number or is not
+    "! created yet - or nothing at all.
+    CLASS-METHODS why_missing
+      IMPORTING iv_num    TYPE string
+      RETURNING VALUE(rv) TYPE string.
     "! The file's value is SAP's value without its leading zeros: digits
     "! only, shorter, and SAP's value is zeros followed by it. What Excel
     "! leaves of 0600001 when the cell is not text.
@@ -1832,6 +1839,49 @@ CLASS lcl_ul IMPLEMENTATION.
         ENDIF.
       ENDIF.
     ENDIF.
+  ENDMETHOD.
+
+  METHOD why_missing.
+    DATA(lv_me)    = COND string( WHEN gc_side = 'C' THEN `customer` ELSE `supplier` ).
+    DATA(lv_other) = COND string( WHEN gc_side = 'C' THEN `supplier` ELSE `customer` ).
+    DATA(lv_oprog) = COND string( WHEN gc_side = 'C' THEN `/CCBJI/RUMMMDR_VEND_BP_MAINT`
+                                  ELSE `/CCBJI/RUSDMDR_CUST_BP_MAINT` ).
+    DATA: lv_n10 TYPE c LENGTH 10,
+          lv_hit TYPE abap_bool,
+          lv_bp  TYPE bu_partner,
+          lt_bq  TYPE string_table,
+          lt_own TYPE string_table.
+    CLEAR: rv, lv_n10, lv_hit, lv_bp, lt_bq, lt_own.
+    IF strlen( iv_num ) > 10.
+      RETURN.
+    ENDIF.
+    lv_n10 = iv_num.
+    " ---- the number of the other master record
+    IF gc_side = 'C'.
+      SELECT SINGLE @abap_true FROM lfa1 WHERE lifnr = @lv_n10 INTO @lv_hit.
+    ELSE.
+      SELECT SINGLE @abap_true FROM kna1 WHERE kunnr = @lv_n10 INTO @lv_hit.
+    ENDIF.
+    IF sy-subrc = 0 AND lv_hit = abap_true.
+      rv = | - it is the number of a { lv_other }: use the { lv_other } program ({ lv_oprog })|.
+      RETURN.
+    ENDIF.
+    " ---- a business partner of this number
+    lv_bp = lv_n10.
+    SELECT SINGLE partner FROM but000 WHERE partner = @lv_bp INTO @lv_bp.
+    IF sy-subrc = 0.
+      APPEND CONV string( lv_bp ) TO lt_bq.
+      lt_own = lcl_cfg=>nums_of_bp( lt_bq ).
+      IF lt_own IS INITIAL.
+        rv = | - business partner { lv_bp } exists but has no { lv_me } in this client: create the { lv_me } | &&
+             |for it in BP first|.
+      ELSE.
+        rv = | - business partner { lv_bp } exists and its { lv_me } number is | &&
+             |{ concat_lines_of( table = lt_own sep = `, ` ) }: use that number|.
+      ENDIF.
+      RETURN.
+    ENDIF.
+    rv = ` - choose Create to create it`.
   ENDMETHOD.
 
   METHOD zeros_only.
@@ -4896,8 +4946,14 @@ CLASS lcl_ul IMPLEMENTATION.
       <ls_o>-exists = xsdbool( <ls_o>-num IS NOT INITIAL AND mo_db IS BOUND
                                AND mo_db->rec( iv_grp = 'CENT' iv_num = <ls_o>-num iv_key = `` ) IS BOUND ).
       IF p_chg = abap_true AND <ls_o>-exists = abap_false.
+        " Said with where it was looked for and what was found instead (M4R,
+        " 15.12.2026: "507F013001 does not exist - choose Create to create
+        " it" - "not sure why it is giving error"): the client and system,
+        " the other master record, a business partner of that number.
         mo_log->add( iv_row = <ls_o>-row iv_obj = <ls_o>-tag iv_type = 'E'
-                     iv_msg = |{ <ls_o>-num } does not exist - choose Create to create it| ).
+                     iv_msg = |{ <ls_o>-num } does not exist as { COND string( WHEN gc_side = 'C' THEN `customer`
+                                ELSE `supplier` ) } in client { sy-mandt } of system { sy-sysid } | &&
+                              |(table { lcl_cat=>grp( 'CENT' )-tab })| && why_missing( <ls_o>-num ) ).
         <ls_o>-err = abap_true.
         CONTINUE.
       ENDIF.

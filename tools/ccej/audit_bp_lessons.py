@@ -696,6 +696,16 @@ need('a postal code is filled up without the address\'s country',
 need('an account number of Japan is not filled up to its seven digits where T005 only gives a maximum length '
      '(M4R: 0202108 of the file as 202108 stayed 202108)',
      r"IF rv = 0 AND lv_land = 'JP'\.\s*rv = 7\.")
+# ---- 15.12.2026 (M4R): "507F013001 does not exist - choose Create to create it" - "not sure why it is giving
+# error". The line said neither where the number was looked for nor what was found instead.
+need('"does not exist" does not say in which client, system and table the number was looked for',
+     r"does not exist as \{ COND string\( WHEN gc_side = 'C' THEN `customer`\s*ELSE `supplier` \) \} "
+     r"in client \{ sy-mandt \} of system \{ sy-sysid \} \|.*?why_missing\( <ls_o>-num \)")
+need('"does not exist" does not say when the number is the other master record\'s or a business partner\'s',
+     r"METHOD why_missing\..*?FROM lfa1 WHERE lifnr = @lv_n10 INTO @lv_hit\..*?FROM kna1 WHERE kunnr = @lv_n10 "
+     r"INTO @lv_hit\.\s*ENDIF\.\s*IF sy-subrc = 0 AND lv_hit = abap_true\..*?"
+     r"SELECT SINGLE partner FROM but000 WHERE partner = @lv_bp INTO @lv_bp\.\s*IF sy-subrc = 0\..*?"
+     r"lt_own = lcl_cfg=>nums_of_bp\( lt_bq \)\.")
 
 if fail:
     print(f'{len(fail)} problem(s):')

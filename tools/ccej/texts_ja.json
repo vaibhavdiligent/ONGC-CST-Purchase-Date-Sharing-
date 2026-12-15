@@ -387,7 +387,6 @@
   "Nothing was created - no business partner and no ": "何も登録されていません - 未登録: ビジネスパートナ、",
   "Business partner {1} was saved, but no ": "ビジネスパートナ {1} は保存されましたが、",
   "is linked to it - SAP parked the reason in MDS_PPO2": "がリンクされていません - SAP は理由を MDS_PPO2 に保留しました",
-  "{1} does not exist - choose Create to create it": "{1} は存在しません - 登録するには \"登録\" を選択してください",
   "{1} exists already - choose Change to change it": "{1} は既に存在します - 変更するには \"変更\" を選択してください",
   "NOT POSTED - this record has the errors listed above. Nothing of it was changed; ": "転記されていません - このレコードには上記のエラーがあります。何も変更されていません。",
   "correct the cells named and upload the record again": "該当のセルを修正し、レコードを再度アップロードしてください",
@@ -432,6 +431,14 @@
   "(key) {1}": "(キー) {1}",
   "or give it as a fixed value on the selection screen (PARVW_{1}=<function>) ": "選択画面で固定値として指定してください (PARVW_{1}=<機能>) ",
   "{1} record(s) {2}": "レコード {1} 件 {2}",
-  "TEST RUN - ": "テスト実行 - "
+  "TEST RUN - ": "テスト実行 - ",
+  "{1} does not exist as {2} in client {3} of system {4} ": "{1} はシステム {4} のクライアント {3} に{2}として存在しません ",
+  "(table {1})": "(テーブル {1})",
+  " - it is the number of a {1}: use the {2} program ({3})": " - これは{1}の番号です: {2}プログラム ({3}) を使用してください",
+  " - business partner {1} exists but has no {2} in this client: create the {3} ": " - ビジネスパートナ {1} は存在しますが、このクライアントに{2}がありません: 先に BP で{3}を",
+  "for it in BP first": "登録してください",
+  " - business partner {1} exists and its {2} number is ": " - ビジネスパートナ {1} は存在し、その{2}番号は ",
+  "{1}: use that number": "{1} です: その番号を使用してください",
+  " - choose Create to create it": " - 登録するには \"登録\" を選択してください"
  }
 }
