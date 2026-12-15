@@ -61,6 +61,17 @@ CLASS lcl_ul DEFINITION FINAL.
     " Bank keys / account numbers whose leading zeros were restored, by row:
     " said once per row (ROW_KEY is asked several times for one row).
     CLASS-DATA mt_zero TYPE string_table.
+    " Values of the file that differ from SAP's only by leading zeros and
+    " were read as SAP's (no change): counted per column, said once at the
+    " end of the run with an example.
+    TYPES: BEGIN OF ty_zsame,
+             name TYPE string,
+             cnt  TYPE i,
+             row  TYPE i,
+             file TYPE string,
+             sap  TYPE string,
+           END OF ty_zsame.
+    CLASS-DATA mt_zsame TYPE STANDARD TABLE OF ty_zsame WITH EMPTY KEY.
     " New contact persons of the file: one per row, taken out of the file
     " before its headings are read (TAKE_CONTACTS) and created after the
     " row's record is saved (ADD_CONTACTS).
@@ -242,6 +253,28 @@ CLASS lcl_ul DEFINITION FINAL.
       IMPORTING is_obj    TYPE ty_obj
                 iv_num    TYPE string
       RETURNING VALUE(rt) TYPE tt_bad.
+    "! The file's value is SAP's value without its leading zeros: digits
+    "! only, shorter, and SAP's value is zeros followed by it. What Excel
+    "! leaves of 0600001 when the cell is not text.
+    CLASS-METHODS zeros_only
+      IMPORTING iv_file   TYPE any
+                iv_sap    TYPE any
+      RETURNING VALUE(rv) TYPE abap_bool.
+    "! Counts a value read as SAP's (ZEROS_ONLY) for the line at the end.
+    CLASS-METHODS zero_kept
+      IMPORTING is_f      TYPE ty_fld
+                iv_row    TYPE i
+                iv_file   TYPE any
+                iv_sap    TYPE any.
+    "! A new value whose leading zeros SAP's own settings give back: a
+    "! postal code of a country with an exact postal code length (T005),
+    "! the bank control key of Japan (two digits). Empty: no rule.
+    CLASS-METHODS zero_rule
+      IMPORTING is_f      TYPE ty_fld
+                iv_cell   TYPE string
+                it_ctx    TYPE lcl_chk=>tt_ctx
+      EXPORTING ev_why    TYPE string
+      RETURNING VALUE(rv) TYPE string.
     "! Two values that are the same but for leading zeros and case.
     CLASS-METHODS alike
       IMPORTING iv_a      TYPE any
@@ -1315,6 +1348,7 @@ CLASS lcl_ul IMPLEMENTATION.
     rv = abap_true.
     CLEAR: mt_col, mv_act, mv_old, mt_empty.
     CLEAR mt_zero.
+    CLEAR mt_zsame.
     TYPES: BEGIN OF ty_pend,
              idx  TYPE i,
              head TYPE string,
@@ -1743,6 +1777,40 @@ CLASS lcl_ul IMPLEMENTATION.
         rv = lv_zkey.
       ENDIF.
     ENDIF.
+    " ---- the same for every other part with entries of its own (company
+    " code, sales area, tax classification, unloading point, dunning area,
+    " withholding tax type ...): an entry of the record whose key differs
+    " from the row's only by leading zeros is that entry. Without it the
+    " row named an entry "that does not exist", or added a second one.
+    IF iv_grp <> 'BANK' AND iv_grp <> 'BPID' AND iv_grp <> 'PART' AND iv_grp <> 'CENT'
+       AND iv_num IS NOT INITIAL AND mo_db IS BOUND AND rv CN '|'
+       AND mo_db->rec( iv_grp = iv_grp iv_num = iv_num iv_key = rv ) IS NOT BOUND.
+      DATA lv_ghit  TYPE string.
+      DATA lv_ghits TYPE i.
+      CLEAR: lv_ghit, lv_ghits.
+      SPLIT rv AT `|` INTO TABLE DATA(lt_gf).
+      LOOP AT mo_db->records( iv_grp = iv_grp iv_num = iv_num ) INTO DATA(ls_gr).
+        SPLIT ls_gr-key AT `|` INTO TABLE DATA(lt_gs).
+        IF lines( lt_gs ) <> lines( lt_gf ).
+          CONTINUE.
+        ENDIF.
+        DATA(lv_gall) = abap_true.
+        LOOP AT lt_gf INTO DATA(lv_gfp).
+          IF alike( iv_a = lt_gs[ sy-tabix ] iv_b = lv_gfp ) = abap_false.
+            lv_gall = abap_false.
+            EXIT.
+          ENDIF.
+        ENDLOOP.
+        IF lv_gall = abap_true.
+          lv_ghit  = ls_gr-key.
+          lv_ghits = lv_ghits + 1.
+        ENDIF.
+        CLEAR: lt_gs, lv_gall.
+      ENDLOOP.
+      IF lv_ghits = 1.
+        rv = lv_ghit.
+      ENDIF.
+    ENDIF.
     " ---- the same for an identification number made of digits: 0012345
     " read by Excel as 12345 is that number, not a second one.
     IF iv_grp = 'BPID' AND iv_num IS NOT INITIAL AND mo_db IS BOUND
@@ -1762,6 +1830,63 @@ CLASS lcl_ul IMPLEMENTATION.
         IF lv_ihits = 1.
           rv = lv_ihit.
         ENDIF.
+      ENDIF.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD zeros_only.
+    rv = abap_false.
+    DATA(lv_zf) = condense( CONV string( iv_file ) ).
+    DATA(lv_zs) = condense( CONV string( iv_sap ) ).
+    IF lv_zf IS INITIAL OR lv_zf CN '0123456789' OR strlen( lv_zs ) <= strlen( lv_zf ).
+      RETURN.
+    ENDIF.
+    DATA(lv_zd) = strlen( lv_zs ) - strlen( lv_zf ).
+    IF lv_zs(lv_zd) CO '0' AND lv_zs+lv_zd = lv_zf.
+      rv = abap_true.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD zero_kept.
+    READ TABLE mt_zsame ASSIGNING FIELD-SYMBOL(<ls_zk>) WITH KEY name = is_f-name.
+    IF sy-subrc <> 0.
+      APPEND VALUE #( name = is_f-name row = iv_row file = condense( CONV string( iv_file ) )
+                      sap = condense( CONV string( iv_sap ) ) ) TO mt_zsame ASSIGNING <ls_zk>.
+    ENDIF.
+    <ls_zk>-cnt = <ls_zk>-cnt + 1.
+  ENDMETHOD.
+
+  METHOD zero_rule.
+    CLEAR: rv, ev_why.
+    IF is_f-inttype <> 'C' OR iv_cell IS INITIAL OR iv_cell CN '0123456789'.
+      RETURN.
+    ENDIF.
+    DATA: lv_rland TYPE string,
+          lv_rlen  TYPE i.
+    CLEAR: lv_rland, lv_rlen.
+    " ---- the postal codes of an address, by the address's country
+    IF is_f-tab = 'ADRC' AND ( is_f-fld = 'POST_CODE1' OR is_f-fld = 'POST_CODE2' OR is_f-fld = 'POST_CODE3' ).
+      READ TABLE it_ctx INTO DATA(ls_rc) WITH TABLE KEY fld = 'COUNTRY'.
+      IF sy-subrc = 0.
+        lv_rland = ls_rc-val.
+      ENDIF.
+      IF lv_rland IS INITIAL.
+        RETURN.
+      ENDIF.
+      lv_rlen = lcl_cfg=>post_len( lv_rland ).
+      IF lv_rlen > 0 AND strlen( iv_cell ) < lv_rlen.
+        rv     = |{ iv_cell WIDTH = lv_rlen ALIGN = RIGHT PAD = '0' }|.
+        ev_why = |a postal code of { lv_rland } has { lv_rlen } digits|.
+      ENDIF.
+      RETURN.
+    ENDIF.
+    " ---- the bank control key: no check table in the dictionary. In Japan
+    " it is the account type, always two digits (01, 02, 04, 09).
+    IF is_f-grp = 'BANK' AND is_f-fld = 'BKONT' AND strlen( iv_cell ) = 1.
+      READ TABLE it_ctx INTO ls_rc WITH TABLE KEY fld = 'BANKS'.
+      IF sy-subrc = 0 AND to_upper( ls_rc-val ) = 'JP'.
+        rv     = |0{ iv_cell }|.
+        ev_why = `the bank control key (account type) of JP has two digits`.
       ENDIF.
     ENDIF.
   ENDMETHOD.
@@ -2054,6 +2179,15 @@ CLASS lcl_ul IMPLEMENTATION.
           lv_oldx = lcl_val=>amount_ext( is_f = ls_f iv_val = <lv_cur>
                                          iv_waers = mo_db->currency( is_f = ls_f iv_num = cs_obj-num iv_key = lv_key ) ).
           lv_same = xsdbool( <lv_new> = <lv_cur> ).
+          " SAP's value without its leading zeros (0600001 as 600001): what
+          " Excel made of it, not a change. Taken as one it overwrote the
+          " postal code, telephone number or account number of the record
+          " with the shortened one - any field without a check table.
+          IF lv_same = abap_false AND ls_f-inttype = 'C'
+             AND zeros_only( iv_file = <lv_new> iv_sap = <lv_cur> ) = abap_true.
+            zero_kept( is_f = ls_f iv_row = ls_r-row iv_file = <lv_new> iv_sap = <lv_cur> ).
+            lv_same = abap_true.
+          ENDIF.
         ELSE.
           lv_same = xsdbool( <lv_new> IS INITIAL ).
         ENDIF.
@@ -2208,6 +2342,21 @@ CLASS lcl_ul IMPLEMENTATION.
       " 1 of country JP is 01. Here the rest of the record is known.
       IF ls_c-fld-inttype = 'C'.
         DATA(lv_fix) = lcl_chk=>norm( is_f = ls_c-fld iv_val = lv_val it_ctx = lt_ctx ).
+        " No check table to read the zeros from: SAP's own rule for the
+        " field, where it has one (postal code length of the country ...).
+        IF lv_fix = lv_val.
+          DATA lv_zwhy TYPE string.
+          CLEAR lv_zwhy.
+          DATA(lv_zr) = zero_rule( EXPORTING is_f = ls_c-fld iv_cell = lv_val it_ctx = lt_ctx
+                                   IMPORTING ev_why = lv_zwhy ).
+          IF lv_zr IS NOT INITIAL AND lv_zr <> lv_val.
+            mo_log->add( iv_row = ls_c-row iv_obj = cs_obj-tag iv_field = ls_c-fld-name iv_new = lv_zr iv_type = 'I'
+                         iv_msg = |Leading zeros restored: "{ lv_val }" of the file is read as "{ lv_zr }" - | &&
+                                  |{ lv_zwhy }. Format the column as text in Excel to keep the zeros| ).
+            lv_fix = lv_zr.
+          ENDIF.
+          CLEAR: lv_zr, lv_zwhy.
+        ENDIF.
         IF lv_fix <> lv_val.
           <lv_v> = lv_fix.
           lv_val = lv_fix.
@@ -4959,6 +5108,16 @@ CLASS lcl_ul IMPLEMENTATION.
       mo_log->add( iv_row = ls_left-row iv_part = lcl_cat=>grp( 'CONT' )-text iv_new = ls_left-last iv_type = 'W'
                    iv_msg = |Contact person { ls_left-last } was not created - its record was not posted (see the | &&
                             |lines of row { ls_left-row } above)| ).
+    ENDLOOP.
+
+    " Values that were SAP's but for their leading zeros: read as SAP's.
+    LOOP AT mt_zsame INTO DATA(ls_zs).
+      mo_log->add( iv_row = ls_zs-row iv_field = ls_zs-name iv_old = ls_zs-sap iv_new = ls_zs-file iv_type = 'I'
+                   iv_msg = |{ ls_zs-name }: { ls_zs-cnt } value(s) of the file are SAP's value without its leading | &&
+                            |zeros (row { ls_zs-row }: "{ ls_zs-file }" for "{ ls_zs-sap }") - read as SAP's value, | &&
+                            |nothing changed. Format the column as text in Excel to keep the zeros; to really | &&
+                            |remove them, change the value in BP| ).
+      CLEAR ls_zs.
     ENDLOOP.
 
     " What could not be read, checked or reset while the records were posted.

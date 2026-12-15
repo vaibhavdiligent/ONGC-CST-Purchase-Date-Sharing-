@@ -657,6 +657,42 @@ need('the rows whose zeros were restored carry over from one file to the next',
      r"CLEAR: mt_col, mv_act, mv_old, mt_empty\.\s*CLEAR mt_zero\.")
 if re.search(r"123 for bank key 0000123", RAW):
     fail.append('the code still says a bank key is filled up from its check table - KNBK / LFBK-BANKL has none')
+# ---- 15.12.2026: leading zeros, every field, Create and Change ("check all other fields also"). Three ways
+# they were lost or did harm: (1) the workbook's cells were in the General format - a cell a user typed into
+# became a number; (2) in a change a value that was SAP's without its zeros was taken for a new value and
+# overwrote it (any field without a check table: postal code, telephone number, account number ...); (3) the
+# entry of a repeating part was matched by leading zeros for bank details and identification numbers only.
+need('the workbook\'s cells are not in the text format - a cell a user types into turns 0001001 into 1001',
+     r'<c r="\{ lcl_util=>col_letter\( lv_col \) \}\{ iv_row \}" s="1" t="s">')
+need('the workbook\'s columns are not in the text format - what is typed into an empty cell loses its leading zeros',
+     r'<cols><col min="1" max="16384" width="18" style="1" customWidth="1"/></cols>')
+need('the workbook has no text format for its cells and columns to use (number format 49)',
+     r'<cellXfs count="2">.*?<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>')
+need('a value that is SAP\'s without its leading zeros is taken for a change and overwrites SAP\'s value',
+     r"lv_same = xsdbool\( <lv_new> = <lv_cur> \)\.\s*IF lv_same = abap_false AND ls_f-inttype = 'C'\s*"
+     r"AND zeros_only\( iv_file = <lv_new> iv_sap = <lv_cur> \) = abap_true\.\s*zero_kept\(.*?\)\.\s*"
+     r"lv_same = abap_true\.")
+need('"the same but for leading zeros" takes more than missing leading zeros for the same (digits of the file only)',
+     r"METHOD zeros_only\..*?IF lv_zf IS INITIAL OR lv_zf CN '0123456789' OR strlen\( lv_zs \) <= strlen\( lv_zf \)\.\s*"
+     r"RETURN\..*?IF lv_zs\(lv_zd\) CO '0' AND lv_zs\+lv_zd = lv_zf\.\s*rv = abap_true\.")
+need('values read as SAP\'s for their leading zeros are not said in the list',
+     r"LOOP AT mt_zsame INTO DATA\(ls_zs\)\.\s*mo_log->add\(.*?iv_type = 'I'.*?without its leading")
+need('the values read as SAP\'s carry over from one file to the next',
+     r"CLEAR mt_zero\.\s*CLEAR mt_zsame\.")
+need('an entry of the record that differs from the row\'s key only by leading zeros is not that entry '
+     '(company code, sales area, tax classification, unloading point, dunning area, withholding tax type)',
+     r"IF iv_grp <> 'BANK' AND iv_grp <> 'BPID' AND iv_grp <> 'PART' AND iv_grp <> 'CENT'\s*"
+     r"AND iv_num IS NOT INITIAL AND mo_db IS BOUND AND rv CN '\|'\s*"
+     r"AND mo_db->rec\( iv_grp = iv_grp iv_num = iv_num iv_key = rv \) IS NOT BOUND\..*?"
+     r"IF alike\( iv_a = lt_gs\[ sy-tabix \] iv_b = lv_gfp \) = abap_false\..*?IF lv_ghits = 1\.\s*rv = lv_ghit\.")
+need('a new postal code without its leading zeros is not filled up to the country\'s exact length',
+     r"METHOD post_len\..*?SELECT SINGLE lnplz, prplz FROM t005 WHERE land1 = @lv_pland INTO \(@lv_plen, @lv_prule\)\."
+     r".*?IF lv_prule = '3' OR lv_prule = '4' OR lv_prule = '7' OR lv_prule = '8'\.\s*rv = lv_plen\.")
+need('SAP\'s own rule for a field without a check table is not asked (ZERO_RULE: postal code, bank control key)',
+     r"IF lv_fix = lv_val\..*?DATA\(lv_zr\) = zero_rule\(.*?IF lv_zr IS NOT INITIAL AND lv_zr <> lv_val\.\s*"
+     r"mo_log->add\(.*?iv_type = 'I'.*?Leading zeros restored.*?lv_fix = lv_zr\.")
+need('a postal code is filled up without the address\'s country',
+     r"READ TABLE it_ctx INTO DATA\(ls_rc\) WITH TABLE KEY fld = 'COUNTRY'\..*?IF lv_rland IS INITIAL\.\s*RETURN\.")
 
 if fail:
     print(f'{len(fail)} problem(s):')

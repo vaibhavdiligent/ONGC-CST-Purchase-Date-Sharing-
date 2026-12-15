@@ -551,7 +551,10 @@ CLASS lcl_xlsx IMPLEMENTATION.
         CONTINUE.                              " an empty cell is left out
       ENDIF.
       DATA(lv_ix) = si( lv_cell ).
-      rv = rv && |<c r="{ lcl_util=>col_letter( lv_col ) }{ iv_row }" t="s">| &&
+      " s="1": the text format. A cell in the General format turns what
+      " is typed into it into a number - 0001001 became 1001 the moment a
+      " user changed the cell (M4R, 15.12.2026).
+      rv = rv && |<c r="{ lcl_util=>col_letter( lv_col ) }{ iv_row }" s="1" t="s">| &&
                  |<v>{ lv_ix }</v></c>|.
     ENDLOOP.
     rv = rv && |</row>|.
@@ -591,6 +594,10 @@ CLASS lcl_xlsx IMPLEMENTATION.
       |<dimension ref="{ lv_dim }"/>| &&
       |<sheetViews><sheetView tabSelected="1" workbookViewId="0"/></sheetViews>| &&
       |<sheetFormatPr defaultRowHeight="15"/>| &&
+      " Every column in the text format, the empty cells too: what a user
+      " types into a template keeps its leading zeros (bank key, account
+      " number, postal code, telephone number, codes like 01).
+      |<cols><col min="1" max="16384" width="18" style="1" customWidth="1"/></cols>| &&
       |<sheetData>| && lv_body && |</sheetData>| &&
       |</worksheet>|.
 
@@ -604,7 +611,8 @@ CLASS lcl_xlsx IMPLEMENTATION.
     ENDLOOP.
     lv_sst = lv_sst && |</sst>|.
 
-    " ---- styles: one font, one format, which is all that is referenced -
+    " ---- styles: one font; format 0 (General) and format 1 (text, "@" =
+    " built-in number format 49), which every cell and column uses -------
     DATA(lv_sty) =
       |<?xml version="1.0" encoding="UTF-8" standalone="yes"?>| &&
       |<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">| &&
@@ -613,7 +621,8 @@ CLASS lcl_xlsx IMPLEMENTATION.
       |<fill><patternFill patternType="gray125"/></fill></fills>| &&
       |<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>| &&
       |<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>| &&
-      |<cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs>| &&
+      |<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>| &&
+      |<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>| &&
       |<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>| &&
       |</styleSheet>|.
 

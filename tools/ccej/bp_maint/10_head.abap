@@ -150,6 +150,26 @@
 *&     (column BP): read as the partner's customer where the file has no
 *&     customer number; a partner without a customer, or with several,
 *&     stops the file.
+*&   - Leading zeros (15.12.2026; M4R: "Bank key 1001 does not exist for
+*&     country JP" for bank 0001001, account 0202108). Excel drops them
+*&     from a cell that is not text. Now, for every field:
+*&     . the workbook is written with every cell and column in the text
+*&       format - what is typed into it keeps its zeros;
+*&     . a code with a check table or fixed values is filled up from it
+*&       (as before);
+*&     . a new bank account: the bank key from the bank master (it has no
+*&       check table in the dictionary), the account number to the exact
+*&       length the country demands; a new postal code to the country's
+*&       exact length; the bank control key of Japan to two digits;
+*&     . in a change, a value that is SAP's value without its leading
+*&       zeros is no change - it overwrote SAP's value before (postal
+*&       code, telephone number, any field without a check table) - and
+*&       an entry of the record whose key differs from the row's only by
+*&       leading zeros is that entry, in every repeating part;
+*&     . what was restored or read as SAP's is said in the list.
+*&     A new value of a free field without any rule in SAP (telephone
+*&     number, PO box, own fields) is taken as the file has it: only the
+*&     text format of the file keeps its zeros.
 *&   - Customer: the invoice summary data of Japan (IS-JP, table
 *&     ISJPHIERARCHY: IS role, payer, recipient, number ranges, virtual
 *&     account ... - BP, role FI Customer, company code, tab "Customer:

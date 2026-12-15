@@ -2199,6 +2199,12 @@ CLASS lcl_cfg DEFINITION FINAL.
     CLASS-METHODS bank_acct_len
       IMPORTING iv_banks      TYPE clike
       RETURNING VALUE(rv)     TYPE i.
+    " The length a postal code of this country must have exactly
+    " (T005-LNPLZ with a rule "length to be kept to exactly"); 0: the
+    " country gives no exact length.
+    CLASS-METHODS post_len
+      IMPORTING iv_land       TYPE clike
+      RETURNING VALUE(rv)     TYPE i.
     " ---- industry. In S/4HANA the industry key of a customer / supplier
     " (KNA1 / LFA1-BRSCH) is not kept on its own: at every save SAP derives
     " it from the business partner's STANDARD industry through the CVI
@@ -2547,6 +2553,25 @@ CLASS lcl_cfg IMPLEMENTATION.
     " Rules 3, 4, 7, 8: "length to be kept to exactly" (domain PR005).
     IF lv_rule = '3' OR lv_rule = '4' OR lv_rule = '7' OR lv_rule = '8'.
       rv = lv_len.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD post_len.
+    DATA: lv_pland TYPE t005-land1,
+          lv_plen  TYPE t005-lnplz,
+          lv_prule TYPE t005-prplz.
+    CLEAR: rv, lv_pland, lv_plen, lv_prule.
+    lv_pland = to_upper( condense( CONV string( iv_land ) ) ).
+    IF lv_pland IS INITIAL.
+      RETURN.
+    ENDIF.
+    SELECT SINGLE lnplz, prplz FROM t005 WHERE land1 = @lv_pland INTO (@lv_plen, @lv_prule).
+    IF sy-subrc <> 0.
+      RETURN.
+    ENDIF.
+    " Rules 3, 4, 7, 8: "length to be kept to exactly" (domain PR005).
+    IF lv_prule = '3' OR lv_prule = '4' OR lv_prule = '7' OR lv_prule = '8'.
+      rv = lv_plen.
     ENDIF.
   ENDMETHOD.
 
