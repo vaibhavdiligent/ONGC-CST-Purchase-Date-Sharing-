@@ -90,6 +90,26 @@
 *                     - The log says whether SAP refused at the
 *                       validation or at the posting.
 *-----------------------------------------------------------------------*
+******Modification log
+* Change Date       : 16.12.2026
+* Transaction       : ZFI_VEND_HONC
+* Description       : Defect 764, vendor 100042724 (file
+*                     SMC_Vendor_08122026_210203): the row was saved, the
+*                     mobile number of the file was not - SAP refused it
+*                     again with AM 605 and the program left it out. A
+*                     partner with one landline number and no mobile
+*                     number is refused the insert of a DEFAULT mobile
+*                     number through the interface (two vendors, two
+*                     files); BP itself takes the number.
+*                     - The number is now added as a mobile number
+*                       without the default flag, and made the default
+*                       mobile number in a save of its own when SAP has
+*                       not done that itself. Only when SAP refuses that
+*                       too is the row saved without the number.
+*                     - The log line is short and says what SAP did at
+*                       which step: ZFI_HONC_VEND-MESSAGE cut the former
+*                       text off before the reason.
+*-----------------------------------------------------------------------*
 
 REPORT zfi_vend_honc.
 
@@ -260,6 +280,19 @@ CLASS lcl_honc_bp DEFINITION FINAL.
     "! Undo what is not committed and refresh the partner's buffers and
     "! SAP's address memory.
     CLASS-METHODS discard.
+
+    "! A new mobile number went in without the default flag, because SAP
+    "! refused it as the default one (AM 605). Reads what SAP stored; where
+    "! the address still has no default mobile number, the new one is made
+    "! that in a save of its own. The log says what SAP accepted.
+    CLASS-METHODS default_mobile
+      IMPORTING is_data   TYPE cvis_ei_extern
+                iv_bp     TYPE bu_partner
+                iv_adrnr  TYPE adrnr
+                iv_aguid  TYPE bu_address_guid
+                it_number TYPE string_table
+                iv_stage  TYPE string
+      CHANGING  ct_note   TYPE bapiret2_t.
 
     "! What the partner looks like where SAP refused the change: its bank
     "! details for R1 228, its industries and the CVI industry assignment
@@ -759,6 +792,125 @@ CLASS lcl_honc_bp IMPLEMENTATION.
       APPEND VALUE bapiret2( type = 'E'
         message = |Telephone numbers of business partner { iv_bp ALPHA = OUT } now: | &&
                   |{ COND string( WHEN lv_ttxt IS INITIAL THEN `none` ELSE lv_ttxt ) }{ lv_tmore }| ) TO ct_error.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD default_mobile.
+    DATA: lv_num   TYPE ad_tlnmbr,
+          lv_cons  TYPE ad_consnum,
+          lv_hasdf TYPE abap_bool,
+          lv_rows  TYPE i,
+          ls_prom  TYPE cvis_ei_extern,
+          ls_adr   TYPE bus_ei_bupa_address,
+          ls_tel   TYPE bus_ei_bupa_telephone,
+          lt_err   TYPE bapiret2_t.
+    CLEAR: lv_num, lv_cons, lv_hasdf, lv_rows, ls_prom, ls_adr, ls_tel, lt_err.
+
+    " One number can be the default: the first one of the row.
+    READ TABLE it_number INTO DATA(lv_first) INDEX 1.
+    IF sy-subrc <> 0 OR iv_adrnr IS INITIAL.
+      RETURN.
+    ENDIF.
+    lv_num = lv_first.
+    DATA(lv_why) = |SAP refused { lv_first } as a new default mobile number at the { iv_stage } (AM 605)|.
+
+    " ---- what SAP stored
+    SELECT consnumber, r3_user FROM adr2
+      WHERE addrnumber = @iv_adrnr AND tel_number = @lv_num
+      ORDER BY consnumber INTO TABLE @DATA(lt_row).
+    lv_rows = lines( lt_row ).
+    IF lv_rows = 0.
+      APPEND VALUE bapiret2( type    = 'W'
+                             message = |Mobile { lv_first } NOT found on the address after the save - check in BP| )
+             TO ct_note.
+      APPEND VALUE bapiret2( type = 'W' message = |{ lv_why }; sent without the default flag, SAP accepted it| )
+             TO ct_note.
+      RETURN.
+    ENDIF.
+    IF lv_rows > 1.
+      " Not made the default: which of the entries would it be.
+      APPEND VALUE bapiret2( type    = 'W'
+                             message = |Mobile { lv_first } stands { lv_rows } times on the address - | &&
+                                       |remove the extra one in BP| ) TO ct_note.
+      APPEND VALUE bapiret2( type = 'W' message = |{ lv_why }; sent without the default flag| ) TO ct_note.
+      RETURN.
+    ENDIF.
+    READ TABLE lt_row INTO DATA(ls_row) INDEX 1.
+    IF sy-subrc = 0.
+      lv_cons = ls_row-consnumber.
+    ENDIF.
+
+    " ---- has the address a default mobile number now (R3_USER 3)
+    SELECT SINGLE @abap_true FROM adr2
+      WHERE addrnumber = @iv_adrnr AND r3_user = '3' INTO @lv_hasdf.
+    IF sy-subrc <> 0.
+      CLEAR lv_hasdf.
+    ENDIF.
+    IF lv_hasdf = abap_true.
+      APPEND VALUE bapiret2( type = 'I' message = |Mobile { lv_first } added| ) TO ct_note.
+      APPEND VALUE bapiret2( type    = 'I'
+                             message = |{ lv_why }; sent without the default flag, SAP set the default | &&
+                                       |mobile number itself| ) TO ct_note.
+      RETURN.
+    ENDIF.
+    IF lv_cons IS INITIAL OR iv_aguid IS INITIAL.
+      APPEND VALUE bapiret2( type    = 'W'
+                             message = |Mobile { lv_first } added, NOT as default mobile - set it in BP| )
+             TO ct_note.
+      RETURN.
+    ENDIF.
+
+    " ---- the entry SAP stored is made the default mobile number: a change
+    " of the entry itself, by its number, validated like every save.
+    ls_prom-partner-header        = is_data-partner-header.
+    ls_prom-vendor-header         = is_data-vendor-header.
+    ls_adr-task                   = c_update.
+    ls_adr-data_key-operation     = 'XXDFLT'.
+    ls_adr-data_key-guid          = iv_aguid.
+    ls_tel-contact-task            = c_update.
+    ls_tel-contact-data-consnumber = lv_cons.
+    ls_tel-contact-data-r_3_user   = '3'.
+    ls_tel-contact-datax-r_3_user  = abap_true.
+    APPEND ls_tel TO ls_adr-data-communication-phone-phone.
+    APPEND ls_adr TO ls_prom-partner-central_data-address-addresses.
+    DATA(lv_done) = save( EXPORTING is_data  = ls_prom
+                          CHANGING  ct_error = lt_err ).
+    " Read again: a save SAP accepts is not yet a flag SAP has set.
+    DATA lv_r3now TYPE ad_flgmob.
+    CLEAR lv_r3now.
+    IF lv_done = abap_true.
+      SELECT SINGLE r3_user FROM adr2
+        WHERE addrnumber = @iv_adrnr AND consnumber = @lv_cons AND tel_number = @lv_num
+        INTO @lv_r3now.
+      IF sy-subrc <> 0.
+        CLEAR lv_r3now.
+      ENDIF.
+    ENDIF.
+    IF lv_done = abap_true AND lv_r3now = '3'.
+      APPEND VALUE bapiret2( type = 'I' message = |Mobile { lv_first } added as default mobile (in 2 steps)| )
+             TO ct_note.
+      APPEND VALUE bapiret2( type    = 'I'
+                             message = |{ lv_why }; added as a mobile number, then made the default one| )
+             TO ct_note.
+    ELSEIF lv_done = abap_true.
+      APPEND VALUE bapiret2( type    = 'W'
+                             message = |Mobile { lv_first } added, NOT as default mobile - set it in BP| )
+             TO ct_note.
+      APPEND VALUE bapiret2( type    = 'W'
+                             message = |{ lv_why }; added as a mobile number. SAP accepted the change to the | &&
+                                       |default one and did not set it (ADR2-R3_USER "{ lv_r3now }")| ) TO ct_note.
+    ELSE.
+      DATA(lv_sap) = VALUE string( ).
+      LOOP AT lt_err INTO DATA(ls_err).
+        lv_sap = COND #( WHEN lv_sap IS INITIAL THEN CONV string( ls_err-message )
+                         ELSE |{ lv_sap } / { ls_err-message }| ).
+      ENDLOOP.
+      APPEND VALUE bapiret2( type    = 'W'
+                             message = |Mobile { lv_first } added, NOT as default mobile - set it in BP| )
+             TO ct_note.
+      APPEND VALUE bapiret2( type    = 'W'
+                             message = |{ lv_why }; added as a mobile number. As the default one SAP | &&
+                                       |refused it again: { lv_sap }| ) TO ct_note.
     ENDIF.
   ENDMETHOD.
 
@@ -1565,17 +1717,29 @@ CLASS lcl_honc_bp IMPLEMENTATION.
                            CHANGING  ct_error = et_error ).
 
     " ---- a new telephone number SAP refuses does not cost the row --------
-    " Vendor 100070780, 09.12.2026: the partner had one landline number, the
-    " file brought its first mobile number, and SAP refused the change with
-    " AM 605 "Assignment of usage AD_MBDEFAU to communication type TEL not
-    " unique" - the new bank account, the e-mail and the address of the row
-    " went with it. When that message is all SAP has against the change, the
-    " change is posted without the numbers it was to add, and the log names
-    " them. A number that overwrites an existing one stays in the request.
+    " Vendor 100070780 (09.12.2026) and 100042724 (16.12.2026, defect 764):
+    " the partner had one landline number, the file brought its first mobile
+    " number, and SAP refused the change with AM 605 "Assignment of usage
+    " AD_MBDEFAU to communication type TEL not unique" - although the address
+    " had no mobile number at all, and BP took the same number by hand. What
+    " SAP refuses is the insert of a number that is flagged as the DEFAULT
+    " mobile number (R_3_USER 3). When that message is all SAP has against
+    " the change:
+    "  1. the number is sent as a mobile number without that flag (R_3_USER
+    "     2). SAP validates it like every save. DEFAULT_MOBILE then reads
+    "     what was stored and makes it the default mobile number, where SAP
+    "     has not done that itself;
+    "  2. only when SAP refuses that too is the change posted without the
+    "     numbers it was to add, and the log names them.
+    " A number that overwrites an existing one stays in the request.
     DATA: lt_err_tel TYPE bapiret2_t,
+          lt_err_pl  TYPE bapiret2_t,
+          lt_diag    TYPE bapiret2_t,
+          lt_mob     TYPE string_table,
           ls_notel   TYPE cvis_ei_extern,
+          ls_plain   TYPE cvis_ei_extern,
           lv_dropped TYPE string.
-    CLEAR: lt_err_tel, ls_notel, lv_dropped.
+    CLEAR: lt_err_tel, lt_err_pl, lt_diag, lt_mob, ls_notel, ls_plain, lv_dropped.
     IF lv_saved = abap_false AND iv_change = abap_true AND et_error IS NOT INITIAL.
       DATA(lv_only_tel) = abap_true.
       LOOP AT et_error INTO DATA(ls_e3).
@@ -1586,13 +1750,23 @@ CLASS lcl_honc_bp IMPLEMENTATION.
       ENDLOOP.
       IF lv_only_tel = abap_true.
         ls_notel = ls_data.
-        CLEAR ls_notel-partner-central_data-address-addresses.
+        ls_plain = ls_data.
+        CLEAR: ls_notel-partner-central_data-address-addresses,
+               ls_plain-partner-central_data-address-addresses.
         LOOP AT ls_data-partner-central_data-address-addresses INTO DATA(ls_adr3).
-          LOOP AT ls_adr3-data-communication-phone-phone INTO DATA(ls_ph3)
+          " ---- the address with its new mobile number not flagged as default
+          DATA(ls_adr4) = ls_adr3.
+          LOOP AT ls_adr4-data-communication-phone-phone ASSIGNING FIELD-SYMBOL(<ls_ph4>)
                WHERE contact-task = c_insert.
             lv_dropped = |{ lv_dropped }{ COND string( WHEN lv_dropped IS NOT INITIAL THEN `, ` ) }| &&
-                         |{ ls_ph3-contact-data-telephone }|.
+                         |{ <ls_ph4>-contact-data-telephone }|.
+            IF <ls_ph4>-contact-data-r_3_user = '3'.
+              <ls_ph4>-contact-data-r_3_user = '2'.
+              APPEND CONV string( <ls_ph4>-contact-data-telephone ) TO lt_mob.
+            ENDIF.
           ENDLOOP.
+          APPEND ls_adr4 TO ls_plain-partner-central_data-address-addresses.
+          " ---- the address without its new numbers
           DELETE ls_adr3-data-communication-phone-phone WHERE contact-task = c_insert.
           " An address with nothing left to change is not sent at all.
           IF ls_adr3-data-postal-datax IS NOT INITIAL
@@ -1601,22 +1775,69 @@ CLASS lcl_honc_bp IMPLEMENTATION.
           OR ls_adr3-data-communication-smtp-smtp IS NOT INITIAL.
             APPEND ls_adr3 TO ls_notel-partner-central_data-address-addresses.
           ENDIF.
-          CLEAR ls_adr3.
+          CLEAR: ls_adr3, ls_adr4.
         ENDLOOP.
         IF lv_dropped IS NOT INITIAL.
           DATA(lv_tel_stage) = gv_stage.
           lt_err_tel = et_error.
-          CLEAR et_error.
-          lv_saved = save( EXPORTING is_data  = ls_notel
-                           CHANGING  ct_error = et_error ).
-          " Whatever follows works on the request without the number.
-          ls_data = ls_notel.
-          APPEND VALUE bapiret2(
-            type    = 'W'
-            message = |Telephone number { lv_dropped } NOT added to business partner | &&
-                      |{ lv_bp ALPHA = OUT }: SAP refused it at the { lv_tel_stage } (AM 605, usage of | &&
-                      |the number not unique). The rest of the row is saved - enter the number in BP| )
-            TO lt_note.
+
+          " ---- 1. as a mobile number without the default flag
+          IF lt_mob IS NOT INITIAL.
+            IF save( EXPORTING is_data  = ls_plain
+                     CHANGING  ct_error = lt_err_pl ) = abap_true.
+              lv_saved = abap_true.
+              CLEAR et_error.
+              " Whatever follows works on the request as it was posted.
+              ls_data = ls_plain.
+              default_mobile( EXPORTING is_data   = ls_data
+                                        iv_bp     = lv_bp
+                                        iv_adrnr  = lv_bpadr
+                                        iv_aguid  = lv_aguid
+                                        it_number = lt_mob
+                                        iv_stage  = lv_tel_stage
+                              CHANGING  ct_note   = lt_note ).
+            ENDIF.
+          ENDIF.
+
+          " ---- 2. without the numbers
+          IF lv_saved = abap_false.
+            CLEAR et_error.
+            lv_saved = save( EXPORTING is_data  = ls_notel
+                             CHANGING  ct_error = et_error ).
+            " Whatever follows works on the request without the number.
+            ls_data = ls_notel.
+            " Short, and first: ZFI_HONC_VEND-MESSAGE keeps the start of the log.
+            APPEND VALUE bapiret2(
+              type    = 'W'
+              message = |Number { lv_dropped } NOT added: SAP refused it at the { lv_tel_stage } - | &&
+                        |enter it in BP| )
+              TO lt_note.
+            APPEND VALUE bapiret2(
+              type    = 'W'
+              message = |Telephone number { lv_dropped } NOT added to business partner | &&
+                        |{ lv_bp ALPHA = OUT }: AM 605, usage of the number not unique| &&
+                        |{ COND string( WHEN lt_mob IS NOT INITIAL
+                                        THEN `, also refused without the default flag` ) }| &&
+                        |. The rest of the row is saved| )
+              TO lt_note.
+            LOOP AT lt_err_pl INTO DATA(ls_pl).
+              APPEND VALUE bapiret2( type    = 'W'
+                                     message = |Without the default flag SAP said: { ls_pl-message }| )
+                     TO lt_note.
+            ENDLOOP.
+            " What the address holds, as SAP's message is about it.
+            lt_diag  = lt_err_tel.
+            DATA(lv_ndiag) = lines( lt_diag ) + 1.
+            gv_stage = lv_tel_stage.
+            diagnose( EXPORTING iv_bp    = lv_bp
+                                iv_lifnr = lv_lifnr
+                                iv_adrnr = lv_bpadr
+                      CHANGING  ct_error = lt_diag ).
+            LOOP AT lt_diag INTO DATA(ls_dg) FROM lv_ndiag.
+              ls_dg-type = 'W'.
+              APPEND ls_dg TO lt_note.
+            ENDLOOP.
+          ENDIF.
         ENDIF.
       ENDIF.
     ENDIF.

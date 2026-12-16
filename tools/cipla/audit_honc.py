@@ -195,6 +195,43 @@ for what, pat in (
         ('tries without the telephone number only when AM 605 is all SAP has against the change',
          r"IF NOT \( \( ls_e3-id = 'AM' AND ls_e3-number = '605' \)\s*\n\s*OR ls_e3-message CS 'Assignment of usage' \)\.\s*\n"
          r"\s*lv_only_tel = abap_false\."),
+        ('sends a new mobile number SAP refuses as the default one (AM 605) again without the default flag, '
+         'before it gives the number up (defect 764, vendor 100042724, 16.12.2026)',
+         r"IF <ls_ph4>-contact-data-r_3_user = '3'\.\s*\n\s*<ls_ph4>-contact-data-r_3_user = '2'\.\s*\n"
+         r"\s*APPEND CONV string\( <ls_ph4>-contact-data-telephone \) TO lt_mob\..*"
+         r"IF lt_mob IS NOT INITIAL\.\s*\n\s*IF save\( EXPORTING is_data\s*= ls_plain"),
+        ('posts without the number only after SAP refused it without the default flag too',
+         r"IF save\( EXPORTING is_data\s*= ls_plain.*?ENDIF\.\s*\n\s*ENDIF\.\s*\n(?:\s*\n)*\s*IF lv_saved = abap_false\.\s*\n"
+         r"\s*CLEAR et_error\.\s*\n\s*lv_saved = save\( EXPORTING is_data\s*= ls_notel"),
+        ('makes the mobile number it added the default one where SAP has not (DEFAULT_MOBILE): BP shows the '
+         'default mobile number only',
+         r"default_mobile\( EXPORTING is_data\s*= ls_data.*METHOD default_mobile\.|"
+         r"METHOD default_mobile\..*default_mobile\( EXPORTING is_data\s*= ls_data"),
+        ('changes the default flag of the entry SAP stored, by its number, through a validated save',
+         r"METHOD default_mobile\.(?:(?!ENDMETHOD).)*ls_tel-contact-task\s*= c_update\.\s*\n"
+         r"\s*ls_tel-contact-data-consnumber = lv_cons\.\s*\n\s*ls_tel-contact-data-r_3_user\s*= '3'\.\s*\n"
+         r"\s*ls_tel-contact-datax-r_3_user\s*= abap_true\.(?:(?!ENDMETHOD).)*save\( EXPORTING is_data\s*= ls_prom"),
+        ('reads the entry again after making it the default mobile number - a save SAP accepts is not yet '
+         'a flag SAP has set',
+         r"METHOD default_mobile\.(?:(?!ENDMETHOD).)*DATA\(lv_done\) = save\( EXPORTING is_data\s*= ls_prom(?:(?!ENDMETHOD).)*"
+         r"SELECT SINGLE r3_user FROM adr2\s*\n\s*WHERE addrnumber = @iv_adrnr AND consnumber = @lv_cons AND tel_number = @lv_num"
+         r"(?:(?!ENDMETHOD).)*IF lv_done = abap_true AND lv_r3now = '3'\."),
+        ('says what SAP had against the number without the default flag',
+         r"LOOP AT lt_err_pl INTO DATA\(ls_pl\)\.(?:(?!ENDLOOP).)*Without the default flag SAP said: \{ ls_pl-message \}(?:(?!ENDLOOP).)*TO lt_note\."),
+        ('leaves the default flag alone when the address has a default mobile number or the new number '
+         'stands there more than once',
+         r"METHOD default_mobile\.(?:(?!ENDMETHOD).)*IF lv_rows > 1\.(?:(?!ENDIF).)*RETURN\.(?:(?!ENDMETHOD).)*"
+         r"IF lv_hasdf = abap_true\.(?:(?!ENDIF).)*RETURN\."),
+        ('says in the log when the number was added but not as the default mobile number',
+         r"METHOD default_mobile\.(?:(?!ENDMETHOD).)*ELSE\.(?:(?!ENDMETHOD).)*added, NOT as default mobile - set it in BP"),
+        ('starts the log of a number that was not added with a short line - ZFI_HONC_VEND-MESSAGE cut the '
+         'reason off (defect 764)',
+         r"message = \|Number \{ lv_dropped \} NOT added: SAP refused it at the \{ lv_tel_stage \} - \| &&\s*\n"
+         r"\s*\|enter it in BP\| \)\s*\n\s*TO lt_note\.\s*\n\s*APPEND VALUE bapiret2\(\s*\n\s*type\s*= 'W'\s*\n"
+         r"\s*message = \|Telephone number \{ lv_dropped \} NOT added"),
+        ('shows what the address holds when a number was not added',
+         r"gv_stage = lv_tel_stage\.\s*\n\s*diagnose\( EXPORTING iv_bp\s*= lv_bp(?:(?!ENDLOOP).)*"
+         r"LOOP AT lt_diag INTO DATA\(ls_dg\) FROM lv_ndiag\.\s*\n\s*ls_dg-type = 'W'\.\s*\n\s*APPEND ls_dg TO lt_note\."),
         ('names in the log the telephone number that was not added',
          r"Telephone number \{ lv_dropped \} NOT added to business partner.*TO lt_note\."),
         ('keeps the telephone refusal in the log of a row that could not be saved without the number either',

@@ -320,7 +320,7 @@ CASES = [
        "      SELECT addrnumber, consnumber, tel_number, flgdefault, r3_user FROM adr2\n        WHERE addrnumber = @lv_bpadr AND persnumber = @space\n")]),
     ('HONC change: new mobile refused with AM 605 cost the whole row - bank account, e-mail, address lost (vendor 100070780, 09.12.2026)',
      'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py',
-     [('src/zfi_vend_honc.prog.abap', "          lv_saved = save( EXPORTING is_data  = ls_notel\n                           CHANGING  ct_error = et_error ).\n", "")]),
+     [('src/zfi_vend_honc.prog.abap', "            lv_saved = save( EXPORTING is_data  = ls_notel\n                             CHANGING  ct_error = et_error ).\n", "")]),
     ('HONC change: row saved without the telephone number, but the number still in the request', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py',
      [('src/zfi_vend_honc.prog.abap', "          DELETE ls_adr3-data-communication-phone-phone WHERE contact-task = c_insert.\n", "")]),
     ('HONC change: telephone number left out although SAP refused the change for something else as well', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py',
@@ -1068,6 +1068,16 @@ CASES = [
     ('Vendor address update: upload reads the file with the headings of the block / unblock tab', 'src/zmms_bp_mass_upload.prog.abap', 'audit_vendor_address.py', [('src/zmms_bp_mass_upload.prog.abap', "    WHEN p_r8 = abap_true THEN 'R8'\n    WHEN p_r10 = abap_true THEN 'RA'\n    ELSE                       'R9' ).\n", "    WHEN p_r8 = abap_true THEN 'R8'\n    ELSE                       'R9' ).\n")]),
     ("Vendor address update: column of the template mapped to another heading - the MDM team's file is not read", 'src/zmms_bp_mass_upload.prog.abap', 'audit_vendor_address.py', [('src/zmms_bp_mass_upload.prog.abap', "      ( scen = 'RA' col = 7    hdr = 'POST_CODE1' node = 'A' fld = 'POSTL_COD1' fmt = '' )\n", "      ( scen = 'RA' col = 7    hdr = 'PSTLZ' node = 'A' fld = 'POSTL_COD1' fmt = '' )\n")]),
     ('ZMMS: a single-column SELECT read as a structure (AUDIT_STRUCTURES must still see it after its fix of 16.12.2026)', 'src/zmms_bp_mass_upload.prog.abap', 'audit_structures.py', [('src/zmms_bp_mass_upload.prog.abap', '    SELECT SINGLE adrnr FROM lfa1 WHERE lifnr = @iv_lifnr INTO @lv_kadr.\n    IF sy-subrc <> 0.\n      CLEAR lv_kadr.\n    ENDIF.\n', '    SELECT SINGLE adrnr FROM lfa1 WHERE lifnr = @iv_lifnr INTO @DATA(ls_one).\n    lv_kadr = ls_one-adrnr.\n')]),
+    # ---- Cipla, 16.12.2026: HONC defect 764, and the skeleton of the customer program ----
+    ('HONC change: first mobile number refused by SAP (AM 605) given up after one attempt - "mobile not updated in BP" (defect 764, vendor 100042724, 16.12.2026)', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py', [('src/zfi_vend_honc.prog.abap', "            IF <ls_ph4>-contact-data-r_3_user = '3'.\n              <ls_ph4>-contact-data-r_3_user = '2'.\n              APPEND CONV string( <ls_ph4>-contact-data-telephone ) TO lt_mob.\n            ENDIF.\n", '')]),
+    ('HONC change: number sent without the default flag, the row then posted without it all the same', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py', [('src/zfi_vend_honc.prog.abap', '          " ---- 2. without the numbers\n          IF lv_saved = abap_false.\n            CLEAR et_error.\n', '          " ---- 2. without the numbers\n          IF lv_dropped IS NOT INITIAL.\n            CLEAR et_error.\n')]),
+    ('HONC change: mobile number added without the default flag and left so - "Mobile Phone" of BP stays empty', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py', [('src/zfi_vend_honc.prog.abap', '              default_mobile( EXPORTING is_data   = ls_data\n                                        iv_bp     = lv_bp\n                                        iv_adrnr  = lv_bpadr\n                                        iv_aguid  = lv_aguid\n                                        it_number = lt_mob\n                                        iv_stage  = lv_tel_stage\n                              CHANGING  ct_note   = lt_note ).\n', '')]),
+    ('HONC change: default flag of the new entry sent without its change flag - SAP leaves it as it is', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py', [('src/zfi_vend_honc.prog.abap', '    ls_tel-contact-datax-r_3_user  = abap_true.\n', '')]),
+    ('HONC change: log of a number that was not added does not show what the address holds', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py', [('src/zfi_vend_honc.prog.abap', "              ls_dg-type = 'W'.\n              APPEND ls_dg TO lt_note.\n", "              ls_dg-type = 'W'.\n")]),
+    ('HONC change: number stands twice on the address and one of them is made the default mobile number', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py', [('src/zfi_vend_honc.prog.abap', '    IF lv_rows > 1.\n', '    IF lv_rows > 9.\n')]),
+    ('HONC change: reason of a number that was not added cut off in ZFI_HONC_VEND-MESSAGE - long text first (defect 764)', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py', [('src/zfi_vend_honc.prog.abap', '              message = |Number { lv_dropped } NOT added: SAP refused it at the { lv_tel_stage } - | &&\n                        |enter it in BP| )\n', '              message = |Telephone number { lv_dropped } was not added| )\n')]),
+    ('Cipla customer program changed in src/ only, not in its skeleton - the next regeneration throws the change away (General data change, 16.12.2026)', 'src/zsds_cust_tmpl_download.prog.abap', 'cipla/audit_generated.py', [('src/zsds_cust_tmpl_download.prog.abap', 'CLASS lcl_gen IMPLEMENTATION.\n', 'CLASS lcl_gen IMPLEMENTATION.\n  " changed in src/ only\n')]),
+    ('HONC change: "added as default mobile" written to the log without reading the entry again', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py', [('src/zfi_vend_honc.prog.abap', "    IF lv_done = abap_true AND lv_r3now = '3'.\n", '    IF lv_done = abap_true.\n')]),
 ]
 
 
@@ -1087,9 +1097,12 @@ def main():
         # proves nothing
         # every audit under tools/ - an audit without a case of its own was never run here until
         # 16.12.2026, and two of them had been failing unseen (AUDIT_API_TASKS, AUDIT_REDUNDANT_CONV)
+        # ... and every folder under tools/: tools/cipla was left out, and AUDIT_GENERATED there had
+        # been failing since 15.12.2026 - ZSDS_CUST_TMPL_DOWNLOAD was changed in src/ and not in its
+        # skeleton, so the next regeneration would have thrown "General data change" away
         every = {os.path.relpath(os.path.join(d, f), os.path.join(ROOT, 'tools')).replace(os.sep, '/')
-                 for d in (os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'tools', 'ccej'))
-                 for f in os.listdir(d) if f.startswith('audit_') and f.endswith('.py')}
+                 for d, _, names in os.walk(os.path.join(ROOT, 'tools'))
+                 for f in names if f.startswith('audit_') and f.endswith('.py')}
         for audit in sorted({c[2] for c in CASES} | every):
             r = run(audit)
             if r.returncode != 0:

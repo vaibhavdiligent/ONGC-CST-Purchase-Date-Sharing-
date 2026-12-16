@@ -18,6 +18,17 @@
 *& read, by construction. tools/cipla/sim_roundtrip.py walks all 1986
 *& columns of all 24 templates to prove it.
 *&
+*& 16.12.2026 - request 1103, "General data change" (fifth template
+*& choice): name, standard address, telephone / mobile / e-mail, GSTIN,
+*& PAN and VAT registration number of existing customers, with the MDM
+*& team's own 28 columns. Download writes what the business partner
+*& holds - and, where the partner lacks it, what the customer's own
+*& address (KNA1) still has; upload posts what differs from the partner.
+*& An empty cell changes nothing, numbers are added and never replaced,
+*& number 1 is the standard one, a GSTIN is checked against PAN and
+*& region, and a partner without address gets one. Class LCL_GEN; the
+*& rules are held by tools/audit_general_data.py.
+*&
 *& Pick a region and an account group and the template follows: the
 *& workbooks Cipla supplied hold 27 layouts over 84 region and account
 *& group combinations, and a region and an account group name exactly one
@@ -237,7 +248,10 @@ CONSTANTS: gc_any       TYPE land1 VALUE '*',
            gc_tmpl_blk  TYPE char8 VALUE 'BLOCK',
            " The credit limit template - not a customer master layout, so
            " not in the column map; LCL_CREDIT reads and writes it.
-           gc_tmpl_cred TYPE char8 VALUE 'CREDIT'.
+           gc_tmpl_cred TYPE char8 VALUE 'CREDIT',
+           " The general data change - the MDM team's own 28 columns, read
+           " and written by LCL_GEN (request 1103).
+           gc_tmpl_gen  TYPE char8 VALUE 'GENERAL'.
 
 TABLES sscrfields.
 
@@ -261,7 +275,8 @@ SELECTION-SCREEN BEGIN OF BLOCK b1 WITH FRAME TITLE TEXT-001.
 PARAMETERS: p_crt RADIOBUTTON GROUP g1 USER-COMMAND rb DEFAULT 'X',
             p_ext RADIOBUTTON GROUP g1,
             p_blk RADIOBUTTON GROUP g1,
-            p_crd RADIOBUTTON GROUP g1.
+            p_crd RADIOBUTTON GROUP g1,
+            p_gen RADIOBUTTON GROUP g1.
 SELECTION-SCREEN END OF BLOCK b1.
 
 SELECTION-SCREEN BEGIN OF BLOCK b2 WITH FRAME TITLE TEXT-002.
@@ -2421,6 +2436,22 @@ CLASS lcl_cvis IMPLEMENTATION.
 
   METHOD post.
     rv = abap_true.
+
+    " ---- 0. a change names the partner by its GUID. A customer that has
+    "         no business partner has none, and SAP answers such a row with
+    "         "Business partner GUID is blank" (R11 119), which names neither
+    "         the customer nor the cure (seen in the supplier program,
+    "         Cipla, CRS, 15.12.2026).
+    IF is_data-partner-header-object_task = gc_u
+       AND is_data-partner-header-object_instance-bpartnerguid IS INITIAL
+       AND is_data-partner-header-object_instance-bpartner IS INITIAL.
+      mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'E'
+                   iv_text = |Customer { iv_kunnr } has no business partner linked to it (CVI_CUST_LINK) - | &&
+                             |SAP cannot change it through the business partner interface. Synchronise the | &&
+                             |customer to a business partner first (MDS_LOAD_COCKPIT), then upload the row again| ).
+      rv = abap_false.
+      RETURN.
+    ENDIF.
 
     " ---- 1. validate. ET_RETURN_MAP carries BAPISTRUCNAME / BAPIFLDNM so
     "         the user can be pointed at the offending template column.
@@ -5097,6 +5128,1438 @@ CLASS lcl_credit IMPLEMENTATION.
 ENDCLASS.
 
 
+*----------------------------------------------------------------------*
+* General data change (request 1103, 16.12.2026)
+*----------------------------------------------------------------------*
+" Mass change of the general data of existing customers: name, standard
+" address, telephone / mobile / e-mail, GSTIN (tax number 3), PAN and VAT
+" registration number - the 28 columns of the MDM team's template
+" "Customer general data update template". Download writes what SAP holds,
+" upload posts what differs from it.
+"
+" The rules, as the MDM team confirmed them on 08.12. and 11.12.2026:
+"   - an empty cell changes nothing; a field cannot be emptied here;
+"   - telephone, mobile and e-mail are ADDED to what the customer has,
+"     never replaced; number 1 of each is the standard one;
+"   - the standard address only;
+"   - a person carries first and last name together in "Name";
+"   - a GSTIN whose PAN part or state code does not fit is refused;
+"   - no authorisation of its own - who may upload may use it.
+"
+" Everything goes through the business partner (CL_MD_BP_MAINTAIN): name,
+" address, numbers and tax numbers on the partner, the PAN on the customer.
+CLASS lcl_gen DEFINITION FINAL.
+  PUBLIC SECTION.
+    " The heading row - the template's own names, in its order.
+    CLASS-METHODS head RETURNING VALUE(rt) TYPE tt_cell.
+    " The same, squashed, for the reader to find the heading row by.
+    CLASS-METHODS want RETURNING VALUE(rt) TYPE string_table.
+    " One row per customer asked for, with what SAP holds today.
+    CLASS-METHODS download
+      IMPORTING it_key TYPE lcl_src=>tt_key
+      EXPORTING et_row TYPE tt_row
+                et_msg TYPE tt_msg.
+
+    METHODS constructor IMPORTING io_log TYPE REF TO lcl_log.
+    METHODS run IMPORTING it_head TYPE string_table
+                          it_row  TYPE tt_row.
+  PRIVATE SECTION.
+    CONSTANTS: gc_cols   TYPE i VALUE 28,
+               " the standard address of a business partner
+               gc_stdadr TYPE c LENGTH 6 VALUE 'XXDFLT',
+               gc_adkind TYPE c LENGTH 10 VALUE 'XXDEFAULT',
+               gc_person TYPE bu_type VALUE '1',
+               gc_group  TYPE bu_type VALUE '3',
+               " ADR2-R3_USER of a mobile that is not the standard one; the
+               " standard mobile is GC_MOBILE (3)
+               gc_mob    TYPE c LENGTH 1 VALUE '2',
+               " the columns of the template
+               gc_c_kunnr TYPE i VALUE 1,
+               gc_c_bp    TYPE i VALUE 2,
+               gc_c_name1 TYPE i VALUE 3,
+               gc_c_name4 TYPE i VALUE 6,
+               gc_c_adr1  TYPE i VALUE 7,
+               gc_c_pstlz TYPE i VALUE 13,
+               gc_c_land  TYPE i VALUE 15,
+               gc_c_regio TYPE i VALUE 16,
+               gc_c_tel1  TYPE i VALUE 17,
+               gc_c_mob1  TYPE i VALUE 20,
+               gc_c_mail1 TYPE i VALUE 23,
+               gc_c_stcd3 TYPE i VALUE 26,
+               gc_c_pan   TYPE i VALUE 27,
+               gc_c_stceg TYPE i VALUE 28.
+
+    " A telephone number or an e-mail address as the address holds it.
+    TYPES: BEGIN OF ty_com,
+             cons TYPE ad_consnum,
+             val  TYPE string,
+             r3   TYPE c LENGTH 1,     " ADR2-R3_USER
+             dflt TYPE abap_bool,      " FLGDEFAULT - the standard number
+           END OF ty_com,
+           tt_com TYPE STANDARD TABLE OF ty_com WITH EMPTY KEY.
+    " What SAP holds for one customer: the 28 cells as the download writes
+    " them, and what the upload needs beside them.
+    TYPES: BEGIN OF ty_now,
+             partner TYPE bu_partner,
+             type    TYPE bu_type,
+             guid    TYPE bu_partner_guid,
+             adrnr   TYPE ad_addrnum,
+             aguid   TYPE bu_address_guid,
+             land    TYPE land1,
+             regio   TYPE regio,
+             cells   TYPE tt_cell,
+             tel     TYPE tt_com,      " landlines, the standard one first
+             mob     TYPE tt_com,      " mobiles, the standard one first
+             mail    TYPE tt_com,      " e-mail addresses, the standard one first
+             " The customer's own address (KNA1-ADRNR), where it is another
+             " one than the partner's - or the partner has none: at go-live
+             " partners lost their address while the customer kept it.
+             kadr    TYPE ad_addrnum,
+             kcells  TYPE tt_cell,
+             ktel    TYPE tt_com,
+             kmob    TYPE tt_com,
+             kmail   TYPE tt_com,
+           END OF ty_now.
+    " A number the row (K: its place 1 to 6 / 1 to 3) or the customer's own
+    " address (K = 0) wants on the partner's address.
+    TYPES: BEGIN OF ty_want,
+             val  TYPE string,
+             mob  TYPE abap_bool,
+             k    TYPE i,
+             what TYPE string,
+           END OF ty_want,
+           tt_want TYPE STANDARD TABLE OF ty_want WITH EMPTY KEY.
+    " What shall become of one number: an existing one (CONS) or a new one.
+    TYPES: BEGIN OF ty_plan,
+             cons TYPE ad_consnum,
+             val  TYPE string,
+             mob  TYPE abap_bool,
+             r3   TYPE c LENGTH 1,
+             xr3  TYPE abap_bool,      " R3_USER changes
+             std  TYPE abap_bool,
+             xstd TYPE abap_bool,      " the standard flag changes
+             new  TYPE abap_bool,
+           END OF ty_plan,
+           tt_plan TYPE STANDARD TABLE OF ty_plan WITH EMPTY KEY.
+
+    DATA mo_log  TYPE REF TO lcl_log.
+    DATA mo_cfg  TYPE REF TO lcl_cfg.
+    DATA mo_cvis TYPE REF TO lcl_cvis.
+    " The column of each of the 28 template fields in this file.
+    DATA mt_col TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+
+    CLASS-METHODS now
+      IMPORTING iv_kunnr   TYPE kunnr
+                iv_partner TYPE bu_partner
+      RETURNING VALUE(rs)  TYPE ty_now.
+    " One address as the template shows it: the address cells (7 to 16),
+    " its telephone, mobile and e-mail entries, the standard one first.
+    CLASS-METHODS read_adr
+      IMPORTING iv_adrnr TYPE ad_addrnum
+                iv_pers  TYPE ad_persnum
+      EXPORTING et_cells TYPE tt_cell
+                et_tel   TYPE tt_com
+                et_mob   TYPE tt_com
+                et_mail  TYPE tt_com
+                ev_land  TYPE land1
+                ev_regio TYPE regio.
+    " The address field of the interface (BAPIBUS1006_ADDRESS) behind a
+    " column of the template, empty for a column that is no address field.
+    CLASS-METHODS adr_field
+      IMPORTING iv_col    TYPE i
+      RETURNING VALUE(rv) TYPE string.
+    " A number without what people write into it: blanks, hyphens, brackets.
+    CLASS-METHODS norm
+      IMPORTING iv_in     TYPE clike
+      RETURNING VALUE(rv) TYPE string.
+    " The standard entry of a list to its front.
+    CLASS-METHODS std_first
+      IMPORTING iv_mobile TYPE abap_bool DEFAULT abap_false
+      CHANGING  ct_com    TYPE tt_com.
+
+    METHODS columns IMPORTING it_head TYPE string_table.
+    METHODS val
+      IMPORTING is_row    TYPE ty_row
+                iv_col    TYPE i
+      RETURNING VALUE(rv) TYPE string.
+    METHODS one IMPORTING is_row TYPE ty_row.
+    " The telephone and mobile numbers of the row: what is new is added,
+    " number 1 becomes the standard one. Returns false for a row with a fault.
+    METHODS phones
+      IMPORTING is_row    TYPE ty_row
+                is_now    TYPE ty_now
+                iv_kunnr  TYPE kunnr
+                iv_keep   TYPE abap_bool DEFAULT abap_false
+      CHANGING  cs_adr    TYPE bus_ei_bupa_address
+      RETURNING VALUE(rv) TYPE abap_bool.
+    METHODS mails
+      IMPORTING is_row    TYPE ty_row
+                is_now    TYPE ty_now
+                iv_kunnr  TYPE kunnr
+                iv_keep   TYPE abap_bool DEFAULT abap_false
+      CHANGING  cs_adr    TYPE bus_ei_bupa_address
+      RETURNING VALUE(rv) TYPE abap_bool.
+    " A GSTIN: 15 characters, the customer's PAN inside it and the GST
+    " state code of the customer's region in front. False when it does
+    " not fit - said in the log.
+    METHODS gstin_ok
+      IMPORTING iv_row    TYPE i
+                iv_kunnr  TYPE kunnr
+                iv_gstin  TYPE string
+                iv_pan    TYPE string
+                iv_land   TYPE land1
+                iv_regio  TYPE regio
+      RETURNING VALUE(rv) TYPE abap_bool.
+    " After a productive run: what the customer holds now, against what
+    " the row asked for.
+    METHODS verify
+      IMPORTING is_row   TYPE ty_row
+                iv_kunnr TYPE kunnr
+                iv_bp    TYPE bu_partner
+                it_chg   TYPE string_table.
+ENDCLASS.
+
+
+CLASS lcl_gen IMPLEMENTATION.
+
+  METHOD head.
+    rt = VALUE #( ( `Customer` ) ( `Business Partner` ) ( `Name` ) ( `Name 2` ) ( `Name 3` ) ( `Name 4` )
+                  ( `Street` ) ( `Street 2` ) ( `Street 3` ) ( `Street 4` ) ( `Street 5` ) ( `District` )
+                  ( `Postal Code` ) ( `City` ) ( `Country / Region` ) ( `Region` )
+                  ( `Telephone No 1` ) ( `Telephone No 2` ) ( `Telephone No 3` )
+                  ( `Mobile no 1` ) ( `Mobile no 2` ) ( `Mobile no 3` )
+                  ( `emailid 1` ) ( `emailid 2` ) ( `emailid 3` )
+                  ( `Tax Number 3` ) ( `Permanent account number` ) ( `VAT Registration No.` ) ).
+  ENDMETHOD.
+
+  METHOD want.
+    LOOP AT head( ) INTO DATA(lv_h).
+      DATA(lv_k) = lcl_util=>squash( lv_h ).
+      IF lv_k IS NOT INITIAL.
+        APPEND lv_k TO rt.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD adr_field.
+    rv = SWITCH #( iv_col
+           WHEN 7  THEN `STREET`
+           WHEN 8  THEN `STR_SUPPL1`
+           WHEN 9  THEN `STR_SUPPL2`
+           WHEN 10 THEN `STR_SUPPL3`
+           WHEN 11 THEN `LOCATION`
+           WHEN 12 THEN `DISTRICT`
+           WHEN 13 THEN `POSTL_COD1`
+           WHEN 14 THEN `CITY`
+           WHEN 15 THEN `COUNTRY`
+           WHEN 16 THEN `REGION`
+           ELSE `` ).
+  ENDMETHOD.
+
+  METHOD norm.
+    rv = to_upper( condense( CONV string( iv_in ) ) ).
+    REPLACE ALL OCCURRENCES OF PCRE '[\s\-()/.]' IN rv WITH ''.
+  ENDMETHOD.
+
+  METHOD std_first.
+    DATA lv_at TYPE i.
+    CLEAR lv_at.
+    LOOP AT ct_com INTO DATA(ls_c).
+      IF ( iv_mobile = abap_true AND ls_c-r3 = gc_mobile )
+         OR ( iv_mobile = abap_false AND ( ls_c-dflt = abap_true OR ls_c-r3 = '1' ) ).
+        lv_at = sy-tabix.
+        EXIT.
+      ENDIF.
+    ENDLOOP.
+    IF lv_at > 1.
+      DELETE ct_com INDEX lv_at.
+      INSERT ls_c INTO ct_com INDEX 1.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD now.
+    CLEAR rs.
+    rs-partner = iv_partner.
+    DO gc_cols TIMES.
+      APPEND INITIAL LINE TO rs-cells.
+    ENDDO.
+    rs-cells[ gc_c_kunnr ] = |{ iv_kunnr ALPHA = OUT }|.
+    rs-cells[ gc_c_bp ]    = |{ iv_partner ALPHA = OUT }|.
+    IF iv_partner IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(lo_cfg) = lcl_cfg=>get( ).
+
+    " ---- the partner: its category decides where the name stands
+    SELECT SINGLE type, partner_guid, persnumber, name_org1, name_org2, name_org3, name_org4,
+                  name_first, name_last, name_grp1, name_grp2
+      FROM but000 WHERE partner = @iv_partner INTO @DATA(ls_b).
+    IF sy-subrc <> 0.
+      CLEAR rs-partner.
+      RETURN.
+    ENDIF.
+    rs-type = ls_b-type.
+    rs-guid = ls_b-partner_guid.
+    CASE ls_b-type.
+      WHEN gc_person.
+        " First and last name together, as the MDM team keeps them.
+        rs-cells[ 3 ] = condense( |{ ls_b-name_first } { ls_b-name_last }| ).
+      WHEN gc_group.
+        rs-cells[ 3 ] = |{ ls_b-name_grp1 }|.
+        rs-cells[ 4 ] = |{ ls_b-name_grp2 }|.
+      WHEN OTHERS.
+        rs-cells[ 3 ] = |{ ls_b-name_org1 }|.
+        rs-cells[ 4 ] = |{ ls_b-name_org2 }|.
+        rs-cells[ 5 ] = |{ ls_b-name_org3 }|.
+        rs-cells[ 6 ] = |{ ls_b-name_org4 }|.
+    ENDCASE.
+
+    " ---- the customer: its PAN, and its own address number
+    DATA lv_kadr TYPE ad_addrnum.
+    CLEAR lv_kadr.
+    SELECT SINGLE adrnr, j_1ipanno FROM kna1 WHERE kunnr = @iv_kunnr INTO @DATA(ls_k).
+    IF sy-subrc = 0.
+      rs-cells[ gc_c_pan ] = |{ ls_k-j_1ipanno }|.
+      lv_kadr = ls_k-adrnr.
+    ENDIF.
+
+    " ---- the standard address of the partner, as of today
+    DATA lv_ts TYPE timestamp.
+    GET TIME STAMP FIELD lv_ts.
+    SELECT addrnumber FROM but021_fs
+      WHERE partner = @iv_partner AND adr_kind = @gc_adkind
+        AND valid_from <= @lv_ts AND valid_to >= @lv_ts
+      ORDER BY valid_to DESCENDING
+      INTO TABLE @DATA(lt_std) UP TO 1 ROWS.
+    IF sy-subrc = 0.
+      READ TABLE lt_std INTO DATA(ls_std) INDEX 1.
+      IF sy-subrc = 0.
+        rs-adrnr = ls_std-addrnumber.
+      ENDIF.
+    ENDIF.
+    IF rs-adrnr IS INITIAL.
+      " No usage "standard address": a partner with one address has that one.
+      SELECT addrnumber FROM but020 WHERE partner = @iv_partner INTO TABLE @DATA(lt_all).
+      IF sy-subrc = 0 AND lines( lt_all ) = 1.
+        READ TABLE lt_all INTO DATA(ls_all) INDEX 1.
+        IF sy-subrc = 0.
+          rs-adrnr = ls_all-addrnumber.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+
+    DATA lv_i TYPE i.
+    CLEAR lv_i.
+    IF rs-adrnr IS NOT INITIAL.
+      SELECT SINGLE address_guid FROM but020
+        WHERE partner = @iv_partner AND addrnumber = @rs-adrnr INTO @rs-aguid.
+      IF sy-subrc <> 0.
+        CLEAR rs-aguid.
+      ENDIF.
+      " A person's numbers hang on the address under the person number,
+      " an organisation's under none.
+      DATA lt_ac TYPE tt_cell.
+      CLEAR lt_ac.
+      read_adr( EXPORTING iv_adrnr = rs-adrnr iv_pers = ls_b-persnumber
+                IMPORTING et_cells = lt_ac    et_tel   = rs-tel  et_mob   = rs-mob
+                          et_mail  = rs-mail  ev_land  = rs-land ev_regio = rs-regio ).
+      DATA(lv_span) = gc_c_stcd3 - gc_c_adr1.
+      DO lv_span TIMES.
+        lv_i = gc_c_adr1 + sy-index - 1.
+        rs-cells[ lv_i ] = VALUE string( lt_ac[ lv_i ] OPTIONAL ).
+      ENDDO.
+    ENDIF.
+
+    " ---- the customer's own address, where it is another one
+    IF lv_kadr IS NOT INITIAL AND lv_kadr <> rs-adrnr.
+      DATA: lv_kland  TYPE land1,
+            lv_kregio TYPE regio.
+      CLEAR: lv_kland, lv_kregio.
+      rs-kadr = lv_kadr.
+      read_adr( EXPORTING iv_adrnr = lv_kadr   iv_pers  = space
+                IMPORTING et_cells = rs-kcells et_tel   = rs-ktel et_mob   = rs-kmob
+                          et_mail  = rs-kmail  ev_land  = lv_kland ev_regio = lv_kregio ).
+      " A partner without address: country and region of the customer
+      " are what its tax numbers and its GSTIN are measured against.
+      IF rs-adrnr IS INITIAL.
+        rs-land  = lv_kland.
+        rs-regio = lv_kregio.
+      ENDIF.
+    ENDIF.
+
+    " ---- the tax numbers of the partner: <country>3 is tax number 3 (the
+    " GSTIN in India), <country>0 the VAT registration number
+    DATA(lv_land) = COND land1( WHEN rs-land IS NOT INITIAL THEN rs-land ELSE lo_cfg->cust_land1( iv_kunnr ) ).
+    IF rs-land IS INITIAL.
+      rs-land = lv_land.
+    ENDIF.
+    IF lv_land IS NOT INITIAL.
+      DATA: lv_num   TYPE bptaxnum,
+            lv_numxl TYPE bptaxnumxl.
+      CLEAR: lv_num, lv_numxl.
+      DATA(lv_has3) = lo_cfg->taxnum_of( EXPORTING iv_partner = iv_partner iv_type = CONV bptaxtype( |{ lv_land }3| )
+                                         IMPORTING ev_num = lv_num ev_numxl = lv_numxl ).
+      IF lv_has3 = abap_true.
+        rs-cells[ gc_c_stcd3 ] = COND string( WHEN lv_numxl IS NOT INITIAL THEN |{ lv_numxl }| ELSE |{ lv_num }| ).
+      ENDIF.
+      CLEAR: lv_num, lv_numxl.
+      DATA(lv_has0) = lo_cfg->taxnum_of( EXPORTING iv_partner = iv_partner iv_type = CONV bptaxtype( |{ lv_land }0| )
+                                         IMPORTING ev_num = lv_num ev_numxl = lv_numxl ).
+      IF lv_has0 = abap_true.
+        rs-cells[ gc_c_stceg ] = COND string( WHEN lv_numxl IS NOT INITIAL THEN |{ lv_numxl }| ELSE |{ lv_num }| ).
+      ENDIF.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD read_adr.
+    CLEAR: et_cells, et_tel, et_mob, et_mail, ev_land, ev_regio.
+    DO gc_cols TIMES.
+      APPEND INITIAL LINE TO et_cells.
+    ENDDO.
+    IF iv_adrnr IS INITIAL.
+      RETURN.
+    ENDIF.
+    " ---- the address valid today, in the standard version
+    SELECT street, str_suppl1, str_suppl2, str_suppl3, location, city2, post_code1, city1, country, region
+      FROM adrc
+      WHERE addrnumber = @iv_adrnr AND nation = @space
+        AND date_from <= @sy-datum AND date_to >= @sy-datum
+      ORDER BY date_from DESCENDING
+      INTO TABLE @DATA(lt_a) UP TO 1 ROWS.
+    IF sy-subrc = 0.
+      READ TABLE lt_a INTO DATA(ls_a) INDEX 1.
+      IF sy-subrc = 0.
+        et_cells[ 7 ]  = |{ ls_a-street }|.
+        et_cells[ 8 ]  = |{ ls_a-str_suppl1 }|.
+        et_cells[ 9 ]  = |{ ls_a-str_suppl2 }|.
+        et_cells[ 10 ] = |{ ls_a-str_suppl3 }|.
+        et_cells[ 11 ] = |{ ls_a-location }|.
+        et_cells[ 12 ] = |{ ls_a-city2 }|.
+        et_cells[ 13 ] = |{ ls_a-post_code1 }|.
+        et_cells[ 14 ] = |{ ls_a-city1 }|.
+        et_cells[ 15 ] = |{ ls_a-country }|.
+        et_cells[ 16 ] = |{ ls_a-region }|.
+        ev_land  = ls_a-country.
+        ev_regio = ls_a-region.
+      ENDIF.
+    ENDIF.
+
+    " ---- telephone and mobile numbers
+    SELECT consnumber, tel_number, flgdefault, r3_user FROM adr2
+      WHERE addrnumber = @iv_adrnr AND persnumber = @iv_pers
+      ORDER BY consnumber
+      INTO TABLE @DATA(lt_2).
+    IF sy-subrc = 0.
+      LOOP AT lt_2 INTO DATA(ls_2).
+        DATA ls_c2 TYPE ty_com.
+        CLEAR ls_c2.
+        ls_c2-cons = ls_2-consnumber.
+        ls_c2-val  = |{ ls_2-tel_number }|.
+        ls_c2-r3   = ls_2-r3_user.
+        ls_c2-dflt = ls_2-flgdefault.
+        IF ls_2-r3_user = gc_mob OR ls_2-r3_user = gc_mobile.
+          APPEND ls_c2 TO et_mob.
+        ELSE.
+          APPEND ls_c2 TO et_tel.
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
+    std_first( CHANGING ct_com = et_tel ).
+    std_first( EXPORTING iv_mobile = abap_true CHANGING ct_com = et_mob ).
+
+    " ---- e-mail addresses
+    SELECT consnumber, smtp_addr, flgdefault FROM adr6
+      WHERE addrnumber = @iv_adrnr AND persnumber = @iv_pers
+      ORDER BY consnumber
+      INTO TABLE @DATA(lt_6).
+    IF sy-subrc = 0.
+      LOOP AT lt_6 INTO DATA(ls_6).
+        DATA ls_c6 TYPE ty_com.
+        CLEAR ls_c6.
+        ls_c6-cons = ls_6-consnumber.
+        ls_c6-val  = |{ ls_6-smtp_addr }|.
+        ls_c6-dflt = ls_6-flgdefault.
+        APPEND ls_c6 TO et_mail.
+      ENDLOOP.
+    ENDIF.
+    std_first( CHANGING ct_com = et_mail ).
+
+    DATA lv_i TYPE i.
+    CLEAR lv_i.
+    LOOP AT et_tel INTO DATA(ls_t) TO 3.
+      lv_i = sy-tabix.
+      et_cells[ gc_c_tel1 + lv_i - 1 ] = ls_t-val.
+    ENDLOOP.
+    LOOP AT et_mob INTO DATA(ls_m) TO 3.
+      lv_i = sy-tabix.
+      et_cells[ gc_c_mob1 + lv_i - 1 ] = ls_m-val.
+    ENDLOOP.
+    LOOP AT et_mail INTO DATA(ls_e) TO 3.
+      lv_i = sy-tabix.
+      et_cells[ gc_c_mail1 + lv_i - 1 ] = ls_e-val.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD download.
+    CLEAR: et_row, et_msg.
+    DATA(lo_cfg) = lcl_cfg=>get( ).
+    LOOP AT it_key INTO DATA(ls_key).
+      IF lines( et_row ) >= p_max.
+        EXIT.
+      ENDIF.
+      DATA(lv_bp) = COND bu_partner( WHEN ls_key-partner IS NOT INITIAL THEN ls_key-partner
+                                     ELSE lo_cfg->cust_bp( ls_key-kunnr ) ).
+      DATA(ls_now) = now( iv_kunnr = ls_key-kunnr iv_partner = lv_bp ).
+      DATA ls_row TYPE ty_row.
+      CLEAR ls_row.
+      ls_row-row   = lines( et_row ) + 2.
+      ls_row-cells = ls_now-cells.
+
+      " ---- what the partner lacks and the customer's own address has.
+      " At go-live partners lost address, telephone and e-mail while the
+      " customer (KNA1) kept them: the row shows the customer's value where
+      " the partner has none, and the upload - which compares with the
+      " partner - writes it to the partner. An address cell by itself; the
+      " numbers of a kind only where the partner has none of that kind.
+      DATA lv_from TYPE i.
+      DATA lv_c    TYPE i.
+      CLEAR: lv_from, lv_c.
+      IF ls_now-partner IS NOT INITIAL AND ls_now-kadr IS NOT INITIAL.
+        DATA(lv_span) = gc_c_stcd3 - gc_c_adr1.
+        DO lv_span TIMES.
+          lv_c = gc_c_adr1 + sy-index - 1.
+          IF lv_c >= gc_c_tel1 AND lv_c < gc_c_mob1 AND ls_now-tel IS NOT INITIAL.
+            CONTINUE.
+          ENDIF.
+          IF lv_c >= gc_c_mob1 AND lv_c < gc_c_mail1 AND ls_now-mob IS NOT INITIAL.
+            CONTINUE.
+          ENDIF.
+          IF lv_c >= gc_c_mail1 AND ls_now-mail IS NOT INITIAL.
+            CONTINUE.
+          ENDIF.
+          DATA(lv_kv) = VALUE string( ls_now-kcells[ lv_c ] OPTIONAL ).
+          IF lv_kv IS NOT INITIAL AND VALUE string( ls_row-cells[ lv_c ] OPTIONAL ) IS INITIAL.
+            ls_row-cells[ lv_c ] = lv_kv.
+            lv_from = lv_from + 1.
+          ENDIF.
+        ENDDO.
+      ENDIF.
+      APPEND ls_row TO et_row.
+
+      DATA(lv_ty) = COND bapi_mtype( WHEN ls_now-partner IS INITIAL OR ls_now-adrnr IS INITIAL OR lv_from > 0
+                                     THEN 'W' ELSE 'S' ).
+      DATA(lv_text) = COND string(
+        WHEN ls_now-partner IS INITIAL
+        THEN `The customer has no business partner (CVI_CUST_LINK) - the row holds its number only`
+        WHEN ls_now-adrnr IS INITIAL AND lv_from > 0
+        THEN |The business partner has no address: { lv_from } cell(s) show the customer's own address (KNA1) - | &&
+             |upload the row to give the partner its address|
+        WHEN ls_now-adrnr IS INITIAL
+        THEN `The business partner has no address, and the customer has none of its own - fill the address cells and upload`
+        WHEN lv_from > 0
+        THEN |{ lv_from } cell(s) show what the customer's own address (KNA1) has and the business partner lacks - | &&
+             |upload the row to write them to the partner|
+        ELSE `Written` ).
+      APPEND VALUE #( icon    = COND #( WHEN lv_ty = 'S' THEN icon_green_light ELSE icon_yellow_light )
+                      objkey  = |{ ls_key-kunnr ALPHA = OUT }|
+                      message = lv_text ) TO et_msg.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD constructor.
+    mo_log  = io_log.
+    mo_cfg  = lcl_cfg=>get( ).
+    mo_cvis = NEW lcl_cvis( io_log ).
+  ENDMETHOD.
+
+  METHOD columns.
+    " The template's own places, used where a heading is not found.
+    CLEAR mt_col.
+    DO gc_cols TIMES.
+      APPEND sy-index TO mt_col.
+    ENDDO.
+    DATA(lt_want) = want( ).
+    DATA lv_c TYPE i.
+    CLEAR lv_c.
+    LOOP AT it_head INTO DATA(lv_h).
+      lv_c = lv_c + 1.
+      DATA(lv_hk) = lcl_util=>squash( lv_h ).
+      IF lv_hk IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      READ TABLE lt_want TRANSPORTING NO FIELDS WITH KEY table_line = lv_hk.
+      IF sy-subrc = 0.
+        DATA(lv_n) = sy-tabix.
+        MODIFY mt_col FROM lv_c INDEX lv_n.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD val.
+    CLEAR rv.
+    READ TABLE mt_col INTO DATA(lv_at) INDEX iv_col.
+    IF sy-subrc = 0.
+      rv = lcl_util=>cell( is_row = is_row iv_col = lv_at ).
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD run.
+    columns( it_head ).
+    LOOP AT it_row INTO DATA(ls_row).
+      " A data row names a customer or a business partner.
+      IF val( is_row = ls_row iv_col = gc_c_kunnr ) IS INITIAL
+         AND val( is_row = ls_row iv_col = gc_c_bp ) IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      one( ls_row ).
+      IF p_stop = abap_true AND mo_log->has_error( ls_row-row ) = abap_true.
+        EXIT.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD gstin_ok.
+    rv = abap_true.
+    DATA(lv_g) = to_upper( condense( iv_gstin ) ).
+    IF strlen( lv_g ) <> 15.
+      mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'E' iv_struc = 'TAXNUMBER' iv_fld = 'STCD3'
+                   iv_text = |GSTIN "{ lv_g }" has { strlen( lv_g ) } characters - a GSTIN has 15| ).
+      rv = abap_false.
+      RETURN.
+    ENDIF.
+    " ---- characters 3 to 12 are the PAN
+    DATA(lv_p) = to_upper( condense( iv_pan ) ).
+    IF lv_p IS INITIAL.
+      mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'E' iv_struc = 'TAXNUMBER' iv_fld = 'STCD3'
+                   iv_text = |GSTIN "{ lv_g }" cannot be checked: the customer has no PAN and the row gives none - | &&
+                             |fill "Permanent account number" in the same row| ).
+      rv = abap_false.
+    ELSEIF lv_g+2(10) <> lv_p.
+      mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'E' iv_struc = 'TAXNUMBER' iv_fld = 'STCD3'
+                   iv_text = |GSTIN "{ lv_g }" holds PAN { lv_g+2(10) }, the customer's PAN is { lv_p } - | &&
+                             |the two must be the same| ).
+      rv = abap_false.
+    ENDIF.
+    " ---- the first two are the GST state code of the customer's region.
+    " The table is read by name: a system without it says so and does not
+    " stop at the first row.
+    IF iv_regio IS INITIAL.
+      mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'E' iv_struc = 'TAXNUMBER' iv_fld = 'STCD3'
+                   iv_text = |GSTIN "{ lv_g }" cannot be checked: the customer has no region and the row gives none - | &&
+                             |fill "Region" in the same row| ).
+      rv = abap_false.
+      RETURN.
+    ENDIF.
+    DATA lv_sc TYPE c LENGTH 2.
+    CLEAR lv_sc.
+    TRY.
+        SELECT SINGLE ('LEGAL_STATE_CODE') FROM ('J_1ISTATECDM')
+          WHERE ('LAND1 = @IV_LAND AND STD_STATE_CODE = @IV_REGIO')
+          INTO @lv_sc.
+        IF sy-subrc <> 0 OR lv_sc IS INITIAL.
+          mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'E' iv_struc = 'TAXNUMBER' iv_fld = 'STCD3'
+                       iv_text = |GSTIN "{ lv_g }" cannot be checked: region { iv_regio } of { iv_land } has no GST | &&
+                                 |state code (table J_1ISTATECDM) - maintain it, or correct the region| ).
+          rv = abap_false.
+          RETURN.
+        ENDIF.
+      CATCH cx_sy_dynamic_osql_error INTO DATA(lx_sc).
+        mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'E' iv_struc = 'TAXNUMBER' iv_fld = 'STCD3'
+                     iv_text = |GSTIN "{ lv_g }" cannot be checked: the GST state codes could not be read | &&
+                               |(table J_1ISTATECDM: { lx_sc->get_text( ) })| ).
+        rv = abap_false.
+        RETURN.
+    ENDTRY.
+    IF lv_g(2) <> lv_sc.
+      mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'E' iv_struc = 'TAXNUMBER' iv_fld = 'STCD3'
+                   iv_text = |GSTIN "{ lv_g }" starts with state code { lv_g(2) }, region { iv_regio } has GST state | &&
+                             |code { lv_sc } - the two must be the same| ).
+      rv = abap_false.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD phones.
+    rv = abap_true.
+    " ---- what the address holds, as the starting point
+    DATA lt_plan TYPE tt_plan.
+    CLEAR lt_plan.
+    LOOP AT is_now-tel INTO DATA(ls_h).
+      APPEND VALUE #( cons = ls_h-cons val = ls_h-val r3 = ls_h-r3 std = ls_h-dflt ) TO lt_plan.
+    ENDLOOP.
+    LOOP AT is_now-mob INTO ls_h.
+      APPEND VALUE #( cons = ls_h-cons val = ls_h-val mob = abap_true r3 = ls_h-r3 std = ls_h-dflt ) TO lt_plan.
+    ENDLOOP.
+
+    " ---- the numbers of the row: what the address does not hold is added
+    DATA: lv_t1 TYPE i,           " the plan line of "Telephone No 1"
+          lv_m1 TYPE i,           " ... and of "Mobile no 1"
+          lv_k  TYPE i.
+    DATA lt_want TYPE tt_want.
+    CLEAR: lv_t1, lv_m1, lv_k, lt_want.
+    DO 6 TIMES.
+      lv_k = sy-index.
+      DATA(lv_ismob) = xsdbool( lv_k > 3 ).
+      DATA(lv_col) = COND i( WHEN lv_ismob = abap_true THEN gc_c_mob1 + lv_k - 4 ELSE gc_c_tel1 + lv_k - 1 ).
+      DATA(lv_cellv) = val( is_row = is_row iv_col = lv_col ).
+      IF lv_cellv IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      DATA(lv_name) = COND string( WHEN lv_ismob = abap_true THEN |Mobile no { lv_k - 3 }| ELSE |Telephone No { lv_k }| ).
+      IF lv_cellv = gc_clear.
+        mo_log->add( iv_row = is_row-row iv_kunnr = iv_kunnr iv_type = 'E' iv_struc = 'ADDRESS' iv_fld = lv_name
+                     iv_text = |{ lv_name }: { gc_clear } is not read here - this option adds and changes, | &&
+                               |it does not remove a number| ).
+        rv = abap_false.
+        CONTINUE.
+      ENDIF.
+      APPEND VALUE #( val = lv_cellv mob = lv_ismob k = lv_k what = lv_name ) TO lt_want.
+    ENDDO.
+    " A partner that gets its address with this row: the numbers of the
+    " customer's own address go with it - SAP then makes the customer's
+    " address like the partner's, and what the partner lacks would be gone.
+    IF iv_keep = abap_true.
+      LOOP AT is_now-ktel INTO DATA(ls_kt).
+        APPEND VALUE #( val = ls_kt-val what = `Telephone` ) TO lt_want.
+      ENDLOOP.
+      LOOP AT is_now-kmob INTO ls_kt.
+        APPEND VALUE #( val = ls_kt-val mob = abap_true what = `Mobile` ) TO lt_want.
+      ENDLOOP.
+    ENDIF.
+
+    LOOP AT lt_want INTO DATA(ls_w).
+      lv_k = ls_w-k.
+      DATA(lv_mob)  = ls_w-mob.
+      DATA(lv_new)  = ls_w-val.
+      DATA(lv_what) = ls_w-what.
+      DATA(lv_nn) = norm( lv_new ).
+      DATA lv_hit TYPE i.
+      CLEAR lv_hit.
+      LOOP AT lt_plan INTO DATA(ls_p).
+        IF norm( ls_p-val ) = lv_nn.
+          lv_hit = sy-tabix.
+          EXIT.
+        ENDIF.
+      ENDLOOP.
+      IF lv_hit > 0.
+        READ TABLE lt_plan INTO ls_p INDEX lv_hit.
+        IF sy-subrc = 0 AND ls_p-mob <> lv_mob.
+          " The number is there, as the other kind: not added a second time.
+          IF lv_k > 0.
+            mo_log->add( iv_row = is_row-row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'ADDRESS' iv_fld = lv_what
+                         iv_text = |{ lv_what } { lv_new }: the customer has this number already as a | &&
+                                   |{ COND string( WHEN ls_p-mob = abap_true THEN `mobile` ELSE `telephone` ) } number - | &&
+                                   |not added again| ).
+          ENDIF.
+          CONTINUE.
+        ENDIF.
+      ELSE.
+        APPEND VALUE #( val = lv_new mob = lv_mob new = abap_true
+                        r3  = COND #( WHEN lv_mob = abap_true THEN gc_mob )
+                        xr3 = lv_mob ) TO lt_plan.
+        lv_hit = lines( lt_plan ).
+      ENDIF.
+      IF lv_k = 1.
+        lv_t1 = lv_hit.
+      ELSEIF lv_k = 4.
+        lv_m1 = lv_hit.
+      ENDIF.
+    ENDLOOP.
+
+    " ---- "Telephone No 1" is the standard number, unless it is already
+    " the one the download shows first.
+    DATA(ls_first) = VALUE ty_com( is_now-tel[ 1 ] OPTIONAL ).
+    IF lv_t1 > 0.
+      READ TABLE lt_plan ASSIGNING FIELD-SYMBOL(<ls_t1>) INDEX lv_t1.
+      IF sy-subrc = 0 AND ( <ls_t1>-new = abap_true OR <ls_t1>-cons <> ls_first-cons )
+         AND <ls_t1>-std = abap_false.
+        LOOP AT lt_plan ASSIGNING FIELD-SYMBOL(<ls_o>) WHERE std = abap_true.
+          <ls_o>-std  = abap_false.
+          <ls_o>-xstd = abap_true.
+        ENDLOOP.
+        <ls_t1>-std  = abap_true.
+        <ls_t1>-xstd = abap_true.
+      ENDIF.
+    ENDIF.
+    " ---- "Mobile no 1" is the standard mobile.
+    DATA(ls_firstm) = VALUE ty_com( is_now-mob[ 1 ] OPTIONAL ).
+    IF lv_m1 > 0.
+      READ TABLE lt_plan ASSIGNING FIELD-SYMBOL(<ls_m1>) INDEX lv_m1.
+      IF sy-subrc = 0 AND ( <ls_m1>-new = abap_true OR <ls_m1>-cons <> ls_firstm-cons )
+         AND NOT ( <ls_m1>-new = abap_false AND <ls_m1>-r3 = gc_mobile ).
+        LOOP AT lt_plan ASSIGNING <ls_o> WHERE mob = abap_true AND r3 = gc_mobile.
+          <ls_o>-r3  = gc_mob.
+          <ls_o>-xr3 = abap_true.
+        ENDLOOP.
+        <ls_m1>-r3  = gc_mobile.
+        <ls_m1>-xr3 = abap_true.
+      ENDIF.
+    ENDIF.
+    " ---- an address with numbers has one standard number, and its mobiles
+    " one standard mobile: where a new number would leave it without, the
+    " first new one is it.
+    IF line_exists( lt_plan[ new = abap_true ] ).
+      IF NOT line_exists( lt_plan[ std = abap_true ] ).
+        LOOP AT lt_plan ASSIGNING <ls_o> WHERE new = abap_true AND mob = abap_false.
+          <ls_o>-std  = abap_true.
+          <ls_o>-xstd = abap_true.
+          EXIT.
+        ENDLOOP.
+        IF NOT line_exists( lt_plan[ std = abap_true ] ).
+          LOOP AT lt_plan ASSIGNING <ls_o> WHERE new = abap_true.
+            <ls_o>-std  = abap_true.
+            <ls_o>-xstd = abap_true.
+            EXIT.
+          ENDLOOP.
+        ENDIF.
+      ENDIF.
+      IF line_exists( lt_plan[ new = abap_true mob = abap_true ] )
+         AND NOT line_exists( lt_plan[ mob = abap_true r3 = gc_mobile ] ).
+        LOOP AT lt_plan ASSIGNING <ls_o> WHERE new = abap_true AND mob = abap_true.
+          <ls_o>-r3  = gc_mobile.
+          <ls_o>-xr3 = abap_true.
+          EXIT.
+        ENDLOOP.
+      ENDIF.
+    ENDIF.
+
+    " ---- what changes goes into the request
+    LOOP AT lt_plan INTO ls_p WHERE new = abap_true OR xstd = abap_true OR xr3 = abap_true.
+      DATA ls_ph TYPE bus_ei_bupa_telephone.
+      CLEAR ls_ph.
+      IF ls_p-new = abap_true.
+        ls_ph-contact-task            = gc_i.
+        ls_ph-contact-data-telephone  = ls_p-val.
+        ls_ph-contact-datax-telephone = abap_true.
+      ELSE.
+        ls_ph-contact-task             = gc_u.
+        ls_ph-contact-data-consnumber  = ls_p-cons.
+        ls_ph-contact-datax-consnumber = abap_true.
+      ENDIF.
+      IF ls_p-xstd = abap_true OR ( ls_p-new = abap_true AND ls_p-std = abap_true ).
+        ls_ph-contact-data-std_no  = ls_p-std.
+        ls_ph-contact-datax-std_no = abap_true.
+      ENDIF.
+      IF ls_p-xr3 = abap_true.
+        " R_3_USER is a code, not a flag: 3 the standard mobile, 2 a mobile.
+        IF ls_p-r3 = gc_mobile.
+          ls_ph-contact-data-r_3_user = gc_mobile.
+        ELSE.
+          ls_ph-contact-data-r_3_user = '2'.
+        ENDIF.
+        ls_ph-contact-datax-r_3_user = abap_true.
+      ENDIF.
+      APPEND ls_ph TO cs_adr-data-communication-phone-phone.
+      mo_log->add( iv_row = is_row-row iv_kunnr = iv_kunnr iv_type = 'I' iv_struc = 'ADDRESS'
+                   iv_fld  = COND string( WHEN ls_p-mob = abap_true THEN `Mobile` ELSE `Telephone` )
+                   iv_text = |{ COND string( WHEN ls_p-mob = abap_true THEN `Mobile` ELSE `Telephone` ) } { ls_p-val }: | &&
+                             |{ COND string( WHEN ls_p-new = abap_true THEN `added` ELSE `kept` ) }| &&
+                             |{ COND string( WHEN ls_p-mob = abap_false AND ls_p-std = abap_true AND
+                                                  ( ls_p-xstd = abap_true OR ls_p-new = abap_true )
+                                             THEN `, the standard number`
+                                             WHEN ls_p-mob = abap_true AND ls_p-r3 = gc_mobile AND ls_p-xr3 = abap_true
+                                             THEN `, the standard mobile`
+                                             WHEN ls_p-new = abap_false
+                                             THEN `, no longer the standard one`
+                                             ELSE `` ) }| ).
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD mails.
+    rv = abap_true.
+    DATA lt_plan TYPE tt_plan.
+    CLEAR lt_plan.
+    LOOP AT is_now-mail INTO DATA(ls_h).
+      APPEND VALUE #( cons = ls_h-cons val = ls_h-val std = ls_h-dflt ) TO lt_plan.
+    ENDLOOP.
+
+    DATA: lv_e1 TYPE i,           " the plan line of "emailid 1"
+          lv_k  TYPE i.
+    DATA lt_want TYPE tt_want.
+    CLEAR: lv_e1, lv_k, lt_want.
+    DO 3 TIMES.
+      lv_k = sy-index.
+      DATA(lv_cellv) = val( is_row = is_row iv_col = gc_c_mail1 + lv_k - 1 ).
+      IF lv_cellv IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      IF lv_cellv = gc_clear.
+        mo_log->add( iv_row = is_row-row iv_kunnr = iv_kunnr iv_type = 'E' iv_struc = 'ADDRESS' iv_fld = |emailid { lv_k }|
+                     iv_text = |emailid { lv_k }: { gc_clear } is not read here - this option adds and changes, | &&
+                               |it does not remove an e-mail address| ).
+        rv = abap_false.
+        CONTINUE.
+      ENDIF.
+      IF lv_cellv NS '@'.
+        mo_log->add( iv_row = is_row-row iv_kunnr = iv_kunnr iv_type = 'E' iv_struc = 'ADDRESS' iv_fld = |emailid { lv_k }|
+                     iv_text = |emailid { lv_k } "{ lv_cellv }" is not an e-mail address| ).
+        rv = abap_false.
+        CONTINUE.
+      ENDIF.
+      APPEND VALUE #( val = lv_cellv k = lv_k ) TO lt_want.
+    ENDDO.
+    " A partner that gets its address with this row keeps the e-mail
+    " addresses of the customer's own address (see PHONES).
+    IF iv_keep = abap_true.
+      LOOP AT is_now-kmail INTO DATA(ls_km).
+        APPEND VALUE #( val = ls_km-val ) TO lt_want.
+      ENDLOOP.
+    ENDIF.
+
+    LOOP AT lt_want INTO DATA(ls_w).
+      lv_k = ls_w-k.
+      DATA(lv_new) = ls_w-val.
+      DATA lv_hit TYPE i.
+      CLEAR lv_hit.
+      LOOP AT lt_plan INTO DATA(ls_p).
+        IF to_upper( condense( ls_p-val ) ) = to_upper( lv_new ).
+          lv_hit = sy-tabix.
+          EXIT.
+        ENDIF.
+      ENDLOOP.
+      IF lv_hit = 0.
+        APPEND VALUE #( val = lv_new new = abap_true ) TO lt_plan.
+        lv_hit = lines( lt_plan ).
+      ENDIF.
+      IF lv_k = 1.
+        lv_e1 = lv_hit.
+      ENDIF.
+    ENDLOOP.
+
+    " ---- "emailid 1" is the standard address, unless it is already the
+    " one the download shows first.
+    DATA(ls_first) = VALUE ty_com( is_now-mail[ 1 ] OPTIONAL ).
+    IF lv_e1 > 0.
+      READ TABLE lt_plan ASSIGNING FIELD-SYMBOL(<ls_e1>) INDEX lv_e1.
+      IF sy-subrc = 0 AND ( <ls_e1>-new = abap_true OR <ls_e1>-cons <> ls_first-cons )
+         AND <ls_e1>-std = abap_false.
+        LOOP AT lt_plan ASSIGNING FIELD-SYMBOL(<ls_o>) WHERE std = abap_true.
+          <ls_o>-std  = abap_false.
+          <ls_o>-xstd = abap_true.
+        ENDLOOP.
+        <ls_e1>-std  = abap_true.
+        <ls_e1>-xstd = abap_true.
+      ENDIF.
+    ENDIF.
+    IF line_exists( lt_plan[ new = abap_true ] ) AND NOT line_exists( lt_plan[ std = abap_true ] ).
+      LOOP AT lt_plan ASSIGNING <ls_o> WHERE new = abap_true.
+        <ls_o>-std  = abap_true.
+        <ls_o>-xstd = abap_true.
+        EXIT.
+      ENDLOOP.
+    ENDIF.
+
+    LOOP AT lt_plan INTO ls_p WHERE new = abap_true OR xstd = abap_true.
+      DATA ls_sm TYPE bus_ei_bupa_smtp.
+      CLEAR ls_sm.
+      IF ls_p-new = abap_true.
+        ls_sm-contact-task         = gc_i.
+        ls_sm-contact-data-e_mail  = ls_p-val.
+        ls_sm-contact-datax-e_mail = abap_true.
+      ELSE.
+        ls_sm-contact-task             = gc_u.
+        ls_sm-contact-data-consnumber  = ls_p-cons.
+        ls_sm-contact-datax-consnumber = abap_true.
+      ENDIF.
+      IF ls_p-xstd = abap_true OR ( ls_p-new = abap_true AND ls_p-std = abap_true ).
+        ls_sm-contact-data-std_no  = ls_p-std.
+        ls_sm-contact-datax-std_no = abap_true.
+      ENDIF.
+      APPEND ls_sm TO cs_adr-data-communication-smtp-smtp.
+      mo_log->add( iv_row = is_row-row iv_kunnr = iv_kunnr iv_type = 'I' iv_struc = 'ADDRESS' iv_fld = 'E-mail'
+                   iv_text = |E-mail { ls_p-val }: { COND string( WHEN ls_p-new = abap_true THEN `added` ELSE `kept` ) }| &&
+                             |{ COND string( WHEN ls_p-std = abap_true THEN `, the standard address`
+                                             WHEN ls_p-new = abap_false THEN `, no longer the standard one`
+                                             ELSE `` ) }| ).
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD one.
+    DATA(lv_row) = is_row-row.
+
+    " ---- 1. the customer: by its number, by its business partner, or both
+    DATA: lv_kunnr TYPE kunnr,
+          lv_k2    TYPE kunnr,
+          lv_frbp  TYPE bu_partner.
+    CLEAR: lv_kunnr, lv_k2, lv_frbp.
+    DATA(lv_in1) = lcl_util=>alpha( iv_in = val( is_row = is_row iv_col = gc_c_kunnr ) iv_len = 10 ).
+    DATA(lv_in2) = lcl_util=>alpha( iv_in = val( is_row = is_row iv_col = gc_c_bp ) iv_len = 10 ).
+    IF lv_in1 IS NOT INITIAL.
+      mo_cfg->cust_of( EXPORTING iv_in = CONV kunnr( lv_in1 ) IMPORTING ev_kunnr = lv_kunnr ev_from_bp = lv_frbp ).
+      IF lv_kunnr IS INITIAL.
+        mo_log->add( iv_row = lv_row iv_type = 'E'
+                     iv_text = |{ lv_in1 ALPHA = OUT } is neither a customer nor the business partner of one| ).
+        RETURN.
+      ENDIF.
+    ENDIF.
+    IF lv_in2 IS NOT INITIAL.
+      mo_cfg->cust_of( EXPORTING iv_in = CONV kunnr( lv_in2 ) IMPORTING ev_kunnr = lv_k2 ev_from_bp = lv_frbp ).
+      IF lv_k2 IS INITIAL.
+        mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E'
+                     iv_text = |Business partner { lv_in2 ALPHA = OUT } is not the business partner of a customer| ).
+        RETURN.
+      ENDIF.
+      IF lv_kunnr IS NOT INITIAL AND lv_k2 <> lv_kunnr.
+        mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E'
+                     iv_text = |Customer { lv_kunnr ALPHA = OUT } and business partner { lv_in2 ALPHA = OUT } | &&
+                               |(customer { lv_k2 ALPHA = OUT }) are not the same record - the row is not loaded| ).
+        RETURN.
+      ENDIF.
+      lv_kunnr = lv_k2.
+    ENDIF.
+    DATA(lv_bp) = mo_cfg->cust_bp( lv_kunnr ).
+    IF lv_bp IS INITIAL.
+      mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E'
+                   iv_text = |The customer has no business partner linked to it (CVI_CUST_LINK) - synchronise it | &&
+                             |first (MDS_LOAD_COCKPIT), then upload the row again| ).
+      RETURN.
+    ENDIF.
+
+    " ---- 2. what SAP holds, and what the row wants changed
+    DATA(ls_now) = now( iv_kunnr = lv_kunnr iv_partner = lv_bp ).
+    IF ls_now-partner IS INITIAL OR ls_now-guid IS INITIAL.
+      mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E'
+                   iv_text = |Business partner { lv_bp ALPHA = OUT } could not be read (BUT000)| ).
+      RETURN.
+    ENDIF.
+
+    DATA ls_bp   TYPE bus_ei_extern.
+    DATA ls_cust TYPE cmds_ei_extern.
+    DATA ls_adr  TYPE bus_ei_bupa_address.
+    DATA lt_chg  TYPE string_table.         " the columns the row changes
+    DATA lt_head TYPE tt_cell.
+    DATA lv_c    TYPE i.
+    DATA lv_any  TYPE abap_bool.
+    DATA lv_pcust TYPE abap_bool.
+    CLEAR: ls_bp, ls_cust, ls_adr, lt_chg, lt_head, lv_c, lv_any, lv_pcust.
+    lt_head = head( ).
+
+    ls_bp-header-object_task                  = gc_u.
+    ls_bp-header-object_instance-bpartnerguid = ls_now-guid.
+
+    " ---- 3. name and address: a cell that is filled and differs
+    DATA(lv_cells) = gc_c_regio - gc_c_name1 + 1.
+    DO lv_cells TIMES.
+      lv_c = gc_c_name1 + sy-index - 1.
+      DATA(lv_new) = val( is_row = is_row iv_col = lv_c ).
+      DATA(lv_old) = VALUE string( ls_now-cells[ lv_c ] OPTIONAL ).
+      DATA(lv_hd)  = VALUE string( lt_head[ lv_c ] OPTIONAL ).
+      IF lv_new IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      IF lv_new = gc_clear.
+        mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_fld = lv_hd
+                     iv_text = |{ lv_hd }: { gc_clear } is not read here - this option adds and changes, | &&
+                               |it does not empty a field| ).
+        CONTINUE.
+      ENDIF.
+      IF lv_c = gc_c_land OR lv_c = gc_c_regio.
+        lv_new = to_upper( lv_new ).
+      ENDIF.
+      IF lv_new = lv_old.
+        CONTINUE.
+      ENDIF.
+
+      IF lv_c <= gc_c_name4.
+        " ---- the name, where the partner's category keeps it
+        DATA(lv_n) = lv_c - gc_c_name1 + 1.
+        CASE ls_now-type.
+          WHEN gc_person.
+            IF lv_n > 1.
+              mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_fld = lv_hd
+                           iv_text = |{ lv_hd }: business partner { lv_bp ALPHA = OUT } is a person - a person | &&
+                                     |has "Name" only (first and last name together). Leave { lv_hd } empty| ).
+              CONTINUE.
+            ENDIF.
+            " First and last name together in "Name" (MDM team, 08.12.2026):
+            " the whole of it is the last name, the first name field goes.
+            ls_bp-central_data-common-data-bp_person-lastname   = lv_new.
+            ls_bp-central_data-common-datax-bp_person-lastname  = abap_true.
+            ls_bp-central_data-common-data-bp_person-firstname  = space.
+            ls_bp-central_data-common-datax-bp_person-firstname = abap_true.
+            mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'I' iv_fld = lv_hd
+                         iv_text = |The business partner is a person: "{ lv_new }" is written as its last name and the | &&
+                                   |first name field is emptied - first and last name stand together in "Name"| ).
+          WHEN gc_group.
+            IF lv_n > 2.
+              mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_fld = lv_hd
+                           iv_text = |{ lv_hd }: business partner { lv_bp ALPHA = OUT } is a group - a group has | &&
+                                     |"Name" and "Name 2" only. Leave { lv_hd } empty| ).
+              CONTINUE.
+            ENDIF.
+            ASSIGN COMPONENT |NAMEGROUP{ lv_n }| OF STRUCTURE ls_bp-central_data-common-data-bp_group
+                   TO FIELD-SYMBOL(<lv_gn>).
+            IF sy-subrc <> 0.
+              mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_fld = lv_hd
+                           iv_text = |{ lv_hd }: SAP's interface has no field NAMEGROUP{ lv_n } for a group| ).
+              CONTINUE.
+            ENDIF.
+            ASSIGN COMPONENT |NAMEGROUP{ lv_n }| OF STRUCTURE ls_bp-central_data-common-datax-bp_group
+                   TO FIELD-SYMBOL(<lv_gx>).
+            IF sy-subrc <> 0.
+              mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_fld = lv_hd
+                           iv_text = |{ lv_hd }: SAP's interface has no change flag NAMEGROUP{ lv_n } for a group| ).
+              CONTINUE.
+            ENDIF.
+            TRY.
+                <lv_gn> = lv_new.
+                <lv_gx> = abap_true.
+              CATCH cx_sy_conversion_error.
+                mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_fld = lv_hd
+                             iv_text = |{ lv_hd }: "{ lv_new }" does not fit the field of SAP's interface| ).
+                CONTINUE.
+            ENDTRY.
+          WHEN OTHERS.
+            ASSIGN COMPONENT |NAME{ lv_n }| OF STRUCTURE ls_bp-central_data-common-data-bp_organization
+                   TO FIELD-SYMBOL(<lv_on>).
+            IF sy-subrc <> 0.
+              mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_fld = lv_hd
+                           iv_text = |{ lv_hd }: SAP's interface has no field NAME{ lv_n } for an organisation| ).
+              CONTINUE.
+            ENDIF.
+            ASSIGN COMPONENT |NAME{ lv_n }| OF STRUCTURE ls_bp-central_data-common-datax-bp_organization
+                   TO FIELD-SYMBOL(<lv_ox>).
+            IF sy-subrc <> 0.
+              mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_fld = lv_hd
+                           iv_text = |{ lv_hd }: SAP's interface has no change flag NAME{ lv_n } for an organisation| ).
+              CONTINUE.
+            ENDIF.
+            TRY.
+                <lv_on> = lv_new.
+                <lv_ox> = abap_true.
+              CATCH cx_sy_conversion_error.
+                mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_fld = lv_hd
+                             iv_text = |{ lv_hd }: "{ lv_new }" does not fit the field of SAP's interface| ).
+                CONTINUE.
+            ENDTRY.
+        ENDCASE.
+      ELSE.
+        " ---- a field of the standard address
+        DATA(lv_af) = adr_field( lv_c ).
+        ASSIGN COMPONENT lv_af OF STRUCTURE ls_adr-data-postal-data TO FIELD-SYMBOL(<lv_ad>).
+        IF sy-subrc <> 0.
+          mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_fld = lv_hd
+                       iv_text = |{ lv_hd }: SAP's interface has no address field { lv_af }| ).
+          CONTINUE.
+        ENDIF.
+        ASSIGN COMPONENT lv_af OF STRUCTURE ls_adr-data-postal-datax TO FIELD-SYMBOL(<lv_ax>).
+        IF sy-subrc <> 0.
+          mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_fld = lv_hd
+                       iv_text = |{ lv_hd }: SAP's interface has no change flag for address field { lv_af }| ).
+          CONTINUE.
+        ENDIF.
+        TRY.
+            <lv_ad> = lv_new.
+            <lv_ax> = abap_true.
+          CATCH cx_sy_conversion_error.
+            mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_fld = lv_hd
+                         iv_text = |{ lv_hd }: "{ lv_new }" does not fit the field of SAP's interface| ).
+            CONTINUE.
+        ENDTRY.
+      ENDIF.
+      APPEND lv_hd TO lt_chg.
+      lv_any = abap_true.
+      mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'I' iv_fld = lv_hd
+                   iv_text = |{ lv_hd }: "{ lv_old }" -> "{ lv_new }"| ).
+    ENDDO.
+
+    " ---- 3a. a partner without address gets one with this row. What the
+    " row leaves empty is taken from the customer's own address (KNA1): SAP
+    " makes the customer's address like the partner's on the save, and a
+    " new address with the row's cells alone would empty the rest of it.
+    " Only for a row that is about the address: one that changes a name or
+    " a tax number alone leaves the address question alone.
+    DATA lv_rowadr TYPE abap_bool.
+    DATA lv_rc     TYPE i.
+    CLEAR: lv_rowadr, lv_rc.
+    DATA(lv_rcells) = gc_c_stcd3 - gc_c_adr1.
+    DO lv_rcells TIMES.
+      lv_rc = gc_c_adr1 + sy-index - 1.
+      IF val( is_row = is_row iv_col = lv_rc ) IS NOT INITIAL.
+        lv_rowadr = abap_true.
+        EXIT.
+      ENDIF.
+    ENDDO.
+    DATA(lv_newadr) = xsdbool( ls_now-aguid IS INITIAL AND lv_rowadr = abap_true ).
+    IF lv_newadr = abap_true.
+      DATA lv_kc   TYPE i.
+      DATA lv_kept TYPE i.
+      CLEAR: lv_kc, lv_kept.
+      DATA(lv_kcells) = gc_c_regio - gc_c_adr1 + 1.
+      DO lv_kcells TIMES.
+        lv_kc = gc_c_adr1 + sy-index - 1.
+        DATA(lv_kval) = VALUE string( ls_now-kcells[ lv_kc ] OPTIONAL ).
+        IF lv_kval IS INITIAL.
+          CONTINUE.
+        ENDIF.
+        DATA(lv_kf) = adr_field( lv_kc ).
+        ASSIGN COMPONENT lv_kf OF STRUCTURE ls_adr-data-postal-datax TO FIELD-SYMBOL(<lv_kx>).
+        IF sy-subrc <> 0 OR <lv_kx> = abap_true.
+          CONTINUE.                      " no such field, or the row gives it
+        ENDIF.
+        ASSIGN COMPONENT lv_kf OF STRUCTURE ls_adr-data-postal-data TO FIELD-SYMBOL(<lv_kd>).
+        IF sy-subrc <> 0.
+          CONTINUE.
+        ENDIF.
+        TRY.
+            <lv_kd> = lv_kval.
+            <lv_kx> = abap_true.
+            lv_kept = lv_kept + 1.
+          CATCH cx_sy_conversion_error.
+            mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_fld = lv_kf
+                         iv_text = |{ lv_kf } "{ lv_kval }" of the customer's own address does not fit SAP's interface| ).
+        ENDTRY.
+      ENDDO.
+    ENDIF.
+
+    " A postal code or a region is checked against its country: where the
+    " row changes one of them and not the country, the country the address
+    " has goes with it - sent alone, the code was measured against no
+    " country at all ("Postal code has the wrong length", supplier upload).
+    DATA(lv_land) = COND land1( WHEN ls_adr-data-postal-datax-country = abap_true
+                                THEN ls_adr-data-postal-data-country ELSE ls_now-land ).
+    DATA(lv_regio) = COND regio( WHEN ls_adr-data-postal-datax-region = abap_true
+                                 THEN ls_adr-data-postal-data-region ELSE ls_now-regio ).
+    IF ( ls_adr-data-postal-datax-postl_cod1 = abap_true OR ls_adr-data-postal-datax-region = abap_true )
+       AND ls_adr-data-postal-datax-country = abap_false AND ls_now-land IS NOT INITIAL.
+      ls_adr-data-postal-data-country  = ls_now-land.
+      ls_adr-data-postal-datax-country = abap_true.
+    ENDIF.
+
+    " ---- 4. telephone, mobile, e-mail: added, number 1 the standard one
+    DATA(lv_ok_ph) = phones( EXPORTING is_row = is_row is_now = ls_now iv_kunnr = lv_kunnr iv_keep = lv_newadr
+                             CHANGING  cs_adr = ls_adr ).
+    DATA(lv_ok_ml) = mails( EXPORTING is_row = is_row is_now = ls_now iv_kunnr = lv_kunnr iv_keep = lv_newadr
+                            CHANGING  cs_adr = ls_adr ).
+    IF ls_adr-data-communication IS NOT INITIAL.
+      lv_any = abap_true.
+      APPEND `Telephone / mobile / e-mail` TO lt_chg.
+    ENDIF.
+
+    " ---- 5. the address goes to the partner's standard address
+    IF ls_adr-data-postal-datax IS NOT INITIAL OR ls_adr-data-communication IS NOT INITIAL.
+      IF lv_newadr = abap_true.
+        " ---- no address to change: one is created. It needs its country.
+        IF ls_adr-data-postal-datax-country = abap_false OR ls_adr-data-postal-data-country IS INITIAL.
+          mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_struc = 'ADDRESS'
+                       iv_text = |Business partner { lv_bp ALPHA = OUT } has no address (BUT020) and the customer has | &&
+                                 |none of its own to take the country from - fill "Country / Region" (and the | &&
+                                 |address) in this row, so that an address can be created| ).
+        ELSE.
+          ls_adr-task = gc_i.
+          APPEND ls_adr TO ls_bp-central_data-address-addresses.
+          lv_any = abap_true.
+          mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'I' iv_struc = 'ADDRESS'
+                       iv_text = |Business partner { lv_bp ALPHA = OUT } has no address: one is created with the data of this row| &&
+                                 |{ COND string( WHEN lv_kept > 0
+                                                 THEN |, with { lv_kept } field(s) the row leaves empty taken from | &&
+                                                      |the customer's own address (KNA1)| ) }| ).
+        ENDIF.
+      ELSE.
+        ls_adr-task               = gc_u.
+        ls_adr-data_key-operation = gc_stdadr.
+        ls_adr-data_key-guid      = ls_now-aguid.
+        APPEND ls_adr TO ls_bp-central_data-address-addresses.
+      ENDIF.
+    ENDIF.
+
+    " ---- 6. PAN - a field of the customer
+    DATA(lv_pan_new) = to_upper( val( is_row = is_row iv_col = gc_c_pan ) ).
+    DATA(lv_pan_old) = to_upper( VALUE string( ls_now-cells[ gc_c_pan ] OPTIONAL ) ).
+    DATA(lv_pan)     = COND string( WHEN lv_pan_new IS NOT INITIAL THEN lv_pan_new ELSE lv_pan_old ).
+    IF lv_pan_new = gc_clear.
+      mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_fld = 'J_1IPANNO'
+                   iv_text = |Permanent account number: { gc_clear } is not read here - this option does not empty a field| ).
+    ELSEIF lv_pan_new IS NOT INITIAL AND lv_pan_new <> lv_pan_old.
+      IF NOT matches( val = lv_pan_new pcre = `^[A-Z]{5}[0-9]{4}[A-Z]$` ).
+        mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_fld = 'J_1IPANNO'
+                     iv_text = |Permanent account number "{ lv_pan_new }" is not a PAN - five letters, four digits, | &&
+                               |one letter| ).
+      ELSE.
+        ASSIGN COMPONENT 'J_1IPANNO' OF STRUCTURE ls_cust-central_data-central-data TO FIELD-SYMBOL(<lv_pn>).
+        IF sy-subrc <> 0.
+          mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_fld = 'J_1IPANNO'
+                       iv_text = |Permanent account number: SAP's customer interface has no field J_1IPANNO in this system| ).
+        ELSE.
+          ASSIGN COMPONENT 'J_1IPANNO' OF STRUCTURE ls_cust-central_data-central-datax TO FIELD-SYMBOL(<lv_px>).
+          IF sy-subrc <> 0.
+            mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_fld = 'J_1IPANNO'
+                         iv_text = |Permanent account number: SAP's customer interface has no change flag for J_1IPANNO| ).
+          ELSE.
+            TRY.
+                <lv_pn> = lv_pan_new.
+                <lv_px> = abap_true.
+                lv_pcust = abap_true.
+                lv_any   = abap_true.
+                APPEND VALUE string( lt_head[ gc_c_pan ] OPTIONAL ) TO lt_chg.
+                mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'I' iv_fld = 'J_1IPANNO'
+                             iv_text = |Permanent account number: "{ lv_pan_old }" -> "{ lv_pan_new }"| ).
+              CATCH cx_sy_conversion_error.
+                mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_fld = 'J_1IPANNO'
+                             iv_text = |Permanent account number "{ lv_pan_new }" does not fit the field of SAP's interface| ).
+            ENDTRY.
+          ENDIF.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+
+    " ---- 7. tax numbers - on the business partner, under the country's
+    " category: <country>3 is tax number 3 (the GSTIN in India), <country>0
+    " the VAT registration number.
+    DATA lv_t TYPE i.
+    CLEAR lv_t.
+    DO 2 TIMES.
+      lv_t = sy-index.
+      DATA(lv_tcol)  = COND i( WHEN lv_t = 1 THEN gc_c_stcd3 ELSE gc_c_stceg ).
+      DATA(lv_tfld)  = COND string( WHEN lv_t = 1 THEN `STCD3` ELSE `STCEG` ).
+      DATA(lv_thd)   = VALUE string( lt_head[ lv_tcol ] OPTIONAL ).
+      DATA(lv_tnew)  = to_upper( val( is_row = is_row iv_col = lv_tcol ) ).
+      DATA(lv_tolds) = to_upper( VALUE string( ls_now-cells[ lv_tcol ] OPTIONAL ) ).
+      IF lv_tnew IS INITIAL OR lv_tnew = lv_tolds.
+        CONTINUE.
+      ENDIF.
+      IF lv_tnew = gc_clear.
+        mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_struc = 'TAXNUMBER' iv_fld = lv_tfld
+                     iv_text = |{ lv_thd }: { gc_clear } is not read here - this option does not empty a field| ).
+        CONTINUE.
+      ENDIF.
+      IF lv_land IS INITIAL.
+        mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_struc = 'TAXNUMBER' iv_fld = lv_tfld
+                     iv_text = |{ lv_thd } needs the customer's country - the tax number category is chosen by | &&
+                               |country. Fill "Country / Region" in the same row| ).
+        CONTINUE.
+      ENDIF.
+      " A GSTIN is checked before it is sent (India only).
+      IF lv_t = 1 AND lv_land = 'IN'
+         AND gstin_ok( iv_row = lv_row iv_kunnr = lv_kunnr iv_gstin = lv_tnew iv_pan = lv_pan
+                       iv_land = lv_land iv_regio = lv_regio ) = abap_false.
+        CONTINUE.
+      ENDIF.
+      DATA(lv_ttype) = CONV bptaxtype( |{ lv_land }{ COND string( WHEN lv_t = 1 THEN `3` ELSE `0` ) }| ).
+      IF mo_cfg->tax_type_ok( lv_ttype ) = abap_false.
+        DATA(lv_have_t) = mo_cfg->tax_types_of( lv_land ).
+        mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E' iv_struc = 'TAXNUMBER' iv_fld = lv_tfld
+                     iv_text = |{ lv_thd } "{ lv_tnew }": the business partner files it under tax number category | &&
+                               |{ lv_ttype }, which does not exist. { lv_land } has: | &&
+                               |{ COND string( WHEN lv_have_t IS INITIAL THEN `none` ELSE lv_have_t ) }| ).
+        CONTINUE.
+      ENDIF.
+      DATA: lv_told   TYPE bptaxnum,
+            lv_toldxl TYPE bptaxnumxl.
+      CLEAR: lv_told, lv_toldxl.
+      DATA(lv_thas) = mo_cfg->taxnum_of( EXPORTING iv_partner = lv_bp iv_type = lv_ttype
+                                         IMPORTING ev_num = lv_told ev_numxl = lv_toldxl ).
+      DATA ls_tx TYPE bus_ei_bupa_taxnumber.
+      CLEAR ls_tx.
+      ls_tx-task             = COND #( WHEN lv_thas = abap_true THEN gc_u ELSE gc_i ).
+      ls_tx-data_key-taxtype = lv_ttype.
+      " Up to 20 characters the number is TAXNUM; longer ones only fit
+      " TAXNUMXL, which is where BP itself keeps them.
+      IF strlen( lv_tnew ) > 20.
+        ls_tx-data_key-taxnumxl  = lv_tnew.
+      ELSE.
+        ls_tx-data_key-taxnumber = lv_tnew.
+      ENDIF.
+      APPEND ls_tx TO ls_bp-central_data-taxnumber-taxnumbers.
+      APPEND lv_thd TO lt_chg.
+      lv_any = abap_true.
+      mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'I' iv_struc = 'TAXNUMBER' iv_fld = lv_tfld
+                   iv_text = |{ lv_thd }: "{ lv_tolds }" -> "{ lv_tnew }" (category { lv_ttype })| ).
+    ENDDO.
+
+    " ---- 8. a row with a fault is not posted, in part or at all
+    IF mo_log->has_error( lv_row ) = abap_true OR lv_ok_ph = abap_false OR lv_ok_ml = abap_false.
+      mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'E'
+                   iv_text = 'Row not posted - correct the errors above and load it again' ).
+      RETURN.
+    ENDIF.
+    IF lv_any = abap_false.
+      mo_log->add( iv_row = lv_row iv_kunnr = lv_kunnr iv_type = 'W'
+                   iv_text = 'Nothing to change - every filled cell of the row is what the customer has already' ).
+      RETURN.
+    ENDIF.
+
+    " ---- 9. post
+    DATA ls_cvis TYPE cvis_ei_extern.
+    CLEAR ls_cvis.
+    ls_cvis-partner = ls_bp.
+    IF lv_pcust = abap_true.
+      ls_cust-header-object_instance-kunnr = lv_kunnr.
+      ls_cust-header-object_task           = gc_u.
+      ls_cvis-customer = ls_cust.
+    ENDIF.
+    DATA(lv_ok) = mo_cvis->post( is_data = ls_cvis iv_row = lv_row iv_kunnr = lv_kunnr ).
+
+    " ---- 10. what the customer holds now
+    IF lv_ok = abap_true AND p_test = abap_false.
+      verify( is_row = is_row iv_kunnr = lv_kunnr iv_bp = lv_bp it_chg = lt_chg ).
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD verify.
+    DATA(ls_now)  = now( iv_kunnr = iv_kunnr iv_partner = iv_bp ).
+    DATA(lt_head) = head( ).
+    DATA lv_c TYPE i.
+    CLEAR lv_c.
+    " ---- the fields: the cell of the file against the cell SAP has now
+    LOOP AT lt_head INTO DATA(lv_hd).
+      lv_c = sy-tabix.
+      IF lv_c < gc_c_name1 OR ( lv_c >= gc_c_tel1 AND lv_c < gc_c_stcd3 ).
+        CONTINUE.
+      ENDIF.
+      IF NOT line_exists( it_chg[ table_line = lv_hd ] ).
+        CONTINUE.
+      ENDIF.
+      DATA(lv_want) = to_upper( val( is_row = is_row iv_col = lv_c ) ).
+      DATA(lv_have) = to_upper( VALUE string( ls_now-cells[ lv_c ] OPTIONAL ) ).
+      IF lv_want <> lv_have.
+        mo_log->add( iv_row = is_row-row iv_kunnr = iv_kunnr iv_type = 'W' iv_fld = lv_hd
+                     iv_text = |{ lv_hd }: NOT taken over - SAP shows "{ lv_have }" after the save, the file has | &&
+                               |"{ lv_want }". Check the customer in BP and the postprocessing desk (MDS_PPO2)| ).
+      ENDIF.
+    ENDLOOP.
+    " ---- the numbers: each one of the row is on the address
+    DATA lv_k TYPE i.
+    CLEAR lv_k.
+    DO 9 TIMES.
+      lv_k = sy-index.
+      lv_c = gc_c_tel1 + lv_k - 1.
+      DATA(lv_num) = val( is_row = is_row iv_col = lv_c ).
+      IF lv_num IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      DATA(lv_there) = abap_false.
+      IF lv_k <= 6.
+        LOOP AT ls_now-tel INTO DATA(ls_c).
+          IF norm( ls_c-val ) = norm( lv_num ).
+            lv_there = abap_true.
+            EXIT.
+          ENDIF.
+        ENDLOOP.
+        LOOP AT ls_now-mob INTO ls_c.
+          IF norm( ls_c-val ) = norm( lv_num ).
+            lv_there = abap_true.
+            EXIT.
+          ENDIF.
+        ENDLOOP.
+      ELSE.
+        LOOP AT ls_now-mail INTO ls_c.
+          IF to_upper( condense( ls_c-val ) ) = to_upper( lv_num ).
+            lv_there = abap_true.
+            EXIT.
+          ENDIF.
+        ENDLOOP.
+      ENDIF.
+      IF lv_there = abap_false.
+        DATA(lv_nh) = VALUE string( lt_head[ lv_c ] OPTIONAL ).
+        mo_log->add( iv_row = is_row-row iv_kunnr = iv_kunnr iv_type = 'W' iv_fld = lv_nh
+                     iv_text = |{ lv_nh } { lv_num }: NOT taken over - it is not on the customer's address after the | &&
+                               |save. Check the customer in BP and the postprocessing desk (MDS_PPO2)| ).
+      ENDIF.
+    ENDDO.
+  ENDMETHOD.
+
+ENDCLASS.
+
 CLASS lcl_main DEFINITION FINAL.
   PUBLIC SECTION.
     " The template the selection screen currently points at, empty when
@@ -5164,7 +6627,8 @@ CLASS lcl_main IMPLEMENTATION.
     DATA lt_cand TYPE STANDARD TABLE OF ty_cand WITH EMPTY KEY.
     lt_cand = VALUE #( ( tmpl = gc_tmpl_blk  name = `Block / unblock` )
                        ( tmpl = gc_tmpl_extn name = `Customer extension` )
-                       ( tmpl = gc_tmpl_cred name = `Credit limit` ) ).
+                       ( tmpl = gc_tmpl_cred name = `Credit limit` )
+                       ( tmpl = gc_tmpl_gen  name = `General data change` ) ).
     IF p_regn IS NOT INITIAL AND p_ktokd IS NOT INITIAL.
       DATA(lv_crt) = lcl_tmpl=>resolve( iv_regn = p_regn iv_ktokd = p_ktokd ).
       IF lv_crt IS NOT INITIAL.
@@ -5187,6 +6651,8 @@ CLASS lcl_main IMPLEMENTATION.
     DATA lt_want TYPE string_table.
     IF iv_tmpl = gc_tmpl_cred.
       lt_want = lcl_credit=>want( ).
+    ELSEIF iv_tmpl = gc_tmpl_gen.
+      lt_want = lcl_gen=>want( ).
     ELSE.
       DATA(lo_eng) = NEW lcl_engine( iv_tmpl = iv_tmpl io_log = NEW lcl_log( ) ).
       lt_want = lo_eng->headings( ).
@@ -5203,6 +6669,7 @@ CLASS lcl_main IMPLEMENTATION.
       WHEN p_ext. rv = gc_tmpl_extn.
       WHEN p_blk. rv = gc_tmpl_blk.
       WHEN p_crd. rv = gc_tmpl_cred.
+      WHEN p_gen. rv = gc_tmpl_gen.
       WHEN OTHERS.
         rv = lcl_tmpl=>resolve( iv_regn = p_regn iv_ktokd = p_ktokd ).
     ENDCASE.
@@ -5213,6 +6680,7 @@ CLASS lcl_main IMPLEMENTATION.
       WHEN p_ext. rv = 'CUST_EXTN'.
       WHEN p_blk. rv = 'BLOCK_UNBLOCK'.
       WHEN p_crd. rv = 'CREDIT_LIMIT'.
+      WHEN p_gen. rv = 'GENERAL_DATA'.
       WHEN OTHERS.
         " The file keeps the country in its name, which is what the MDM
         " team files it under. Europe's four countries share one template,
@@ -5554,6 +7022,55 @@ CLASS lcl_main IMPLEMENTATION.
       RETURN.
     ENDIF.
 
+    " The general data change has a reader and a poster of its own too.
+    IF lv_tmpl = gc_tmpl_gen.
+      DATA lt_grow  TYPE tt_row.
+      DATA lt_ghead TYPE string_table.
+      DATA lv_gtab  TYPE string.
+      TRY.
+          NEW lcl_excel( )->read(
+            EXPORTING iv_file    = CONV string( p_file )
+                      iv_from_pc = p_pc
+                      iv_sheet   = label( )
+                      iv_skip    = p_skip
+                      it_want    = lcl_gen=>want( )
+            IMPORTING et_head    = lt_ghead
+                      et_row     = lt_grow
+                      ev_sheet   = lv_gtab ).
+        CATCH lcx_dl INTO DATA(lx_gr).
+          lo_log->add( iv_row = 0 iv_type = 'E' iv_text = lx_gr->get_text( ) ).
+          lo_log->display( ).
+          RETURN.
+      ENDTRY.
+      IF lt_grow IS INITIAL.
+        lo_log->add( iv_row = 0 iv_type = 'E'
+                     iv_text = |Tab "{ lv_gtab }" holds no data below its heading row| ).
+        lo_log->display( ).
+        RETURN.
+      ENDIF.
+      DATA(lv_gfit) = other_fit( it_head = lt_ghead iv_tmpl = lv_tmpl ).
+      IF lv_gfit IS NOT INITIAL.
+        lo_log->add( iv_row = 0 iv_type = 'E'
+                     iv_text = |This file has the columns of the { lv_gfit } template, not of the | &&
+                               |General data change template chosen on the screen - choose { lv_gfit } and | &&
+                               |upload again. Nothing was loaded| ).
+        lo_log->display( ).
+        RETURN.
+      ENDIF.
+      DATA(lo_gen) = NEW lcl_gen( lo_log ).
+      lo_gen->run( it_head = lt_ghead it_row = lt_grow ).
+      DATA: lv_gok   TYPE i,
+            lv_gerr  TYPE i,
+            lv_gskip TYPE i.
+      lo_log->counts( IMPORTING ev_ok = lv_gok ev_err = lv_gerr ev_skip = lv_gskip ).
+      DATA(lv_gsum) = |{ label( ) }: { lines( lt_grow ) } row(s) read, { lv_gok } processed, | &&
+                      |{ lv_gerr } with errors| &&
+                      COND string( WHEN lv_gskip > 0 THEN |, { lv_gskip } with nothing to change| ELSE `` ).
+      MESSAGE lv_gsum TYPE 'S'.
+      lo_log->display( ).
+      RETURN.
+    ENDIF.
+
     DATA(lo_eng) = NEW lcl_engine( iv_tmpl = lv_tmpl io_log = lo_log ).
 
     DATA lt_row  TYPE tt_row.
@@ -5641,6 +7158,28 @@ CLASS lcl_main IMPLEMENTATION.
       ENDTRY.
       MESSAGE |{ label( ) }: { lines( lt_crow ) } data row(s) written to { p_file }| TYPE 'S'.
       show( lt_cmsg ).
+      RETURN.
+    ENDIF.
+
+    " Nor is the general data change: its 28 columns are LCL_GEN's.
+    IF lv_tmpl = gc_tmpl_gen.
+      DATA lt_grow TYPE tt_row.
+      DATA lt_gmsg TYPE tt_msg.
+      IF p_empty = abap_false.
+        lcl_gen=>download( EXPORTING it_key = lcl_src=>keys( it_bp = s_bp[] it_kunnr = s_kunnr[] )
+                           IMPORTING et_row = lt_grow et_msg = lt_gmsg ).
+      ENDIF.
+      DATA(lt_ghead) = lcl_gen=>head( ).
+      TRY.
+          DATA(lv_gx) = lcl_xlsx=>build( iv_sheet = label( ) it_head = lt_ghead it_row = lt_grow ).
+          write( lv_gx ).
+        CATCH lcx_dl INTO DATA(lx_g).
+          DATA(lv_gt) = lx_g->get_text( ).
+          MESSAGE lv_gt TYPE 'E'.
+      ENDTRY.
+      MESSAGE |{ label( ) }: { lines( lt_ghead ) } column(s), { lines( lt_grow ) } data row(s) written to { p_file }|
+              TYPE 'S'.
+      show( lt_gmsg ).
       RETURN.
     ENDIF.
 
