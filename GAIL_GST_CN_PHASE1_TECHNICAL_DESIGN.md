@@ -289,7 +289,7 @@ both posted, both e-mailed, CN_DOC filled on both plant rows, each PDF shows its
 If PDR puts both plants in one business place, one G2 with 2 items is created – also correct.
 
 ## 1C. Credit-note print `YRVS005_CREDIT_NOTE` / `YRV_CREDIT_NOTE`
-- Quantity: **sum** of all VBRP items (today only the first item is read).
+- Quantity: **sum** of all VBRP items (today only the first item is read). **Done 16.12.2026** in `YRVS005_CREDIT_NOTE.abap` (two-line change, see `GAIL_GST_CN_PHASE1_COPY_TO_SYSTEM.md`). The points below (layout, scheme text) are Phase 2.
 - New layout per GAIL draft: Group/lifted Qty | Total Eligible Qty | Qty for credit Note | Discount Rate.
 - Scheme description: new text table instead of the hard-coded REB_COND list (PE08, ZMIS, ZQIS,
   ZAMS, PE07, PE09, ZSTR … print empty today).
