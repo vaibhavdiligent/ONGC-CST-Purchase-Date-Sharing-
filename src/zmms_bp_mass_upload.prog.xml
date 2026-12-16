@@ -115,6 +115,12 @@
     </item>
     <item>
      <ID>S</ID>
+     <KEY>P_R10</KEY>
+     <ENTRY>D       .Address update</ENTRY>
+     <LENGTH>23</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
      <KEY>S_BP</KEY>
      <ENTRY>D       .Business partner</ENTRY>
      <LENGTH>25</LENGTH>

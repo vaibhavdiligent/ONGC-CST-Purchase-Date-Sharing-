@@ -30,6 +30,16 @@
 *&   NRIV); otherwise the row says why not. A change of a vendor that has
 *&   no business partner (CVI_VEND_LINK) is said as that, not as R11 119.
 *&
+*& 16.12.2026 - "Address update" (tenth option, class LCL_H_ADR): name,
+*&   address, language and industry key of EXISTING vendors, with the MDM
+*&   team's template "Template for Missing address_contact details" (12
+*&   columns). Download writes what the business partner holds - and,
+*&   where the partner has nothing, what the vendor's own address (LFA1)
+*&   has; upload posts what differs from the partner, so a downloaded
+*&   file gives a partner that lost its address at go-live its address
+*&   back. An empty cell changes nothing; a partner without address gets
+*&   one. The rules are held by tools/audit_vendor_address.py.
+*&
 *& Why the engine changed
 *&   The templates are ECC-era LSMW/BDC recordings (ZSD_XK05, ZXD01_PFADD_VND,
 *&   ZXK02_CIN, ZLSMW_BANK ...) against XK01/XK02/XK05/XD01. Under the S/4HANA
@@ -188,7 +198,10 @@ CONSTANTS:
   gc_sh_ext    TYPE string VALUE 'Vendor extension',
   gc_sh_cin    TYPE string VALUE 'CIN details',
   gc_sh_pfn    TYPE string VALUE 'Patner function',   " sic - customer spelling
-  gc_sh_blk    TYPE string VALUE 'Block_Unblocked'.
+  gc_sh_blk    TYPE string VALUE 'Block_Unblocked',
+  " Not a tab of that workbook: the MDM team's own template "Template for
+  " Missing address_contact details" (16.12.2026).
+  gc_sh_adr    TYPE string VALUE 'Address update'.
 
 " The selection screen's own function code, so a radio button click can be
 " told apart from the user asking to run.
@@ -219,7 +232,8 @@ PARAMETERS:
   p_r6 RADIOBUTTON GROUP g1,              " Vendor extension
   p_r7 RADIOBUTTON GROUP g1,              " CIN details
   p_r8 RADIOBUTTON GROUP g1,              " Partner functions
-  p_r9 RADIOBUTTON GROUP g1.              " Block / unblock
+  p_r9 RADIOBUTTON GROUP g1,              " Block / unblock
+  p_r10 RADIOBUTTON GROUP g1.             " Address update (existing vendors)
 SELECTION-SCREEN END OF BLOCK b1.
 
 " Which vendors a download writes. Ignored on an upload.
@@ -910,6 +924,7 @@ CLASS lcl_map IMPLEMENTATION.
            WHEN 'R7' THEN gc_sh_cin
            WHEN 'R8' THEN gc_sh_pfn
            WHEN 'R9' THEN gc_sh_blk
+           WHEN 'RA' THEN gc_sh_adr
            ELSE           'Sheet1' ).
   ENDMETHOD.
 
@@ -1199,6 +1214,23 @@ CLASS lcl_map IMPLEMENTATION.
       ( scen = 'R9' col = 7    hdr = 'SPERM' node = 'V' fld = 'SPERM' fmt = '' )
       ( scen = 'R9' col = 8    hdr = 'SPERM_1' node = 'P' fld = 'SPERM' fmt = '' )
       ( scen = 'R9' col = 9    hdr = 'SPERQ' node = 'V' fld = 'SPERQ' fmt = '' )
+    ) TO rt.
+    " V10 - Address update (12 columns): the MDM team's template "Template
+    " for Missing address_contact details", headed by the field names of
+    " its second row. No label column - the vendor is column 1.
+    APPEND LINES OF VALUE tt_col(
+      ( scen = 'RA' col = 1    hdr = 'LIFNR' node = 'K' fld = 'LIFNR' fmt = 'AL' )
+      ( scen = 'RA' col = 2    hdr = 'NAME1' node = 'A' fld = 'NAME' fmt = '' )
+      ( scen = 'RA' col = 3    hdr = 'NAME2' node = 'A' fld = 'NAME_2' fmt = '' )
+      ( scen = 'RA' col = 4    hdr = 'STR_SUPPL1' node = 'A' fld = 'STR_SUPPL1' fmt = '' )
+      ( scen = 'RA' col = 5    hdr = 'STR_SUPPL2' node = 'A' fld = 'STR_SUPPL2' fmt = '' )
+      ( scen = 'RA' col = 6    hdr = 'STREET' node = 'A' fld = 'STREET' fmt = '' )
+      ( scen = 'RA' col = 7    hdr = 'POST_CODE1' node = 'A' fld = 'POSTL_COD1' fmt = '' )
+      ( scen = 'RA' col = 8    hdr = 'CITY1' node = 'A' fld = 'CITY' fmt = '' )
+      ( scen = 'RA' col = 9    hdr = 'COUNTRY' node = 'A' fld = 'COUNTRY' fmt = '' )
+      ( scen = 'RA' col = 10   hdr = 'REGION' node = 'A' fld = 'REGION' fmt = '' )
+      ( scen = 'RA' col = 11   hdr = 'LANGU' node = 'A' fld = 'LANGU' fmt = '' )
+      ( scen = 'RA' col = 12   hdr = 'IND_SECTOR' node = 'I' fld = 'IND_SECTOR' fmt = '' )
     ) TO rt.
   ENDMETHOD.
 
@@ -5468,6 +5500,740 @@ ENDCLASS.
 *----------------------------------------------------------------------*
 * LCL_DL - the download: which scenario, build the workbook, write it out
 *----------------------------------------------------------------------*
+*----------------------------------------------------------------------*
+* Tab 10 - Address update  (12 columns)              Cipla, 16.12.2026
+*   The template "Template for Missing address_contact details": name,
+*   address, language and industry key of EXISTING vendors.
+*
+*   Why it exists: at go-live business partners lost their address while
+*   the vendor (LFA1) kept its own. The download shows what the partner
+*   holds - and, where the partner has nothing, what the vendor's own
+*   address has; the upload posts what differs from the PARTNER. So a
+*   downloaded file, uploaded as it is, gives the partner its address
+*   back.
+*
+*   The rules are those of the customers' "General data change" (MDM
+*   team, 08.12. / 11.12.2026): an empty cell changes nothing, nothing is
+*   emptied, only what differs is sent, a row with a fault is not posted,
+*   and a productive post is read again.
+*----------------------------------------------------------------------*
+CLASS lcl_h_adr DEFINITION INHERITING FROM lcl_base FINAL.
+  PUBLIC SECTION.
+    METHODS lif_h~sheet     REDEFINITION.
+    METHODS lif_h~key_col   REDEFINITION.
+    METHODS lif_h~run       REDEFINITION.
+    " One row per vendor asked for, with what SAP holds today.
+    CLASS-METHODS download
+      EXPORTING et_row TYPE tt_row
+                et_msg TYPE tt_dmsg.
+  PRIVATE SECTION.
+    CONSTANTS: gc_cols   TYPE i VALUE 12,
+               " the standard address of a business partner
+               gc_stdadr TYPE c LENGTH 6 VALUE 'XXDFLT',
+               gc_adkind TYPE c LENGTH 10 VALUE 'XXDEFAULT',
+               gc_person TYPE bu_type VALUE '1',
+               gc_group  TYPE bu_type VALUE '3',
+               " the columns of the template
+               gc_c_lifnr TYPE i VALUE 1,
+               gc_c_name1 TYPE i VALUE 2,
+               gc_c_name2 TYPE i VALUE 3,
+               gc_c_adr1  TYPE i VALUE 4,
+               gc_c_land  TYPE i VALUE 9,
+               gc_c_regio TYPE i VALUE 10,
+               gc_c_langu TYPE i VALUE 11,
+               gc_c_ind   TYPE i VALUE 12.
+
+    " An industry of the partner (BUT0IS).
+    TYPES: BEGIN OF ty_ind,
+             istype     TYPE bu_istype,
+             ind_sector TYPE bu_indsect,
+             isdef      TYPE bu_isdef,
+           END OF ty_ind,
+           tt_ind TYPE STANDARD TABLE OF ty_ind WITH EMPTY KEY.
+    " What SAP holds for one vendor: the 12 cells as the download writes
+    " them, and what the upload needs beside them.
+    TYPES: BEGIN OF ty_now,
+             partner TYPE bu_partner,
+             type    TYPE bu_type,
+             adrnr   TYPE ad_addrnum,
+             aguid   TYPE bu_address_guid,
+             land    TYPE land1,
+             cells   TYPE tt_cell,
+             ind     TYPE tt_ind,
+             " The vendor's own address (LFA1-ADRNR), where it is another
+             " one than the partner's - or the partner has none.
+             kadr    TYPE ad_addrnum,
+             kcells  TYPE tt_cell,
+           END OF ty_now.
+
+    CLASS-METHODS now
+      IMPORTING iv_lifnr   TYPE lifnr
+                iv_partner TYPE bu_partner
+      RETURNING VALUE(rs)  TYPE ty_now.
+    " One address as the template shows it: the cells 4 to 11.
+    CLASS-METHODS read_adr
+      IMPORTING iv_adrnr TYPE ad_addrnum
+      EXPORTING et_cells TYPE tt_cell
+                ev_land  TYPE land1.
+    " The address field of the interface (BAPIBUS1006_ADDRESS) behind a
+    " column of the template, empty for a column that is no address field.
+    CLASS-METHODS adr_field
+      IMPORTING iv_col    TYPE i
+      RETURNING VALUE(rv) TYPE string.
+    " The heading of a column, for the messages.
+    CLASS-METHODS col_name
+      IMPORTING iv_col    TYPE i
+      RETURNING VALUE(rv) TYPE string.
+
+    METHODS one IMPORTING is_row TYPE ty_row.
+    " The industry key of the row: the partner's standard industry. False
+    " for a row with a fault.
+    METHODS industry
+      IMPORTING is_row    TYPE ty_row
+                is_now    TYPE ty_now
+                iv_lifnr  TYPE lifnr
+      EXPORTING ev_any    TYPE abap_bool
+      CHANGING  cs_data   TYPE cvis_ei_extern
+      RETURNING VALUE(rv) TYPE abap_bool.
+    " After a productive run: what the vendor holds now, against the row.
+    METHODS verify
+      IMPORTING is_row   TYPE ty_row
+                iv_lifnr TYPE lifnr
+                iv_bp    TYPE bu_partner
+                it_chg   TYPE string_table.
+ENDCLASS.
+
+CLASS lcl_h_adr IMPLEMENTATION.
+
+  METHOD lif_h~sheet.     rv = gc_sh_adr. ENDMETHOD.
+  METHOD lif_h~key_col.   rv = 1. ENDMETHOD.
+
+  METHOD adr_field.
+    rv = SWITCH #( iv_col
+           WHEN 4  THEN `STR_SUPPL1`
+           WHEN 5  THEN `STR_SUPPL2`
+           WHEN 6  THEN `STREET`
+           WHEN 7  THEN `POSTL_COD1`
+           WHEN 8  THEN `CITY`
+           WHEN 9  THEN `COUNTRY`
+           WHEN 10 THEN `REGION`
+           WHEN 11 THEN `LANGU`
+           ELSE `` ).
+  ENDMETHOD.
+
+  METHOD col_name.
+    LOOP AT lcl_map=>for( 'RA' ) INTO DATA(ls_m) WHERE col = iv_col.
+      rv = ls_m-hdr.
+      EXIT.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD read_adr.
+    CLEAR: et_cells, ev_land.
+    DO gc_cols TIMES.
+      APPEND INITIAL LINE TO et_cells.
+    ENDDO.
+    IF iv_adrnr IS INITIAL.
+      RETURN.
+    ENDIF.
+    " The address valid today, in the standard version.
+    SELECT str_suppl1, str_suppl2, street, post_code1, city1, country, region, langu
+      FROM adrc
+      WHERE addrnumber = @iv_adrnr AND nation = @space
+        AND date_from <= @sy-datum AND date_to >= @sy-datum
+      ORDER BY date_from DESCENDING
+      INTO TABLE @DATA(lt_a) UP TO 1 ROWS.
+    IF sy-subrc = 0.
+      READ TABLE lt_a INTO DATA(ls_a) INDEX 1.
+      IF sy-subrc = 0.
+        et_cells[ 4 ]  = |{ ls_a-str_suppl1 }|.
+        et_cells[ 5 ]  = |{ ls_a-str_suppl2 }|.
+        et_cells[ 6 ]  = |{ ls_a-street }|.
+        et_cells[ 7 ]  = |{ ls_a-post_code1 }|.
+        et_cells[ 8 ]  = |{ ls_a-city1 }|.
+        et_cells[ 9 ]  = |{ ls_a-country }|.
+        et_cells[ 10 ] = |{ ls_a-region }|.
+        et_cells[ 11 ] = |{ ls_a-langu }|.
+        ev_land = ls_a-country.
+      ENDIF.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD now.
+    CLEAR rs.
+    rs-partner = iv_partner.
+    DO gc_cols TIMES.
+      APPEND INITIAL LINE TO rs-cells.
+    ENDDO.
+    rs-cells[ gc_c_lifnr ] = |{ iv_lifnr ALPHA = OUT }|.
+
+    " ---- the vendor's own address number
+    DATA lv_kadr TYPE ad_addrnum.
+    CLEAR lv_kadr.
+    SELECT SINGLE adrnr FROM lfa1 WHERE lifnr = @iv_lifnr INTO @lv_kadr.
+    IF sy-subrc <> 0.
+      CLEAR lv_kadr.
+    ENDIF.
+
+    IF iv_partner IS NOT INITIAL.
+      " ---- the partner: its category decides where the name stands
+      SELECT SINGLE type, name_org1, name_org2, name_first, name_last, name_grp1, name_grp2
+        FROM but000 WHERE partner = @iv_partner INTO @DATA(ls_b).
+      IF sy-subrc <> 0.
+        CLEAR rs-partner.
+      ELSE.
+        rs-type = ls_b-type.
+        CASE ls_b-type.
+          WHEN gc_person.
+            rs-cells[ gc_c_name1 ] = |{ ls_b-name_last }|.
+            rs-cells[ gc_c_name2 ] = |{ ls_b-name_first }|.
+          WHEN gc_group.
+            rs-cells[ gc_c_name1 ] = |{ ls_b-name_grp1 }|.
+            rs-cells[ gc_c_name2 ] = |{ ls_b-name_grp2 }|.
+          WHEN OTHERS.
+            rs-cells[ gc_c_name1 ] = |{ ls_b-name_org1 }|.
+            rs-cells[ gc_c_name2 ] = |{ ls_b-name_org2 }|.
+        ENDCASE.
+      ENDIF.
+    ENDIF.
+
+    IF rs-partner IS NOT INITIAL.
+      " ---- the standard address of the partner, as of today
+      DATA lv_ts TYPE timestamp.
+      GET TIME STAMP FIELD lv_ts.
+      SELECT addrnumber FROM but021_fs
+        WHERE partner = @iv_partner AND adr_kind = @gc_adkind
+          AND valid_from <= @lv_ts AND valid_to >= @lv_ts
+        ORDER BY valid_to DESCENDING
+        INTO TABLE @DATA(lt_std) UP TO 1 ROWS.
+      IF sy-subrc = 0.
+        READ TABLE lt_std INTO DATA(ls_std) INDEX 1.
+        IF sy-subrc = 0.
+          rs-adrnr = ls_std-addrnumber.
+        ENDIF.
+      ENDIF.
+      IF rs-adrnr IS INITIAL.
+        " No usage "standard address": a partner with one address has that one.
+        SELECT addrnumber FROM but020 WHERE partner = @iv_partner INTO TABLE @DATA(lt_all).
+        IF sy-subrc = 0 AND lines( lt_all ) = 1.
+          READ TABLE lt_all INTO DATA(ls_all) INDEX 1.
+          IF sy-subrc = 0.
+            rs-adrnr = ls_all-addrnumber.
+          ENDIF.
+        ENDIF.
+      ENDIF.
+
+      DATA lv_i TYPE i.
+      CLEAR lv_i.
+      IF rs-adrnr IS NOT INITIAL.
+        SELECT SINGLE address_guid FROM but020
+          WHERE partner = @iv_partner AND addrnumber = @rs-adrnr INTO @rs-aguid.
+        IF sy-subrc <> 0.
+          CLEAR rs-aguid.
+        ENDIF.
+        DATA lt_ac TYPE tt_cell.
+        CLEAR lt_ac.
+        read_adr( EXPORTING iv_adrnr = rs-adrnr IMPORTING et_cells = lt_ac ev_land = rs-land ).
+        DATA(lv_span) = gc_c_langu - gc_c_adr1 + 1.
+        DO lv_span TIMES.
+          lv_i = gc_c_adr1 + sy-index - 1.
+          rs-cells[ lv_i ] = VALUE string( lt_ac[ lv_i ] OPTIONAL ).
+        ENDDO.
+      ENDIF.
+
+      " ---- the industries of the partner; the standard one is the key
+      SELECT istype, ind_sector, isdef FROM but0is WHERE partner = @iv_partner
+        ORDER BY isdef DESCENDING, istype, ind_sector
+        INTO TABLE @DATA(lt_is).
+      IF sy-subrc = 0.
+        LOOP AT lt_is INTO DATA(ls_is).
+          APPEND VALUE #( istype = ls_is-istype ind_sector = ls_is-ind_sector isdef = ls_is-isdef ) TO rs-ind.
+        ENDLOOP.
+        READ TABLE rs-ind INTO DATA(ls_i1) INDEX 1.
+        IF sy-subrc = 0.
+          rs-cells[ gc_c_ind ] = |{ ls_i1-ind_sector }|.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+
+    " ---- the vendor's own address, where it is another one
+    IF lv_kadr IS NOT INITIAL AND lv_kadr <> rs-adrnr.
+      DATA lv_kland TYPE land1.
+      CLEAR lv_kland.
+      rs-kadr = lv_kadr.
+      read_adr( EXPORTING iv_adrnr = lv_kadr IMPORTING et_cells = rs-kcells ev_land = lv_kland ).
+      IF rs-adrnr IS INITIAL.
+        rs-land = lv_kland.
+      ENDIF.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD download.
+    CLEAR: et_row, et_msg.
+    DATA(lo_cfg) = lcl_cfg=>get( ).
+    DATA(lt_key) = lcl_dl_src=>keys( ).
+    IF lt_key IS INITIAL.
+      APPEND VALUE #( icon = icon_yellow_light objkey = ''
+                      message = 'Nothing was found for the numbers given - the file has headings only' ) TO et_msg.
+      RETURN.
+    ENDIF.
+    LOOP AT lt_key INTO DATA(ls_key).
+      IF lines( et_row ) >= p_max.
+        APPEND VALUE #( icon = icon_yellow_light objkey = ''
+                        message = |Stopped at { p_max } row(s) - raise "Rows at most" for more| ) TO et_msg.
+        EXIT.
+      ENDIF.
+      DATA(lv_bp) = COND bu_partner( WHEN ls_key-partner IS NOT INITIAL THEN ls_key-partner
+                                     ELSE lo_cfg->vend_bp( ls_key-lifnr ) ).
+      DATA(ls_now) = now( iv_lifnr = ls_key-lifnr iv_partner = lv_bp ).
+      DATA ls_row TYPE ty_row.
+      CLEAR ls_row.
+      ls_row-row   = lines( et_row ) + 2.
+      ls_row-cells = ls_now-cells.
+
+      " ---- what the partner lacks and the vendor's own address has: the
+      " row shows the vendor's value, and the upload - which compares with
+      " the partner - writes it to the partner.
+      DATA lv_from TYPE i.
+      DATA lv_c    TYPE i.
+      CLEAR: lv_from, lv_c.
+      IF ls_now-partner IS NOT INITIAL AND ls_now-kadr IS NOT INITIAL.
+        DATA(lv_span) = gc_c_langu - gc_c_adr1 + 1.
+        DO lv_span TIMES.
+          lv_c = gc_c_adr1 + sy-index - 1.
+          DATA(lv_kv) = VALUE string( ls_now-kcells[ lv_c ] OPTIONAL ).
+          IF lv_kv IS NOT INITIAL AND VALUE string( ls_row-cells[ lv_c ] OPTIONAL ) IS INITIAL.
+            ls_row-cells[ lv_c ] = lv_kv.
+            lv_from = lv_from + 1.
+          ENDIF.
+        ENDDO.
+      ENDIF.
+      APPEND ls_row TO et_row.
+
+      DATA(lv_ty) = COND bapi_mtype( WHEN ls_now-partner IS INITIAL OR ls_now-adrnr IS INITIAL OR lv_from > 0
+                                     THEN 'W' ELSE 'S' ).
+      DATA(lv_text) = COND string(
+        WHEN ls_now-partner IS INITIAL
+        THEN `The vendor has no business partner (CVI_VEND_LINK) - synchronise it first (MDS_LOAD_COCKPIT); the row ` &&
+             `holds its number only`
+        WHEN ls_now-adrnr IS INITIAL AND lv_from > 0
+        THEN |The business partner has no address: { lv_from } cell(s) show the vendor's own address (LFA1) - | &&
+             |upload the row to give the partner its address|
+        WHEN ls_now-adrnr IS INITIAL
+        THEN `The business partner has no address, and the vendor has none of its own - fill the address cells and upload`
+        WHEN lv_from > 0
+        THEN |{ lv_from } cell(s) show what the vendor's own address (LFA1) has and the business partner lacks - | &&
+             |upload the row to write them to the partner|
+        ELSE `Written` ).
+      APPEND VALUE #( icon    = COND #( WHEN lv_ty = 'S' THEN icon_green_light ELSE icon_yellow_light )
+                      objkey  = |{ ls_key-lifnr ALPHA = OUT }|
+                      message = lv_text ) TO et_msg.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD lif_h~run.
+    LOOP AT it_row INTO DATA(ls_row).
+      IF lcl_util=>skip_row( ls_row ) = abap_true.
+        CONTINUE.
+      ENDIF.
+      IF lcl_util=>cell( is_row = ls_row iv_col = gc_c_lifnr ) IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      one( ls_row ).
+      IF p_stop = abap_true AND mo_log->has_error( ls_row-row ) = abap_true.
+        EXIT.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD industry.
+    rv = abap_true.
+    CLEAR ev_any.
+    DATA(lv_cell) = to_upper( condense( lcl_util=>cell( is_row = is_row iv_col = gc_c_ind ) ) ).
+    IF lv_cell IS INITIAL.
+      RETURN.
+    ENDIF.
+    IF lv_cell = gc_clear.
+      mo_log->add( iv_row = is_row-row iv_k1 = iv_lifnr iv_ty = 'E' iv_st = 'INDUSTRY' iv_fl = 'IND_SECTOR'
+                   iv_txt = |IND_SECTOR: { gc_clear } is not read here - this option adds and changes, it does | &&
+                            |not remove an industry| ).
+      rv = abap_false.
+      RETURN.
+    ENDIF.
+
+    " The cell gives the sector ("0001"); the industry system is the one
+    " that holds it. Where several hold it, the cell names the system too:
+    " SYSTEM/SECTOR.
+    DATA: lv_sys TYPE bu_istype,
+          lv_sec TYPE bu_indsect.
+    CLEAR: lv_sys, lv_sec.
+    IF lv_cell CA '/'.
+      SPLIT lv_cell AT '/' INTO DATA(lv_s1) DATA(lv_s2).
+      lv_sys = condense( lv_s1 ).
+      lv_sec = condense( lv_s2 ).
+    ELSE.
+      lv_sec = lv_cell.
+    ENDIF.
+    DATA(lt_sys) = mo_cfg->ind_systems( lv_sec ).
+    DATA lv_list TYPE string.
+    CLEAR lv_list.
+    LOOP AT lt_sys INTO DATA(lv_one).
+      lv_list = COND #( WHEN lv_list IS INITIAL THEN lv_one ELSE |{ lv_list }, { lv_one }| ).
+    ENDLOOP.
+    IF lt_sys IS INITIAL.
+      mo_log->add( iv_row = is_row-row iv_k1 = iv_lifnr iv_ty = 'E' iv_st = 'INDUSTRY' iv_fl = 'IND_SECTOR'
+                   iv_txt = |Industry sector "{ lv_sec }" is in no industry system (TB038A) - maintain it, or | &&
+                            |correct the file| ).
+      rv = abap_false.
+      RETURN.
+    ENDIF.
+    " The first system that holds the sector: the one taken where it is the
+    " only one, the one named as the example where there are several.
+    DATA lv_first TYPE string.
+    CLEAR lv_first.
+    READ TABLE lt_sys INTO lv_first INDEX 1.
+    IF sy-subrc <> 0.
+      CLEAR lv_first.
+    ENDIF.
+    IF lv_sys IS INITIAL.
+      IF lines( lt_sys ) > 1.
+        mo_log->add( iv_row = is_row-row iv_k1 = iv_lifnr iv_ty = 'E' iv_st = 'INDUSTRY' iv_fl = 'IND_SECTOR'
+                     iv_txt = |Industry sector "{ lv_sec }" is in industry systems { lv_list } - write it as | &&
+                              |SYSTEM/SECTOR, e.g. { lv_first }/{ lv_sec }| ).
+        rv = abap_false.
+        RETURN.
+      ENDIF.
+      lv_sys = lv_first.
+    ELSEIF NOT line_exists( lt_sys[ table_line = |{ lv_sys }| ] ).
+      mo_log->add( iv_row = is_row-row iv_k1 = iv_lifnr iv_ty = 'E' iv_st = 'INDUSTRY' iv_fl = 'IND_SECTOR'
+                   iv_txt = |Industry sector "{ lv_sec }" is not in industry system { lv_sys } - it is in { lv_list }| ).
+      rv = abap_false.
+      RETURN.
+    ENDIF.
+
+    " ---- already the partner's standard industry: nothing to send
+    READ TABLE is_now-ind INTO DATA(ls_have) WITH KEY istype = lv_sys ind_sector = lv_sec.
+    DATA(lv_has) = xsdbool( sy-subrc = 0 ).
+    IF lv_has = abap_true AND ls_have-isdef = abap_true.
+      RETURN.
+    ENDIF.
+    " ---- it becomes the standard industry - the one the vendor's industry
+    " key (LFA1-BRSCH) follows; the standard one before it stays, as one
+    " more industry of the partner.
+    DATA ls_is TYPE bus_ei_bupa_industrysector.
+    CLEAR ls_is.
+    ls_is-task                = COND #( WHEN lv_has = abap_true THEN gc_u ELSE gc_i ).
+    ls_is-data_key-keysystem  = lv_sys.
+    ls_is-data_key-ind_sector = lv_sec.
+    ls_is-data-ind_default    = abap_true.
+    ls_is-datax-ind_default   = abap_true.
+    APPEND ls_is TO cs_data-partner-central_data-industry-industries.
+    LOOP AT is_now-ind INTO DATA(ls_old) WHERE isdef = abap_true.
+      IF ls_old-istype = lv_sys AND ls_old-ind_sector = lv_sec.
+        CONTINUE.
+      ENDIF.
+      CLEAR ls_is.
+      ls_is-task                = gc_u.
+      ls_is-data_key-keysystem  = ls_old-istype.
+      ls_is-data_key-ind_sector = ls_old-ind_sector.
+      ls_is-data-ind_default    = abap_false.
+      ls_is-datax-ind_default   = abap_true.
+      APPEND ls_is TO cs_data-partner-central_data-industry-industries.
+    ENDLOOP.
+    ev_any = abap_true.
+    mo_log->add( iv_row = is_row-row iv_k1 = iv_lifnr iv_ty = 'I' iv_st = 'INDUSTRY' iv_fl = 'IND_SECTOR'
+                 iv_txt = |IND_SECTOR: "{ VALUE string( is_now-cells[ gc_c_ind ] OPTIONAL ) }" -> "{ lv_sec }" | &&
+                          |(industry system { lv_sys }), the partner's standard industry| ).
+  ENDMETHOD.
+
+  METHOD one.
+    DATA(lv_row) = is_row-row.
+
+    " ---- 1. the vendor, by its number or by its business partner
+    DATA(lv_lifnr) = key_lifnr( is_row = is_row iv_col = gc_c_lifnr ).
+    IF lv_lifnr IS INITIAL.
+      RETURN.
+    ENDIF.
+    IF mo_cfg->vend_exists( lv_lifnr ) = abap_false.
+      mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'E'
+                   iv_txt = |Vendor { lv_lifnr ALPHA = OUT } does not exist| ).
+      RETURN.
+    ENDIF.
+    DATA(lv_bp) = mo_cfg->vend_bp( lv_lifnr ).
+    IF lv_bp IS INITIAL.
+      mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'E'
+                   iv_txt = |Vendor { lv_lifnr ALPHA = OUT } has no business partner linked to it (CVI_VEND_LINK) - | &&
+                            |synchronise it first (MDS_LOAD_COCKPIT), then upload the row again| ).
+      RETURN.
+    ENDIF.
+
+    " ---- 2. what SAP holds, and what the row wants changed
+    DATA(ls_now) = now( iv_lifnr = lv_lifnr iv_partner = lv_bp ).
+    IF ls_now-partner IS INITIAL.
+      mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'E'
+                   iv_txt = |Business partner { lv_bp ALPHA = OUT } could not be read (BUT000)| ).
+      RETURN.
+    ENDIF.
+
+    DATA ls_data TYPE cvis_ei_extern.
+    DATA ls_adr  TYPE bus_ei_bupa_address.
+    DATA lt_chg  TYPE string_table.         " the columns the row changes
+    DATA lv_c    TYPE i.
+    DATA lv_any  TYPE abap_bool.
+    CLEAR: ls_data, ls_adr, lt_chg, lv_c, lv_any.
+    header( EXPORTING iv_lifnr = lv_lifnr iv_task = gc_u CHANGING cs_data = ls_data ).
+    " Only the partner changes: the vendor follows it on the save.
+    CLEAR ls_data-vendor.
+
+    " ---- 3. name and address: a cell that is filled and differs
+    DATA(lv_cells) = gc_c_langu - gc_c_name1 + 1.
+    DO lv_cells TIMES.
+      lv_c = gc_c_name1 + sy-index - 1.
+      DATA(lv_new) = lcl_util=>cell( is_row = is_row iv_col = lv_c ).
+      DATA(lv_old) = VALUE string( ls_now-cells[ lv_c ] OPTIONAL ).
+      DATA(lv_hd)  = col_name( lv_c ).
+      IF lv_new IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      IF lv_new = gc_clear.
+        mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'E' iv_fl = lv_hd
+                     iv_txt = |{ lv_hd }: { gc_clear } is not read here - this option adds and changes, | &&
+                              |it does not empty a field| ).
+        CONTINUE.
+      ENDIF.
+      IF lv_c = gc_c_land OR lv_c = gc_c_regio.
+        lv_new = to_upper( lv_new ).
+      ENDIF.
+      IF lv_c = gc_c_langu.
+        " The file carries the two letter ISO code or SAP's own key.
+        DATA(lv_spras) = lcl_util=>lang( lv_new ).
+        IF lv_spras IS INITIAL.
+          mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'E' iv_st = 'ADDRESS' iv_fl = lv_hd
+                       iv_txt = |{ lv_hd } "{ lv_new }" is not a language key| ).
+          CONTINUE.
+        ENDIF.
+        lv_new = lv_spras.
+      ENDIF.
+      IF lv_new = lv_old.
+        CONTINUE.
+      ENDIF.
+
+      IF lv_c <= gc_c_name2.
+        " ---- the name, where the partner's category keeps it
+        DATA(lv_n) = lv_c - gc_c_name1 + 1.
+        DATA(lv_comp) = COND string( WHEN ls_now-type = gc_person THEN COND string( WHEN lv_n = 1 THEN `LASTNAME`
+                                                                                    ELSE `FIRSTNAME` )
+                                     WHEN ls_now-type = gc_group  THEN |NAMEGROUP{ lv_n }|
+                                     ELSE |NAME{ lv_n }| ).
+        DATA(lv_part) = COND string( WHEN ls_now-type = gc_person THEN `BP_PERSON`
+                                     WHEN ls_now-type = gc_group  THEN `BP_GROUP`
+                                     ELSE `BP_ORGANIZATION` ).
+        ASSIGN COMPONENT lv_part OF STRUCTURE ls_data-partner-central_data-common-data TO FIELD-SYMBOL(<ls_nd>).
+        IF sy-subrc <> 0.
+          mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'E' iv_fl = lv_hd
+                       iv_txt = |{ lv_hd }: SAP's interface has no place for the name of this kind of business partner| ).
+          CONTINUE.
+        ENDIF.
+        ASSIGN COMPONENT lv_part OF STRUCTURE ls_data-partner-central_data-common-datax TO FIELD-SYMBOL(<ls_nx>).
+        IF sy-subrc <> 0.
+          mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'E' iv_fl = lv_hd
+                       iv_txt = |{ lv_hd }: SAP's interface has no change flags for the name of this kind of business partner| ).
+          CONTINUE.
+        ENDIF.
+        ASSIGN COMPONENT lv_comp OF STRUCTURE <ls_nd> TO FIELD-SYMBOL(<lv_nd>).
+        IF sy-subrc <> 0.
+          mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'E' iv_fl = lv_hd
+                       iv_txt = |{ lv_hd }: SAP's interface has no field { lv_comp }| ).
+          CONTINUE.
+        ENDIF.
+        ASSIGN COMPONENT lv_comp OF STRUCTURE <ls_nx> TO FIELD-SYMBOL(<lv_nx>).
+        IF sy-subrc <> 0.
+          mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'E' iv_fl = lv_hd
+                       iv_txt = |{ lv_hd }: SAP's interface has no change flag for { lv_comp }| ).
+          CONTINUE.
+        ENDIF.
+        TRY.
+            <lv_nd> = lv_new.
+            <lv_nx> = abap_true.
+          CATCH cx_sy_conversion_error.
+            mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'E' iv_fl = lv_hd
+                         iv_txt = |{ lv_hd }: "{ lv_new }" does not fit the field of SAP's interface| ).
+            CONTINUE.
+        ENDTRY.
+      ELSE.
+        " ---- a field of the standard address
+        DATA(lv_af) = adr_field( lv_c ).
+        ASSIGN COMPONENT lv_af OF STRUCTURE ls_adr-data-postal-data TO FIELD-SYMBOL(<lv_ad>).
+        IF sy-subrc <> 0.
+          mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'E' iv_fl = lv_hd
+                       iv_txt = |{ lv_hd }: SAP's interface has no address field { lv_af }| ).
+          CONTINUE.
+        ENDIF.
+        ASSIGN COMPONENT lv_af OF STRUCTURE ls_adr-data-postal-datax TO FIELD-SYMBOL(<lv_ax>).
+        IF sy-subrc <> 0.
+          mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'E' iv_fl = lv_hd
+                       iv_txt = |{ lv_hd }: SAP's interface has no change flag for address field { lv_af }| ).
+          CONTINUE.
+        ENDIF.
+        TRY.
+            <lv_ad> = lv_new.
+            <lv_ax> = abap_true.
+          CATCH cx_sy_conversion_error.
+            mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'E' iv_fl = lv_hd
+                         iv_txt = |{ lv_hd }: "{ lv_new }" does not fit the field of SAP's interface| ).
+            CONTINUE.
+        ENDTRY.
+      ENDIF.
+      APPEND lv_hd TO lt_chg.
+      lv_any = abap_true.
+      mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'I' iv_fl = lv_hd
+                   iv_txt = |{ lv_hd }: "{ lv_old }" -> "{ lv_new }"| ).
+    ENDDO.
+
+    " ---- 3a. a partner without address gets one with this row. What the
+    " row leaves empty is taken out of the vendor's own address (LFA1):
+    " SAP makes the vendor's address like the partner's on the save, and a
+    " new address with the row's cells alone would empty the rest of it.
+    " Only for a row that is about the address.
+    DATA lv_rowadr TYPE abap_bool.
+    DATA lv_rc     TYPE i.
+    DATA lv_kept   TYPE i.
+    CLEAR: lv_rowadr, lv_rc, lv_kept.
+    DATA(lv_rcells) = gc_c_langu - gc_c_adr1 + 1.
+    DO lv_rcells TIMES.
+      lv_rc = gc_c_adr1 + sy-index - 1.
+      IF lcl_util=>cell( is_row = is_row iv_col = lv_rc ) IS NOT INITIAL.
+        lv_rowadr = abap_true.
+        EXIT.
+      ENDIF.
+    ENDDO.
+    DATA(lv_newadr) = xsdbool( ls_now-aguid IS INITIAL AND lv_rowadr = abap_true ).
+    IF lv_newadr = abap_true.
+      DO lv_rcells TIMES.
+        lv_rc = gc_c_adr1 + sy-index - 1.
+        DATA(lv_kval) = VALUE string( ls_now-kcells[ lv_rc ] OPTIONAL ).
+        IF lv_kval IS INITIAL.
+          CONTINUE.
+        ENDIF.
+        DATA(lv_kf) = adr_field( lv_rc ).
+        ASSIGN COMPONENT lv_kf OF STRUCTURE ls_adr-data-postal-datax TO FIELD-SYMBOL(<lv_kx>).
+        IF sy-subrc <> 0 OR <lv_kx> = abap_true.
+          CONTINUE.                      " no such field, or the row gives it
+        ENDIF.
+        ASSIGN COMPONENT lv_kf OF STRUCTURE ls_adr-data-postal-data TO FIELD-SYMBOL(<lv_kd>).
+        IF sy-subrc <> 0.
+          CONTINUE.
+        ENDIF.
+        TRY.
+            <lv_kd> = lv_kval.
+            <lv_kx> = abap_true.
+            lv_kept = lv_kept + 1.
+          CATCH cx_sy_conversion_error.
+            mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'E' iv_fl = lv_kf
+                         iv_txt = |{ lv_kf } "{ lv_kval }" of the vendor's own address does not fit SAP's interface| ).
+        ENDTRY.
+      ENDDO.
+    ENDIF.
+
+    " A postal code or a region is checked against its country: where the
+    " row changes one of them and not the country, the country the address
+    " has goes with it - sent alone, the code was measured against no
+    " country at all ("Postal code has the wrong length").
+    IF ( ls_adr-data-postal-datax-postl_cod1 = abap_true OR ls_adr-data-postal-datax-region = abap_true )
+       AND ls_adr-data-postal-datax-country = abap_false AND ls_now-land IS NOT INITIAL.
+      ls_adr-data-postal-data-country  = ls_now-land.
+      ls_adr-data-postal-datax-country = abap_true.
+    ENDIF.
+
+    " ---- 4. the address goes to the partner's standard address
+    IF ls_adr-data-postal-datax IS NOT INITIAL.
+      IF lv_newadr = abap_true.
+        " ---- no address to change: one is created. It needs its country.
+        IF ls_adr-data-postal-datax-country = abap_false OR ls_adr-data-postal-data-country IS INITIAL.
+          mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'E' iv_st = 'ADDRESS'
+                       iv_txt = |Business partner { lv_bp ALPHA = OUT } has no address (BUT020) and the vendor has | &&
+                                |none of its own to take the country out of - fill COUNTRY (and the address) in | &&
+                                |this row, so that an address can be created| ).
+        ELSE.
+          ls_adr-task = gc_i.
+          APPEND ls_adr TO ls_data-partner-central_data-address-addresses.
+          lv_any = abap_true.
+          mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'I' iv_st = 'ADDRESS'
+                       iv_txt = |Business partner { lv_bp ALPHA = OUT } has no address: one is created with the data | &&
+                                |of this row{ COND string( WHEN lv_kept > 0
+                                                THEN |, with { lv_kept } field(s) the row leaves empty taken out | &&
+                                                     |of the vendor's own address (LFA1)| ) }| ).
+        ENDIF.
+      ELSEIF ls_now-aguid IS INITIAL.
+        mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'E' iv_st = 'ADDRESS'
+                     iv_txt = |Business partner { lv_bp ALPHA = OUT } has no address (BUT020) - fill the address | &&
+                              |cells of this row, so that an address can be created| ).
+      ELSE.
+        ls_adr-task               = gc_u.
+        ls_adr-data_key-operation = gc_stdadr.
+        ls_adr-data_key-guid      = ls_now-aguid.
+        APPEND ls_adr TO ls_data-partner-central_data-address-addresses.
+      ENDIF.
+    ENDIF.
+
+    " ---- 5. the industry key
+    DATA lv_iany TYPE abap_bool.
+    CLEAR lv_iany.
+    DATA(lv_ok_in) = industry( EXPORTING is_row = is_row is_now = ls_now iv_lifnr = lv_lifnr
+                               IMPORTING ev_any = lv_iany
+                               CHANGING  cs_data = ls_data ).
+    IF lv_iany = abap_true.
+      lv_any = abap_true.
+      APPEND col_name( gc_c_ind ) TO lt_chg.
+    ENDIF.
+
+    " ---- 6. a row with a fault is not posted, in part or at all
+    IF mo_log->has_error( lv_row ) = abap_true OR lv_ok_in = abap_false.
+      mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'E'
+                   iv_txt = 'Row not posted - correct the errors above and load it again' ).
+      RETURN.
+    ENDIF.
+    IF lv_any = abap_false.
+      mo_log->add( iv_row = lv_row iv_k1 = lv_lifnr iv_ty = 'W'
+                   iv_txt = 'Nothing to change - every filled cell of the row is what the vendor has already' ).
+      RETURN.
+    ENDIF.
+
+    " ---- 7. post, and read again what a productive run posted
+    DATA(lv_ok) = mo_cvis->post( iv_row = lv_row iv_k1 = lv_lifnr is_data = ls_data ).
+    IF lv_ok = abap_true AND p_test = abap_false.
+      verify( is_row = is_row iv_lifnr = lv_lifnr iv_bp = lv_bp it_chg = lt_chg ).
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD verify.
+    DATA(ls_now) = now( iv_lifnr = iv_lifnr iv_partner = iv_bp ).
+    DATA lv_c TYPE i.
+    CLEAR lv_c.
+    DATA(lv_cells) = gc_c_ind - gc_c_name1 + 1.
+    DO lv_cells TIMES.
+      lv_c = gc_c_name1 + sy-index - 1.
+      DATA(lv_hd) = col_name( lv_c ).
+      IF NOT line_exists( it_chg[ table_line = lv_hd ] ).
+        CONTINUE.
+      ENDIF.
+      DATA(lv_want) = to_upper( lcl_util=>cell( is_row = is_row iv_col = lv_c ) ).
+      IF lv_c = gc_c_langu.
+        lv_want = to_upper( CONV string( lcl_util=>lang( lv_want ) ) ).
+      ELSEIF lv_c = gc_c_ind AND lv_want CA '/'.
+        lv_want = condense( substring_after( val = lv_want sub = `/` ) ).
+      ENDIF.
+      DATA(lv_have) = to_upper( VALUE string( ls_now-cells[ lv_c ] OPTIONAL ) ).
+      IF lv_want <> lv_have.
+        mo_log->add( iv_row = is_row-row iv_k1 = iv_lifnr iv_ty = 'W' iv_fl = lv_hd
+                     iv_txt = |{ lv_hd }: NOT taken over - SAP shows "{ lv_have }" after the save, the file has | &&
+                              |"{ lv_want }". Check the vendor in BP and the postprocessing desk (MDS_PPO2)| ).
+      ENDIF.
+    ENDDO.
+  ENDMETHOD.
+
+ENDCLASS.
+
 CLASS lcl_dl DEFINITION FINAL.
   PUBLIC SECTION.
     CLASS-METHODS scenario RETURNING VALUE(rv) TYPE char2.
@@ -5489,6 +6255,7 @@ CLASS lcl_dl IMPLEMENTATION.
       WHEN p_r3 = abap_true THEN 'R3' WHEN p_r4 = abap_true THEN 'R4'
       WHEN p_r5 = abap_true THEN 'R5' WHEN p_r6 = abap_true THEN 'R6'
       WHEN p_r7 = abap_true THEN 'R7' WHEN p_r8 = abap_true THEN 'R8'
+      WHEN p_r10 = abap_true THEN 'RA'
       ELSE                       'R9' ).
   ENDMETHOD.
 
@@ -5597,10 +6364,18 @@ CLASS lcl_dl IMPLEMENTATION.
     DATA(lv_scen) = scenario( ).
     DATA(lo_eng)  = NEW lcl_dl_eng( lv_scen ).
 
-    DATA lt_row TYPE tt_row.
+    DATA lt_row  TYPE tt_row.
+    DATA lt_amsg TYPE tt_dmsg.
     IF p_blank = abap_false.
-      lo_eng->run( ).
-      lt_row = lo_eng->rows( ).
+      IF lv_scen = 'RA'.
+        " The address update writes what the PARTNER holds, and the
+        " vendor's own value only where the partner has none - not the
+        " vendor's record as the extract gives it.
+        lcl_h_adr=>download( IMPORTING et_row = lt_row et_msg = lt_amsg ).
+      ELSE.
+        lo_eng->run( ).
+        lt_row = lo_eng->rows( ).
+      ENDIF.
     ENDIF.
 
     DATA(lt_head) = lo_eng->head( ).
@@ -5620,7 +6395,11 @@ CLASS lcl_dl IMPLEMENTATION.
     lv_sum = |{ lcl_map=>sheet( lv_scen ) }: { lines( lt_head ) } column(s), | &&
              |{ lines( lt_row ) } data row(s) written to { p_file }|.
     MESSAGE lv_sum TYPE 'S'.
-    show( lo_eng->log( ) ).
+    IF lv_scen = 'RA'.
+      show( lt_amsg ).
+    ELSE.
+      show( lo_eng->log( ) ).
+    ENDIF.
   ENDMETHOD.
 
 ENDCLASS.
@@ -5646,6 +6425,7 @@ CLASS lcl_factory IMPLEMENTATION.
       WHEN p_r7. ro = NEW lcl_h_cin( io_log ).
       WHEN p_r8. ro = NEW lcl_h_pfn( io_log ).
       WHEN p_r9. ro = NEW lcl_h_blk( io_log ).
+      WHEN p_r10. ro = NEW lcl_h_adr( io_log ).
     ENDCASE.
   ENDMETHOD.
 ENDCLASS.
@@ -5827,6 +6607,7 @@ START-OF-SELECTION.
     WHEN p_r6 = abap_true THEN 'R6'
     WHEN p_r7 = abap_true THEN 'R7'
     WHEN p_r8 = abap_true THEN 'R8'
+    WHEN p_r10 = abap_true THEN 'RA'
     ELSE                       'R9' ).
 
   DATA lt_rows  TYPE tt_row.

@@ -49,8 +49,10 @@ for p in PROGS:
         text = '\n'.join(re.sub(r'".*$', '', x) for x in body)
 
         flat, typed = {}, {}
-        for m in re.finditer(r'SELECT\s+SINGLE\s+(.+?)\s+FROM[\s\S]{0,400}?INTO\s+@DATA\(\s*(\w+)\s*\)',
-                             text, re.I):
+        # one statement: the search does not run over the full stop into the SELECT that follows
+        # (a single-column SELECT INTO a variable, then a SELECT of several columns INTO @DATA( ))
+        for m in re.finditer(r'SELECT\s+SINGLE\s+((?:(?!\.\s*$).)+?)\s+FROM(?:(?!\.\s*$)[\s\S]){0,400}?'
+                             r'INTO\s+@DATA\(\s*(\w+)\s*\)', text, re.I | re.M):
             if ',' not in m.group(1) and '*' not in m.group(1):
                 flat[m.group(2).lower()] = a + text[:m.start()].count('\n') + 1
         for m in re.finditer(r'\bDATA[: ]\s*(\w+)\s+TYPE\s+(ty_\w+)\b', text, re.I):
