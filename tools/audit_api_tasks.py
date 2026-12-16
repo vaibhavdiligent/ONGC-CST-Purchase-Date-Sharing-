@@ -37,7 +37,8 @@ for p in PROGS:
             meth, start = t.split()[1].rstrip('.'), i
         elif re.match(r'ENDMETHOD', t) and meth:
             body = '\n'.join(lines[start:i])
-            sets_task = re.search(r'(partner-header-object_task|ls_bp-header-object_task)\s*=', body)
+            # an assignment - the statement starts with the field; "IF ...-object_task = gc_u" is a question
+            sets_task = re.search(r'^\s*\S*(partner-header-object_task|ls_bp-header-object_task)\s*=', body, re.M)
             sets_guid = re.search(r'object_instance-bpartnerguid\s*=', body)
             if sets_task and not sets_guid:
                 findings.append(f'{p}: {meth} sets the partner task but never its GUID '

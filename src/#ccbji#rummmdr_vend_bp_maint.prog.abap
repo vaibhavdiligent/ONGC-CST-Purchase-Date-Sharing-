@@ -11491,7 +11491,7 @@ ELSE `none (#CLEAR)` ) ELSE CONV string( lv_tplst ) ) }| ) ).
 
     " Only a partner with credit data (role UKM000): the credit profile
     " - rules, limits, segments - is not the file's to invent.
-    lv_bp = lcl_cfg=>bp_of( CONV #( iv_num ) ).
+    lv_bp = lcl_cfg=>bp_of( CONV lifnr( iv_num ) ).
     IF lv_bp IS INITIAL.
       lv_why = COND string( WHEN lcl_t=>ja = abap_true
 THEN lcl_t=>j( 445 )

@@ -79,6 +79,12 @@
     </item>
     <item>
      <ID>S</ID>
+     <KEY>P_GEN</KEY>
+     <ENTRY>P_GEN   D       .General data change</ENTRY>
+     <LENGTH>19</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
      <KEY>P_REGN</KEY>
      <ENTRY>P_REGN  D       .Country / region</ENTRY>
      <LENGTH>7</LENGTH>

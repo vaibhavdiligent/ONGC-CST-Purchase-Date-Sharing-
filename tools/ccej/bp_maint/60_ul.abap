@@ -3115,7 +3115,7 @@ CLASS lcl_ul IMPLEMENTATION.
 
     " Only a partner with credit data (role UKM000): the credit profile
     " - rules, limits, segments - is not the file's to invent.
-    lv_bp = lcl_cfg=>bp_of( CONV #( iv_num ) ).
+    lv_bp = lcl_cfg=>bp_of( CONV @@NUMTYPE@@( iv_num ) ).
     IF lv_bp IS INITIAL.
       lv_why = `the customer has no business partner`.
     ELSE.
