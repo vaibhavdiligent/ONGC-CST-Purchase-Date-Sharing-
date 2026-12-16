@@ -100,6 +100,7 @@ FORM gst_plant_split USING    ps_appr  TYPE ycis_apprvl
         lt_kondm  TYPE STANDARD TABLE OF kondm,
         lv_kondm  TYPE kondm,
         lv_katr10 TYPE kna1-katr10,
+        lv_lift   TYPE p LENGTH 13 DECIMALS 3,
         lv_qty    TYPE p LENGTH 13 DECIMALS 3,
         lv_totq   TYPE p LENGTH 13 DECIMALS 3,
         lv_sumq   TYPE p LENGTH 13 DECIMALS 3,
@@ -247,13 +248,27 @@ FORM gst_plant_split USING    ps_appr  TYPE ycis_apprvl
   ENDLOOP.
   pv_note = |Plant split: { lv_cnt } plant(s)|.
 * invoices should reconcile with the scheme lifting (S922). A difference
-* usually means sales through a billing type that is not in
-* YRVA_GST_BILTYP (e.g. CS sales) - say so on the line. Individual
-* lines only: on a group line LFT_QTY is the lifting of the whole group.
-  IF ps_appr-kvgr2 IS INITIAL AND ps_appr-lft_qty > 0
-     AND abs( lv_totq - ps_appr-lft_qty ) > '0.001'.
+* usually means sales through a billing type / channel that is not in
+* YRVA_GST_BILTYP - say so on the line. Compared like with like: the
+* lifting of the SAME (discounted) grades of this customer, staged at L1
+* in YCIS_APPRVL_GRD. No grade rows: LFT_QTY of the line, individual
+* lines only (on a group line LFT_QTY is the lifting of the whole group).
+  CLEAR lv_lift.
+  SELECT SUM( lft_qty ) FROM ycis_apprvl_grd
+    WHERE qais_no     = @ps_appr-qais_no
+      AND scheme_type = @ps_appr-scheme_type
+      AND period_from = @ps_appr-period_from
+      AND period_to   = @ps_appr-period_to
+      AND kunnr       = @ps_appr-kunnr
+      AND kvgr2       = @ps_appr-kvgr2
+      AND rebate_val  <> 0
+    INTO @lv_lift.
+  IF lv_lift IS INITIAL AND ps_appr-kvgr2 IS INITIAL.
+    lv_lift = ps_appr-lft_qty.
+  ENDIF.
+  IF lv_lift > 0 AND abs( lv_totq - lv_lift ) > '0.001'.
     pv_note = |{ pv_note }; invoice qty { lv_totq } differs from lifted | &&
-              |qty { ps_appr-lft_qty } - check YRVA_GST_BILTYP|.
+              |qty { lv_lift } - check YRVA_GST_BILTYP|.
   ENDIF.
 ENDFORM.
 

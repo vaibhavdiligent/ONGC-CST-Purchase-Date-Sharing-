@@ -150,8 +150,9 @@ current KATR10 is read again from KNA1 (another user may have changed it).
   Quantity in TO (KG ÷ 1000; any other unit → no split, note on the line).
 - Draft billing documents are left out (VBRK-DRAFT blank, as in N1).
 - Billing types from SM30 table `YRVA_GST_BILTYP` (sign + / –).
-- Reconciliation note: on an individual line (KVGR2 blank), if the invoice total differs from
-  YCIS_APPRVL-LFT_QTY the Remarks say "invoice qty … differs from lifted qty … – check
+- Reconciliation note: if the invoice total differs from the lifting of the same discounted
+  grades (Σ YCIS_APPRVL_GRD-LFT_QTY with REBATE_VAL ≠ 0; no grade rows → YCIS_APPRVL-LFT_QTY,
+  individual lines only) the Remarks say "invoice qty … differs from lifted qty … – check
   YRVA_GST_BILTYP". Typical cause: a billing type or channel missing from YRVA_GST_BILTYP.
 
 **Deviations from GAIL's mail answers (to confirm):**
