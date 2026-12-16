@@ -971,7 +971,7 @@ CLASS lcl_t IMPLEMENTATION.
     a( `53415020E381AEE382A4E383B3E382BFE38395E382A7E383BCE382B9E381ABE381AF20` ).
     a( `20E381AEE5A489E69BB4E38395E383A9E382B0E3818CE38182E3828AE381BEE3819BE38293202D20E580A4E381AFE784A1E8A696E38195E3828CE381BEE38199` ).
     a( `E580A4E3818C2053415020E381AEE382A4E383B3E382BFE38395E382A7E383BCE382B9E381AEE9A085E79BAE20` ).
-    a( `E383ACE382B3E383BCE38389E381ABE38393E382B8E3838DE382B9E38391E383BCE38388E3838AE381AEE4BD8FE6898020284255543032302920E3818CE38182E3828AE381BEE3819BE38293` ).
+    a( `E383ACE382B3E383BCE38389E887AAE4BD93E381AEE4BD8FE68980E3818CE38182E3828AE381BEE3819BE3829320284B4E4131202F204C464131E38081E9A085E79BAE204144524E5229` ).
     a( `E5A489E69BB4E5898DE381ABE4BD8FE68980E382B5E383BCE38393E382B9E381AEE383A1E383A2E383AAE38292E5889DE69C9FE58C96E381A7E3818DE381BEE3819BE38293E381A7E38197E3819F2028414444525F4D454D4F52` &&
        `595F434C454152E38081E383AAE382BFE383BCE383B3E382B3E383BCE3838920` ).
     a( `E4BD8FE6898020` ).
@@ -4978,6 +4978,11 @@ CLASS lcl_cfg DEFINITION FINAL.
     CLASS-METHODS std_addr_guid
       IMPORTING VALUE(iv_num) TYPE lifnr
       RETURNING VALUE(rv)     TYPE bu_address_guid.
+    "! The record's own address (KNA1-ADRNR / LFA1-ADRNR). It need not be
+    "! its business partner's: each has an address number of its own.
+    CLASS-METHODS own_addr_no
+      IMPORTING VALUE(iv_num) TYPE lifnr
+      RETURNING VALUE(rv)     TYPE ad_addrnum.
     " The number of that address - the one STD_ADDR_GUID names by its GUID.
     CLASS-METHODS std_addr_no
       IMPORTING VALUE(iv_num) TYPE lifnr
@@ -5207,6 +5212,18 @@ CLASS lcl_cfg IMPLEMENTATION.
       IF sy-subrc <> 0.
         CLEAR rv.
       ENDIF.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD own_addr_no.
+    CLEAR rv.
+    IF gc_side = 'C'.
+      SELECT SINGLE adrnr FROM kna1 WHERE kunnr = @iv_num INTO @rv.
+    ELSE.
+      SELECT SINGLE adrnr FROM lfa1 WHERE lifnr = @iv_num INTO @rv.
+    ENDIF.
+    IF sy-subrc <> 0.
+      CLEAR rv.
     ENDIF.
   ENDMETHOD.
 
@@ -7739,8 +7756,10 @@ CLASS lcl_ul DEFINITION FINAL.
     "! The address fields the business partner interface has no place for
     "! (TY_FLD-BAS: ADRC-EXTENSION1 / -EXTENSION2, which the LSMW object
     "! BIG_XK01_VENGEN filled): written to the record's address with SAP's
-    "! address services once the record is saved. What does not arrive is
-    "! said here with its reason, and found again by VERIFY.
+    "! address services once the record is saved - to the record's own
+    "! address (KNA1 / LFA1-ADRNR) and to its business partner's, where
+    "! that is another one. What does not arrive is said here with its
+    "! reason, and found again by VERIFY.
     CLASS-METHODS addr_direct
       IMPORTING is_obj TYPE ty_obj
                 iv_num TYPE string
@@ -10748,14 +10767,35 @@ ELSE |The value does not fit the field { is_chg-fld-api } of SAP's interface| ) 
     DATA lv_why TYPE string.
     CLEAR lv_why.
 
-    " The address a change of address is sent to: the one the customer /
-    " supplier shares with its business partner.
-    DATA(lv_adr) = lcl_cfg=>std_addr_no( CONV lifnr( iv_num ) ).
-    IF lv_adr IS INITIAL.
+    " The addresses the value belongs on. First the record's own
+    " (KNA1-ADRNR / LFA1-ADRNR): the one XD02 / XK02 and the LSMW wrote,
+    " the one every program reads and the one VERIFY looks at. Then the
+    " address of its business partner (BUT020), where that is another
+    " number - a customer / supplier and its partner each have an address
+    " of their own, kept alike by SAP for the fields the partner's address
+    " has, and these fields are not among them.
+    " Until 16.12.2026 the value went to the partner's address alone: the
+    " address services saved it there without an error and the supplier's
+    " address stayed as it was - "NOT taken over" on three new suppliers
+    " and on the change of two existing ones (CCBJI, M4R, 15./16.12.2026).
+    DATA lt_adr TYPE STANDARD TABLE OF ad_addrnum WITH EMPTY KEY.
+    DATA lv_adr TYPE ad_addrnum.
+    CLEAR: lt_adr, lv_adr.
+    DATA(lv_own) = lcl_cfg=>own_addr_no( CONV lifnr( iv_num ) ).
+    DATA(lv_bpa) = lcl_cfg=>std_addr_no( CONV lifnr( iv_num ) ).
+    IF lv_own IS NOT INITIAL.
+      APPEND lv_own TO lt_adr.
+    ENDIF.
+    IF lv_bpa IS NOT INITIAL AND lv_bpa <> lv_own.
+      APPEND lv_bpa TO lt_adr.
+    ENDIF.
+    IF lv_own IS INITIAL.
       lv_why = COND string( WHEN lcl_t=>ja = abap_true
 THEN lcl_t=>j( 403 )
-ELSE `the record has no address of its business partner (BUT020)` ).
-    ELSE.
+ELSE `the record has no address of its own (KNA1 / LFA1, field ADRNR)` ).
+      CLEAR lt_adr.
+    ENDIF.
+    LOOP AT lt_adr INTO lv_adr.
       DATA: ls_sel  TYPE addr1_sel,
             ls_val  TYPE addr1_val,
             ls_dat  TYPE addr1_data,
@@ -10764,12 +10804,11 @@ ELSE `the record has no address of its business partner (BUT020)` ).
             lv_chg  TYPE c LENGTH 1,
             lv_miss TYPE string,
             lv_try  TYPE i.
-      " Two attempts, each from an empty memory of the address services and
-      " each read again from the database. The address of a record created
-      " a moment ago is still in that memory as the business partner left
-      " it: ADDR_UPDATE and ADDR_MEMORY_SAVE returned no error and ADRC
-      " stayed as it was - EXTENSION1 of three new suppliers "NOT taken
-      " over" with no reason given (CCBJI, M4R, 15.12.2026).
+      CLEAR: ls_sel, ls_val, ls_dat, lt_err, lv_rc, lv_chg, lv_miss, lv_try.
+      " Two attempts, each from an empty memory of the address services -
+      " the address is read from the database, not as an earlier save left
+      " it there - and each read again from the database afterwards: "no
+      " error" of the address services is not yet a value in ADRC.
       DO 2 TIMES.
         lv_try = sy-index.
         CLEAR: ls_sel, ls_val, ls_dat, lt_err, lv_rc, lv_chg, lv_miss, lv_why.
@@ -10930,7 +10969,11 @@ lcl_t=>j( 419 ) &&
 lcl_t=>j( 420 )
 ELSE |({ lv_try } attempt(s), ADDR_UPDATE: changed "{ lv_chg }", return code "{ lv_rc }")| ).
       ENDIF.
-    ENDIF.
+      " An address that failed stops the rest: the reason is said once.
+      IF lv_why IS NOT INITIAL.
+        EXIT.
+      ENDIF.
+    ENDLOOP.
 
     IF lv_why IS NOT INITIAL.
       " Nothing half done stays behind - neither in the database nor in the

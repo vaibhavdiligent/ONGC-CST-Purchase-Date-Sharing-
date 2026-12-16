@@ -173,9 +173,31 @@ need('ADDR_UPDATE is given the address without reading it first - every field it
      r"CALL FUNCTION 'ADDR_GET'(?:(?!CALL FUNCTION 'ADDR_UPDATE').)*MOVE-CORRESPONDING ls_val TO ls_dat\.")
 need('a value the address services did not write is not said',
      r"IF lv_why IS NOT INITIAL\..*?discard\( \)\..*?CALL FUNCTION 'ADDR_MEMORY_CLEAR'.*?iv_msg = \|NOT written - \{ lv_why \}")
-# ---- CCBJI, M4R, 15.12.2026: EXTENSION1 of three NEW suppliers "NOT taken over", no reason given.
-# The address services returned no error and ADRC stayed as it was: the address of a record created a
-# moment ago is still in their memory as the business partner left it.
+# ---- CCBJI, M4R, 15./16.12.2026: EXTENSION1 "NOT taken over", no reason given - on three new suppliers
+# and on the change of two existing ones. A customer / supplier and its business partner each have an
+# address number of their own (KNA1 / LFA1-ADRNR and BUT020). The value went to the partner's address
+# alone: saved there without an error, while the supplier's own address - the one XK02 and the LSMW
+# wrote, every program reads and VERIFY looks at - stayed as it was.
+need('an address field written through the address services does not go to the record\'s own address '
+     '(KNA1 / LFA1-ADRNR) - it is saved on the business partner\'s address alone and the customer / supplier '
+     'keeps its old value',
+     r"METHOD addr_direct\..*?DATA\(lv_own\) = lcl_cfg=>own_addr_no\( CONV [\w@]+\( iv_num \) \)\.\s*\n"
+     r"\s*DATA\(lv_bpa\) = lcl_cfg=>std_addr_no\( CONV [\w@]+\( iv_num \) \)\.\s*\n"
+     r"\s*IF lv_own IS NOT INITIAL\.\s*\n\s*APPEND lv_own TO lt_adr\.\s*\n\s*ENDIF\.\s*\n"
+     r"\s*IF lv_bpa IS NOT INITIAL AND lv_bpa <> lv_own\.\s*\n\s*APPEND lv_bpa TO lt_adr\.\s*\n\s*ENDIF\.")
+need('a record without an address of its own is written on its partner\'s address and reported as done',
+     r"IF lv_own IS INITIAL\.\s*\n\s*lv_why = `the record has no address of its own[^\n]*\n\s*CLEAR lt_adr\.")
+need('the addresses of a record are not each written, read again and reported - one of them is left out',
+     r"LOOP AT lt_adr INTO lv_adr\.(?:(?!ENDLOOP\.\s*\n\s*\n\s*IF lv_why IS NOT INITIAL).)*ls_sel-addrnumber = lv_adr\."
+     r"(?:(?!ENDMETHOD).)*lv_miss = addr_missing\( iv_adr = lv_adr it_bas = lt_bas \)\.(?:(?!ENDMETHOD).)*"
+     r"IF lv_why IS NOT INITIAL\.\s*\n\s*EXIT\.\s*\n\s*ENDIF\.\s*\n\s*ENDLOOP\.")
+need('the list of addresses of one record is not emptied for the next record',
+     r"DATA lt_adr TYPE STANDARD TABLE OF ad_addrnum WITH EMPTY KEY\.\s*\n\s*DATA lv_adr TYPE ad_addrnum\.\s*\n\s*CLEAR: lt_adr, lv_adr\.")
+need('OWN_ADDR_NO does not read the address number of the customer / supplier itself, or uses a miss',
+     r"METHOD own_addr_no\.\s*\n\s*CLEAR rv\.\s*\n\s*IF gc_side = 'C'\.\s*\n\s*SELECT SINGLE adrnr FROM kna1 WHERE kunnr = @iv_num INTO @rv\.\s*\n"
+     r"\s*ELSE\.\s*\n\s*SELECT SINGLE adrnr FROM lfa1 WHERE lifnr = @iv_num INTO @rv\.\s*\n\s*ENDIF\.\s*\n"
+     r"\s*IF sy-subrc <> 0\.\s*\n\s*CLEAR rv\.")
+# ---- the same days: "no error" of the address services is not yet a value in ADRC
 need('the address services work on what an earlier save left in their memory - the memory is not emptied before '
      'the address is read (ADDR_MEMORY_CLEAR before ADDR_GET, in every attempt)',
      r"METHOD addr_direct\..*?DO 2 TIMES\.(?:(?!CALL FUNCTION 'ADDR_GET').)*CALL FUNCTION 'ADDR_MEMORY_CLEAR'\s*\n\s*EXPORTING\s*\n"

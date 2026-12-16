@@ -294,7 +294,7 @@
   "SAP's interface has no place for {1} in this part of the record": "SAP のインタフェースには、レコードのこの区分に {1} を設定する場所がありません",
   "SAP's interface has no change flag for {1} - it would ignore the value": "SAP のインタフェースには {1} の変更フラグがありません - 値は無視されます",
   "The value does not fit the field {1} of SAP's interface": "値が SAP のインタフェースの項目 {1} に入りません",
-  "the record has no address of its business partner (BUT020)": "レコードにビジネスパートナの住所 (BUT020) がありません",
+  "the record has no address of its own (KNA1 / LFA1, field ADRNR)": "レコード自体の住所がありません (KNA1 / LFA1、項目 ADRNR)",
   "address {1} could not be read (ADDR_GET, return code {2})": "住所 {1} を読み込めません (ADDR_GET、リターンコード {2})",
   "SAP's address services have no field {1}": "SAP の住所サービスに項目 {1} がありません",
   "address {1} could not be changed (ADDR_UPDATE, return code {2})": "住所 {1} を変更できません (ADDR_UPDATE、リターンコード {2})",

@@ -2113,6 +2113,11 @@ CLASS lcl_cfg DEFINITION FINAL.
     CLASS-METHODS std_addr_guid
       IMPORTING VALUE(iv_num) TYPE @@NUMTYPE@@
       RETURNING VALUE(rv)     TYPE bu_address_guid.
+    "! The record's own address (KNA1-ADRNR / LFA1-ADRNR). It need not be
+    "! its business partner's: each has an address number of its own.
+    CLASS-METHODS own_addr_no
+      IMPORTING VALUE(iv_num) TYPE @@NUMTYPE@@
+      RETURNING VALUE(rv)     TYPE ad_addrnum.
     " The number of that address - the one STD_ADDR_GUID names by its GUID.
     CLASS-METHODS std_addr_no
       IMPORTING VALUE(iv_num) TYPE @@NUMTYPE@@
@@ -2342,6 +2347,18 @@ CLASS lcl_cfg IMPLEMENTATION.
       IF sy-subrc <> 0.
         CLEAR rv.
       ENDIF.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD own_addr_no.
+    CLEAR rv.
+    IF gc_side = 'C'.
+      SELECT SINGLE adrnr FROM kna1 WHERE kunnr = @iv_num INTO @rv.
+    ELSE.
+      SELECT SINGLE adrnr FROM lfa1 WHERE lifnr = @iv_num INTO @rv.
+    ENDIF.
+    IF sy-subrc <> 0.
+      CLEAR rv.
     ENDIF.
   ENDMETHOD.
 
