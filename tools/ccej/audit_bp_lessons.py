@@ -269,9 +269,37 @@ need('the template for new records refuses fields of several repeating parts - a
 # ---- a sample for new records (Create, with numbers) with several repeating parts (11.12.2026, Q4R)
 need('a sample for new records with fields of several repeating parts is refused - "Fields of one repeating part '
      'per file only" (CCBJI, Q4R, variant TEST1_CREAT_DO, 11.12.2026)',
-     r"IF lv_err IS NOT INITIAL AND p_crt = abap_true AND lv_free = abap_false\.\s*\n\s*CLEAR: lt_fld, lv_act, lv_err, lt_unk\.\s*\n"
+     r"IF lv_err IS NOT INITIAL AND lv_free = abap_false\.\s*\n\s*CLEAR: lt_fld, lv_act, lv_err, lt_unk\.\s*\n"
      r"\s*lcl_sel=>complete\( EXPORTING it_names\s*= lcl_sel=>names\( \)\s*\n\s*iv_create\s*= p_crt\s*\n\s*iv_free\s*= abap_true"
-     r".*?lv_first = xsdbool\( lv_err IS INITIAL \)\.")
+     r".*?lv_first = xsdbool\( lv_err IS INITIAL AND p_crt = abap_true \)\.")
+# ---- a download of existing records (Change) with several repeating parts (16.12.2026, M4R)
+need('a download of existing records with fields of several repeating parts is refused - "Fields of one repeating '
+     'part per file only" (CCBJI, M4R, 16.12.2026: all 549 fields; 11 fields with bank details and partner functions)',
+     r"lv_first = xsdbool\( lv_err IS INITIAL AND p_crt = abap_true \)\.\s*\n\s*lv_stack = xsdbool\( lv_err IS INITIAL AND p_crt = abap_false \)\.")
+need('such a download is laid out by one of its repeating parts - the entries of the other parts are lost or doubled',
+     r"IF lv_stack = abap_true\.\s*\n(\s*\".*\n)*\s*CLEAR lv_rep\.")
+need('such a download does not give every entry of every repeating part a row of its own',
+     r"IF lv_stack = abap_true\.\s*\n(\s*\".*\n)*\s*LOOP AT lt_rg INTO DATA\(lv_rg\)\.(?:(?!ENDMETHOD).)*?"
+     r"LOOP AT lo_db->records\( iv_grp = lv_rg iv_num = lv_n \) INTO DATA\(ls_se\)\.(?:(?!ENDMETHOD).)*?rgrp = lv_rg\s*\n\s*rkey = ls_se-key \) TO lt_slot\.")
+need('a row of one entry carries the key of a company code / organisation the entry does not hang on',
+     r"ckey = COND #\( WHEN lv_rpar = 'COMP' THEN lv_spk \)\s*\n\s*skey = COND #\( WHEN lv_rpar = 'SALE' OR lv_rpar = 'PURC' THEN lv_spk \)")
+need('a row of one entry shows the cells of another repeating part - read back, its entry is taken twice',
+     r"CLEAR lr_v\.\s*\n\s*IF NOT \( lv_stack = abap_true AND lcl_cat=>grp\( ls_f-grp \)-rep = abap_true\s*\n"
+     r"\s*AND ls_f-grp <> ls_slot-rgrp \)\.\s*\n\s*lr_v = lo_db->value\(")
+need('a company code / organisation without an entry gets no row in such a download although the file has its fields',
+     r"IF lv_cgrp IS NOT INITIAL AND lv_cdata = abap_true\.(?:(?!ENDMETHOD).)*?APPEND VALUE #\( ckey = ls_sc-key \) TO lt_slot\."
+     r"(?:(?!ENDMETHOD).)*?IF lv_sgrp IS NOT INITIAL AND lv_sdata = abap_true\.(?:(?!ENDMETHOD).)*?APPEND VALUE #\( skey = ls_ss-key \) TO lt_slot\.")
+need('a download with one row per entry does not say so',
+     r"WHEN lv_stack = abap_true\s*\n\s*THEN ` - one row per entry")
+# ---- CCBJI, 16.12.2026: the "data line" fields are taken out of both programs
+need('a field CCBJI took out of the programs is offered again (ADRC-EXTENSION1 / -EXTENSION2, LFA1 / KNA1-DATLT, -TELTX)',
+     r"METHOD add\.(?:(?!ENDMETHOD).)*IF retired\( is_f-name \) = abap_true\.\s*\n\s*INSERT VALUE #\( name = is_f-name(?:(?!ENDMETHOD).)*"
+     r"INTO TABLE mt_why\.\s*\n\s*RETURN\.")
+need('the list of fields taken out of the programs is not complete',
+     r"METHOD retired\.(?:(?!ENDMETHOD).)*`ADRC-EXTENSION1`(?:(?!ENDMETHOD).)*`ADRC-EXTENSION2`(?:(?!ENDMETHOD).)*`LFA1-DATLT`"
+     r"(?:(?!ENDMETHOD).)*`LFA1-TELTX`(?:(?!ENDMETHOD).)*`KNA1-DATLT`(?:(?!ENDMETHOD).)*`KNA1-TELTX`")
+need('a saved choice still holds a field taken out of the programs - the download says "chosen field(s) are not known"',
+     r"METHOD chosen\.(?:(?!ENDMETHOD).)*IF lcl_cat=>retired\( condense\( CONV string\( ls_s-low \) \) \) = abap_true\.\s*\n\s*CONTINUE\.")
 need('a sample with several repeating parts is laid out by one of them - the other parts\' cells take that part\'s key',
      r"IF lv_first = abap_true\.\s*\n(\s*\".*\n)*\s*CLEAR lv_rep\.")
 need('a sample with several repeating parts does not show the first entry of each part',

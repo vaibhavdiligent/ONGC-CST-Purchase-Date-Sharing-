@@ -130,6 +130,21 @@
 *&     Until 11.12.2026 it was refused with "Fields of one repeating part
 *&     per file only", although the same choice without a number was
 *&     written (Q4R, variant TEST1_CREAT_DO).
+*&   - A download of existing records (Change) may hold fields of several
+*&     repeating parts as well: it is written with one row per entry
+*&     (bank account, partner function ...), the cells of the other parts
+*&     empty in that row, and says so. The upload reads it as it is; such
+*&     a file has no ACTION column when it has more than one repeating
+*&     part - entries are changed or added, a deletion takes a file of
+*&     that one part. Until 16.12.2026 it was refused with "Fields of one
+*&     repeating part per file only" (M4R: all fields; bank details with
+*&     partner functions).
+*&   - The "data line" fields are taken out on CCBJI's decision of
+*&     16.12.2026: ADRC-EXTENSION1 / -EXTENSION2, LFA1 / KNA1-DATLT and
+*&     -TELTX. They are discontinued in S/4HANA - no field on the BP
+*&     screens, no place in the business partner interface. Not offered;
+*&     a saved choice loses them; a file with a value in such a column is
+*&     refused with the reason (LCL_CAT=>RETIRED).
 *&   - Customer: the driver's transportation planning point of SAP
 *&     Direct Store Delivery (/DSD/RP_DRVTPLST-TPLST; LSMW object
 *&     XD02_CCEJ_TPPT, column TPLST_01) is offered (14.12.2026). It is no

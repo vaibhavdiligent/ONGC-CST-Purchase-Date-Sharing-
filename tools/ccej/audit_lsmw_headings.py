@@ -45,6 +45,11 @@ ADRC = ['NAME1', 'NAME2', 'NAME3', 'NAME4', 'NAME_CO', 'SORT1', 'SORT2', 'TITLE'
         'TIME_ZONE', 'TAXJURCODE', 'DEFLT_COMM', 'EXTENSION1', 'EXTENSION2',
         'PO_BOX_LOC', 'PO_BOX_REG', 'PO_BOX_CTY', 'PO_BOX_NUM', 'POST_CODE3', 'HOME_CITY', 'DONT_USE_S',
         'DONT_USE_P', 'REGIOGROUP']
+# Fields CCBJI took out of the programs (LCL_CAT=>RETIRED, 16.12.2026): read from the program itself.
+_ret = re.search(r"METHOD retired\.(.*?)ENDMETHOD\.", CAT, re.S)
+RETIRED = set(re.findall(r"`([A-Z0-9_/]+-[A-Z0-9_/]+)`", _ret.group(1))) if _ret else set()
+if not RETIRED:
+    fail.append('LCL_CAT=>RETIRED not found or empty - the fields taken out of the programs are read as offered')
 NOTES = {'ADRC-REMARK': 'REMARK'}                       # the address notes (ADD_ADDR, from ADRCT)
 # Fields named by TABLE-FIELD only (LCL_CAT: QUAL) - their field name alone means another field.
 QUAL = {'ADR2-COUNTRY': 'COUNTRY', 'ADR2-FLGDEFAULT': 'FLGDEFAULT', 'ADR2-FLG_NOUSE': 'FLG_NOUSE',
@@ -152,6 +157,8 @@ def catalogue(side):
             if r['Custom field in API'] not in ('Standard field', 'In API (data + X flag)'):
                 continue
             P.setdefault(p, f)
+    for _n in RETIRED:
+        P.pop(_n, None)
     return P
 
 

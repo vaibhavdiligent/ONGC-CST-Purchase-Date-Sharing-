@@ -94,6 +94,11 @@ for side, sname in (('C', 'Customer'), ('V', 'Vendor')):
                 pfix.add(f'PARVW_{n[-2:]} (partner function - unless the column is filled)')
             else:
                 code = how.split(' ')[1].split(':')[0] if ' ' in how else how
+                if any(x.split('-', 1)[1] == n for x in ns['RETIRED']):
+                    bad.append((n, r['Label'], 'Leave empty',
+                                'Taken out of the programs on 16.12.2026 (CCBJI): the "data line" fields of the old '
+                                'address screen are discontinued in S/4HANA'))
+                    continue
                 bad.append((n, r['Label'], {'MULTI': 'Reshape', 'TEXT': 'Rename', 'TWO': 'Rename', 'OPEN': 'Rename'}
                             .get(code, 'Leave empty'), WHY.get(code, how)))
         # ---- the structure, as CHECK_COLS sees a file in LSMW layout: every part the file has data for

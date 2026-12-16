@@ -48,6 +48,11 @@ CLASS lcl_sel IMPLEMENTATION.
 
   METHOD chosen.
     LOOP AT s_fld INTO DATA(ls_s) WHERE sign = 'I' AND option = 'EQ'.
+      " A field taken out of the program since the choice was saved (a
+      " variant with ADRC-EXTENSION1) is not part of the choice any more.
+      IF lcl_cat=>retired( condense( CONV string( ls_s-low ) ) ) = abap_true.
+        CONTINUE.
+      ENDIF.
       APPEND condense( CONV string( ls_s-low ) ) TO rt.
     ENDLOOP.
   ENDMETHOD.
@@ -424,9 +429,9 @@ CLASS lcl_dl IMPLEMENTATION.
     " contact person, tax classification ...) side by side in one row. There
     " is nothing of SAP to lay out in it, and the upload reads such a row
     " (CCBJI, 10.12.2026: "all fields chosen to create a vendor - the system
-    " does not allow it"). A download of existing records keeps the rule of
-    " one repeating part per file: two bank accounts and five partner
-    " functions of one record do not fit side by side.
+    " does not allow it"). Existing records are another matter: two bank
+    " accounts and five partner functions of one record do not fit side by
+    " side - see LV_STACK below.
     DATA(lv_free) = xsdbool( p_crt = abap_true AND s_num[] IS INITIAL AND s_bp[] IS INITIAL ).
     lcl_sel=>complete( EXPORTING it_names   = lcl_sel=>names( )
                                  iv_create  = p_crt
@@ -442,10 +447,19 @@ CLASS lcl_dl IMPLEMENTATION.
     " 2839000004). The sample is a row to start a new record from, and a new
     " record takes one entry of each part per row: the file is written with
     " the FIRST entry of each repeating part, one row per company code /
-    " organisation - and says so. A download of existing records to change
-    " them keeps the rule: all their entries cannot stand side by side.
+    " organisation - and says so.
+    " A download of existing records to change them (Change) and fields of
+    " several repeating parts, or of a repeating part next to another
+    " part's fields: refused until 16.12.2026 with the same message (CCBJI,
+    " M4R: all 549 fields, and 11 fields with bank details and partner
+    " functions). All entries of a record cannot stand side by side, but
+    " they can stand one below the other: one row per entry, the cells of
+    " the other repeating parts empty in it (LV_STACK). The upload reads
+    " such a file as it is - an empty cell changes nothing, and a row
+    " names an entry only of the part whose key cells it fills.
     DATA(lv_first) = abap_false.
-    IF lv_err IS NOT INITIAL AND p_crt = abap_true AND lv_free = abap_false.
+    DATA(lv_stack) = abap_false.
+    IF lv_err IS NOT INITIAL AND lv_free = abap_false.
       CLEAR: lt_fld, lv_act, lv_err, lt_unk.
       lcl_sel=>complete( EXPORTING it_names   = lcl_sel=>names( )
                                    iv_create  = p_crt
@@ -454,7 +468,8 @@ CLASS lcl_dl IMPLEMENTATION.
                                    ev_action  = lv_act
                                    ev_err     = lv_err
                                    et_unknown = lt_unk ).
-      lv_first = xsdbool( lv_err IS INITIAL ).
+      lv_first = xsdbool( lv_err IS INITIAL AND p_crt = abap_true ).
+      lv_stack = xsdbool( lv_err IS INITIAL AND p_crt = abap_false ).
     ENDIF.
     IF lv_err IS NOT INITIAL.
       MESSAGE lv_err TYPE 'S' DISPLAY LIKE 'E'.
@@ -476,6 +491,11 @@ CLASS lcl_dl IMPLEMENTATION.
     IF lv_first = abap_true.
       " No part decides the rows: one row per company code / organisation,
       " each repeating part with its first entry there (FIRST_ENTRY).
+      CLEAR lv_rep.
+    ENDIF.
+    IF lv_stack = abap_true.
+      " No one part decides the rows either: every repeating part of the
+      " file gets its rows, one per entry.
       CLEAR lv_rep.
     ENDIF.
     " ACTION follows the last key column.
@@ -542,16 +562,81 @@ CLASS lcl_dl IMPLEMENTATION.
         ENDLOOP.
       ENDIF.
 
+      " One row per entry (LV_STACK): the repeating parts of the file in
+      " the order of its columns, and whether the file has a field of the
+      " company code / of the sales area or purchasing organisation itself.
+      DATA lt_rg TYPE STANDARD TABLE OF ty_grp WITH EMPTY KEY.
+      CLEAR lt_rg.
+      DATA(lv_cdata) = abap_false.
+      DATA(lv_sdata) = abap_false.
+      LOOP AT lt_fld INTO ls_f.
+        IF lcl_cat=>grp( ls_f-grp )-rep = abap_true.
+          IF NOT line_exists( lt_rg[ table_line = ls_f-grp ] ).
+            APPEND ls_f-grp TO lt_rg.
+          ENDIF.
+          CONTINUE.
+        ENDIF.
+        IF ls_f-key = abap_true.
+          CONTINUE.
+        ENDIF.
+        CASE lcl_cat=>root_of( ls_f-grp ).
+          WHEN 'COMP'.
+            lv_cdata = abap_true.
+          WHEN 'SALE' OR 'PURC'.
+            lv_sdata = abap_true.
+        ENDCASE.
+      ENDLOOP.
+
       LOOP AT lt_nums INTO DATA(lv_n).
         " The entries one row stands for.
         TYPES: BEGIN OF ty_slot,
                  ckey TYPE string,   " company code key
                  skey TYPE string,   " sales / purchasing key
+                 rgrp TYPE ty_grp,   " the repeating part of the row (one row per entry)
                  rkey TYPE string,   " repeating entry key
                END OF ty_slot.
         DATA lt_slot TYPE STANDARD TABLE OF ty_slot WITH EMPTY KEY.
         CLEAR lt_slot.
-        IF lv_rep IS NOT INITIAL.
+        IF lv_stack = abap_true.
+          " ---- one row per entry of each repeating part. The row carries
+          " the key of what the entry hangs on (its company code, its
+          " purchasing organisation) and nothing of the other one.
+          LOOP AT lt_rg INTO DATA(lv_rg).
+            DATA(lv_rpar) = lcl_cat=>root_of( lv_rg ).
+            DATA(lv_rpn)  = lines( lcl_cat=>key_names( lcl_cat=>grp( lv_rg )-parent ) ).
+            LOOP AT lo_db->records( iv_grp = lv_rg iv_num = lv_n ) INTO DATA(ls_se).
+              IF in_scope( iv_grp = lv_rg iv_key = ls_se-key ) = abap_false.
+                CONTINUE.
+              ENDIF.
+              DATA(lv_spk) = COND string( WHEN lv_rpn > 0 THEN prefix( iv_key = ls_se-key iv_n = lv_rpn ) ).
+              APPEND VALUE #( ckey = COND #( WHEN lv_rpar = 'COMP' THEN lv_spk )
+                              skey = COND #( WHEN lv_rpar = 'SALE' OR lv_rpar = 'PURC' THEN lv_spk )
+                              rgrp = lv_rg
+                              rkey = ls_se-key ) TO lt_slot.
+            ENDLOOP.
+          ENDLOOP.
+          " A company code / sales area / purchasing organisation no entry
+          " stands for still has its own data: a row of its own, where the
+          " file has a field of it.
+          IF lv_cgrp IS NOT INITIAL AND lv_cdata = abap_true.
+            LOOP AT lo_db->records( iv_grp = lv_cgrp iv_num = lv_n ) INTO DATA(ls_sc).
+              IF in_scope( iv_grp = lv_cgrp iv_key = ls_sc-key ) = abap_false
+                 OR line_exists( lt_slot[ ckey = ls_sc-key ] ).
+                CONTINUE.
+              ENDIF.
+              APPEND VALUE #( ckey = ls_sc-key ) TO lt_slot.
+            ENDLOOP.
+          ENDIF.
+          IF lv_sgrp IS NOT INITIAL AND lv_sdata = abap_true.
+            LOOP AT lo_db->records( iv_grp = lv_sgrp iv_num = lv_n ) INTO DATA(ls_ss).
+              IF in_scope( iv_grp = lv_sgrp iv_key = ls_ss-key ) = abap_false
+                 OR line_exists( lt_slot[ skey = ls_ss-key ] ).
+                CONTINUE.
+              ENDIF.
+              APPEND VALUE #( skey = ls_ss-key ) TO lt_slot.
+            ENDLOOP.
+          ENDIF.
+        ELSEIF lv_rep IS NOT INITIAL.
           DATA(lv_pn) = lines( lcl_cat=>key_names( lcl_cat=>grp( lv_rep )-parent ) ).
           LOOP AT lo_db->records( iv_grp = lv_rep iv_num = lv_n ) INTO DATA(ls_e).
             IF in_scope( iv_grp = lv_rep iv_key = ls_e-key ) = abap_false.
@@ -636,7 +721,14 @@ CLASS lcl_dl IMPLEMENTATION.
                 WHEN lv_g2 = 'COMP'                           THEN ls_slot-ckey
                 WHEN lv_g2 = 'SALE' OR lv_g2 = 'PURC'         THEN ls_slot-skey
                 ELSE `` ).
-              DATA(lr_v) = lo_db->value( is_f = ls_f iv_num = lv_n iv_key = lv_key ).
+              " One row per entry: the cells of another repeating part than
+              " the row's own stay empty - its entries have rows of their own.
+              DATA lr_v TYPE REF TO data.
+              CLEAR lr_v.
+              IF NOT ( lv_stack = abap_true AND lcl_cat=>grp( ls_f-grp )-rep = abap_true
+                       AND ls_f-grp <> ls_slot-rgrp ).
+                lr_v = lo_db->value( is_f = ls_f iv_num = lv_n iv_key = lv_key ).
+              ENDIF.
               IF lr_v IS BOUND.
                 ASSIGN lr_v->* TO FIELD-SYMBOL(<lv_v>).
                 " An amount as the screen shows it, in its currency.
@@ -691,7 +783,9 @@ CLASS lcl_dl IMPLEMENTATION.
       DATA(lv_done) = |{ lines( lt_rows ) } rows, { lines( lt_head ) } columns{ lv_added } written to | &&
                       |{ p_file }{ lv_nl }| &&
                       |{ COND string( WHEN lv_first = abap_true
-                                      THEN ` - sample: the first entry of each repeating part` ) }|.
+                                      THEN ` - sample: the first entry of each repeating part` ) }| &&
+                      |{ COND string( WHEN lv_stack = abap_true
+                                      THEN ` - one row per entry (bank account, partner function ...); the cells of the other parts are empty in that row` ) }|.
       IF lv_nolink > 0.
         MESSAGE lv_done TYPE 'S' DISPLAY LIKE 'W'.
       ELSE.

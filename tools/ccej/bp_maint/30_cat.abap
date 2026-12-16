@@ -38,6 +38,12 @@ CLASS lcl_cat DEFINITION FINAL.
                 ev_lsmw TYPE string.
     " The number column: KNA1-KUNNR or LFA1-LIFNR.
     CLASS-METHODS num_name RETURNING VALUE(rv) TYPE string.
+    "! A field taken out of the program on the customer's decision: not
+    "! offered, not taken from a saved choice, and refused in a file with
+    "! its reason.
+    CLASS-METHODS retired
+      IMPORTING iv_name   TYPE clike
+      RETURNING VALUE(rv) TYPE abap_bool.
     " An address field of the API (BAPIAD1VL name) that goes to the business
     " partner's own data, not to its address: name, search terms, title.
     CLASS-METHODS own_of_bp
@@ -295,7 +301,30 @@ CLASS lcl_cat IMPLEMENTATION.
     IF line_exists( mt_fld[ name = is_f-name ] ).
       RETURN.
     ENDIF.
+    " A field taken out of the program is not offered, and a file that
+    " still has its column is told why (see RETIRED).
+    IF retired( is_f-name ) = abap_true.
+      INSERT VALUE #( name = is_f-name
+                      text = |{ is_f-name } is not maintained by this program any more. | &&
+                             |The "data line" fields of the old address screen are discontinued in S/4HANA (taken out 16.12.2026). | &&
+                             |Remove the column or leave it empty| ) INTO TABLE mt_why.
+      RETURN.
+    ENDIF.
     APPEND is_f TO mt_fld.
+  ENDMETHOD.
+
+  METHOD retired.
+    " The "data line" of the ECC address screen and what stood next to it:
+    " ADRC-EXTENSION1 / -EXTENSION2 (data line, telebox) and the data line /
+    " teletex number of the customer / supplier itself. The BP screens of
+    " S/4HANA have no such fields and the business partner interface has
+    " no place for them; written past it, the value never showed where the
+    " users look ("NOT taken over", CCBJI, M4R, 10. - 16.12.2026). Taken
+    " out on CCBJI's decision of 16.12.2026 - for both programs.
+    DATA(lv_n) = to_upper( condense( iv_name ) ).
+    rv = xsdbool( lv_n = `ADRC-EXTENSION1` OR lv_n = `ADRC-EXTENSION2`
+               OR lv_n = `LFA1-DATLT` OR lv_n = `LFA1-TELTX`
+               OR lv_n = `KNA1-DATLT` OR lv_n = `KNA1-TELTX` ).
   ENDMETHOD.
 
   METHOD ddic.
