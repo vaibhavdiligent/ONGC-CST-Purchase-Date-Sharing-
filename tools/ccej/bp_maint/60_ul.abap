@@ -2840,10 +2840,20 @@ CLASS lcl_ul IMPLEMENTATION.
         CATCH cx_sy_dyn_call_illegal_func INTO DATA(lx_mc).
           lv_why = |{ lv_why }; { lx_mc->get_text( ) }|.
       ENDTRY.
+      " The record's own address is written and read again by then when
+      " it is the partner's address that failed: said as that. "NOT
+      " written" is for the address of the record itself.
+      DATA(lv_only_bp) = xsdbool( lv_own IS NOT INITIAL AND lv_adr IS NOT INITIAL AND lv_adr <> lv_own ).
+      DATA(lv_say) = |NOT written - { lv_why }. Enter the value in BP (address)|.
+      IF lv_only_bp = abap_true.
+        lv_say = |Written to the address of the record ({ lv_own }). On the address of its business partner | &&
+                 |({ lv_adr }) the value was not changed: { lv_why }|.
+      ENDIF.
       LOOP AT lt_bas INTO ls_bc.
         mo_log->add( iv_row = ls_bc-row iv_obj = iv_obj iv_part = lv_part iv_field = ls_bc-fld-name
-                     iv_old = ls_bc-oldx iv_new = ls_bc-newx iv_type = 'W'
-                     iv_msg = |NOT written - { lv_why }. Enter the value in BP (address)| ).
+                     iv_old = ls_bc-oldx iv_new = ls_bc-newx
+                     iv_type = COND #( WHEN lv_only_bp = abap_true THEN 'I' ELSE 'W' )
+                     iv_msg = lv_say ).
       ENDLOOP.
     ELSE.
       " Written: nothing of this record's address stays in the memory of

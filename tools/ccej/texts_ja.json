@@ -308,6 +308,8 @@
   "The memory of the address services could not be emptied after address {1} was written ({2}). ": "住所 {1} の更新後に住所サービスのメモリを初期化できませんでした ({2})。",
   "Check the address fields of the records after {1} in BP": "{1} より後のレコードの住所項目を BP で確認してください",
   "a row valid today (table ADRC)": "本日有効な行 (テーブル ADRC)",
+  "Written to the address of the record ({1}). On the address of its business partner ": "レコード自体の住所 ({1}) には更新されました。ビジネスパートナの住所 ",
+  "({1}) the value was not changed: {2}": "({1}) の値は変更されませんでした: {2}",
   "{1}; the memory of the address services could not be emptied": "{1}。住所サービスのメモリを初期化できませんでした",
   "NOT written - {1}. Enter the value in BP (address)": "更新されていません - {1}。BP (住所) で値を入力してください",
   "table {1} has no field TPLST": "テーブル {1} に項目 TPLST がありません",

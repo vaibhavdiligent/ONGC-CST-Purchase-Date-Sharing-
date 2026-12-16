@@ -172,7 +172,13 @@ need('an address field the LSMW filled and the business partner interface has no
 need('ADDR_UPDATE is given the address without reading it first - every field it is not given is emptied',
      r"CALL FUNCTION 'ADDR_GET'(?:(?!CALL FUNCTION 'ADDR_UPDATE').)*MOVE-CORRESPONDING ls_val TO ls_dat\.")
 need('a value the address services did not write is not said',
-     r"IF lv_why IS NOT INITIAL\..*?discard\( \)\..*?CALL FUNCTION 'ADDR_MEMORY_CLEAR'.*?iv_msg = \|NOT written - \{ lv_why \}")
+     r"IF lv_why IS NOT INITIAL\..*?discard\( \)\..*?CALL FUNCTION 'ADDR_MEMORY_CLEAR'.*?DATA\(lv_say\) = \|NOT written - \{ lv_why \}"
+     r".*?LOOP AT lt_bas INTO ls_bc\.\s*\n\s*mo_log->add\([^.]*?iv_msg = lv_say \)\.")
+need('a failure on the business partner\'s address is reported as "NOT written" although the record\'s own address holds '
+     'the value - or a failure on the record\'s own address is played down to an information',
+     r"DATA\(lv_only_bp\) = xsdbool\( lv_own IS NOT INITIAL AND lv_adr IS NOT INITIAL AND lv_adr <> lv_own \)\.\s*\n"
+     r"\s*DATA\(lv_say\) = \|NOT written[^\n]*\n\s*IF lv_only_bp = abap_true\.\s*\n\s*lv_say = \|Written to the address of the record"
+     r".*?iv_type = COND #\( WHEN lv_only_bp = abap_true THEN 'I' ELSE 'W' \)")
 # ---- CCBJI, M4R, 15./16.12.2026: EXTENSION1 "NOT taken over", no reason given - on three new suppliers
 # and on the change of two existing ones. A customer / supplier and its business partner each have an
 # address number of their own (KNA1 / LFA1-ADRNR and BUT020). The value went to the partner's address
@@ -222,7 +228,7 @@ need('ADDR_MISSING does not compare the fields the address services were given',
      r"METHOD addr_missing\.(?:(?!ENDMETHOD).)*LOOP AT it_bas INTO DATA\(ls_b\)\.(?:(?!ENDMETHOD).)*"
      r"IF to_upper\( \|\{ <lv_db> \}\| \) <> to_upper\( \|\{ <lv_nw> \}\| \)\.\s*\n\s*rv = COND")
 need('the address of a record stays in the memory of the address services for the record that follows',
-     r"iv_msg = \|NOT written - \{ lv_why \}[^\n]*\n\s*ENDLOOP\.\s*\n\s*ELSE\.\s*\n\s*TRY\.\s*\n\s*CALL FUNCTION 'ADDR_MEMORY_CLEAR'"
+     r"iv_msg = lv_say \)\.\s*\n\s*ENDLOOP\.\s*\n\s*ELSE\.\s*\n\s*TRY\.\s*\n\s*CALL FUNCTION 'ADDR_MEMORY_CLEAR'"
      r"(?:(?!ENDTRY).)*IF sy-subrc <> 0\.\s*\n\s*lcl_note=>add\((?:(?!ENDTRY).)*CATCH cx_sy_dyn_call_illegal_func INTO DATA\(lx_mc2\)\.\s*\n"
      r"\s*lcl_note=>add\(")
 need('such a field is placed in the request to the business partner interface as well',
