@@ -152,13 +152,13 @@ current KATR10 is read again from KNA1 (another user may have changed it).
 - Billing types from SM30 table `YRVA_GST_BILTYP` (sign + / –).
 - Reconciliation note: on an individual line (KVGR2 blank), if the invoice total differs from
   YCIS_APPRVL-LFT_QTY the Remarks say "invoice qty … differs from lifted qty … – check
-  YRVA_GST_BILTYP". Typical cause: CS sales ZP06/20 (32,203 documents Apr–Nov 2026) are not
-  counted, so the whole discount would go to the GAIL plants. **ZP06/20 must be decided by GAIL
-  before go-live** – the GST credit note may only cover the quantity sold under GAIL GSTIN.
+  YRVA_GST_BILTYP". Typical cause: a billing type or channel missing from YRVA_GST_BILTYP.
 
 **Deviations from GAIL's mail answers (to confirm):**
-- Billing types: GAIL listed ZP01, ZP02, ZFST. Counted: ZP01 only – ZP02/40 is the stock transfer
-  to the CS (sold-to = CS plant), ZFST has no documents.
+- Billing types (GAIL 16.12.2026, corrects the 14.12 list): **ZP01** sale from Pata, **ZP06** sale
+  from CS warehouse, **ZFST** sale from GAIL-owned warehouse; returns **RE**. **Not ZP02** (stock
+  transfer). ZFST has no documents in PDR yet – its channel is assumed 10; add ZFST/20 in SM30 if
+  QAR shows channel 20.
 - DMS customer link: GAIL answered "No"; the document is linked to KNA1 because QAI is customised
   with that object link only. Remove if GAIL insists.
 - Radio button: the list uses a checkbox column with "exactly one row" enforced.
@@ -199,8 +199,15 @@ Example (GAIL requirement): lifted 200 MT = 125 MT plant A + 75 MT plant B, elig
 | SIGN |   | CHAR 1 (`YYGST_SIGN`, values + / −) | + invoice, − return |
 | ACTIVE |   | FLAG | X = used |
 
-Initial entries: `ZP01 10 + X`, `RE 10 − X`, `RE 20 − X`.
-**Not** ZP02/40 (stock transfer to CS). ZP06/20 is added when GAIL confirms (no code change).
+Initial entries (GAIL 16.12.2026): `ZP01 10 + X`, `ZP06 20 + X`, `ZFST 10 + X`, `RE 10 − X`, `RE 20 − X`.
+**Not** ZP02/40 (stock transfer to CS). Further types/channels: SM30 only, no code change.
+ZP06 invoices carry the CS plant (51xx/52xx) – those plants must be allowed for 5000/10 (TVKWZ),
+else the L3 pre-check stops the order.
+
+**N1 (L1) column "GST CN Consent"** (GAIL 16.12.2026: wanted): `YRVG004_QAIS_EXECUTE_N1`, field
+`GST_CONS` (CHAR 3, 'Yes') added at the end of the five list tables, one field-catalogue entry,
+FORM `fill_gst_consent` (one KNA1 read for all listed customers, KATR10 = X). Base: branch
+`claude/yrvg004-23-sync-status-t2y07m`, commit 18970df.
 
 **Table `YRVA_GST_PLSPLIT`** (delivery class A)
 
