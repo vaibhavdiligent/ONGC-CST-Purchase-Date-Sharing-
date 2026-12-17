@@ -793,6 +793,26 @@ need('"does not exist" does not say when the number is the other master record\'
      r"SELECT SINGLE partner FROM but000 WHERE partner = @lv_bp INTO @lv_bp\.\s*IF sy-subrc = 0\..*?"
      r"lt_own = lcl_cfg=>nums_of_bp\( lt_bq \)\.")
 
+# ---- the version on the selection screen (CCBJI, 17.12.2026) -----------------
+# Twice a fault was reported from M4R that the current version no longer had:
+# the system still ran the version before. The screen shows the version, and
+# the version is the date of the newest change note of the header.
+need('the selection screen does not show the program version - a screenshot cannot say which version a '
+     'system runs (CCBJI, M4R, 17.12.2026)',
+     r"SELECTION-SCREEN COMMENT /1\(60\) cm_ver\..*"
+     r"DATA\(lv_ver\) = CONV string\( 'Program version &1'\(035\) \)\.\s*\n\s*"
+     r"REPLACE '&1' IN lv_ver WITH gc_version\.\s*\n\s*cm_ver = lv_ver\.")
+_ver = re.search(r"CONSTANTS gc_version TYPE string VALUE '(\d\d)\.(\d\d)\.(\d{4})(?:/\d+)?'\.", RAW)
+_head = RAW.split('\nREPORT ')[0]
+_dates = [(y, m, d) for d, m, y in re.findall(r'(\d\d)\.(\d\d)\.(20\d\d)', _head)]
+if not _ver:
+    fail.append('the program has no version (GC_VERSION, dd.mm.yyyy)')
+elif _dates and (_ver.group(3), _ver.group(2), _ver.group(1)) != max(_dates):
+    _n = max(_dates)
+    fail.append('the version on the selection screen (%s.%s.%s) is not the date of the newest change note in '
+                'the header (%s.%s.%s) - a changed program would show the version of the one before'
+                % (_ver.group(1), _ver.group(2), _ver.group(3), _n[2], _n[1], _n[0]))
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:

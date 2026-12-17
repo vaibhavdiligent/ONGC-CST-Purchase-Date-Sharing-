@@ -223,6 +223,12 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>035</KEY>
+     <ENTRY>Program version &amp;1</ENTRY>
+     <LENGTH>18</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>040</KEY>
      <ENTRY>Status</ENTRY>
      <LENGTH>6</LENGTH>
@@ -584,6 +590,12 @@
        <KEY>034</KEY>
        <ENTRY>ファイルのビジネスパートナの列 (BP) を読み込めません - 転記は行われていません</ENTRY>
        <LENGTH>80</LENGTH>
+      </item>
+      <item>
+       <ID>I</ID>
+       <KEY>035</KEY>
+       <ENTRY>プログラムバージョン &amp;1</ENTRY>
+       <LENGTH>18</LENGTH>
       </item>
       <item>
        <ID>I</ID>

@@ -17,6 +17,11 @@ CLASS lcl_app IMPLEMENTATION.
     " logon in Japanese, 09.12.2026); the literal is what is shown where the
     " symbol is not maintained.
     bt_fld = 'Choose fields'(008).
+    " The version, so that a screenshot of this screen says which version of
+    " the program the system runs.
+    DATA(lv_ver) = CONV string( 'Program version &1'(035) ).
+    REPLACE '&1' IN lv_ver WITH gc_version.
+    cm_ver = lv_ver.
   ENDMETHOD.
 
   METHOD output.

@@ -1078,6 +1078,9 @@ CASES = [
     ('HONC change: reason of a number that was not added cut off in ZFI_HONC_VEND-MESSAGE - long text first (defect 764)', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py', [('src/zfi_vend_honc.prog.abap', '              message = |Number { lv_dropped } NOT added: SAP refused it at the { lv_tel_stage } - | &&\n                        |enter it in BP| )\n', '              message = |Telephone number { lv_dropped } was not added| )\n')]),
     ('Cipla customer program changed in src/ only, not in its skeleton - the next regeneration throws the change away (General data change, 16.12.2026)', 'src/zsds_cust_tmpl_download.prog.abap', 'cipla/audit_generated.py', [('src/zsds_cust_tmpl_download.prog.abap', 'CLASS lcl_gen IMPLEMENTATION.\n', 'CLASS lcl_gen IMPLEMENTATION.\n  " changed in src/ only\n')]),
     ('HONC change: "added as default mobile" written to the log without reading the entry again', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py', [('src/zfi_vend_honc.prog.abap', "    IF lv_done = abap_true AND lv_r3now = '3'.\n", '    IF lv_done = abap_true.\n')]),
+    # ---- CCBJI, 17.12.2026: the version on the selection screen ----
+    ('CCBJI: selection screen does not show the program version - a fault of the version before reported as "still not resolved" (M4R, 17.12.2026)', 'tools/ccej/bp_maint/70_main.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/70_main.abap', '    cm_ver = lv_ver.\n', '')]),
+    ('CCBJI: program changed, version on the selection screen still that of the version before', 'tools/ccej/bp_maint/10_head.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/10_head.abap', "CONSTANTS gc_version TYPE string VALUE '17.12.2026'.\n", "CONSTANTS gc_version TYPE string VALUE '16.12.2026'.\n")]),
 ]
 
 

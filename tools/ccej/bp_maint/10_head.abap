@@ -145,6 +145,10 @@
 *&     screens, no place in the business partner interface. Not offered;
 *&     a saved choice loses them; a file with a value in such a column is
 *&     refused with the reason (LCL_CAT=>RETIRED).
+*&   - The selection screen shows the program version (GC_VERSION,
+*&     17.12.2026): a screenshot then says which version of the program
+*&     a system runs. CCBJI reported twice from M4R what the version of
+*&     16.12.2026 no longer does - the system still ran the one before.
 *&   - Customer: the driver's transportation planning point of SAP
 *&     Direct Store Delivery (/DSD/RP_DRVTPLST-TPLST; LSMW object
 *&     XD02_CCEJ_TPPT, column TPLST_01) is offered (14.12.2026). It is no
@@ -358,6 +362,12 @@ TYPES: BEGIN OF ty_log,
        END OF ty_log,
        tt_log TYPE STANDARD TABLE OF ty_log WITH EMPTY KEY.
 
+" The version shown on the selection screen: the date of the last change
+" to the program (see the notes in the header), with /2, /3 ... for a
+" further change on that day. tools/ccej/audit_bp_lessons.py holds it to
+" the newest date of those notes.
+CONSTANTS gc_version TYPE string VALUE '17.12.2026'.
+
 CONSTANTS:
   " An empty cell leaves the field as it is - in every file. A cell
   " holding GC_WIPE empties the field. GC_KEEP, the mark for "leave as it
@@ -482,6 +492,9 @@ PARAMETERS: p_file TYPE ty_path LOWER CASE,
             p_xlsx RADIOBUTTON GROUP g2 USER-COMMAND ft DEFAULT 'X',
             p_txt  RADIOBUTTON GROUP g2.
 SELECTION-SCREEN END OF BLOCK b6.
+
+" Which version of the program this is (LCL_APP=>INIT fills it).
+SELECTION-SCREEN COMMENT /1(60) cm_ver.
 
 *----------------------------------------------------------------------*
 * Exception

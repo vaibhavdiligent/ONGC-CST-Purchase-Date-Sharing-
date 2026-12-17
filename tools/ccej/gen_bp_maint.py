@@ -137,6 +137,7 @@ def texts(side):
          '番号またはビジネスパートナも指定してください - 会社コードと組織は出力する明細を絞り込むだけです'),
         ('034', 'The business partner column (BP) of the file cannot be read - nothing was posted',
          'ファイルのビジネスパートナの列 (BP) を読み込めません - 転記は行われていません'),
+        ('035', 'Program version &1', 'プログラムバージョン &1'),
         ('040', 'Status', 'ステータス'),
         ('041', 'Row', '行'),
         ('042', 'Number', '番号'),
