@@ -40,6 +40,18 @@
 *&   back. An empty cell changes nothing; a partner without address gets
 *&   one. The rules are held by tools/audit_vendor_address.py.
 *&
+*& 18.12.2026 (2) - from the CRS test of the MDM team:
+*&   - A new vendor with a number of its own (employee vendors, account
+*&     group Z008): its business partner takes that number too. It did so
+*&     only where the program read the grouping's number range as
+*&     external; in CRS the partners were numbered 161024 ... and BP did
+*&     not find the employee code. A grouping that numbers itself now
+*&     refuses the row, and the log says what to change.
+*&   - Tab "Block_Unblocked": a row is the vendor's block state, as in
+*&     XK05 - a filled cell sets the block, an empty cell removes it. An
+*&     empty cell used to mean "leave alone" and every unblocking row
+*&     ended as "No block indicator supplied - row skipped".
+*&
 *& 18.12.2026 - tab "Vendor creation for All CC", a row whose vendor
 *& exists: its name, address, telephone and e-mail were sent as NEW (a
 *& second address for the partner, with the row's numbers as its default
@@ -3294,6 +3306,10 @@ CLASS lcl_h_create IMPLEMENTATION.
       DATA: lv_newext TYPE abap_bool,
             lv_newbp  TYPE bu_partner.
       CLEAR: lv_newext, lv_newbp.
+      " What the program read about the number range of the BP grouping
+      " (X external, space internal, ? not readable) - for the log only.
+      DATA lv_gkind TYPE c LENGTH 1.
+      CLEAR lv_gkind.
       IF lv_bad = abap_false AND lv_lifnr IS NOT INITIAL
          AND mo_cfg->vend_exists( CONV lifnr( lv_lifnr ) ) = abap_false.
         DATA(lv_gext) = mo_cfg->grp_external( lv_grp ).
@@ -3306,13 +3322,21 @@ CLASS lcl_h_create IMPLEMENTATION.
           lv_bad = abap_true.
         ELSEIF lv_gext = 'X' OR lv_kext = abap_true.
           lv_newext = abap_true.
-          " The partner takes the same number where its grouping takes
-          " numbers from outside; otherwise SAP numbers the partner itself
-          " and the vendor alone gets the number of the file.
-          lv_newbp = COND #( WHEN lv_gext = 'X' THEN lv_lifnr ).
+          lv_gkind  = lv_gext.
+          " The partner takes the vendor's number - always. Until 18.12.2026
+          " it did so only where the program had read the grouping's number
+          " range as external; otherwise SAP numbered the partner itself:
+          " vendors 177269 / 176497 / 178104 / 177732 got partners 161024 to
+          " 161027 (Cipla, CRS), and BP did not find the employee code. A
+          " vendor and its partner under two numbers is not what anybody
+          " asked for. SAP decides whether the grouping takes the number: a
+          " grouping that numbers itself refuses the row, and the log says
+          " what to change (see below the post).
+          lv_newbp = lv_lifnr.
           mo_log->add( iv_row = ls_row-row iv_k1 = lv_lifnr iv_ty = 'I'
                        iv_txt = |Vendor { lv_lifnr ALPHA = OUT } does not exist yet: it is created with this | &&
-                                |number (account group { lv_ktokk }, BP grouping { lv_grp })| ).
+                                |number, and so is its business partner (account group { lv_ktokk }, BP | &&
+                                |grouping { lv_grp })| ).
         ELSE.
           mo_log->add( iv_row = ls_row-row iv_k1 = lv_lifnr iv_ty = 'E'
                        iv_txt = |Vendor { lv_lifnr ALPHA = OUT } does not exist, and it cannot be created with | &&
@@ -3466,6 +3490,21 @@ CLASS lcl_h_create IMPLEMENTATION.
                                    iv_k2 = lv_bukrs iv_k3 = lv_ekorg
                                    is_data = ls_data ).
 
+      " A new vendor with a number of its own that SAP refused, where the
+      " grouping of its partner numbers itself (or could not be read): SAP's
+      " message is about a number, and this says where that comes from.
+      IF lv_ok = abap_false AND lv_newext = abap_true AND lv_gkind <> 'X'.
+        mo_log->add( iv_row = ls_row-row iv_k1 = lv_lifnr iv_ty = 'I'
+                     iv_txt = |The business partner of vendor { lv_lifnr ALPHA = OUT } was to take the same | &&
+                              |number. BP grouping { lv_grp } | &&
+                              COND string( WHEN lv_gkind = '?'
+                                           THEN `has a number range this program could not read`
+                                           ELSE `assigns its numbers itself in this system (internal number range)` ) &&
+                              | - if SAP's message above is about the partner's number, give the grouping an | &&
+                              |external number range (BUCF / SPRO, as the vendor account group has), then | &&
+                              |load the row again| ).
+      ENDIF.
+
       " A vendor created with internal numbering has no number until the
       " save is through. The GUID the header put in the message is the way
       " back to it, so the run says which vendor it made instead of leaving
@@ -3502,6 +3541,14 @@ CLASS lcl_h_create IMPLEMENTATION.
                        iv_k3 = lv_ekorg
                        iv_ty  = COND #( WHEN lv_bp IS INITIAL THEN 'W' ELSE 'S' )
                        iv_txt = lv_made ).
+          " Two numbers for one vendor: said in a line of its own, because
+          " "created as business partner 161024" was read as "created".
+          IF lv_bp IS NOT INITIAL AND lv_bp <> lv_new.
+            mo_log->add( iv_row = ls_row-row iv_k1 = lv_new iv_k2 = lv_bukrs iv_k3 = lv_ekorg iv_ty = 'W'
+                         iv_txt = |The business partner has ANOTHER number than the vendor: in BP search for | &&
+                                  |{ lv_bp ALPHA = OUT }, not for { lv_new ALPHA = OUT }. The BP grouping of | &&
+                                  |account group { lv_ktokk } assigns its own numbers in this system| ).
+          ENDIF.
         ENDIF.
       ENDIF.
 
@@ -4635,47 +4682,142 @@ CLASS lcl_h_blk IMPLEMENTATION.
                               |01 block purchase order, 02 block quotation request and purchase | &&
                               |order, 99 total block| ).
       ENDIF.
-      IF lv_s IS INITIAL AND lv_s1 IS INITIAL AND lv_m IS INITIAL
-         AND lv_m1 IS INITIAL AND lv_q IS INITIAL.
-        mo_log->add( iv_row = ls_row-row iv_k1 = lv_lifnr iv_ty = 'W'
-                     iv_txt = 'No block indicator supplied - row skipped' ).
-        CONTINUE.
+      " ---- the row is the vendor's block state, as XK05 showed it -------
+      " Until 18.12.2026 an empty cell meant "leave alone", and a block was
+      " removed only by UNBLOCK / U / #BLANK# in the cell. The MDM team's
+      " files have the cells of a vendor to be unblocked empty - as the XK05
+      " recording took them, which set every flag of the screen to the
+      " file's value - and each row ended as "No block indicator supplied -
+      " row skipped" (Cipla, CRS, vendors 900003376 to 900003383). Now a
+      " filled cell sets the block and an empty cell removes it, at the
+      " levels the row names: the vendor as a whole always, the company code
+      " and the purchasing organisation where the row gives one. Only what
+      " differs from what the vendor has is sent, and each change is said.
+      DATA: lv_cs   TYPE lfa1-sperr,          " what the vendor has now
+            lv_cm   TYPE lfa1-sperm,
+            lv_cq   TYPE lfa1-sperq,
+            lv_cs1  TYPE lfb1-sperr,
+            lv_cm1  TYPE lfm1-sperm,
+            lv_hasb TYPE abap_bool,
+            lv_hasm TYPE abap_bool,
+            lv_chg  TYPE i.
+      CLEAR: lv_cs, lv_cm, lv_cq, lv_cs1, lv_cm1, lv_hasb, lv_hasm, lv_chg.
+      SELECT SINGLE sperr, sperm, sperq FROM lfa1 WHERE lifnr = @lv_lifnr
+        INTO (@lv_cs, @lv_cm, @lv_cq).
+      IF sy-subrc <> 0.
+        CLEAR: lv_cs, lv_cm, lv_cq.
       ENDIF.
+      IF lv_bukrs IS NOT INITIAL.
+        SELECT SINGLE sperr FROM lfb1 WHERE lifnr = @lv_lifnr AND bukrs = @lv_bukrs INTO @lv_cs1.
+        IF sy-subrc = 0.
+          lv_hasb = abap_true.
+        ELSE.
+          CLEAR lv_cs1.
+        ENDIF.
+      ENDIF.
+      IF lv_ekorg IS NOT INITIAL.
+        SELECT SINGLE sperm FROM lfm1 WHERE lifnr = @lv_lifnr AND ekorg = @lv_ekorg INTO @lv_cm1.
+        IF sy-subrc = 0.
+          lv_hasm = abap_true.
+        ELSE.
+          CLEAR lv_cm1.
+        ENDIF.
+      ENDIF.
+      " What the row wants: a block, or none.
+      DATA(lv_ws)  = xsdbool( lv_s  IS NOT INITIAL AND lv_s  <> gc_clear ).
+      DATA(lv_wm)  = xsdbool( lv_m  IS NOT INITIAL AND lv_m  <> gc_clear ).
+      DATA(lv_ws1) = xsdbool( lv_s1 IS NOT INITIAL AND lv_s1 <> gc_clear ).
+      DATA(lv_wm1) = xsdbool( lv_m1 IS NOT INITIAL AND lv_m1 <> gc_clear ).
+      DATA(lv_wq)  = COND string( WHEN lv_q = gc_clear THEN `` ELSE lv_q ).
 
       DATA ls_data TYPE cvis_ei_extern.
       CLEAR ls_data.
       header( EXPORTING iv_lifnr = lv_lifnr iv_task = gc_u CHANGING cs_data = ls_data ).
 
-      lcl_util=>set( EXPORTING iv_comp = 'SPERR' iv_value = lv_s iv_force = xsdbool( lv_s = gc_clear )
-                     CHANGING  cs_data  = ls_data-vendor-central_data-central-data
-                               cs_datax = ls_data-vendor-central_data-central-datax ).
-      lcl_util=>set( EXPORTING iv_comp = 'SPERM' iv_value = lv_m iv_force = xsdbool( lv_m = gc_clear )
-                     CHANGING  cs_data  = ls_data-vendor-central_data-central-data
-                               cs_datax = ls_data-vendor-central_data-central-datax ).
-      lcl_util=>set( EXPORTING iv_comp = 'SPERQ' iv_value = lv_q iv_force = xsdbool( lv_q = gc_clear )
-                     CHANGING  cs_data  = ls_data-vendor-central_data-central-data
-                               cs_datax = ls_data-vendor-central_data-central-datax ).
-
-      IF lv_s1 IS NOT INITIAL.
-        DATA ls_cc TYPE vmds_ei_company.
-        CLEAR ls_cc.
-        ls_cc-task           = COND #( WHEN mo_cfg->has_lfb1( iv_lifnr = CONV lifnr( lv_lifnr ) iv_bukrs = CONV bukrs( lv_bukrs ) ) = abap_true
-                                     THEN gc_u ELSE gc_i ).
-        ls_cc-data_key-bukrs = lv_bukrs.
-        lcl_util=>set( EXPORTING iv_comp = 'SPERR' iv_value = lv_s1 iv_force = abap_true
-                       CHANGING cs_data = ls_cc-data cs_datax = ls_cc-datax ).
-        APPEND ls_cc TO ls_data-vendor-company_data-company.
+      " ---- the vendor as a whole
+      IF lv_ws <> xsdbool( lv_cs IS NOT INITIAL ).
+        lcl_util=>set( EXPORTING iv_comp = 'SPERR' iv_value = COND string( WHEN lv_ws = abap_true THEN lv_s ELSE gc_clear )
+                                 iv_force = abap_true
+                       CHANGING  cs_data  = ls_data-vendor-central_data-central-data
+                                 cs_datax = ls_data-vendor-central_data-central-datax ).
+        lv_chg = lv_chg + 1.
+        mo_log->add( iv_row = ls_row-row iv_k1 = lv_lifnr iv_ty = 'I' iv_st = 'LFA1' iv_fl = 'SPERR'
+                     iv_txt = |Posting block, all company codes (SPERR): | &&
+                              COND string( WHEN lv_ws = abap_true THEN `set` ELSE `removed` ) ).
+      ENDIF.
+      IF lv_wm <> xsdbool( lv_cm IS NOT INITIAL ).
+        lcl_util=>set( EXPORTING iv_comp = 'SPERM' iv_value = COND string( WHEN lv_wm = abap_true THEN lv_m ELSE gc_clear )
+                                 iv_force = abap_true
+                       CHANGING  cs_data  = ls_data-vendor-central_data-central-data
+                                 cs_datax = ls_data-vendor-central_data-central-datax ).
+        lv_chg = lv_chg + 1.
+        mo_log->add( iv_row = ls_row-row iv_k1 = lv_lifnr iv_ty = 'I' iv_st = 'LFA1' iv_fl = 'SPERM'
+                     iv_txt = |Purchasing block, all purchasing organisations (SPERM): | &&
+                              COND string( WHEN lv_wm = abap_true THEN `set` ELSE `removed` ) ).
+      ENDIF.
+      IF lv_wq <> condense( CONV string( lv_cq ) ).
+        lcl_util=>set( EXPORTING iv_comp = 'SPERQ' iv_value = COND string( WHEN lv_wq IS NOT INITIAL THEN lv_wq ELSE gc_clear )
+                                 iv_force = abap_true
+                       CHANGING  cs_data  = ls_data-vendor-central_data-central-data
+                                 cs_datax = ls_data-vendor-central_data-central-datax ).
+        lv_chg = lv_chg + 1.
+        mo_log->add( iv_row = ls_row-row iv_k1 = lv_lifnr iv_ty = 'I' iv_st = 'LFA1' iv_fl = 'SPERQ'
+                     iv_txt = |Function block (SPERQ): "{ lv_cq }" -> "{ lv_wq }"| ).
       ENDIF.
 
-      IF lv_m1 IS NOT INITIAL.
-        DATA ls_po TYPE vmds_ei_purchasing.
-        CLEAR ls_po.
-          ls_po-task           = COND #( WHEN mo_cfg->has_lfm1( iv_lifnr = CONV lifnr( lv_lifnr ) iv_ekorg = CONV ekorg( lv_ekorg ) ) = abap_true
-                                       THEN gc_u ELSE gc_i ).
-        ls_po-data_key-ekorg = lv_ekorg.
-        lcl_util=>set( EXPORTING iv_comp = 'SPERM' iv_value = lv_m1 iv_force = abap_true
-                       CHANGING cs_data = ls_po-data cs_datax = ls_po-datax ).
-        APPEND ls_po TO ls_data-vendor-purchasing_data-purchasing.
+      " ---- the company code of the row
+      IF lv_bukrs IS NOT INITIAL.
+        IF lv_hasb = abap_false.
+          IF lv_ws1 = abap_true.
+            mo_log->add( iv_row = ls_row-row iv_k1 = lv_lifnr iv_k2 = lv_bukrs iv_ty = 'W'
+                         iv_txt = |Vendor { lv_lifnr ALPHA = OUT } is not in company code { lv_bukrs } - there is | &&
+                                  |nothing to block there (SPERR_1)| ).
+          ENDIF.
+        ELSEIF lv_ws1 <> xsdbool( lv_cs1 IS NOT INITIAL ).
+          DATA ls_cc TYPE vmds_ei_company.
+          CLEAR ls_cc.
+          ls_cc-task           = gc_u.
+          ls_cc-data_key-bukrs = lv_bukrs.
+          lcl_util=>set( EXPORTING iv_comp = 'SPERR' iv_value = COND string( WHEN lv_ws1 = abap_true THEN lv_s1 ELSE gc_clear )
+                                   iv_force = abap_true
+                         CHANGING cs_data = ls_cc-data cs_datax = ls_cc-datax ).
+          APPEND ls_cc TO ls_data-vendor-company_data-company.
+          lv_chg = lv_chg + 1.
+          mo_log->add( iv_row = ls_row-row iv_k1 = lv_lifnr iv_k2 = lv_bukrs iv_ty = 'I' iv_st = 'LFB1' iv_fl = 'SPERR'
+                       iv_txt = |Posting block in company code { lv_bukrs } (SPERR_1): | &&
+                                COND string( WHEN lv_ws1 = abap_true THEN `set` ELSE `removed` ) ).
+        ENDIF.
+      ENDIF.
+
+      " ---- the purchasing organisation of the row
+      IF lv_ekorg IS NOT INITIAL.
+        IF lv_hasm = abap_false.
+          IF lv_wm1 = abap_true.
+            mo_log->add( iv_row = ls_row-row iv_k1 = lv_lifnr iv_k3 = lv_ekorg iv_ty = 'W'
+                         iv_txt = |Vendor { lv_lifnr ALPHA = OUT } is not in purchasing organisation { lv_ekorg } - | &&
+                                  |there is nothing to block there (SPERM_1)| ).
+          ENDIF.
+        ELSEIF lv_wm1 <> xsdbool( lv_cm1 IS NOT INITIAL ).
+          DATA ls_po TYPE vmds_ei_purchasing.
+          CLEAR ls_po.
+          ls_po-task           = gc_u.
+          ls_po-data_key-ekorg = lv_ekorg.
+          lcl_util=>set( EXPORTING iv_comp = 'SPERM' iv_value = COND string( WHEN lv_wm1 = abap_true THEN lv_m1 ELSE gc_clear )
+                                   iv_force = abap_true
+                         CHANGING cs_data = ls_po-data cs_datax = ls_po-datax ).
+          APPEND ls_po TO ls_data-vendor-purchasing_data-purchasing.
+          lv_chg = lv_chg + 1.
+          mo_log->add( iv_row = ls_row-row iv_k1 = lv_lifnr iv_k3 = lv_ekorg iv_ty = 'I' iv_st = 'LFM1' iv_fl = 'SPERM'
+                       iv_txt = |Purchasing block in purchasing organisation { lv_ekorg } (SPERM_1): | &&
+                                COND string( WHEN lv_wm1 = abap_true THEN `set` ELSE `removed` ) ).
+        ENDIF.
+      ENDIF.
+
+      IF lv_chg = 0.
+        mo_log->add( iv_row = ls_row-row iv_k1 = lv_lifnr iv_ty = 'W'
+                     iv_txt = |Nothing to change - vendor { lv_lifnr ALPHA = OUT } has exactly the blocks of this row | &&
+                              |already (a filled cell is a block, an empty cell is none)| ).
+        CONTINUE.
       ENDIF.
 
       mo_cvis->post( iv_row = ls_row-row iv_k1 = lv_lifnr iv_k2 = lv_bukrs iv_k3 = lv_ekorg
