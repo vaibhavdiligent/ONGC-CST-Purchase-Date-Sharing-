@@ -103,6 +103,7 @@ FORM gst_plant_split USING    ps_appr  TYPE ycis_apprvl
         lv_lift   TYPE p LENGTH 13 DECIMALS 3,
         lv_qty    TYPE p LENGTH 13 DECIMALS 3,
         lv_totq   TYPE p LENGTH 13 DECIMALS 3,
+        lv_qdiff  TYPE p LENGTH 13 DECIMALS 3,
         lv_sumq   TYPE p LENGTH 13 DECIMALS 3,
         lv_suma   TYPE p LENGTH 15 DECIMALS 2,
         lv_sumt   TYPE p LENGTH 15 DECIMALS 3,
@@ -266,7 +267,8 @@ FORM gst_plant_split USING    ps_appr  TYPE ycis_apprvl
   IF lv_lift IS INITIAL AND ps_appr-kvgr2 IS INITIAL.
     lv_lift = ps_appr-lft_qty.
   ENDIF.
-  IF lv_lift > 0 AND abs( lv_totq - lv_lift ) > '0.001'.
+  lv_qdiff = abs( lv_totq - lv_lift ).
+  IF lv_lift > 0 AND lv_qdiff > '0.001'.
     pv_note = |{ pv_note }; invoice qty { lv_totq } differs from lifted | &&
               |qty { lv_lift } - check YRVA_GST_BILTYP|.
   ENDIF.
