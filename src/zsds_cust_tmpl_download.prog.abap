@@ -25,6 +25,16 @@
 *& holds - and, where the partner lacks it, what the customer's own
 *& address (KNA1) still has; upload posts what differs from the partner.
 *&
+*& 18.12.2026 - Credit Management view of a new customer (request of
+*& 18.12.2026, P. Sharma): a customer created here was not extended to
+*& BP role UKM000, the MDM team did that by hand in BP for every customer.
+*& After a creation the program now adds the role, sets the credit check
+*& rule the request names for the region (India 03; US, SAGA, Europe Z05;
+*& doctors Z04) and a credit limit of 1 in the credit segment of the row's
+*& company code - for account groups that are sold-to party or payer
+*& (TPAKD) and for the doctor groups. Class LCL_CREDIT_VIEW. What it
+*& cannot do is a warning on the row; the customer stays created.
+*&
 *& 18.12.2026 - "General data change", telephone / mobile / e-mail of a
 *& partner that has numbers already (Cipla, 17.12.2026: BP 1000669723,
 *& AM 605 "Assignment of usage AD_DEFAULT / AD_MBDEFAU to communication
@@ -5530,6 +5540,292 @@ CLASS lcl_excel IMPLEMENTATION.
 ENDCLASS.
 
 
+*----------------------------------------------------------------------*
+* LCL_CREDIT_VIEW - the Credit Management view of a new customer
+*
+*   Request of 18.12.2026: a customer created with ZBP_CREATE_CUST is to
+*   have BP role UKM000 (SAP Credit Management) without anybody opening BP:
+*
+*     who     account groups that are sold-to party or payer - read from
+*             SAP's own table of the account groups a partner function
+*             takes (TPAKD, functions AG and RG) - and the doctor groups
+*     rule    India 03, US / SAGA / Europe Z05, doctors Z04 (no check)
+*     limit   1, in the credit segment of the company code of the row
+*             (T001-KKBER -> UKM_KKBER2SGM)
+*
+*   The role goes through the business partner interface, the credit
+*   profile and the limit through SAP Credit Management's own classes
+*   (CL_UKM_FACADE), as the credit limit template does. It runs after the
+*   customer is saved: nothing of it can undo the customer, and what SAP
+*   refuses is a warning on the row that says what to do in BP.
+*----------------------------------------------------------------------*
+CLASS lcl_credit_view DEFINITION FINAL.
+  PUBLIC SECTION.
+    CONSTANTS: gc_role  TYPE bu_role VALUE 'UKM000',
+               gc_limit TYPE ty_dec  VALUE 1.
+    " The check rule the request names for a region and an account group.
+    " EV_WHY says why there is none: such a customer gets no credit view.
+    CLASS-METHODS rule_of
+      IMPORTING iv_regn  TYPE clike
+                iv_ktokd TYPE ktokd
+      EXPORTING ev_rule  TYPE ukm_check_rule
+                ev_why   TYPE string.
+    " The credit segment a company code's credit control area stands for.
+    CLASS-METHODS segment
+      IMPORTING iv_bukrs  TYPE bukrs
+      RETURNING VALUE(rv) TYPE ukm_credit_sgmnt.
+    " A test run: what a productive run would do for this row.
+    CLASS-METHODS preview
+      IMPORTING io_log   TYPE REF TO lcl_log
+                iv_row   TYPE i
+                iv_regn  TYPE clike
+                iv_ktokd TYPE ktokd
+                iv_bukrs TYPE bukrs.
+    " A customer that has just been created: role, check rule, limit.
+    CLASS-METHODS extend
+      IMPORTING io_log     TYPE REF TO lcl_log
+                iv_row     TYPE i
+                iv_kunnr   TYPE kunnr
+                iv_partner TYPE bu_partner
+                iv_guid    TYPE bu_partner_guid
+                iv_regn    TYPE clike
+                iv_ktokd   TYPE ktokd
+                iv_bukrs   TYPE bukrs.
+  PRIVATE SECTION.
+    CLASS-METHODS reset_bp.
+ENDCLASS.
+
+
+CLASS lcl_credit_view IMPLEMENTATION.
+
+  METHOD reset_bp.
+    TRY.
+        CALL FUNCTION 'BUP_MEMORY_CENTRAL_INIT'.
+      CATCH cx_sy_dyn_call_illegal_func.
+        RETURN.
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD rule_of.
+    CLEAR: ev_rule, ev_why.
+    DATA(lv_regn) = to_upper( condense( CONV string( iv_regn ) ) ).
+    " ---- the doctors: named by the request itself, rule "no check"
+    IF iv_ktokd = 'ZDOC' OR iv_ktokd = 'ZDOD' OR iv_ktokd = 'ZDOF'.
+      ev_rule = 'Z04'.
+      RETURN.
+    ENDIF.
+    " ---- sold-to party or payer: an account group SAP takes for partner
+    " function AG (sold-to party) or RG (payer)
+    DATA lv_is TYPE abap_bool.
+    CLEAR lv_is.
+    SELECT SINGLE @abap_true FROM tpakd
+      WHERE ktokd = @iv_ktokd AND ( parvw = 'AG' OR parvw = 'RG' )
+      INTO @lv_is.
+    IF sy-subrc <> 0 OR lv_is = abap_false.
+      ev_why = |account group { iv_ktokd } is neither a sold-to party nor a payer group (TPAKD)|.
+      RETURN.
+    ENDIF.
+    " ---- the rule of the company / region
+    CASE lv_regn.
+      WHEN 'IN'.
+        ev_rule = '03'.
+      WHEN 'CI' OR 'EX' OR 'IV' OR 'ZA' OR 'EU'.      " US (Cipla INC, Exelan, Invagen), SAGA, Europe
+        ev_rule = 'Z05'.
+      WHEN OTHERS.
+        ev_why = |no credit check rule is named for { lcl_tmpl=>region_text( iv_regn ) } | &&
+                 |(request of 18.12.2026: India, US, SAGA, Europe, doctors)|.
+    ENDCASE.
+  ENDMETHOD.
+
+  METHOD segment.
+    CLEAR rv.
+    IF iv_bukrs IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA lv_kkber TYPE kkber.
+    CLEAR lv_kkber.
+    SELECT SINGLE kkber FROM t001 WHERE bukrs = @iv_bukrs INTO @lv_kkber.
+    IF sy-subrc <> 0 OR lv_kkber IS INITIAL.
+      RETURN.
+    ENDIF.
+    rv = lcl_cfg=>get( )->segment_of( lv_kkber ).
+  ENDMETHOD.
+
+  METHOD preview.
+    DATA: lv_rule TYPE ukm_check_rule,
+          lv_why  TYPE string.
+    CLEAR: lv_rule, lv_why.
+    rule_of( EXPORTING iv_regn = iv_regn iv_ktokd = iv_ktokd
+             IMPORTING ev_rule = lv_rule ev_why = lv_why ).
+    IF lv_rule IS INITIAL.
+      io_log->add( iv_row = iv_row iv_type = 'I' iv_struc = 'CREDIT'
+                   iv_text = |Credit Management view (role { gc_role }) would not be created: { lv_why }| ).
+      RETURN.
+    ENDIF.
+    DATA(lv_sgmnt) = segment( iv_bukrs ).
+    io_log->add( iv_row = iv_row iv_type = 'I' iv_struc = 'CREDIT'
+                 iv_text = |Credit Management view (role { gc_role }) would be created: check rule { lv_rule }, | &&
+                           COND string( WHEN lv_sgmnt IS NOT INITIAL
+                                        THEN |credit limit { gc_limit } in credit segment { lv_sgmnt }|
+                                        ELSE |no credit limit - company code "{ iv_bukrs }" has no credit segment| ) ).
+  ENDMETHOD.
+
+  METHOD extend.
+    DATA: lv_rule  TYPE ukm_check_rule,
+          lv_why   TYPE string,
+          lv_sgmnt TYPE ukm_credit_sgmnt,
+          lv_set   TYPE abap_bool,
+          ls_cv    TYPE cvis_ei_extern,
+          ls_role  TYPE bus_ei_bupa_roles,
+          ls_cms   TYPE ukm_s_bp_cms,
+          ls_sgm   TYPE ukm_s_bp_cms_sgm,
+          ls_ret   TYPE bapiret2.
+    CLEAR: lv_rule, lv_why, lv_sgmnt, lv_set, ls_cv, ls_role, ls_cms, ls_sgm, ls_ret.
+    DATA(lo_cfg)  = lcl_cfg=>get( ).
+    DATA(lv_tail) = |extend the customer to role { gc_role } in BP|.
+
+    " ---- 1. is this a customer the request means, and with which rule
+    rule_of( EXPORTING iv_regn = iv_regn iv_ktokd = iv_ktokd
+             IMPORTING ev_rule = lv_rule ev_why = lv_why ).
+    IF lv_rule IS INITIAL.
+      io_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'I' iv_struc = 'CREDIT'
+                   iv_text = |Credit Management view (role { gc_role }) not created: { lv_why }| ).
+      RETURN.
+    ENDIF.
+    IF iv_partner IS INITIAL OR iv_guid IS INITIAL.
+      io_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'CREDIT'
+                   iv_text = |Credit Management view not created: the business partner of the new customer | &&
+                             |could not be read - { lv_tail }| ).
+      RETURN.
+    ENDIF.
+    " The rule has to exist in this system (check table of UKMBP_CMS-CHECK_RULE).
+    IF lo_cfg->value_ok( iv_tab = 'UKMBP_CMS' iv_fld = 'CHECK_RULE' iv_val = CONV string( lv_rule ) ) = abap_false.
+      io_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'CREDIT' iv_fld = 'CHECK_RULE'
+                   iv_text = |Credit Management view not created: check rule { lv_rule } does not exist in this | &&
+                             |system (UKM_CHCK_RULE) - { lv_tail }| ).
+      RETURN.
+    ENDIF.
+
+    " ---- 2. the role, through the business partner interface. Its outcome
+    " is collected in a log of its own: a refusal is a warning on the row.
+    IF lo_cfg->has_role( iv_partner = iv_partner iv_role = gc_role ) = abap_false.
+      ls_cv-partner-header-object_task                  = gc_u.
+      ls_cv-partner-header-object_instance-bpartnerguid = iv_guid.
+      ls_role-task     = gc_i.
+      ls_role-data_key = gc_role.
+      APPEND ls_role TO ls_cv-partner-central_data-role-roles.
+      DATA(lo_own)  = NEW lcl_log( ).
+      DATA(lo_cvis) = NEW lcl_cvis( lo_own ).
+      IF lo_cvis->post( is_data = ls_cv iv_row = iv_row iv_kunnr = iv_kunnr ) = abap_false.
+        io_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'CREDIT' iv_fld = 'ROLE'
+                     iv_text = |Credit Management view not created: SAP refused role { gc_role } - | &&
+                               |{ lo_own->errors_of( iv_row ) }. The customer is created; { lv_tail }| ).
+        RETURN.
+      ENDIF.
+    ENDIF.
+
+    " ---- 3. the credit profile and the limit, through SAP Credit Management
+    lv_sgmnt = segment( iv_bukrs ).
+    TRY.
+        DATA(lo_facade)  = cl_ukm_facade=>create( i_activity = cl_ukm_cnst_eventing=>bp_maintenance ).
+        DATA(lo_factory) = lo_facade->get_bupa_factory( ).
+        DATA(lo_bp)      = lo_factory->get_business_partner( i_partner = iv_partner ).
+        lo_bp->get_bp_cms( IMPORTING es_bp_cms = ls_cms ).
+        ls_cms-check_rule = lv_rule.
+        " The rule for scoring and limit calculation: SAP's default for a new
+        " partner, where the profile does not carry one yet.
+        IF ls_cms-limit_rule IS INITIAL.
+          SELECT SINGLE limit_rule FROM ukm_limit_rules
+            WHERE default_rule = @abap_true INTO @DATA(lv_lrule).
+          IF sy-subrc = 0.
+            ls_cms-limit_rule = lv_lrule.
+          ENDIF.
+        ENDIF.
+        lo_bp->set_bp_cms( is_bp_cms = ls_cms ).
+        IF lv_sgmnt IS NOT INITIAL.
+          DATA(lo_account) = lo_factory->get_credit_account( i_partner      = iv_partner
+                                                             i_credit_sgmnt = lv_sgmnt ).
+          lo_account->get_bp_cms_sgm( IMPORTING es_bp_cms_sgm = ls_sgm ).
+          " A limit the segment has is not written over.
+          IF ls_sgm-credit_limit IS INITIAL.
+            ls_sgm-credit_limit   = gc_limit.
+            ls_sgm-limit_chg_date = sy-datum.
+            lo_account->set_bp_cms_sgm( is_bp_cms_sgm = ls_sgm ).
+            lv_set = abap_true.
+          ENDIF.
+        ENDIF.
+        lo_factory->save_all( EXPORTING  i_upd_task = abap_false
+                              EXCEPTIONS OTHERS     = 1 ).
+        IF sy-subrc <> 0.
+          CALL FUNCTION 'BAPI_TRANSACTION_ROLLBACK'.
+          reset_bp( ).
+          io_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'CREDIT'
+                       iv_text = |Role { gc_role } added, but SAP Credit Management did not save the credit | &&
+                                 |profile - enter check rule { lv_rule } and the credit limit in BP| ).
+          RETURN.
+        ENDIF.
+      CATCH cx_root INTO DATA(lx).
+        CALL FUNCTION 'BAPI_TRANSACTION_ROLLBACK'.
+        reset_bp( ).
+        io_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'CREDIT'
+                     iv_text = |Role { gc_role } added, but the credit profile was not saved: { lx->get_text( ) } - | &&
+                               |enter check rule { lv_rule } and the credit limit in BP| ).
+        RETURN.
+    ENDTRY.
+    CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'
+      EXPORTING wait   = abap_true
+      IMPORTING return = ls_ret.
+    reset_bp( ).
+    IF ls_ret-type CA 'EAX'.
+      io_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'CREDIT'
+                   iv_text = |Role { gc_role } added, but the update of the credit profile did not go through: | &&
+                             |{ ls_ret-message } - enter check rule { lv_rule } and the credit limit in BP| ).
+      RETURN.
+    ENDIF.
+
+    " ---- 4. read again what SAP holds: saved is what is there, not what was sent
+    DATA: lv_rnow TYPE ukm_check_rule,
+          lv_lnow TYPE ty_dec,
+          lv_blk  TYPE abap_bool,
+          lv_fnd  TYPE abap_bool,
+          lv_req  TYPE ty_dec.
+    CLEAR: lv_rnow, lv_lnow, lv_blk, lv_fnd, lv_req.
+    SELECT SINGLE check_rule FROM ukmbp_cms WHERE partner = @iv_partner INTO @lv_rnow.
+    IF sy-subrc <> 0.
+      CLEAR lv_rnow.
+    ENDIF.
+    IF lo_cfg->has_role( iv_partner = iv_partner iv_role = gc_role ) = abap_false OR lv_rnow <> lv_rule.
+      io_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'CREDIT' iv_fld = 'CHECK_RULE'
+                   iv_text = |Credit Management view: after the save SAP holds check rule "{ lv_rnow }", | &&
+                             |not { lv_rule } - check the customer in BP, role { gc_role }| ).
+      RETURN.
+    ENDIF.
+    IF lv_sgmnt IS INITIAL.
+      io_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'CREDIT' iv_fld = 'CREDIT_LIMIT'
+                   iv_text = |Credit Management view created (role { gc_role }, check rule { lv_rule }), without | &&
+                             |a credit limit: company code "{ iv_bukrs }" has no credit segment (T001-KKBER, | &&
+                             |UKM_KKBER2SGM) - enter the limit in BP| ).
+      RETURN.
+    ENDIF.
+    lo_cfg->stored_limit( EXPORTING iv_partner = iv_partner iv_sgmnt = lv_sgmnt
+                          IMPORTING ev_limit = lv_lnow ev_block = lv_blk ev_found = lv_fnd
+                                    ev_requested = lv_req ).
+    IF lv_set = abap_true AND ( lv_fnd = abap_false OR lv_lnow <> gc_limit ).
+      io_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'CREDIT' iv_fld = 'CREDIT_LIMIT'
+                   iv_text = |Credit Management view created (role { gc_role }, check rule { lv_rule }), but the | &&
+                             |credit limit of segment { lv_sgmnt } is { lv_lnow }| &&
+                             |{ COND string( WHEN lv_req = gc_limit THEN `, the limit waits for approval`
+                                             ELSE `, not ` && |{ gc_limit }| ) } - check it in BP| ).
+      RETURN.
+    ENDIF.
+    io_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'S' iv_struc = 'CREDIT'
+                 iv_text = |Credit Management view created: role { gc_role }, check rule { lv_rule }, credit limit | &&
+                           |{ lv_lnow } in segment { lv_sgmnt }| ).
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 CLASS lcl_engine DEFINITION FINAL.
   PUBLIC SECTION.
     METHODS constructor
@@ -6970,6 +7266,28 @@ CLASS lcl_engine IMPLEMENTATION.
         mo_log->add( iv_row = is_row-row iv_kunnr = lv_kunnr
                      iv_type = COND #( WHEN lv_bp2 IS INITIAL THEN 'W' ELSE 'S' )
                      iv_text = lv_made ).
+      ENDIF.
+    ENDIF.
+
+    " ---- 7a. the Credit Management view of a new customer (role UKM000,
+    " check rule, credit limit 1 - request of 18.12.2026). After the
+    " customer is saved, so that nothing of it can cost the customer.
+    IF lv_ok = abap_true AND lv_task = gc_i AND p_crt = abap_true.
+      IF p_test = abap_true.
+        lcl_credit_view=>preview( io_log   = mo_log
+                                  iv_row   = is_row-row
+                                  iv_regn  = p_regn
+                                  iv_ktokd = lv_ktokd
+                                  iv_bukrs = lv_bukrs ).
+      ELSEIF lv_kunnr IS NOT INITIAL.
+        lcl_credit_view=>extend( io_log     = mo_log
+                                 iv_row     = is_row-row
+                                 iv_kunnr   = lv_kunnr
+                                 iv_partner = lo_cfg->bp_by_guid( lv_guid )
+                                 iv_guid    = lv_guid
+                                 iv_regn    = p_regn
+                                 iv_ktokd   = lv_ktokd
+                                 iv_bukrs   = lv_bukrs ).
       ENDIF.
     ENDIF.
 

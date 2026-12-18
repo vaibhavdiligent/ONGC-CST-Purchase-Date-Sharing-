@@ -86,6 +86,10 @@ KNOWN = {
     'LFA1', 'LFB1', 'LFBK', 'LFBW', 'LFM1', 'WYT3', 'BNKA', 'FIWTIN_TAN_EXEM',
     # FSCM credit management
     'UKMBP_CMS', 'UKMBP_CMS_SGM', 'UKMCRED_SGM0C', 'UKM_KKBER2SGM',
+    # ... rules for scoring / limit calculation with their default flag (sapdatasheet.org/abap/tabl/
+    # ukm_limit_rules.html, read 18.12.2026), and the account groups a partner function takes
+    # (sapdatasheet.org/abap/tabl/tpakd.html) - the credit view of a new customer, LCL_CREDIT_VIEW
+    'UKM_LIMIT_RULES', 'TPAKD',
     # dictionary metadata and text IDs read by the CCEJ dynamic programs
     'DD05S', 'DD07L', 'TTXID', 'TTXIT',
     # Cipla's own
