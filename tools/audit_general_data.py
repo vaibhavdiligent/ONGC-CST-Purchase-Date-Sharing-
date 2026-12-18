@@ -136,19 +136,55 @@ need('a number the address has already is added a second time',
      r"IF norm\( ls_p-val \) = lv_nn\.\s*\n\s*lv_hit = sy-tabix\.", PH)
 need('a new number is not added (task I)',
      r"IF ls_p-new = abap_true\.\s*\n\s*ls_ph-contact-task\s*=\s*gc_i\.\s*\n\s*ls_ph-contact-data-telephone\s*=\s*ls_p-val\.", PH)
-need('"Telephone No 1" does not become the standard number',
-     r"LOOP AT lt_plan ASSIGNING FIELD-SYMBOL\(<ls_o>\) WHERE std = abap_true\.\s*\n\s*<ls_o>-std\s*=\s*abap_false\.\s*\n"
-     r"\s*<ls_o>-xstd = abap_true\.\s*\n\s*ENDLOOP\.\s*\n\s*<ls_t1>-std\s*=\s*abap_true\.", PH)
-need('"Mobile no 1" does not become the standard mobile',
-     r"<ls_m1>-r3\s*=\s*gc_mobile\.\s*\n\s*<ls_m1>-xr3 = abap_true\.", PH)
-need('the number the download shows first is made the standard one again by an unchanged file',
-     r"<ls_t1>-new = abap_true OR <ls_t1>-cons <> ls_first-cons", PH)
+# Cipla, 17.12.2026 (BP 1000669723): "Assignment of usage AD_DEFAULT / AD_MBDEFAU to communication type TEL not
+# unique" (AM 605) - the row took the default from the entry that had it and gave it to a new one. This system keeps
+# a default as a period (ADRU), and SAP refuses that. No default is moved: number 1 is written INTO the default entry.
+need('"Telephone No 1" / "Mobile no 1" is not written into the entry that is the default of its kind',
+     r"lv_old\s*= <ls_s>-val\.\s*\n\s*<ls_s>-was\s*= lv_old\.\s*\n\s*<ls_s>-val\s*= ls_w-val\.\s*\n\s*<ls_s>-xval = abap_true\.", PH)
+need('the number that stood in the default entry is lost when number 1 takes its place',
+     r"<ls_s>-xval = abap_true\.\s*\n\s*APPEND VALUE #\( val = lv_old mob = ls_w-mob new = abap_true kept = abap_true", PH)
+need('a number 1 that is on the address in another entry is added again instead of changing places',
+     r"<ls_s>-val\s*= <ls_h>-val\.\s*\n\s*<ls_s>-xval\s*= abap_true\.(?:(?!ENDLOOP).)*<ls_h>-val\s*= lv_old\.\s*\n\s*<ls_h>-xval\s*= abap_true\.", PH)
+need('the number the download shows first is written again by an unchanged file',
+     r"IF lv_hit = lv_slot OR lv_slot = 0\.\s*\n\s*CONTINUE\.", PH)
+need('an existing entry is changed in more than its number - its flags and default period are SAP\'s',
+     r"ls_ph-contact-task\s*= gc_u\.\s*\n\s*ls_ph-contact-data-consnumber = ls_p-cons\.\s*\n"
+     r"\s*ls_ph-contact-data-telephone\s*= ls_p-val\.\s*\n\s*ls_ph-contact-datax-telephone = abap_true\.\s*\n\s*ENDIF\.", PH)
+need('an existing e-mail entry is changed in more than its address',
+     r"ls_sm-contact-task\s*= gc_u\.\s*\n\s*ls_sm-contact-data-consnumber = ls_p-cons\.\s*\n"
+     r"\s*ls_sm-contact-data-e_mail\s*= ls_p-val\.\s*\n\s*ls_sm-contact-datax-e_mail\s*= abap_true\.\s*\n\s*ENDIF\.", ML)
+need('"emailid 1" is not written into the standard entry',
+     r"<ls_s>-was\s*= lv_old\.\s*\n\s*<ls_s>-val\s*= ls_w-val\.\s*\n\s*<ls_s>-xval = abap_true\.\s*\n"
+     r"\s*APPEND VALUE #\( val = lv_old new = abap_true kept = abap_true \) TO lt_plan\.", ML)
+for body, what in ((PH, 'PHONES'), (ML, 'MAILS')):
+    # a default flag is set for the first numbers of an address that has none, and nowhere else
+    at = body.find('IF lv_empty = abap_true.\n      LOOP AT lt_plan ASSIGNING')
+    if at < 0:
+        bad.append(f'{what}: the first numbers of an address that has none do not get their default flags')
+    for m_ in re.finditer(r"-std\s*=\s*abap_true\.|-r3\s*=\s*gc_mobile\.", body):
+        if at < 0 or m_.start() < at:
+            bad.append(f'{what}: a default flag is set on an address that has numbers - SAP refuses a second default '
+                       f'(AM 605, BP 1000669723)')
+            break
+    if re.search(r"(std_no|-std|-r3|r_3_user)\s*=\s*(abap_false|space|gc_mob)\.", body) and \
+       re.search(r"x(std|r3)\s*=\s*abap_true", body):
+        bad.append(f'{what}: the default is taken from the entry that has it (AM 605, BP 1000669723)')
+FK = meth('first_of_kind')
+need('a first number of its kind that SAP did not make the default is left so, without a word',
+     r"first_of_kind\( is_row = is_row iv_kunnr = lv_kunnr iv_bp = lv_bp \)\.\s*\n\s*verify\(", ONE)
+need('the default of a first number is asked for although the address has a default of that kind',
+     r"IF lv_found = abap_false OR lv_hasdf = abap_true OR ls_mine-cons IS INITIAL\.\s*\n\s*CONTINUE\.", FK)
+need('a refusal of the default of a first number fails the row that was saved',
+     r"DATA\(lo_own\)\s*= NEW lcl_log\( \)\.\s*\n\s*DATA\(lo_cvis\) = NEW lcl_cvis\( lo_own \)\.", FK)
+need('"made the default" is written without reading the entry again',
+     r"SELECT SINGLE r3_user FROM adr2\s*\n\s*WHERE addrnumber = @ls_now-adrnr AND consnumber = @ls_mine-cons"
+     r"(?:(?!ENDMETHOD).)*IF lv_done = abap_true AND \( \( lv_mob = abap_true AND lv_r3now = gc_mobile \)", FK)
+need('number 1 that is on the address but not the first of its kind is not reported',
+     r"ELSEIF lv_k = 1 OR lv_k = 4 OR lv_k = 7\.(?:(?!ENDMETHOD).)*BP shows", meth('verify'))
 need('R_3_USER is not written as the code SAP reads (2 a mobile, 3 the standard mobile)',
      r"IF ls_p-r3 = gc_mobile\.\s*\n\s*ls_ph-contact-data-r_3_user = gc_mobile\.\s*\n\s*ELSE\.\s*\n\s*ls_ph-contact-data-r_3_user = '2'\.", PH)
 need('a new e-mail address is not added (task I)',
      r"IF ls_p-new = abap_true\.\s*\n\s*ls_sm-contact-task\s*=\s*gc_i\.\s*\n\s*ls_sm-contact-data-e_mail\s*=\s*ls_p-val\.", ML)
-need('"emailid 1" does not become the standard address',
-     r"<ls_e1>-std\s*=\s*abap_true\.\s*\n\s*<ls_e1>-xstd = abap_true\.", ML)
 for body, what in ((PH, 'PHONES'), (ML, 'MAILS')):
     if not re.search(r"DATA lt_plan TYPE tt_plan\.\s*\n\s*CLEAR lt_plan\.", body):
         bad.append(f'{what}: the plan of one row is not emptied for the next - the numbers of one customer go to another')
@@ -177,7 +213,7 @@ need('the customer is sent although only the partner changes (or the PAN is sent
      r"IF lv_pcust = abap_true\.\s*\n\s*ls_cust-header-object_instance-kunnr = lv_kunnr\.\s*\n"
      r"\s*ls_cust-header-object_task\s*=\s*gc_u\.\s*\n\s*ls_cvis-customer = ls_cust\.", ONE)
 need('what a productive run posted is not read again',
-     r"IF lv_ok = abap_true AND p_test = abap_false\.\s*\n\s*verify\(", ONE)
+     r"IF lv_ok = abap_true AND p_test = abap_false\.\s*\n(?:\s*first_of_kind\([^\n]*\n)?\s*verify\(", ONE)
 need('what the row fills is not cleared for the next row',
      r"CLEAR: ls_bp, ls_cust, ls_adr, lt_chg, lt_head, lv_c, lv_any, lv_pcust\.", ONE)
 if re.search(r"^\s*(INSERT|UPDATE|MODIFY|DELETE)\s+(FROM\s+)?(adrc|adr2|adr6|but000|but020|but021_fs|kna1|dfkkbptaxnum)\b",

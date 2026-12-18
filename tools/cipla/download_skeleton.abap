@@ -24,6 +24,17 @@
 *& team's own 28 columns. Download writes what the business partner
 *& holds - and, where the partner lacks it, what the customer's own
 *& address (KNA1) still has; upload posts what differs from the partner.
+*&
+*& 18.12.2026 - "General data change", telephone / mobile / e-mail of a
+*& partner that has numbers already (Cipla, 17.12.2026: BP 1000669723,
+*& AM 605 "Assignment of usage AD_DEFAULT / AD_MBDEFAU to communication
+*& type TEL not unique", the whole row refused). This system keeps the
+*& default of a number as a period (ADRU, "Default from / to" in BP);
+*& taking the flag from one entry and giving it to a new one in the same
+*& change is refused. The program no longer moves a default: number 1 of
+*& the row is written INTO the entry that is the default of its kind, and
+*& the number that stood there is kept as a further entry. Flags are sent
+*& only for the first numbers of an address that has none.
 *& An empty cell changes nothing, numbers are added and never replaced,
 *& number 1 is the standard one, a GSTIN is checked against PAN and
 *& region, and a partner without address gets one. Class LCL_GEN; the
@@ -1678,6 +1689,12 @@ CLASS lcl_log DEFINITION FINAL.
       IMPORTING iv_row    TYPE i
       RETURNING VALUE(rv) TYPE abap_bool.
 
+    " What SAP had against a row, as one text - for a step whose refusal is
+    " reported as a remark on the row, not as its failure.
+    METHODS errors_of
+      IMPORTING iv_row    TYPE i
+      RETURNING VALUE(rv) TYPE string.
+
     METHODS counts
       EXPORTING ev_ok   TYPE i
                 ev_err  TYPE i
@@ -1725,6 +1742,13 @@ CLASS lcl_log IMPLEMENTATION.
   METHOD has_error.
     rv = xsdbool( line_exists( mt_msg[ xlsrow = iv_row msgty = 'E' ] )
                OR line_exists( mt_msg[ xlsrow = iv_row msgty = 'A' ] ) ).
+  ENDMETHOD.
+
+  METHOD errors_of.
+    CLEAR rv.
+    LOOP AT mt_msg INTO DATA(ls_m) WHERE xlsrow = iv_row AND ( msgty = 'E' OR msgty = 'A' OR msgty = 'X' ).
+      rv = COND #( WHEN rv IS INITIAL THEN CONV string( ls_m-message ) ELSE |{ rv } / { ls_m-message }| ).
+    ENDLOOP.
   ENDMETHOD.
 
   METHOD counts.
@@ -5229,16 +5253,20 @@ CLASS lcl_gen DEFINITION FINAL.
              what TYPE string,
            END OF ty_want,
            tt_want TYPE STANDARD TABLE OF ty_want WITH EMPTY KEY.
-    " What shall become of one number: an existing one (CONS) or a new one.
+    " What shall become of one entry of the address: an existing one (CONS)
+    " or a new one. An existing entry keeps its flags; what can change is
+    " the number (or e-mail address) it holds.
     TYPES: BEGIN OF ty_plan,
              cons TYPE ad_consnum,
              val  TYPE string,
              mob  TYPE abap_bool,
              r3   TYPE c LENGTH 1,
-             xr3  TYPE abap_bool,      " R3_USER changes
              std  TYPE abap_bool,
-             xstd TYPE abap_bool,      " the standard flag changes
              new  TYPE abap_bool,
+             xval TYPE abap_bool,      " the entry gets another number
+             was  TYPE string,         " ... the one it held
+             kept TYPE abap_bool,      " a new entry for a number that lost its place
+             flag TYPE abap_bool,      " a new entry sent with its default flag
            END OF ty_plan,
            tt_plan TYPE STANDARD TABLE OF ty_plan WITH EMPTY KEY.
 
@@ -5283,8 +5311,10 @@ CLASS lcl_gen DEFINITION FINAL.
                 iv_col    TYPE i
       RETURNING VALUE(rv) TYPE string.
     METHODS one IMPORTING is_row TYPE ty_row.
-    " The telephone and mobile numbers of the row: what is new is added,
-    " number 1 becomes the standard one. Returns false for a row with a fault.
+    " The telephone and mobile numbers of the row: what is new is added;
+    " number 1 is written into the entry that is the default of its kind,
+    " and the number that stood there is kept. No default is moved (see
+    " the note of 18.12.2026). Returns false for a row with a fault.
     METHODS phones
       IMPORTING is_row    TYPE ty_row
                 is_now    TYPE ty_now
@@ -5310,6 +5340,15 @@ CLASS lcl_gen DEFINITION FINAL.
                 iv_land   TYPE land1
                 iv_regio  TYPE regio
       RETURNING VALUE(rv) TYPE abap_bool.
+    " After a productive run: "Telephone No 1" / "Mobile no 1" of the row
+    " that went in as the first number of its kind on an address with other
+    " numbers was sent without a default flag. Where SAP has not made it
+    " the default of its kind itself, that is asked for in a save of its
+    " own; a refusal is a remark on the row, not its failure.
+    METHODS first_of_kind
+      IMPORTING is_row   TYPE ty_row
+                iv_kunnr TYPE kunnr
+                iv_bp    TYPE bu_partner.
     " After a productive run: what the customer holds now, against what
     " the row asked for.
     METHODS verify
@@ -5790,12 +5829,15 @@ CLASS lcl_gen IMPLEMENTATION.
       APPEND VALUE #( cons = ls_h-cons val = ls_h-val mob = abap_true r3 = ls_h-r3 std = ls_h-dflt ) TO lt_plan.
     ENDLOOP.
 
-    " ---- the numbers of the row: what the address does not hold is added
-    DATA: lv_t1 TYPE i,           " the plan line of "Telephone No 1"
-          lv_m1 TYPE i,           " ... and of "Mobile no 1"
-          lv_k  TYPE i.
+    " An address without any number takes its first numbers with their
+    " default flags - that is how a new address gets them, and SAP takes it.
+    " An address that has numbers keeps every flag as it is.
+    DATA(lv_empty) = xsdbool( lt_plan IS INITIAL ).
+
+    " ---- the numbers of the row
+    DATA lv_k TYPE i.
     DATA lt_want TYPE tt_want.
-    CLEAR: lv_t1, lv_m1, lv_k, lt_want.
+    CLEAR: lv_k, lt_want.
     DO 6 TIMES.
       lv_k = sy-index.
       DATA(lv_ismob) = xsdbool( lv_k > 3 ).
@@ -5826,15 +5868,80 @@ CLASS lcl_gen IMPLEMENTATION.
       ENDLOOP.
     ENDIF.
 
-    LOOP AT lt_want INTO DATA(ls_w).
-      lv_k = ls_w-k.
-      DATA(lv_mob)  = ls_w-mob.
-      DATA(lv_new)  = ls_w-val.
-      DATA(lv_what) = ls_w-what.
-      DATA(lv_nn) = norm( lv_new ).
-      DATA lv_hit TYPE i.
-      CLEAR lv_hit.
+    DATA: lv_hit  TYPE i,
+          lv_slot TYPE i,
+          lv_nn   TYPE string,
+          lv_old  TYPE string.
+    CLEAR: lv_hit, lv_slot, lv_nn, lv_old.
+
+    " ---- number 1 of each kind: into the place of the default of its kind
+    LOOP AT lt_want INTO DATA(ls_w) WHERE k = 1 OR k = 4.
+      CLEAR: lv_hit, lv_slot, lv_old.
+      lv_nn = norm( ls_w-val ).
       LOOP AT lt_plan INTO DATA(ls_p).
+        IF lv_hit = 0 AND norm( ls_p-val ) = lv_nn.
+          lv_hit = sy-tabix.
+        ENDIF.
+        " The entries the address has stand first, the default of each kind
+        " before the others (READ_ADR): the first of the kind is the place.
+        IF lv_slot = 0 AND ls_p-new = abap_false AND ls_p-mob = ls_w-mob.
+          lv_slot = sy-tabix.
+        ENDIF.
+      ENDLOOP.
+      IF lv_hit > 0.
+        READ TABLE lt_plan ASSIGNING FIELD-SYMBOL(<ls_h>) INDEX lv_hit.
+        IF sy-subrc <> 0.
+          CONTINUE.
+        ENDIF.
+        IF <ls_h>-mob <> ls_w-mob.
+          " The number is there, as the other kind: not added a second time.
+          mo_log->add( iv_row = is_row-row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'ADDRESS' iv_fld = ls_w-what
+                       iv_text = |{ ls_w-what } { ls_w-val }: the customer has this number already as a | &&
+                                 |{ COND string( WHEN <ls_h>-mob = abap_true THEN `mobile` ELSE `telephone` ) } number - | &&
+                                 |not added again| ).
+          CONTINUE.
+        ENDIF.
+        IF lv_hit = lv_slot OR lv_slot = 0.
+          CONTINUE.                      " it has the place already
+        ENDIF.
+        " The number is on the address, in another entry: the two entries
+        " change their numbers, each keeps its flags.
+        READ TABLE lt_plan ASSIGNING FIELD-SYMBOL(<ls_s>) INDEX lv_slot.
+        IF sy-subrc <> 0.
+          CONTINUE.
+        ENDIF.
+        lv_old       = <ls_s>-val.
+        <ls_s>-was   = COND #( WHEN <ls_s>-xval = abap_true THEN <ls_s>-was ELSE <ls_s>-val ).
+        <ls_s>-val   = <ls_h>-val.
+        <ls_s>-xval  = abap_true.
+        <ls_h>-was   = COND #( WHEN <ls_h>-xval = abap_true THEN <ls_h>-was ELSE <ls_h>-val ).
+        <ls_h>-val   = lv_old.
+        <ls_h>-xval  = abap_true.
+      ELSEIF lv_slot > 0.
+        " A number the address does not hold: it is written into the place,
+        " and the number that stood there gets an entry of its own.
+        READ TABLE lt_plan ASSIGNING <ls_s> INDEX lv_slot.
+        IF sy-subrc <> 0.
+          CONTINUE.
+        ENDIF.
+        lv_old      = <ls_s>-val.
+        <ls_s>-was  = lv_old.
+        <ls_s>-val  = ls_w-val.
+        <ls_s>-xval = abap_true.
+        APPEND VALUE #( val = lv_old mob = ls_w-mob new = abap_true kept = abap_true
+                        r3  = COND #( WHEN ls_w-mob = abap_true THEN gc_mob ) ) TO lt_plan.
+      ELSE.
+        " The first number of its kind.
+        APPEND VALUE #( val = ls_w-val mob = ls_w-mob new = abap_true
+                        r3  = COND #( WHEN ls_w-mob = abap_true THEN gc_mob ) ) TO lt_plan.
+      ENDIF.
+    ENDLOOP.
+
+    " ---- the other numbers: what the address does not hold is added
+    LOOP AT lt_want INTO ls_w WHERE k <> 1 AND k <> 4.
+      CLEAR lv_hit.
+      lv_nn = norm( ls_w-val ).
+      LOOP AT lt_plan INTO ls_p.
         IF norm( ls_p-val ) = lv_nn.
           lv_hit = sy-tabix.
           EXIT.
@@ -5842,125 +5949,79 @@ CLASS lcl_gen IMPLEMENTATION.
       ENDLOOP.
       IF lv_hit > 0.
         READ TABLE lt_plan INTO ls_p INDEX lv_hit.
-        IF sy-subrc = 0 AND ls_p-mob <> lv_mob.
-          " The number is there, as the other kind: not added a second time.
-          IF lv_k > 0.
-            mo_log->add( iv_row = is_row-row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'ADDRESS' iv_fld = lv_what
-                         iv_text = |{ lv_what } { lv_new }: the customer has this number already as a | &&
-                                   |{ COND string( WHEN ls_p-mob = abap_true THEN `mobile` ELSE `telephone` ) } number - | &&
-                                   |not added again| ).
-          ENDIF.
-          CONTINUE.
+        IF sy-subrc = 0 AND ls_p-mob <> ls_w-mob AND ls_w-k > 0.
+          mo_log->add( iv_row = is_row-row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'ADDRESS' iv_fld = ls_w-what
+                       iv_text = |{ ls_w-what } { ls_w-val }: the customer has this number already as a | &&
+                                 |{ COND string( WHEN ls_p-mob = abap_true THEN `mobile` ELSE `telephone` ) } number - | &&
+                                 |not added again| ).
         ENDIF.
-      ELSE.
-        APPEND VALUE #( val = lv_new mob = lv_mob new = abap_true
-                        r3  = COND #( WHEN lv_mob = abap_true THEN gc_mob )
-                        xr3 = lv_mob ) TO lt_plan.
-        lv_hit = lines( lt_plan ).
+        CONTINUE.
       ENDIF.
-      IF lv_k = 1.
-        lv_t1 = lv_hit.
-      ELSEIF lv_k = 4.
-        lv_m1 = lv_hit.
-      ENDIF.
+      APPEND VALUE #( val = ls_w-val mob = ls_w-mob new = abap_true
+                      r3  = COND #( WHEN ls_w-mob = abap_true THEN gc_mob ) ) TO lt_plan.
     ENDLOOP.
 
-    " ---- "Telephone No 1" is the standard number, unless it is already
-    " the one the download shows first.
-    DATA(ls_first) = VALUE ty_com( is_now-tel[ 1 ] OPTIONAL ).
-    IF lv_t1 > 0.
-      READ TABLE lt_plan ASSIGNING FIELD-SYMBOL(<ls_t1>) INDEX lv_t1.
-      IF sy-subrc = 0 AND ( <ls_t1>-new = abap_true OR <ls_t1>-cons <> ls_first-cons )
-         AND <ls_t1>-std = abap_false.
-        LOOP AT lt_plan ASSIGNING FIELD-SYMBOL(<ls_o>) WHERE std = abap_true.
-          <ls_o>-std  = abap_false.
-          <ls_o>-xstd = abap_true.
-        ENDLOOP.
-        <ls_t1>-std  = abap_true.
-        <ls_t1>-xstd = abap_true.
-      ENDIF.
-    ENDIF.
-    " ---- "Mobile no 1" is the standard mobile.
-    DATA(ls_firstm) = VALUE ty_com( is_now-mob[ 1 ] OPTIONAL ).
-    IF lv_m1 > 0.
-      READ TABLE lt_plan ASSIGNING FIELD-SYMBOL(<ls_m1>) INDEX lv_m1.
-      IF sy-subrc = 0 AND ( <ls_m1>-new = abap_true OR <ls_m1>-cons <> ls_firstm-cons )
-         AND NOT ( <ls_m1>-new = abap_false AND <ls_m1>-r3 = gc_mobile ).
-        LOOP AT lt_plan ASSIGNING <ls_o> WHERE mob = abap_true AND r3 = gc_mobile.
-          <ls_o>-r3  = gc_mob.
-          <ls_o>-xr3 = abap_true.
-        ENDLOOP.
-        <ls_m1>-r3  = gc_mobile.
-        <ls_m1>-xr3 = abap_true.
-      ENDIF.
-    ENDIF.
-    " ---- an address with numbers has one standard number, and its mobiles
-    " one standard mobile: where a new number would leave it without, the
-    " first new one is it.
-    IF line_exists( lt_plan[ new = abap_true ] ).
+    " ---- the first numbers of an address that has none get their flags:
+    " the first landline (else the first number) is the standard number,
+    " the first mobile the default mobile.
+    IF lv_empty = abap_true.
+      LOOP AT lt_plan ASSIGNING FIELD-SYMBOL(<ls_o>) WHERE mob = abap_false.
+        <ls_o>-std  = abap_true.
+        <ls_o>-flag = abap_true.
+        EXIT.
+      ENDLOOP.
       IF NOT line_exists( lt_plan[ std = abap_true ] ).
-        LOOP AT lt_plan ASSIGNING <ls_o> WHERE new = abap_true AND mob = abap_false.
+        LOOP AT lt_plan ASSIGNING <ls_o>.
           <ls_o>-std  = abap_true.
-          <ls_o>-xstd = abap_true.
-          EXIT.
-        ENDLOOP.
-        IF NOT line_exists( lt_plan[ std = abap_true ] ).
-          LOOP AT lt_plan ASSIGNING <ls_o> WHERE new = abap_true.
-            <ls_o>-std  = abap_true.
-            <ls_o>-xstd = abap_true.
-            EXIT.
-          ENDLOOP.
-        ENDIF.
-      ENDIF.
-      IF line_exists( lt_plan[ new = abap_true mob = abap_true ] )
-         AND NOT line_exists( lt_plan[ mob = abap_true r3 = gc_mobile ] ).
-        LOOP AT lt_plan ASSIGNING <ls_o> WHERE new = abap_true AND mob = abap_true.
-          <ls_o>-r3  = gc_mobile.
-          <ls_o>-xr3 = abap_true.
+          <ls_o>-flag = abap_true.
           EXIT.
         ENDLOOP.
       ENDIF.
+      LOOP AT lt_plan ASSIGNING <ls_o> WHERE mob = abap_true.
+        <ls_o>-r3   = gc_mobile.
+        <ls_o>-flag = abap_true.
+        EXIT.
+      ENDLOOP.
     ENDIF.
 
     " ---- what changes goes into the request
-    LOOP AT lt_plan INTO ls_p WHERE new = abap_true OR xstd = abap_true OR xr3 = abap_true.
+    LOOP AT lt_plan INTO ls_p WHERE new = abap_true OR xval = abap_true.
       DATA ls_ph TYPE bus_ei_bupa_telephone.
       CLEAR ls_ph.
+      DATA(lv_kind) = COND string( WHEN ls_p-mob = abap_true THEN `Mobile` ELSE `Telephone` ).
       IF ls_p-new = abap_true.
         ls_ph-contact-task            = gc_i.
         ls_ph-contact-data-telephone  = ls_p-val.
         ls_ph-contact-datax-telephone = abap_true.
-      ELSE.
-        ls_ph-contact-task             = gc_u.
-        ls_ph-contact-data-consnumber  = ls_p-cons.
-        ls_ph-contact-datax-consnumber = abap_true.
-      ENDIF.
-      IF ls_p-xstd = abap_true OR ( ls_p-new = abap_true AND ls_p-std = abap_true ).
-        ls_ph-contact-data-std_no  = ls_p-std.
-        ls_ph-contact-datax-std_no = abap_true.
-      ENDIF.
-      IF ls_p-xr3 = abap_true.
-        " R_3_USER is a code, not a flag: 3 the standard mobile, 2 a mobile.
-        IF ls_p-r3 = gc_mobile.
-          ls_ph-contact-data-r_3_user = gc_mobile.
-        ELSE.
-          ls_ph-contact-data-r_3_user = '2'.
+        IF ls_p-std = abap_true.
+          ls_ph-contact-data-std_no  = abap_true.
+          ls_ph-contact-datax-std_no = abap_true.
         ENDIF.
-        ls_ph-contact-datax-r_3_user = abap_true.
+        IF ls_p-mob = abap_true.
+          " R_3_USER is a code, not a flag: 3 the default mobile, 2 a mobile.
+          IF ls_p-r3 = gc_mobile.
+            ls_ph-contact-data-r_3_user = gc_mobile.
+          ELSE.
+            ls_ph-contact-data-r_3_user = '2'.
+          ENDIF.
+          ls_ph-contact-datax-r_3_user = abap_true.
+        ENDIF.
+      ELSE.
+        " The entry stays what it is - its flags, its default period: only
+        " the number in it changes.
+        ls_ph-contact-task            = gc_u.
+        ls_ph-contact-data-consnumber = ls_p-cons.
+        ls_ph-contact-data-telephone  = ls_p-val.
+        ls_ph-contact-datax-telephone = abap_true.
       ENDIF.
       APPEND ls_ph TO cs_adr-data-communication-phone-phone.
-      mo_log->add( iv_row = is_row-row iv_kunnr = iv_kunnr iv_type = 'I' iv_struc = 'ADDRESS'
-                   iv_fld  = COND string( WHEN ls_p-mob = abap_true THEN `Mobile` ELSE `Telephone` )
-                   iv_text = |{ COND string( WHEN ls_p-mob = abap_true THEN `Mobile` ELSE `Telephone` ) } { ls_p-val }: | &&
-                             |{ COND string( WHEN ls_p-new = abap_true THEN `added` ELSE `kept` ) }| &&
-                             |{ COND string( WHEN ls_p-mob = abap_false AND ls_p-std = abap_true AND
-                                                  ( ls_p-xstd = abap_true OR ls_p-new = abap_true )
-                                             THEN `, the standard number`
-                                             WHEN ls_p-mob = abap_true AND ls_p-r3 = gc_mobile AND ls_p-xr3 = abap_true
-                                             THEN `, the standard mobile`
-                                             WHEN ls_p-new = abap_false
-                                             THEN `, no longer the standard one`
-                                             ELSE `` ) }| ).
+      mo_log->add( iv_row = is_row-row iv_kunnr = iv_kunnr iv_type = 'I' iv_struc = 'ADDRESS' iv_fld = lv_kind
+                   iv_text = |{ lv_kind } { ls_p-val }: | &&
+                             |{ COND string( WHEN ls_p-xval = abap_true THEN |written into the entry that held { ls_p-was }|
+                                             WHEN ls_p-kept = abap_true THEN `kept, as a further number`
+                                             WHEN ls_p-flag = abap_true AND ls_p-mob = abap_false THEN `added, the standard number`
+                                             WHEN ls_p-flag = abap_true THEN `added, the default mobile`
+                                             ELSE `added` ) }| ).
     ENDLOOP.
   ENDMETHOD.
 
@@ -5972,10 +6033,12 @@ CLASS lcl_gen IMPLEMENTATION.
       APPEND VALUE #( cons = ls_h-cons val = ls_h-val std = ls_h-dflt ) TO lt_plan.
     ENDLOOP.
 
-    DATA: lv_e1 TYPE i,           " the plan line of "emailid 1"
-          lv_k  TYPE i.
+    " As in PHONES: flags only for the first addresses of an address that
+    " has none; otherwise "emailid 1" is written into the standard entry.
+    DATA(lv_empty) = xsdbool( lt_plan IS INITIAL ).
+    DATA lv_k TYPE i.
     DATA lt_want TYPE tt_want.
-    CLEAR: lv_e1, lv_k, lt_want.
+    CLEAR: lv_k, lt_want.
     DO 3 TIMES.
       lv_k = sy-index.
       DATA(lv_cellv) = val( is_row = is_row iv_col = gc_c_mail1 + lv_k - 1 ).
@@ -6005,71 +6068,98 @@ CLASS lcl_gen IMPLEMENTATION.
       ENDLOOP.
     ENDIF.
 
-    LOOP AT lt_want INTO DATA(ls_w).
-      lv_k = ls_w-k.
-      DATA(lv_new) = ls_w-val.
-      DATA lv_hit TYPE i.
-      CLEAR lv_hit.
+    DATA: lv_hit TYPE i,
+          lv_old TYPE string.
+    CLEAR: lv_hit, lv_old.
+
+    " ---- "emailid 1": into the standard entry (the first one, READ_ADR)
+    LOOP AT lt_want INTO DATA(ls_w) WHERE k = 1.
+      CLEAR: lv_hit, lv_old.
       LOOP AT lt_plan INTO DATA(ls_p).
-        IF to_upper( condense( ls_p-val ) ) = to_upper( lv_new ).
+        IF to_upper( condense( ls_p-val ) ) = to_upper( ls_w-val ).
+          lv_hit = sy-tabix.
+          EXIT.
+        ENDIF.
+      ENDLOOP.
+      IF lv_empty = abap_true.
+        APPEND VALUE #( val = ls_w-val new = abap_true ) TO lt_plan.
+        CONTINUE.
+      ENDIF.
+      IF lv_hit = 1.
+        CONTINUE.                        " it is the standard entry already
+      ENDIF.
+      READ TABLE lt_plan ASSIGNING FIELD-SYMBOL(<ls_s>) INDEX 1.
+      IF sy-subrc <> 0.
+        CONTINUE.
+      ENDIF.
+      lv_old = <ls_s>-val.
+      IF lv_hit > 1.
+        " On the address, in another entry: the two change their addresses.
+        READ TABLE lt_plan ASSIGNING FIELD-SYMBOL(<ls_h>) INDEX lv_hit.
+        IF sy-subrc <> 0.
+          CONTINUE.
+        ENDIF.
+        <ls_s>-was  = lv_old.
+        <ls_s>-val  = <ls_h>-val.
+        <ls_s>-xval = abap_true.
+        <ls_h>-was  = <ls_h>-val.
+        <ls_h>-val  = lv_old.
+        <ls_h>-xval = abap_true.
+      ELSE.
+        <ls_s>-was  = lv_old.
+        <ls_s>-val  = ls_w-val.
+        <ls_s>-xval = abap_true.
+        APPEND VALUE #( val = lv_old new = abap_true kept = abap_true ) TO lt_plan.
+      ENDIF.
+    ENDLOOP.
+
+    " ---- the other addresses: what the address does not hold is added
+    LOOP AT lt_want INTO ls_w WHERE k <> 1.
+      CLEAR lv_hit.
+      LOOP AT lt_plan INTO ls_p.
+        IF to_upper( condense( ls_p-val ) ) = to_upper( ls_w-val ).
           lv_hit = sy-tabix.
           EXIT.
         ENDIF.
       ENDLOOP.
       IF lv_hit = 0.
-        APPEND VALUE #( val = lv_new new = abap_true ) TO lt_plan.
-        lv_hit = lines( lt_plan ).
-      ENDIF.
-      IF lv_k = 1.
-        lv_e1 = lv_hit.
+        APPEND VALUE #( val = ls_w-val new = abap_true ) TO lt_plan.
       ENDIF.
     ENDLOOP.
 
-    " ---- "emailid 1" is the standard address, unless it is already the
-    " one the download shows first.
-    DATA(ls_first) = VALUE ty_com( is_now-mail[ 1 ] OPTIONAL ).
-    IF lv_e1 > 0.
-      READ TABLE lt_plan ASSIGNING FIELD-SYMBOL(<ls_e1>) INDEX lv_e1.
-      IF sy-subrc = 0 AND ( <ls_e1>-new = abap_true OR <ls_e1>-cons <> ls_first-cons )
-         AND <ls_e1>-std = abap_false.
-        LOOP AT lt_plan ASSIGNING FIELD-SYMBOL(<ls_o>) WHERE std = abap_true.
-          <ls_o>-std  = abap_false.
-          <ls_o>-xstd = abap_true.
-        ENDLOOP.
-        <ls_e1>-std  = abap_true.
-        <ls_e1>-xstd = abap_true.
-      ENDIF.
-    ENDIF.
-    IF line_exists( lt_plan[ new = abap_true ] ) AND NOT line_exists( lt_plan[ std = abap_true ] ).
-      LOOP AT lt_plan ASSIGNING <ls_o> WHERE new = abap_true.
+    " ---- the first address of an address that has none is its standard one
+    IF lv_empty = abap_true.
+      LOOP AT lt_plan ASSIGNING FIELD-SYMBOL(<ls_o>).
         <ls_o>-std  = abap_true.
-        <ls_o>-xstd = abap_true.
+        <ls_o>-flag = abap_true.
         EXIT.
       ENDLOOP.
     ENDIF.
 
-    LOOP AT lt_plan INTO ls_p WHERE new = abap_true OR xstd = abap_true.
+    LOOP AT lt_plan INTO ls_p WHERE new = abap_true OR xval = abap_true.
       DATA ls_sm TYPE bus_ei_bupa_smtp.
       CLEAR ls_sm.
       IF ls_p-new = abap_true.
         ls_sm-contact-task         = gc_i.
         ls_sm-contact-data-e_mail  = ls_p-val.
         ls_sm-contact-datax-e_mail = abap_true.
+        IF ls_p-std = abap_true.
+          ls_sm-contact-data-std_no  = abap_true.
+          ls_sm-contact-datax-std_no = abap_true.
+        ENDIF.
       ELSE.
-        ls_sm-contact-task             = gc_u.
-        ls_sm-contact-data-consnumber  = ls_p-cons.
-        ls_sm-contact-datax-consnumber = abap_true.
-      ENDIF.
-      IF ls_p-xstd = abap_true OR ( ls_p-new = abap_true AND ls_p-std = abap_true ).
-        ls_sm-contact-data-std_no  = ls_p-std.
-        ls_sm-contact-datax-std_no = abap_true.
+        ls_sm-contact-task            = gc_u.
+        ls_sm-contact-data-consnumber = ls_p-cons.
+        ls_sm-contact-data-e_mail     = ls_p-val.
+        ls_sm-contact-datax-e_mail    = abap_true.
       ENDIF.
       APPEND ls_sm TO cs_adr-data-communication-smtp-smtp.
       mo_log->add( iv_row = is_row-row iv_kunnr = iv_kunnr iv_type = 'I' iv_struc = 'ADDRESS' iv_fld = 'E-mail'
-                   iv_text = |E-mail { ls_p-val }: { COND string( WHEN ls_p-new = abap_true THEN `added` ELSE `kept` ) }| &&
-                             |{ COND string( WHEN ls_p-std = abap_true THEN `, the standard address`
-                                             WHEN ls_p-new = abap_false THEN `, no longer the standard one`
-                                             ELSE `` ) }| ).
+                   iv_text = |E-mail { ls_p-val }: | &&
+                             |{ COND string( WHEN ls_p-xval = abap_true THEN |written into the entry that held { ls_p-was }|
+                                             WHEN ls_p-kept = abap_true THEN `kept, as a further address`
+                                             WHEN ls_p-flag = abap_true THEN `added, the standard address`
+                                             ELSE `added` ) }| ).
     ENDLOOP.
   ENDMETHOD.
 
@@ -6491,8 +6581,100 @@ CLASS lcl_gen IMPLEMENTATION.
 
     " ---- 10. what the customer holds now
     IF lv_ok = abap_true AND p_test = abap_false.
+      first_of_kind( is_row = is_row iv_kunnr = lv_kunnr iv_bp = lv_bp ).
       verify( is_row = is_row iv_kunnr = lv_kunnr iv_bp = lv_bp it_chg = lt_chg ).
     ENDIF.
+  ENDMETHOD.
+
+  METHOD first_of_kind.
+    DATA(ls_now) = now( iv_kunnr = iv_kunnr iv_partner = iv_bp ).
+    IF ls_now-guid IS INITIAL OR ls_now-aguid IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA: lv_kind  TYPE i,
+          lv_found TYPE abap_bool,
+          lv_hasdf TYPE abap_bool,
+          ls_mine  TYPE ty_com,
+          lt_have  TYPE tt_com,
+          ls_cv    TYPE cvis_ei_extern,
+          ls_adr   TYPE bus_ei_bupa_address,
+          ls_ph    TYPE bus_ei_bupa_telephone,
+          lv_r3now TYPE ad_flgmob.
+    DO 2 TIMES.
+      lv_kind = sy-index.                " 1 the landline, 2 the mobile
+      CLEAR: lv_found, lv_hasdf, ls_mine, lt_have, ls_cv, ls_adr, ls_ph, lv_r3now.
+      DATA(lv_mob)  = xsdbool( lv_kind = 2 ).
+      DATA(lv_what) = COND string( WHEN lv_mob = abap_true THEN `Mobile no 1` ELSE `Telephone No 1` ).
+      DATA(lv_num)  = val( is_row = is_row iv_col = COND i( WHEN lv_mob = abap_true THEN gc_c_mob1 ELSE gc_c_tel1 ) ).
+      IF lv_num IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      IF lv_mob = abap_true.
+        lt_have = ls_now-mob.
+      ELSE.
+        lt_have = ls_now-tel.
+      ENDIF.
+      LOOP AT lt_have INTO DATA(ls_c).
+        " The default of its kind: R3_USER 3 for a mobile, 1 for a landline -
+        " or, for a landline of an old record, the standard flag.
+        IF ( lv_mob = abap_true AND ls_c-r3 = gc_mobile )
+           OR ( lv_mob = abap_false AND ( ls_c-r3 = '1' OR ls_c-dflt = abap_true ) ).
+          lv_hasdf = abap_true.
+        ENDIF.
+        IF lv_found = abap_false AND norm( ls_c-val ) = norm( lv_num ).
+          ls_mine  = ls_c.
+          lv_found = abap_true.
+        ENDIF.
+      ENDLOOP.
+      IF lv_found = abap_false OR lv_hasdf = abap_true OR ls_mine-cons IS INITIAL.
+        CONTINUE.                        " not there (VERIFY says so), or a default exists
+      ENDIF.
+
+      " ---- the entry is made the default of its kind: a change of the
+      " entry itself, validated and posted like every change. Its outcome is
+      " collected in a log of its own - a refusal does not undo the row.
+      ls_cv-partner-header-object_task                  = gc_u.
+      ls_cv-partner-header-object_instance-bpartnerguid = ls_now-guid.
+      ls_adr-task               = gc_u.
+      ls_adr-data_key-operation = gc_stdadr.
+      ls_adr-data_key-guid      = ls_now-aguid.
+      ls_ph-contact-task            = gc_u.
+      ls_ph-contact-data-consnumber = ls_mine-cons.
+      IF lv_mob = abap_true.
+        ls_ph-contact-data-r_3_user = gc_mobile.
+      ELSE.
+        ls_ph-contact-data-r_3_user = '1'.
+      ENDIF.
+      ls_ph-contact-datax-r_3_user  = abap_true.
+      APPEND ls_ph TO ls_adr-data-communication-phone-phone.
+      APPEND ls_adr TO ls_cv-partner-central_data-address-addresses.
+      DATA(lo_own)  = NEW lcl_log( ).
+      DATA(lo_cvis) = NEW lcl_cvis( lo_own ).
+      DATA(lv_done) = lo_cvis->post( is_data = ls_cv iv_row = is_row-row iv_kunnr = iv_kunnr ).
+      " Read again: a change SAP accepts is not yet a flag SAP has set.
+      IF lv_done = abap_true.
+        SELECT SINGLE r3_user FROM adr2
+          WHERE addrnumber = @ls_now-adrnr AND consnumber = @ls_mine-cons
+          INTO @lv_r3now.
+        IF sy-subrc <> 0.
+          CLEAR lv_r3now.
+        ENDIF.
+      ENDIF.
+      IF lv_done = abap_true AND ( ( lv_mob = abap_true AND lv_r3now = gc_mobile )
+                                OR ( lv_mob = abap_false AND lv_r3now = '1' ) ).
+        mo_log->add( iv_row = is_row-row iv_kunnr = iv_kunnr iv_type = 'I' iv_struc = 'ADDRESS' iv_fld = lv_what
+                     iv_text = |{ lv_what } { lv_num }: made the default | &&
+                               |{ COND string( WHEN lv_mob = abap_true THEN `mobile` ELSE `telephone` ) } number, | &&
+                               |in a save of its own| ).
+      ELSE.
+        mo_log->add( iv_row = is_row-row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'ADDRESS' iv_fld = lv_what
+                     iv_text = |{ lv_what } { lv_num } is on the address, but not as its default | &&
+                               |{ COND string( WHEN lv_mob = abap_true THEN `mobile` ELSE `telephone` ) } number - | &&
+                               |set it in BP. { COND string( WHEN lv_done = abap_true
+                                                             THEN `SAP accepted the change and did not set it`
+                                                             ELSE |SAP: { lo_own->errors_of( is_row-row ) }| ) }| ).
+      ENDIF.
+    ENDDO.
   ENDMETHOD.
 
   METHOD verify.
@@ -6549,11 +6731,20 @@ CLASS lcl_gen IMPLEMENTATION.
           ENDIF.
         ENDLOOP.
       ENDIF.
+      DATA(lv_nh) = VALUE string( lt_head[ lv_c ] OPTIONAL ).
       IF lv_there = abap_false.
-        DATA(lv_nh) = VALUE string( lt_head[ lv_c ] OPTIONAL ).
         mo_log->add( iv_row = is_row-row iv_kunnr = iv_kunnr iv_type = 'W' iv_fld = lv_nh
                      iv_text = |{ lv_nh } { lv_num }: NOT taken over - it is not on the customer's address after the | &&
                                |save. Check the customer in BP and the postprocessing desk (MDS_PPO2)| ).
+      ELSEIF lv_k = 1 OR lv_k = 4 OR lv_k = 7.
+        " Number 1 is the one BP shows: it has to stand first of its kind.
+        DATA(lv_1st) = VALUE string( ls_now-cells[ lv_c ] OPTIONAL ).
+        IF ( lv_k = 7 AND to_upper( condense( lv_1st ) ) <> to_upper( lv_num ) )
+           OR ( lv_k < 7 AND norm( lv_1st ) <> norm( lv_num ) ).
+          mo_log->add( iv_row = is_row-row iv_kunnr = iv_kunnr iv_type = 'W' iv_fld = lv_nh
+                       iv_text = |{ lv_nh } { lv_num } is on the address, but BP shows "{ lv_1st }" as the first of | &&
+                                 |its kind - check the customer in BP| ).
+        ENDIF.
       ENDIF.
     ENDDO.
   ENDMETHOD.
