@@ -1,0 +1,15 @@
+18.12.26 Dynamic List Display                                                  1
+--------------------------------------------------------------------------------
+--------------------------------
+|ORIG_TYPE|PERIOD_CHECK|GH_DOCS|
+--------------------------------
+|GB       |SAME PERIOD |    24 |
+|GP       |SAME PERIOD |    19 |
+|GC       |SAME PERIOD |    17 |
+|GP       |OTHER PERIOD|     6 |
+|         |NOT FOUND   |     5 |
+|GC       |OTHER PERIOD|     3 |
+|XK       |OTHER PERIOD|     3 |
+|QR       |SAME PERIOD |     1 |
+|GD       |SAME PERIOD |     1 |
+--------------------------------
