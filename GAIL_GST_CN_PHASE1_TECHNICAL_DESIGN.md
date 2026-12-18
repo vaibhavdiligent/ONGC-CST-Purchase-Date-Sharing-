@@ -79,23 +79,23 @@ One row per action; the newest row (highest LOGNR) per customer is the current s
 |---|---|---|---|---|
 | MANDT | ✔ | MANDT | CLNT 3 | Client |
 | KUNNR | ✔ | KUNNR | CHAR 10 | Customer |
-| LOGNR | ✔ | `YYGST_LOGNR` | NUMC 4 | Log number per customer |
+| LOGNR | ✔ | `YCIS_GST_LOGNR` | NUMC 4 | Log number per customer |
 | VKBUR |   | VKBUR | CHAR 4 | Zone (sales office) |
-| ACTION |   | `YYGST_ACTION` | CHAR 1 | U Upload / R Replace / W Withdraw / D Delete (fixed values in domain) |
-| CONSENT |   | `YYGST_CONSENT` | CHAR 1 | Status after action: X = opted, blank = not opted |
+| ACTION |   | `YCIS_GST_ACTION` | CHAR 1 | U Upload / R Replace / W Withdraw / D Delete (fixed values in domain) |
+| CONSENT |   | `YCIS_GST_CONS` | CHAR 1 | Status after action: X = opted, blank = not opted |
 | DOKAR |   | DOKAR | CHAR 3 | Document type (QAI) |
 | DOKNR |   | DOKNR | CHAR 25 | Document number = consent reference |
 | DOKVR |   | DOKVR | CHAR 2 | Version |
 | DOKTL |   | DOKTL_D | CHAR 3 | Part |
-| FILENAME |   | `YYGST_FNAME` | CHAR 128 | Uploaded file name |
+| FILENAME |   | `YCIS_GST_FNAME` | CHAR 128 | Uploaded file name |
 | FILESIZE |   | INT4 | INT4 | Bytes |
-| REMARKS |   | `YYGST_REMARK` | CHAR 100 | Reason (mandatory for W / D) |
+| REMARKS |   | `YCIS_GST_REMARK` | CHAR 100 | Reason (mandatory for W / D) |
 | ERNAM |   | ERNAM | CHAR 12 | User |
 | ERDAT |   | ERDAT | DATS | Date |
 | ERZET |   | ERZET | TIMS | Time |
 
-Domains: `YYGST_ACTION` CHAR1 fixed values U/R/W/D; `YYGST_CONSENT` CHAR1 values X/space;
-`YYGST_LOGNR` NUMC4; `YYGST_FNAME` CHAR128 (lower case); `YYGST_REMARK` CHAR100 (lower case).
+Domains: `YCIS_GST_ACTION` CHAR1 fixed values U/R/W/D; `YCIS_GST_CONS` CHAR1 values X/space;
+`YCIS_GST_LOGNR` NUMC4; `YCIS_GST_FNAME` CHAR128 (lower case); `YCIS_GST_REMARK` CHAR100 (lower case).
 No SM30 needed (written only by the program).
 
 ### 1A.4 Selection screen
@@ -197,7 +197,7 @@ Example (GAIL requirement): lifted 200 MT = 125 MT plant A + 75 MT plant B, elig
 | MANDT | ✔ | MANDT | Client |
 | FKART | ✔ | FKART | Billing type |
 | VTWEG | ✔ | VTWEG | Distribution channel |
-| SIGN |   | CHAR 1 (`YYGST_SIGN`, values + / −) | + invoice, − return |
+| SIGN |   | CHAR 1 (`YCIS_GST_SIGN`, values + / −) | + invoice, − return |
 | ACTIVE |   | FLAG | X = used |
 
 Initial entries (GAIL 16.12.2026): `ZP01 10 + X`, `ZP06 20 + X`, `ZFST 10 + X`, `RE 10 − X`, `RE 20 − X`.
@@ -222,9 +222,9 @@ FORM `fill_gst_consent` (one KNA1 read for all listed customers, KATR10 = X). Ba
 | QAIS_NO |   | as YCIS_APPRVL-QAIS_NO | CIS number |
 | SCHEME_TYPE |   | as YCIS_APPRVL-SCHEME_TYPE | Scheme |
 | PERIOD_FROM / PERIOD_TO |   | DATS | Period |
-| INV_QTY / RET_QTY / NET_QTY / SHARE_QTY |   | `YYGST_QTY` DEC 15,3 | MT |
-| AMOUNT |   | `YYGST_AMT` DEC 15,2 | Split amount (Rs.) |
-| ORD_NETWR |   | `YYGST_AMT` DEC 15,2 | Item net value SAP calculated |
+| INV_QTY / RET_QTY / NET_QTY / SHARE_QTY |   | `YCIS_GST_QTY` DEC 15,3 | MT |
+| AMOUNT |   | `YCIS_GST_AMT` DEC 15,2 | Split amount (Rs.) |
+| ORD_NETWR |   | `YCIS_GST_AMT` DEC 15,2 | Item net value SAP calculated |
 | ERNAM / ERDAT |   | ERNAM / ERDAT | Created by / on |
 | CN_DOC |   | VBELN_VF | G2 credit note of this plant (filled at L6) |
 

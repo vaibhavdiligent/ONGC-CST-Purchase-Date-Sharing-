@@ -14,14 +14,14 @@ Not in this delivery: PSD rebate (`YCIS_REB_*`, parked) and the Phase 2 credit n
 
 | Data element | Type | Used in |
 |---|---|---|
-| `YYGST_LOGNR` | NUMC 4 | YRVA_GST_CONSENT |
-| `YYGST_ACTION` | CHAR 1, fixed values U / R / W / D | YRVA_GST_CONSENT |
-| `YYGST_CONSENT` | CHAR 1, values X / blank | YRVA_GST_CONSENT |
-| `YYGST_FNAME` | CHAR 128, lower case | YRVA_GST_CONSENT |
-| `YYGST_REMARK` | CHAR 100, lower case | YRVA_GST_CONSENT |
-| `YYGST_SIGN` | CHAR 1, fixed values + / − | YRVA_GST_BILTYP |
-| `YYGST_QTY` | DEC 15,3 | YRVA_GST_PLSPLIT |
-| `YYGST_AMT` | DEC 15,2 | YRVA_GST_PLSPLIT |
+| `YCIS_GST_LOGNR` | NUMC 4 | YRVA_GST_CONSENT |
+| `YCIS_GST_ACTION` | CHAR 1, fixed values U / R / W / D | YRVA_GST_CONSENT |
+| `YCIS_GST_CONS` | CHAR 1, values X / blank | YRVA_GST_CONSENT |
+| `YCIS_GST_FNAME` | CHAR 128, lower case | YRVA_GST_CONSENT |
+| `YCIS_GST_REMARK` | CHAR 100, lower case | YRVA_GST_CONSENT |
+| `YCIS_GST_SIGN` | CHAR 1, fixed values + / − | YRVA_GST_BILTYP |
+| `YCIS_GST_QTY` | DEC 15,3 | YRVA_GST_PLSPLIT |
+| `YCIS_GST_AMT` | DEC 15,2 | YRVA_GST_PLSPLIT |
 
 ## STEP 2 – Tables (SE11)
 
