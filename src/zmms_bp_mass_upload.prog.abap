@@ -40,6 +40,12 @@
 *&   back. An empty cell changes nothing; a partner without address gets
 *&   one. The rules are held by tools/audit_vendor_address.py.
 *&
+*& 18.12.2026 - tab "Vendor creation for All CC", a row whose vendor
+*& exists: its name, address, telephone and e-mail were sent as NEW (a
+*& second address for the partner, with the row's numbers as its default
+*& ones) and its roles again. Such a row now adds company code,
+*& purchasing, bank and tax data only, and the roles the partner lacks.
+*&
 *& Why the engine changed
 *&   The templates are ECC-era LSMW/BDC recordings (ZSD_XK05, ZXD01_PFADD_VND,
 *&   ZXK02_CIN, ZLSMW_BANK ...) against XK01/XK02/XK05/XD01. Under the S/4HANA
@@ -2770,42 +2776,83 @@ CLASS lcl_h_create IMPLEMENTATION.
 
   METHOD fill_partner.
     CLEAR ev_bad.
-    " --- BP central ------------------------------------------------------
-    " BP_CONTROL holds the control fields CATEGORY and GROUPING. It has no
-    " DATAX counterpart - BUS_EI_BUPA_CENTRAL_DATA_XFLAG contains only
-    " BP_CENTRALDATA, BP_PERSON and BP_ORGANIZATION - so these are simply set.
-    cs_data-partner-central_data-common-data-bp_control-category = '2'.  " organisation
-    cs_data-partner-central_data-common-data-bp_control-grouping = mo_cfg->bp_group( iv_ktokk ).
+    " A number in column 2 that is a vendor makes the row a change (see
+    " LIF_H~RUN): the partner has its category, grouping, name, roles and
+    " address already.
+    DATA(lv_exists) = xsdbool( iv_lifnr IS NOT INITIAL AND mo_cfg->vend_exists( iv_lifnr ) = abap_true ).
+    DATA(lv_bp)     = COND bu_partner( WHEN lv_exists = abap_true THEN mo_cfg->vend_bp( iv_lifnr ) ).
 
-    DATA(lv_title) = mo_cfg->title_key( lcl_util=>cell( is_row = is_row iv_col = 6 ) ).
+    IF lv_exists = abap_false.
+      " --- BP central ------------------------------------------------------
+      " BP_CONTROL holds the control fields CATEGORY and GROUPING. It has no
+      " DATAX counterpart - BUS_EI_BUPA_CENTRAL_DATA_XFLAG contains only
+      " BP_CENTRALDATA, BP_PERSON and BP_ORGANIZATION - so these are simply set.
+      cs_data-partner-central_data-common-data-bp_control-category = '2'.  " organisation
+      cs_data-partner-central_data-common-data-bp_control-grouping = mo_cfg->bp_group( iv_ktokk ).
 
-    lcl_util=>set( EXPORTING iv_comp = 'TITLE_KEY' iv_value = CONV string( lv_title )
-                   CHANGING  cs_data  = cs_data-partner-central_data-common-data-bp_centraldata
-                             cs_datax = cs_data-partner-central_data-common-datax-bp_centraldata ).
-    lcl_util=>set( EXPORTING iv_comp = 'SEARCHTERM1' iv_value = lcl_util=>cell( is_row = is_row iv_col = 11 )
-                   CHANGING  cs_data  = cs_data-partner-central_data-common-data-bp_centraldata
-                             cs_datax = cs_data-partner-central_data-common-datax-bp_centraldata ).
-    lcl_util=>set( EXPORTING iv_comp = 'SEARCHTERM2' iv_value = lcl_util=>cell( is_row = is_row iv_col = 12 )
-                   CHANGING  cs_data  = cs_data-partner-central_data-common-data-bp_centraldata
-                             cs_datax = cs_data-partner-central_data-common-datax-bp_centraldata ).
+      DATA(lv_title) = mo_cfg->title_key( lcl_util=>cell( is_row = is_row iv_col = 6 ) ).
 
-    DATA(lt_name) = VALUE string_table( ( |NAME1;7| ) ( |NAME2;8| ) ( |NAME3;9| ) ( |NAME4;10| ) ).
-    LOOP AT lt_name INTO DATA(lv_p).
-      SPLIT lv_p AT ';' INTO DATA(lv_f) DATA(lv_c).
-      lcl_util=>set( EXPORTING iv_comp = lv_f iv_value = lcl_util=>cell( is_row = is_row iv_col = CONV i( lv_c ) )
-                     CHANGING  cs_data  = cs_data-partner-central_data-common-data-bp_organization
-                               cs_datax = cs_data-partner-central_data-common-datax-bp_organization ).
-    ENDLOOP.
+      lcl_util=>set( EXPORTING iv_comp = 'TITLE_KEY' iv_value = CONV string( lv_title )
+                     CHANGING  cs_data  = cs_data-partner-central_data-common-data-bp_centraldata
+                               cs_datax = cs_data-partner-central_data-common-datax-bp_centraldata ).
+      lcl_util=>set( EXPORTING iv_comp = 'SEARCHTERM1' iv_value = lcl_util=>cell( is_row = is_row iv_col = 11 )
+                     CHANGING  cs_data  = cs_data-partner-central_data-common-data-bp_centraldata
+                               cs_datax = cs_data-partner-central_data-common-datax-bp_centraldata ).
+      lcl_util=>set( EXPORTING iv_comp = 'SEARCHTERM2' iv_value = lcl_util=>cell( is_row = is_row iv_col = 12 )
+                     CHANGING  cs_data  = cs_data-partner-central_data-common-data-bp_centraldata
+                               cs_datax = cs_data-partner-central_data-common-datax-bp_centraldata ).
+
+      DATA(lt_name) = VALUE string_table( ( |NAME1;7| ) ( |NAME2;8| ) ( |NAME3;9| ) ( |NAME4;10| ) ).
+      LOOP AT lt_name INTO DATA(lv_p).
+        SPLIT lv_p AT ';' INTO DATA(lv_f) DATA(lv_c).
+        lcl_util=>set( EXPORTING iv_comp = lv_f iv_value = lcl_util=>cell( is_row = is_row iv_col = CONV i( lv_c ) )
+                       CHANGING  cs_data  = cs_data-partner-central_data-common-data-bp_organization
+                                 cs_datax = cs_data-partner-central_data-common-datax-bp_organization ).
+      ENDLOOP.
+    ENDIF.
 
     " --- roles, from CVIC_VEND_TO_BP2 (every group maps to FLVN00+FLVN01) --
     "     DATA_KEY is an element of type BU_ROLE, not a structure.
+    "     A partner that exists gets only the roles it does not have.
     DATA ls_role TYPE bus_ei_bupa_roles.
+    DATA lv_has  TYPE abap_bool.
     LOOP AT mo_cfg->bp_roles( iv_ktokk ) INTO DATA(lv_role).
-      CLEAR ls_role.
+      CLEAR: ls_role, lv_has.
+      IF lv_exists = abap_true AND lv_bp IS NOT INITIAL.
+        SELECT SINGLE @abap_true FROM but100
+          WHERE partner = @lv_bp AND rltyp = @lv_role INTO @lv_has.
+        IF sy-subrc = 0 AND lv_has = abap_true.
+          CONTINUE.
+        ENDIF.
+      ENDIF.
       ls_role-task     = gc_i.
       ls_role-data_key = lv_role.
       APPEND ls_role TO cs_data-partner-central_data-role-roles.
     ENDLOOP.
+
+    " A vendor that exists keeps its name, its address and its numbers: this
+    " tab adds company code, purchasing, bank and tax data to it. Sent here,
+    " they went as NEW (task I) - a second address for the partner, with the
+    " row's numbers as its default ones. The tab "Address update" changes
+    " name and address. The row says so when it carries such cells.
+    IF lv_exists = abap_true.
+      DATA lv_cc   TYPE i.
+      DATA lv_fill TYPE abap_bool.
+      CLEAR: lv_cc, lv_fill.
+      DO 26 TIMES.
+        lv_cc = sy-index + 5.                  " columns 6 to 31
+        IF lcl_util=>cell( is_row = is_row iv_col = lv_cc ) IS NOT INITIAL.
+          lv_fill = abap_true.
+          EXIT.
+        ENDIF.
+      ENDDO.
+      IF lv_fill = abap_true.
+        mo_log->add( iv_row = is_row-row iv_k1 = iv_lifnr iv_ty = 'I' iv_st = 'ADDRESS'
+                     iv_txt = |Vendor { iv_lifnr ALPHA = OUT } exists: its name, address, telephone and e-mail | &&
+                              |(columns 6 to 31) are left as they are - tab "{ gc_sh_adr }" changes name and address| ).
+      ENDIF.
+      RETURN.
+    ENDIF.
 
     " --- address ---------------------------------------------------------
     DATA ls_adr TYPE bus_ei_bupa_address.
