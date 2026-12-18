@@ -1,0 +1,16 @@
+18.12.26 Dynamic List Display                                                  1
+--------------------------------------------------------------------------------
+--------------------------------------------
+|REF_FORM   |ORIG_TYPE|PERIOD_CHECK|GH_DOCS|
+--------------------------------------------
+|DOC+CC+YEAR|GB       |SAME PERIOD |    24 |
+|DOC+CC+YEAR|GP       |SAME PERIOD |    18 |
+|DOC+CC+YEAR|GC       |SAME PERIOD |    16 |
+|DOC+CC+YEAR|GP       |OTHER PERIOD|     6 |
+|DOC+CC+YEAR|GC       |OTHER PERIOD|     5 |
+|EMPTY      |         |NOT FOUND   |     4 |
+|DOC+CC+YEAR|XK       |OTHER PERIOD|     3 |
+|DOC ONLY   |GP       |SAME PERIOD |     1 |
+|DOC ONLY   |QR       |SAME PERIOD |     1 |
+|DOC+CC+YEAR|GD       |SAME PERIOD |     1 |
+--------------------------------------------
