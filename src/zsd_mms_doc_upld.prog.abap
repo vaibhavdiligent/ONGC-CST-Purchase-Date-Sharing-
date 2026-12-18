@@ -47,6 +47,16 @@
 *     the rest is saved and the log names the number.
 *   - SAP's address memory is emptied with the partner's buffers.
 *----------------------------------------------------------------------*
+* Date            : 18.12.2026
+* Description     : A new mobile number SAP refuses as the DEFAULT mobile
+*                   (AM 605 - the system keeps a default as a period, and
+*                   refuses a flagged number on an address that has
+*                   numbers; ZFI_VEND_HONC defect 764, customer general
+*                   data BP 1000669723) is sent again as a mobile number
+*                   without the flag before the change is posted without
+*                   it. The log says when the number is on the partner
+*                   but not as its default mobile number.
+*----------------------------------------------------------------------*
 * Date            : 11.12.2026 (2)
 * Description     : "Address is not properly updated" - CRQ, partner
 *                   1040052984: a short new address stood in the street
@@ -882,30 +892,74 @@ CLASS lcl_doc_bp IMPLEMENTATION.
         ENDIF.
       ENDLOOP.
       IF lv_only_tel = abap_true.
-        DATA ls_notel TYPE cvis_ei_extern.
-        DATA lv_dropped TYPE abap_bool.
-        CLEAR: ls_notel, lv_dropped.
-        ls_notel = ls_data.
-        CLEAR ls_notel-partner-central_data-address-addresses.
-        LOOP AT ls_data-partner-central_data-address-addresses INTO DATA(ls_ad5).
-          LOOP AT ls_ad5-data-communication-phone-phone TRANSPORTING NO FIELDS WHERE contact-task = c_ins.
-            lv_dropped = abap_true.
+        " ---- 1. as a mobile number without the default flag ---------------
+        " What SAP refuses is a new number flagged as the DEFAULT mobile
+        " (R_3_USER 3) on an address that has numbers already - this system
+        " keeps a default as a period (ADRU). Seen in ZFI_VEND_HONC (defect
+        " 764) and in the customer general data upload (BP 1000669723,
+        " 17.12.2026). The number is sent again as a mobile number without
+        " that flag (R_3_USER 2), validated like every save.
+        DATA: ls_plain TYPE cvis_ei_extern,
+              lv_plain TYPE abap_bool,
+              lt_mess1 LIKE et_mess.
+        CLEAR: ls_plain, lv_plain, lt_mess1.
+        ls_plain = ls_data.
+        LOOP AT ls_plain-partner-central_data-address-addresses ASSIGNING FIELD-SYMBOL(<ls_ad6>).
+          LOOP AT <ls_ad6>-data-communication-phone-phone ASSIGNING FIELD-SYMBOL(<ls_ph6>)
+               WHERE contact-task = c_ins.
+            IF <ls_ph6>-contact-data-r_3_user = c_mobile.
+              <ls_ph6>-contact-data-r_3_user = '2'.
+              lv_plain = abap_true.
+            ENDIF.
           ENDLOOP.
-          DELETE ls_ad5-data-communication-phone-phone WHERE contact-task = c_ins.
-          IF ls_ad5-data-postal-datax IS NOT INITIAL
-          OR ls_ad5-data-communication-phone-phone IS NOT INITIAL
-          OR ls_ad5-data-communication-smtp-smtp IS NOT INITIAL.
-            APPEND ls_ad5 TO ls_notel-partner-central_data-address-addresses.
-          ENDIF.
-          CLEAR ls_ad5.
         ENDLOOP.
-        IF lv_dropped = abap_true.
+        IF lv_plain = abap_true.
+          lt_mess1 = et_mess.
           CLEAR et_mess.
-          lv_saved = save( EXPORTING is_data = ls_notel CHANGING ct_mess = et_mess ).
-          lv_note  = |Mobile { is_doc-mbl } was NOT added to business partner { lv_bp ALPHA = OUT } - SAP | &&
-                     |refused it (AM 605); the rest is saved, enter the number in BP|.
-          IF mv_addr_kept = abap_true.
-            lv_note = |{ lv_note } (address memory not emptied)|.
+          lv_saved = save( EXPORTING is_data = ls_plain CHANGING ct_mess = et_mess ).
+          IF lv_saved = abap_true.
+            " Saved with the number. Is it the default mobile number now?
+            SELECT SINGLE @abap_true FROM adr2
+              WHERE addrnumber = @lv_padr AND r3_user = '3' INTO @DATA(lv_dfmob).
+            IF sy-subrc <> 0.
+              lv_note = |Mobile { is_doc-mbl } was added to business partner { lv_bp ALPHA = OUT }, but not as | &&
+                        |its default mobile number - SAP refused that (AM 605). Set it in BP if it has to | &&
+                        |show as the mobile number|.
+            ENDIF.
+          ELSE.
+            " Refused this way too: the first refusal stands, and the change
+            " is posted without the number.
+            et_mess = lt_mess1.
+          ENDIF.
+        ENDIF.
+
+        " ---- 2. without the number ----------------------------------------
+        IF lv_saved = abap_false.
+          DATA ls_notel TYPE cvis_ei_extern.
+          DATA lv_dropped TYPE abap_bool.
+          CLEAR: ls_notel, lv_dropped.
+          ls_notel = ls_data.
+          CLEAR ls_notel-partner-central_data-address-addresses.
+          LOOP AT ls_data-partner-central_data-address-addresses INTO DATA(ls_ad5).
+            LOOP AT ls_ad5-data-communication-phone-phone TRANSPORTING NO FIELDS WHERE contact-task = c_ins.
+              lv_dropped = abap_true.
+            ENDLOOP.
+            DELETE ls_ad5-data-communication-phone-phone WHERE contact-task = c_ins.
+            IF ls_ad5-data-postal-datax IS NOT INITIAL
+            OR ls_ad5-data-communication-phone-phone IS NOT INITIAL
+            OR ls_ad5-data-communication-smtp-smtp IS NOT INITIAL.
+              APPEND ls_ad5 TO ls_notel-partner-central_data-address-addresses.
+            ENDIF.
+            CLEAR ls_ad5.
+          ENDLOOP.
+          IF lv_dropped = abap_true.
+            CLEAR et_mess.
+            lv_saved = save( EXPORTING is_data = ls_notel CHANGING ct_mess = et_mess ).
+            lv_note  = |Mobile { is_doc-mbl } was NOT added to business partner { lv_bp ALPHA = OUT } - SAP | &&
+                       |refused it (AM 605); the rest is saved, enter the number in BP|.
+            IF mv_addr_kept = abap_true.
+              lv_note = |{ lv_note } (address memory not emptied)|.
+            ENDIF.
           ENDIF.
         ENDIF.
       ENDIF.

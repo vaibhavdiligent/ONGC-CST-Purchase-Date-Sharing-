@@ -55,6 +55,16 @@
 *                   buffers are discarded after the validation and after
 *                   a failed employee.
 *----------------------------------------------------------------------*
+* Modification Information
+* Date            : 18.12.2026
+* Description     : A partner that is completed (saved earlier without
+*                   its supplier) gets its mobile number as the default
+*                   mobile. SAP refuses that on an address with numbers
+*                   in other programs (AM 605, ZFI_VEND_HONC defect 764).
+*                   When that is all SAP has against the completion, the
+*                   number is sent again as a mobile number without the
+*                   default flag, and the log says so.
+*----------------------------------------------------------------------*
 
 
 REPORT zfi_emp_upld NO STANDARD PAGE HEADING LINE-SIZE 255.
@@ -948,8 +958,59 @@ CLASS lcl_emp_bp IMPLEMENTATION.
     ENDIF.
 
     " ---- validate, maintain, commit ---------------------------------------
-    IF save( EXPORTING is_data = ls_data CHANGING ct_error = et_error ) = abap_false.
+    DATA(lv_saved) = save( EXPORTING is_data = ls_data CHANGING ct_error = et_error ).
+
+    " A partner that is completed has numbers already, and its mobile number
+    " is added as the DEFAULT mobile (R_3_USER 3). This system keeps a
+    " default as a period (ADRU), and SAP refused exactly that in two other
+    " programs: AM 605 "Assignment of usage AD_MBDEFAU to communication type
+    " TEL not unique" (ZFI_VEND_HONC, defect 764; customer general data, BP
+    " 1000669723, 17.12.2026). When that message is all SAP has against the
+    " completion, the number is sent again as a mobile number without the
+    " flag (R_3_USER 2) - validated like every save - and the log says so.
+    DATA: ls_plain  TYPE cvis_ei_extern,
+          lt_first  TYPE bapiret2_t,
+          lv_plain  TYPE abap_bool,
+          lv_mobmsg TYPE string.
+    CLEAR: ls_plain, lt_first, lv_plain, lv_mobmsg.
+    IF lv_saved = abap_false AND lv_complete = abap_true AND et_error IS NOT INITIAL.
+      DATA(lv_only_tel) = abap_true.
+      LOOP AT et_error INTO DATA(ls_e6).
+        IF NOT ( ( ls_e6-id = 'AM' AND ls_e6-number = '605' )
+              OR ls_e6-message CS 'Assignment of usage' ).
+          lv_only_tel = abap_false.
+        ENDIF.
+      ENDLOOP.
+      IF lv_only_tel = abap_true.
+        ls_plain = ls_data.
+        LOOP AT ls_plain-partner-central_data-address-addresses ASSIGNING FIELD-SYMBOL(<ls_ad6>).
+          LOOP AT <ls_ad6>-data-communication-phone-phone ASSIGNING FIELD-SYMBOL(<ls_ph6>)
+               WHERE contact-task = c_insert.
+            IF <ls_ph6>-contact-data-r_3_user = '3'.
+              <ls_ph6>-contact-data-r_3_user = '2'.
+              lv_plain = abap_true.
+            ENDIF.
+          ENDLOOP.
+        ENDLOOP.
+        IF lv_plain = abap_true.
+          lt_first = et_error.
+          CLEAR et_error.
+          lv_saved = save( EXPORTING is_data = ls_plain CHANGING ct_error = et_error ).
+          IF lv_saved = abap_true.
+            lv_mobmsg = |Mobile { is_file-mob_number } added as a mobile number without the default flag: | &&
+                        |SAP refused it as the default mobile (AM 605) - check it in BP|.
+          ELSE.
+            " Both refusals are shown, the first one first.
+            INSERT LINES OF lt_first INTO et_error INDEX 1.
+          ENDIF.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+    IF lv_saved = abap_false.
       RETURN.
+    ENDIF.
+    IF lv_mobmsg IS NOT INITIAL.
+      APPEND VALUE bapiret2( type = 'W' message = lv_mobmsg ) TO et_ok.
     ENDIF.
     DATA: lv_new TYPE lifnr,
           lv_bp  TYPE bu_partner.

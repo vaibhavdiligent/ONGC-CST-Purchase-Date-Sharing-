@@ -169,6 +169,14 @@ need('a partner without a standard address is reported as changed',
 need('a new mobile number SAP refuses (AM 605) costs the whole change',
      r"IF NOT \( ls_m5-msgid = 'AM' AND ls_m5-msgnr = '605' \)\.\s*\n\s*lv_only_tel = abap_false\..*?"
      r"DELETE ls_ad5-data-communication-phone-phone WHERE contact-task = c_ins\..*?lv_saved = save\( EXPORTING is_data = ls_notel")
+need('a new mobile number SAP refuses as the default one (AM 605) is given up without being sent as a mobile '
+     'number without the default flag (ZFI_VEND_HONC defect 764; BP 1000669723, 17.12.2026)',
+     r"IF <ls_ph6>-contact-data-r_3_user = c_mobile\.\s*\n\s*<ls_ph6>-contact-data-r_3_user = '2'\.\s*\n\s*lv_plain = abap_true\..*?"
+     r"lv_saved = save\( EXPORTING is_data = ls_plain CHANGING ct_mess = et_mess \)\.")
+need('the change is posted without the number although SAP took it without the default flag',
+     r"et_mess = lt_mess1\.\s*\n\s*ENDIF\.\s*\n\s*ENDIF\.\s*\n(?:\s*\n)*\s*IF lv_saved = abap_false\.\s*\n\s*DATA ls_notel TYPE cvis_ei_extern\.")
+need('a mobile number that is on the partner but not as its default one is not reported',
+     r"WHERE addrnumber = @lv_padr AND r3_user = '3' INTO @DATA\(lv_dfmob\)\.\s*\n\s*IF sy-subrc <> 0\.\s*\n\s*lv_note = \|Mobile")
 need('SAP\'s address memory is not emptied with the partner\'s buffers',
      r"METHOD discard\.(?:(?!ENDMETHOD).)*CALL FUNCTION 'ADDR_MEMORY_CLEAR'\s*\n\s*EXPORTING\s+force\s*= abap_true")
 

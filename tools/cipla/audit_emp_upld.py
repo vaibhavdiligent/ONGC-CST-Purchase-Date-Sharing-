@@ -157,6 +157,20 @@ for what, pat in (('company code 1000', r"co_hrms_bukrs TYPE bukrs\s+VALUE '1000
     if not re.search(pat, SRC):
         fail.append(f'the HRMS layout no longer gives the vendor {what} (mapping sheet 2)')
 
+# ---- completion: the mobile number SAP refuses as the default one (18.12.2026)
+need('a completion SAP refuses for the default mobile number alone (AM 605) is not tried with the number as a '
+     'mobile number without the default flag - the employee stays without its supplier',
+     r"IF lv_saved = abap_false AND lv_complete = abap_true AND et_error IS NOT INITIAL\..*?"
+     r"IF <ls_ph6>-contact-data-r_3_user = '3'\.\s*\n\s*<ls_ph6>-contact-data-r_3_user = '2'\..*?"
+     r"lv_saved = save\( EXPORTING is_data = ls_plain CHANGING ct_error = et_error \)\.")
+need('the second attempt is made for another error than AM 605',
+     r"IF NOT \( \( ls_e6-id = 'AM' AND ls_e6-number = '605' \)\s*\n\s*OR ls_e6-message CS 'Assignment of usage' \)\.\s*\n"
+     r"\s*lv_only_tel = abap_false\.")
+need('the log does not say that the mobile number went in without the default flag',
+     r"IF lv_mobmsg IS NOT INITIAL\.\s*\n\s*APPEND VALUE bapiret2\( type = 'W' message = lv_mobmsg \) TO et_ok\.")
+need('the first refusal is lost when the second attempt fails too',
+     r"INSERT LINES OF lt_first INTO et_error INDEX 1\.")
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:
