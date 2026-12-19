@@ -34,6 +34,10 @@
 *& company code - for account groups that are sold-to party or payer
 *& (TPAKD) and for the doctor groups. Class LCL_CREDIT_VIEW. What it
 *& cannot do is a warning on the row; the customer stays created.
+*& 19.12.2026, P. Sharma's answers: the account groups are those SAP
+*& takes for the partner function payer; Australia, Dubai, Kenya, Morocco
+*& and QCIL get check rule Z05 as well; every customer gets risk class
+*& 001.
 *&
 *& 18.12.2026 - "General data change", telephone / mobile / e-mail of a
 *& partner that has numbers already (Cipla, 17.12.2026: BP 1000669723,
@@ -5546,10 +5550,12 @@ ENDCLASS.
 *   Request of 18.12.2026: a customer created with ZBP_CREATE_CUST is to
 *   have BP role UKM000 (SAP Credit Management) without anybody opening BP:
 *
-*     who     account groups that are sold-to party or payer - read from
-*             SAP's own table of the account groups a partner function
-*             takes (TPAKD, functions AG and RG) - and the doctor groups
-*     rule    India 03, US / SAGA / Europe Z05, doctors Z04 (no check)
+*     who     account groups SAP takes for the partner function payer -
+*             read from SAP's own table of the account groups a partner
+*             function takes (TPAKD, function RG; confirmed 19.12.2026) -
+*             and the doctor groups
+*     rule    India 03, every other region Z05, doctors Z04 (no check)
+*     risk    risk class 001 for every customer (19.12.2026)
 *     limit   1, in the credit segment of the company code of the row
 *             (T001-KKBER -> UKM_KKBER2SGM)
 *
@@ -5562,7 +5568,9 @@ ENDCLASS.
 CLASS lcl_credit_view DEFINITION FINAL.
   PUBLIC SECTION.
     CONSTANTS: gc_role  TYPE bu_role VALUE 'UKM000',
-               gc_limit TYPE ty_dec  VALUE 1.
+               gc_limit TYPE ty_dec  VALUE 1,
+               " "001 - High Risk customer", for every customer (19.12.2026)
+               gc_risk  TYPE ukm_risk_class VALUE '001'.
     " The check rule the request names for a region and an account group.
     " EV_WHY says why there is none: such a customer gets no credit view.
     CLASS-METHODS rule_of
@@ -5614,26 +5622,27 @@ CLASS lcl_credit_view IMPLEMENTATION.
       ev_rule = 'Z04'.
       RETURN.
     ENDIF.
-    " ---- sold-to party or payer: an account group SAP takes for partner
-    " function AG (sold-to party) or RG (payer)
+    " ---- an account group SAP takes for the partner function payer (RG):
+    " the credit account of an order is its payer. Sold-to party groups are
+    " payers too; a ship-to party group is not.
     DATA lv_is TYPE abap_bool.
     CLEAR lv_is.
     SELECT SINGLE @abap_true FROM tpakd
-      WHERE ktokd = @iv_ktokd AND ( parvw = 'AG' OR parvw = 'RG' )
+      WHERE ktokd = @iv_ktokd AND parvw = 'RG'
       INTO @lv_is.
     IF sy-subrc <> 0 OR lv_is = abap_false.
-      ev_why = |account group { iv_ktokd } is neither a sold-to party nor a payer group (TPAKD)|.
+      ev_why = |account group { iv_ktokd } is not allowed as payer (TPAKD, partner function RG)|.
       RETURN.
     ENDIF.
     " ---- the rule of the company / region
     CASE lv_regn.
       WHEN 'IN'.
         ev_rule = '03'.
-      WHEN 'CI' OR 'EX' OR 'IV' OR 'ZA' OR 'EU'.      " US (Cipla INC, Exelan, Invagen), SAGA, Europe
+      WHEN 'CI' OR 'EX' OR 'IV' OR 'ZA' OR 'EU'       " US (Cipla INC, Exelan, Invagen), SAGA, Europe
+        OR 'AU' OR 'AE' OR 'KE' OR 'MA' OR 'UG'.      " Australia, Dubai, Kenya, Morocco, QCIL (19.12.2026)
         ev_rule = 'Z05'.
       WHEN OTHERS.
-        ev_why = |no credit check rule is named for { lcl_tmpl=>region_text( iv_regn ) } | &&
-                 |(request of 18.12.2026: India, US, SAGA, Europe, doctors)|.
+        ev_why = |no credit check rule is named for { lcl_tmpl=>region_text( iv_regn ) }|.
     ENDCASE.
   ENDMETHOD.
 
@@ -5665,6 +5674,7 @@ CLASS lcl_credit_view IMPLEMENTATION.
     DATA(lv_sgmnt) = segment( iv_bukrs ).
     io_log->add( iv_row = iv_row iv_type = 'I' iv_struc = 'CREDIT'
                  iv_text = |Credit Management view (role { gc_role }) would be created: check rule { lv_rule }, | &&
+                           |risk class { gc_risk }, | &&
                            COND string( WHEN lv_sgmnt IS NOT INITIAL
                                         THEN |credit limit { gc_limit } in credit segment { lv_sgmnt }|
                                         ELSE |no credit limit - company code "{ iv_bukrs }" has no credit segment| ) ).
@@ -5706,6 +5716,18 @@ CLASS lcl_credit_view IMPLEMENTATION.
       RETURN.
     ENDIF.
 
+    " The risk class has to exist too; without it the profile is saved with
+    " the rule alone, and the row says so.
+    DATA lv_risk TYPE ukm_risk_class.
+    CLEAR lv_risk.
+    lv_risk = gc_risk.
+    IF lo_cfg->value_ok( iv_tab = 'UKMBP_CMS' iv_fld = 'RISK_CLASS' iv_val = CONV string( lv_risk ) ) = abap_false.
+      io_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'CREDIT' iv_fld = 'RISK_CLASS'
+                   iv_text = |Risk class { gc_risk } does not exist in this system (UKM_RISK_CL) - the credit | &&
+                             |profile is created without it; enter the risk class in BP| ).
+      CLEAR lv_risk.
+    ENDIF.
+
     " ---- 2. the role, through the business partner interface. Its outcome
     " is collected in a log of its own: a refusal is a warning on the row.
     IF lo_cfg->has_role( iv_partner = iv_partner iv_role = gc_role ) = abap_false.
@@ -5732,6 +5754,9 @@ CLASS lcl_credit_view IMPLEMENTATION.
         DATA(lo_bp)      = lo_factory->get_business_partner( i_partner = iv_partner ).
         lo_bp->get_bp_cms( IMPORTING es_bp_cms = ls_cms ).
         ls_cms-check_rule = lv_rule.
+        IF lv_risk IS NOT INITIAL.
+          ls_cms-risk_class = lv_risk.
+        ENDIF.
         " The rule for scoring and limit calculation: SAP's default for a new
         " partner, where the profile does not carry one yet.
         IF ls_cms-limit_rule IS INITIAL.
@@ -5800,6 +5825,12 @@ CLASS lcl_credit_view IMPLEMENTATION.
                              |not { lv_rule } - check the customer in BP, role { gc_role }| ).
       RETURN.
     ENDIF.
+    DATA(lv_risknow) = lo_cfg->stored_risk( iv_partner ).
+    IF lv_risk IS NOT INITIAL AND lv_risknow <> lv_risk.
+      io_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'CREDIT' iv_fld = 'RISK_CLASS'
+                   iv_text = |Credit Management view: after the save SAP holds risk class "{ lv_risknow }", | &&
+                             |not { lv_risk } - enter it in BP, role { gc_role }| ).
+    ENDIF.
     IF lv_sgmnt IS INITIAL.
       io_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'CREDIT' iv_fld = 'CREDIT_LIMIT'
                    iv_text = |Credit Management view created (role { gc_role }, check rule { lv_rule }), without | &&
@@ -5819,8 +5850,8 @@ CLASS lcl_credit_view IMPLEMENTATION.
       RETURN.
     ENDIF.
     io_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'S' iv_struc = 'CREDIT'
-                 iv_text = |Credit Management view created: role { gc_role }, check rule { lv_rule }, credit limit | &&
-                           |{ lv_lnow } in segment { lv_sgmnt }| ).
+                 iv_text = |Credit Management view created: role { gc_role }, check rule { lv_rule }, risk class | &&
+                           |{ lv_risknow }, credit limit { lv_lnow } in segment { lv_sgmnt }| ).
   ENDMETHOD.
 
 ENDCLASS.

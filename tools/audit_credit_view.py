@@ -38,16 +38,26 @@ def need(what, pat, text):
 R, X, P = meth('rule_of'), meth('extend'), meth('preview')
 need('the doctors do not get check rule Z04', r"IF iv_ktokd = 'ZDOC' OR iv_ktokd = 'ZDOD' OR iv_ktokd = 'ZDOF'\.\s*\n\s*ev_rule = 'Z04'\.", R)
 need('India does not get check rule 03', r"WHEN 'IN'\.\s*\n\s*ev_rule = '03'\.", R)
-need('US, SAGA and Europe do not get check rule Z05', r"WHEN 'CI' OR 'EX' OR 'IV' OR 'ZA' OR 'EU'\.[^\n]*\n\s*ev_rule = 'Z05'\.", R)
-need('a region the request does not name gets a rule', r"WHEN OTHERS\.\s*\n\s*ev_why = \|no credit check rule is named", R)
-need('an account group that is neither sold-to party nor payer gets the credit view',
-     r"FROM tpakd\s*\n\s*WHERE ktokd = @iv_ktokd AND \( parvw = 'AG' OR parvw = 'RG' \)\s*\n\s*INTO @lv_is\.\s*\n"
+need('US, SAGA, Europe, Australia, Dubai, Kenya, Morocco and QCIL do not all get check rule Z05 (P. Sharma, 19.12.2026)',
+     r"WHEN 'CI' OR 'EX' OR 'IV' OR 'ZA' OR 'EU'[^\n]*\n\s*OR 'AU' OR 'AE' OR 'KE' OR 'MA' OR 'UG'\.[^\n]*\n\s*ev_rule = 'Z05'\.", R)
+need('a region without a rule gets one', r"WHEN OTHERS\.\s*\n\s*ev_why = \|no credit check rule is named", R)
+need('an account group SAP does not take as payer gets the credit view (TPAKD, function RG - confirmed 19.12.2026)',
+     r"FROM tpakd\s*\n\s*WHERE ktokd = @iv_ktokd AND parvw = 'RG'\s*\n\s*INTO @lv_is\.\s*\n"
      r"\s*IF sy-subrc <> 0 OR lv_is = abap_false\.\s*\n\s*ev_why = ", R)
+need('the risk class is not 001 (P. Sharma, 19.12.2026: "001 - High Risk customer for all customers")',
+     r"gc_risk\s+TYPE ukm_risk_class VALUE '001'", SRC)
+need('the risk class is not written to the credit profile',
+     r"IF lv_risk IS NOT INITIAL\.\s*\n\s*ls_cms-risk_class = lv_risk\.", X)
+need('a risk class that does not exist in the system stops the credit profile, or is written',
+     r"value_ok\( iv_tab = 'UKMBP_CMS' iv_fld = 'RISK_CLASS' iv_val = CONV string\( lv_risk \) \) = abap_false\."
+     r"(?:(?!ENDIF).)*CLEAR lv_risk\.", X)
+need('the risk class SAP holds after the save is not read again',
+     r"DATA\(lv_risknow\) = lo_cfg->stored_risk\( iv_partner \)\.\s*\n\s*IF lv_risk IS NOT INITIAL AND lv_risknow <> lv_risk\.", X)
 need('a customer without a rule gets a credit view', r"IF lv_rule IS INITIAL\.\s*\n\s*io_log->add\((?:(?!\)\.).)*not created(?:(?!ENDIF).)*RETURN\.", X)
 need('a check rule that does not exist in the system is written',
      r"value_ok\( iv_tab = 'UKMBP_CMS' iv_fld = 'CHECK_RULE' iv_val = CONV string\( lv_rule \) \) = abap_false\.(?:(?!ENDIF).)*RETURN\.", X)
 need('the role is not UKM000', r"gc_role\s+TYPE bu_role VALUE 'UKM000'", SRC)
-need('the default credit limit is not 1', r"gc_limit TYPE ty_dec\s+VALUE 1\.", SRC)
+need('the default credit limit is not 1', r"gc_limit TYPE ty_dec\s+VALUE 1[.,]", SRC)
 need('the role is sent although the partner has it',
      r"IF lo_cfg->has_role\( iv_partner = iv_partner iv_role = gc_role \) = abap_false\.\s*\n\s*ls_cv-partner-header-object_task", X)
 need('a refusal of the role is an error of the row - the customer that was created shows as failed',
@@ -79,5 +89,6 @@ if bad:
     for b in bad:
         print('  -', b)
     sys.exit(1)
-print('clean - a new sold-to party, payer or doctor gets role UKM000, the check rule of its region and a credit '
-      'limit of 1 after it is saved; a refusal is a warning, and "created" is what SAP holds')
+print('clean - a new customer of a payer account group, or a doctor, gets role UKM000, the check rule of its '
+      'region, risk class 001 and a credit limit of 1 after it is saved; a refusal is a warning, and "created" is '
+      'what SAP holds')
