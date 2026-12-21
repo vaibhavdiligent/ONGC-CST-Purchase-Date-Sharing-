@@ -1,154 +1,254 @@
--------------------------------------------------------------------------------------------------------------
-|    POS|TXT                                                                                                |
--------------------------------------------------------------------------------------------------------------
-|45,001 |tion:AttributeMapping" target="VTWEG" source="VTWEG"/>        <mapping xsi:type="Calculation:Attrib|
-|45,101 |uteMapping" target="VKORG" source="VKORG"/>        <mapping xsi:type="Calculation:AttributeMapping"|
-|45,201 | target="WERKS" source="WERKS"/>        <mapping xsi:type="Calculation:AttributeMapping" target="KO|
-|45,301 |KRS" source="KOKRS"/>        <mapping xsi:type="Calculation:AttributeMapping" target="KNDNR" source|
-|45,401 |="KNDNR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="PERDE" source="PERDE"/> |
-|45,501 |        <mapping xsi:type="Calculation:AttributeMapping" target="BELNR" source="BELNR"/>        <ma|
-|45,601 |pping xsi:type="Calculation:AttributeMapping" target="ARTNR" source="ARTNR"/>        <mapping xsi:t|
-|45,701 |ype="Calculation:AttributeMapping" target="WW207" source="WW207"/>        <mapping xsi:type="Calcul|
-|45,801 |ation:AttributeMapping" target="GJAHR" source="GJAHR"/>        <mapping xsi:type="Calculation:Attri|
-|45,901 |buteMapping" target="BUKRS" source="BUKRS"/>        <mapping xsi:type="Calculation:AttributeMapping|
-|46,001 |" target="KSTAR" source="KSTAR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="R|
-|46,101 |BELN" source="RBELN"/>        <mapping xsi:type="Calculation:AttributeMapping" target="PERIO" sourc|
-|46,201 |e="PERIO"/>        <mapping xsi:type="Calculation:AttributeMapping" target="VRGAR" source="VRGAR"/>|
-|46,301 |        <mapping xsi:type="Calculation:AttributeMapping" target="PALEDGER" source="PALEDGER"/>     |
-|46,401 |    <mapping xsi:type="Calculation:AttributeMapping" target="KMVKBU" source="KMVKBU"/>        <mapp|
-|46,501 |ing xsi:type="Calculation:AttributeMapping" target="ZJ_CV_PRCTR" source="ZJ_CV_PRCTR"/>        <map|
-|46,601 |ping xsi:type="Calculation:AttributeMapping" target="SKOST" source="SKOST"/>        <mapping xsi:ty|
-|46,701 |pe="Calculation:AttributeMapping" target="WW235" source="WW235"/>        <mapping xsi:type="Calcula|
-|46,801 |tion:AttributeMapping" target="WW233" source="WW233"/>        <mapping xsi:type="Calculation:Attrib|
-|46,901 |uteMapping" target="WW237" source="WW237"/>        <mapping xsi:type="Calculation:AttributeMapping"|
-|47,001 | target="RPOSN" source="RPOSN"/>        <mapping xsi:type="Calculation:AttributeMapping" target="PR|
-|47,101 |CTR_Orig" source="PRCTR_Orig"/>        <mapping xsi:type="Calculation:AttributeMapping" target="CA_|
-|47,201 |COPA_VF_SUM" source="CA_COPA_VF_SUM"/>        <mapping xsi:type="Calculation:AttributeMapping" targ|
-|47,301 |et="KUNWE" source="KUNWE"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW223" |
-|47,401 |source="WW223"/>      </input>      <input node="#Rank_PRCTR_02">        <mapping xsi:type="Calcu  |
-|47,501 |lation:AttributeMapping" target="ZJ_PRCTR" source="ZJ_PRCTR"/>        <mapping xsi:type="Calculatio|
-|47,601 |n:AttributeMapping" target="BUKRS" source="BUKRS"/>        <mapping xsi:type="Calculation:Attribute|
-|47,701 |Mapping" target="VKORG" source="VKORG"/>        <mapping xsi:type="Calculation:AttributeMapping" ta|
-|47,801 |rget="KMVKBU" source="VKBUR"/>      </input>      <joinAttribute name="BUKRS"/>      <joinAttribu  |
-|47,901 |te name="VKORG"/>      <joinAttribute name="KMVKBU"/>    </calculationView>  </calculationViews>   |
-|48,001 |  <logicalModel id="JN_PRCTR_02">    <descriptions/>    <attributes>      <attribute id="WW220" o  |
-|48,101 |rder="1" attributeHierarchyActive="false" displayAttribute="false">        <descriptions defaultDes|
-|48,201 |cription="RPP Channel"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="WW220"/>    |
-|48,301 |   </attribute>      <attribute id="WW214" order="2" attributeHierarchyActive="false" displayAttrib|
-|48,401 |ute="false">        <descriptions defaultDescription="Bottlers account code"/>        <keyMapping  |
-|48,501 |columnObjectName="JN_PRCTR_02" columnName="WW214"/>      </attribute>      <attribute id="SPART" o |
-|48,601 |rder="3" attributeHierarchyActive="false" displayAttribute="false">        <descriptions defaultDes|
-|48,701 |cription="Division"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="SPART"/>       |
-|48,801 |</attribute>      <attribute id="VTWEG" order="4" attributeHierarchyActive="false" displayAttribute|
-|48,901 |="false">        <descriptions defaultDescription="Distribution Channel"/>        <keyMapping colu |
-|49,001 |mnObjectName="JN_PRCTR_02" columnName="VTWEG"/>      </attribute>      <attribute id="VKORG" order |
-|49,101 |="5" attributeHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescrip|
-|49,201 |tion="Sales Organization"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="VKORG"/> |
-|49,301 |      </attribute>      <attribute id="WERKS" order="6" attributeHierarchyActive="false" displayAtt|
-|49,401 |ribute="false">        <descriptions defaultDescription="Plant"/>        <keyMapping columnObjectN |
-|49,501 |ame="JN_PRCTR_02" columnName="WERKS"/>      </attribute>      <attribute id="KOKRS" order="7" attr |
-|49,601 |ibuteHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="Con|
-|49,701 |trolling Area"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="KOKRS"/>      </att |
-|49,801 |ribute>      <attribute id="KNDNR" order="8" attributeHierarchyActive="false" displayAttribute="fal|
-|49,901 |se">        <descriptions defaultDescription="Customer"/>        <keyMapping columnObjectName="JN_ |
-|50,001 |PRCTR_02" columnName="KNDNR"/>      </attribute>      <attribute id="PERDE" order="9" attributeHie |
-|50,101 |rarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="Period"/>  |
-|50,201 |       <keyMapping columnObjectName="JN_PRCTR_02" columnName="PERDE"/>      </attribute>      <att |
-|50,301 |ribute id="BELNR" order="10" attributeHierarchyActive="false" displayAttribute="false">        <des|
-|50,401 |criptions defaultDescription="Document number of line item in Profitability Analysis"/>        <key|
-|50,501 |Mapping columnObjectName="JN_PRCTR_02" columnName="BELNR"/>      </attribute>      <attribute id=" |
-|50,601 |ARTNR" order="11" attributeHierarchyActive="false" displayAttribute="false">        <descriptions d|
-|50,701 |efaultDescription="ARTNR"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="ARTNR"/> |
-|50,801 |      </attribute>      <attribute id="WW207" order="12" attributeHierarchyActive="false" displayAt|
-|50,901 |tribute="false">        <descriptions defaultDescription="WW207"/>        <keyMapping columnObject |
-|51,001 |Name="JN_PRCTR_02" columnName="WW207"/>      </attribute>      <attribute id="GJAHR" order="13" at |
-|51,101 |tributeHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="G|
-|51,201 |JAHR"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="GJAHR"/>      </attribute>   |
-|51,301 |     <attribute id="BUKRS" order="14" attributeHierarchyActive="false" displayAttribute="false">   |
-|51,401 |     <descriptions defaultDescription="BUKRS"/>        <keyMapping columnObjectName="JN_PRCTR_02" c|
-|51,501 |olumnName="BUKRS"/>      </attribute>      <attribute id="KSTAR" order="15" attributeHierarchyActi |
-|51,601 |ve="false" displayAttribute="false">        <descriptions defaultDescription="KSTAR"/>        <key |
-|51,701 |Mapping columnObjectName="JN_PRCTR_02" columnName="KSTAR"/>      </attribute>      <attribute id=" |
-|51,801 |RBELN" order="16" attributeHierarchyActive="false" displayAttribute="false">        <descriptions d|
-|51,901 |efaultDescription="RBELN"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="RBELN"/> |
-|52,001 |      </attribute>      <attribute id="RPOSN" order="17" semanticType="empty" attributeHierarchyAct|
-|52,101 |ive="false" displayAttribute="false">        <descriptions defaultDescription="Item number from ref|
-|52,201 |erence document (CO-PA)"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="RPOSN"/>  |
-|52,301 |     </attribute>      <attribute id="PERIO" order="18" attributeHierarchyActive="false" displayAtt|
-|52,401 |ribute="false">        <descriptions defaultDescription="PERIO"/>        <keyMapping columnObjectN |
-|52,501 |ame="JN_PRCTR_02" columnName="PERIO"/>      </attribute>      <attribute id="VRGAR" order="19" att |
-|52,601 |ributeHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="VR|
-|52,701 |GAR"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="VRGAR"/>      </attribute>    |
-|52,801 |    <attribute id="PALEDGER" order="20" attributeHierarchyActive="false" displayAttribute="false"> |
-|52,901 |       <descriptions defaultDescription="PALEDGER"/>        <keyMapping columnObjectName="JN_PRCTR_|
-|53,001 |02" columnName="PALEDGER"/>      </attribute>      <attribute id="KMVKBU" order="21" attributeHier |
-|53,101 |archyActive="false" displayAttribute="false">        <descriptions defaultDescription="Revenue Mana|
-|53,201 |gement Plant Code"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="KMVKBU"/>       |
-|53,301 |</attribute>      <attribute id="WW235" order="22" attributeHierarchyActive="false" displayAttribut|
-|53,401 |e="false">        <descriptions defaultDescription="WW235"/>        <keyMapping columnObjectName=" |
-|53,501 |JN_PRCTR_02" columnName="WW235"/>      </attribute>      <attribute id="WW233" order="23" attribut |
-|53,601 |eHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="DDIS Br|
-|53,701 |and Code"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="WW233"/>      </attribut |
-|53,801 |e>      <attribute id="WW237" order="24" attributeHierarchyActive="false" displayAttribute="false">|
-|53,901 |        <descriptions defaultDescription="WW237"/>        <keyMapping columnObjectName="JN_PRCTR_0 |
-|54,001 |2" columnName="WW237"/>      </attribute>      <attribute id="PRCTR" order="25" attributeHierarchy |
-|54,101 |Active="false" displayAttribute="false">        <descriptions defaultDescription="PRCTR"/>         |
-|54,201 |<keyMapping columnObjectName="JN_PRCTR_02" columnName="PRCTR_New_Final"/>      </attribute>      < |
-|54,301 |attribute id="KUNWE" order="26" attributeHierarchyActive="false" displayAttribute="false">        <|
-|54,401 |descriptions defaultDescription="Ship-to party"/>        <keyMapping columnObjectName="JN_PRCTR_02"|
-|54,501 | columnName="KUNWE"/>      </attribute>      <attribute id="WW223" order="27" attributeHierarchyAc |
-|54,601 |tive="false" displayAttribute="false">        <descriptions defaultDescription="WW223"/>        <k |
-|54,701 |eyMapping columnObjectName="JN_PRCTR_02" columnName="WW223"/>      </attribute>    </attributes>   |
-|54,801 |   <calculatedAttributes/>    <privateDataFoundation>      <tableProxies/>      <joins/>      <l   |
-|54,901 |ayout>        <shapes/>      </layout>    </privateDataFoundation>    <baseMeasures>      <meas    |
-|55,001 |ure id="CA_COPA_VF_SUM" hidden="false" order="28" aggregationType="sum" measureType="simple">      |
-|55,101 |  <descriptions/>        <measureMapping columnObjectName="JN_PRCTR_02" columnName="CA_COPA_VF_SUM"|
-|55,201 |/>      </measure>    </baseMeasures>    <calculatedMeasures/>    <restrictedMeasures/>    <loc    |
-|55,301 |alDimensions/>  </logicalModel>  <layout>    <shapes>      <shape expanded="true" modelObjectNam   |
-|55,401 |e="Output" modelObjectNameSpace="MeasureGroup">        <upperLeftCorner x="499" y="87"/>        <r |
-|55,501 |ectangleSize height="0" width="0"/>      </shape>      <shape expanded="true" modelObjectName="PN_ |
-|55,601 |CE1JP00" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="33" y="837"/>        < |
-|55,701 |rectangleSize height="64" width="210"/>      </shape>      <shape expanded="true" modelObjectName= |
-|55,801 |"PN_MARA" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="22" y="741"/>         |
-|55,901 |<rectangleSize height="64" width="151"/>      </shape>      <shape expanded="true" modelObjectName |
-|56,001 |="PN_Record_Type" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="257" y="837"/>|
-|56,101 |        <rectangleSize height="95" width="241"/>      </shape>      <shape expanded="true" modelO  |
-|56,201 |bjectName="Join_2" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="187" y="741"/|
-|56,301 |>        <rectangleSize height="0" width="0"/>      </shape>      <shape expanded="true" modelObj  |
-|56,401 |ectName="JN_MARA" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="105" y="645"/>|
-|56,501 |        <rectangleSize height="-1" width="-1"/>      </shape>      <shape expanded="true" modelOb  |
-|56,601 |jectName="Projection_1" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="259" y="|
-|56,701 |645"/>        <rectangleSize height="99" width="231"/>      </shape>      <shape expanded="true"   |
-|56,801 |modelObjectName="Join_1" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="201" y=|
-|56,901 |"549"/>        <rectangleSize height="0" width="0"/>      </shape>      <shape expanded="true" mo  |
-|57,001 |delObjectName="PN_KAM_ORG" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="477" |
-|57,101 |y="453"/>        <rectangleSize height="64" width="211"/>      </shape>      <shape expanded="tru  |
-|57,201 |e" modelObjectName="PN_WW235" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="35|
-|57,301 |5" y="549"/>        <rectangleSize height="64" width="205"/>      </shape>      <shape expanded="  |
-|57,401 |true" modelObjectName="JN_WW235" modelObjectNameSpace="CalculationView">        <upperLeftCorner x=|
-|57,501 |"258" y="453"/>        <rectangleSize height="82" width="205"/>      </shape>      <shape expande  |
-|57,601 |d="true" modelObjectName="JN_KAM_ORG" modelObjectNameSpace="CalculationView">        <upperLeftCorn|
-|57,701 |er x="384" y="357"/>        <rectangleSize height="82" width="168"/>      </shape>      <shape ex  |
-|57,801 |panded="true" modelObjectName="PN_CV_PRCTR" modelObjectNameSpace="CalculationView">        <upperLe|
-|57,901 |ftCorner x="40" y="357"/>        <rectangleSize height="64" width="330"/>      </shape>      <sha  |
-|58,001 |pe expanded="true" modelObjectName="JN_CV_PRCTR" modelObjectNameSpace="CalculationView">        <up|
-|58,101 |perLeftCorner x="370" y="261"/>        <rectangleSize height="82" width="197"/>      </shape>      |
-|58,201 |  <shape expanded="true" modelObjectName="PN_PRCTR_02" modelObjectNameSpace="CalculationView">     |
-|58,301 |   <upperLeftCorner x="566" y="357"/>        <rectangleSize height="64" width="253"/>      </shape |
-|58,401 |>      <shape expanded="true" modelObjectName="Rank_PRCTR_02" modelObjectNameSpace="CalculationView|
-|58,501 |">        <upperLeftCorner x="581" y="261"/>        <rectangleSize height="64" width="180"/>       |
-|58,601 | </shape>      <shape expanded="true" modelObjectName="JN_PRCTR_02" modelObjectNameSpace="Calculati|
-|58,701 |onView">        <upperLeftCorner x="499" y="165"/>        <rectangleSize height="0" width="0"/>    |
-|58,801 |    </shape>    </shapes>  </layout></Calculation:scenario>                                        |
-|58,901 |                                                                                                   |
-|59,001 |                                                                                                   |
-|59,101 |                                                                                                   |
-|59,201 |                                                                                                   |
-|59,301 |                                                                                                   |
-|59,401 |                                                                                                   |
-|59,501 |                                                                                                   |
-|59,601 |                                                                                                   |
-|59,701 |                                                                                                   |
-|59,801 |                                                                                                   |
-|59,901 |                                                                                                   |
--------------------------------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+|     POS|T1                                                                                                  |T2                                                                                                  |
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+|155,001 |ribute id="KOKRS" transparentFilter="false"/>        <viewAttribute id="WERKS" transparentFilter="f |alse"/>        <viewAttribute id="VKORG" transparentFilter="false"/>        <viewAttribute id="VTW  |
+|155,201 |EG" transparentFilter="false"/>        <viewAttribute id="SPART" transparentFilter="false"/>        |  <viewAttribute id="COSTCENTER" transparentFilter="false"/>        <viewAttribute id="RBELN" trans |
+|155,401 |parentFilter="false"/>        <viewAttribute id="ZFLAG"/>        <viewAttribute id="DEB_CRE_LC_1"/  |>        <viewAttribute id="LANGU"/>        <viewAttribute id="DEB_CRE_LC"/>        <viewAttribut   |
+|155,601 |e id="CA_COPA_VF_SUM"/>        <viewAttribute id="BELNR" transparentFilter="false"/>        <viewA  |ttribute id="KNDNR" transparentFilter="false"/>        <viewAttribute id="POSTXT"/>        <viewAt  |
+|155,801 |tribute id="KMVKBU" transparentFilter="false"/>        <viewAttribute id="WW233" transparentFilter= |"false"/>        <viewAttribute id="WW237" transparentFilter="false"/>      </viewAttributes>       |
+|156,001 |  <calculatedViewAttributes/>      <input node="#Join_13">        <mapping xsi:type="Calculation:A  |ttributeMapping" target="BLART" source="AC_DOC_TYP"/>        <mapping xsi:type="Calculation:Attribu |
+|156,201 |teMapping" target="EXPENSE_GL" source="GL_ACCOUNT"/>        <mapping xsi:type="Calculation:Attribut |eMapping" target="ZCHANNEL_TXT" source="ZCHANNEL_TXT"/>        <mapping xsi:type="Calculation:Attri |
+|156,401 |buteMapping" target="PROFIT_CTR_TXT" source="PROFIT_CTR_TXT"/>        <mapping xsi:type="Calculatio |n:AttributeMapping" target="WW214_TXT" source="WW214_TXT"/>        <mapping xsi:type="Calculation:A |
+|156,601 |ttributeMapping" target="WW223_TXT" source="WW223_TXT"/>        <mapping xsi:type="Calculation:Attr |ibuteMapping" target="GL_ACCOUNT_TXT" source="GL_ACCOUNT_TXT"/>        <mapping xsi:type="Calculati |
+|156,801 |on:AttributeMapping" target="CCJC_ACC" source="CCJC_ACC"/>        <mapping xsi:type="Calculation:At |tributeMapping" target="ACC_GRP_CODE" source="ACC_GRP_CODE"/>        <mapping xsi:type="Calculation |
+|157,001 |:AttributeMapping" target="ACC_GRP_CODE_DESC" source="ACC_GRP_CODE_DESC"/>        <mapping xsi:type |="Calculation:AttributeMapping" target="CCJCACC_DESC" source="CCJCACC_DESC"/>        <mapping xsi:t |
+|157,201 |ype="Calculation:AttributeMapping" target="CHANNEL" source="ZCHANNEL"/>        <mapping xsi:type="C |alculation:AttributeMapping" target="ACCURAL_GL_ACC" source="ACCURAL_GL_ACC"/>        <mapping xsi: |
+|157,401 |type="Calculation:AttributeMapping" target="POSTING_GL_ACC" source="POSTING_GL_ACC"/>        <mappi |ng xsi:type="Calculation:AttributeMapping" target="VALUE_FIELD" source="VALUE_FIELD"/>        <mapp |
+|157,601 |ing xsi:type="Calculation:AttributeMapping" target="TAX_CODE" source="TAX_CODE"/>        <mapping x |si:type="Calculation:AttributeMapping" target="ACCURAL_GL_TXT" source="ACCURAL_GL_TXT"/>        <ma |
+|157,801 |pping xsi:type="Calculation:AttributeMapping" target="POSTING_GL_TXT" source="POSTING_GL_TXT"/>     |    <mapping xsi:type="Calculation:AttributeMapping" target="_CCEJ_KNA1_FIXED_VALUE1" source="_CCEJ_|
+|158,001 |KNA1_FIXED_VALUE1"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW207" source= |"WW207"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW220" source="WW220"/>   |
+|158,201 |       <mapping xsi:type="Calculation:AttributeMapping" target="RPPCAT" source="WW223"/>        <ma |pping xsi:type="Calculation:AttributeMapping" target="BAC" source="WW214"/>        <mapping xsi:typ |
+|158,401 |e="Calculation:AttributeMapping" target="ARTNR" source="ARTNR"/>        <mapping xsi:type="Calculat |ion:AttributeMapping" target="AC_LEDGER" source="AC_LEDGER"/>        <mapping xsi:type="Calculation |
+|158,601 |:AttributeMapping" target="FISCYEAR" source="FISCYEAR"/>        <mapping xsi:type="Calculation:Attr |ibuteMapping" target="FISCPER3" source="FISCPER3"/>        <mapping xsi:type="Calculation:Attribute |
+|158,801 |Mapping" target="COMP_CODE" source="COMP_CODE"/>        <mapping xsi:type="Calculation:AttributeMap |ping" target="AC_DOC_NR" source="AC_DOC_NR"/>        <mapping xsi:type="Calculation:AttributeMappin |
+|159,001 |g" target="CO_AREA" source="CO_AREA"/>        <mapping xsi:type="Calculation:AttributeMapping" targ |et="FISCPER" source="FISCPER"/>        <mapping xsi:type="Calculation:AttributeMapping" target="SOU |
+|159,201 |RCE" source="SOURCE"/>        <mapping xsi:type="Calculation:AttributeMapping" target="PROFIT_CTR"  |source="PROFIT_CTR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="KOKRS" source |
+|159,401 |="KOKRS"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WERKS" source="WERKS"/>  |        <mapping xsi:type="Calculation:AttributeMapping" target="VKORG" source="VKORG"/>        <ma |
+|159,601 |pping xsi:type="Calculation:AttributeMapping" target="VTWEG" source="VTWEG"/>        <mapping xsi:t |ype="Calculation:AttributeMapping" target="SPART" source="SPART"/>        <mapping xsi:type="Calcul |
+|159,801 |ation:AttributeMapping" target="COSTCENTER" source="COSTCENTER"/>        <mapping xsi:type="Calcula |tion:AttributeMapping" target="RBELN" source="RBELN"/>        <mapping xsi:type="Calculation:Attrib |
+|160,001 |uteMapping" target="ZFLAG" source="ZFLAG"/>        <mapping xsi:type="Calculation:AttributeMapping" | target="DEB_CRE_LC_1" source="DEB_CRE_LC_1"/>        <mapping xsi:type="Calculation:AttributeMappi |
+|160,201 |ng" target="LANGU" source="LANGU"/>        <mapping xsi:type="Calculation:AttributeMapping" target= |"DEB_CRE_LC" source="DEB_CRE_LC"/>        <mapping xsi:type="Calculation:AttributeMapping" target=" |
+|160,401 |CA_COPA_VF_SUM" source="CA_COPA_VF_SUM"/>        <mapping xsi:type="Calculation:AttributeMapping" t |arget="BELNR" source="BELNR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="KNDN |
+|160,601 |R" source="KNDNR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="POSTXT" source= |"POSTXT"/>        <mapping xsi:type="Calculation:AttributeMapping" target="KMVKBU" source="KMVKBU"/ |
+|160,801 |>        <mapping xsi:type="Calculation:AttributeMapping" target="WW233" source="WW233"/>        <  |mapping xsi:type="Calculation:AttributeMapping" target="WW237" source="WW237"/>      </input>       |
+|161,001 | <filter>(&quot;DEB_CRE_LC&quot;+&quot;CA_COPA_VF_SUM&quot;)!=0</filter>    </calculationView>  </  |calculationViews>  <logicalModel id="Projection_12">    <descriptions/>    <attributes>      <at    |
+|161,201 |tribute id="BLART" order="1" attributeHierarchyActive="false" displayAttribute="false" transparentFi|lter="false">        <descriptions defaultDescription="BLART"/>        <keyMapping columnObjectNam  |
+|161,401 |e="Projection_12" columnName="BLART"/>      </attribute>      <attribute id="EXPENSE_GL" order="2"  | attributeHierarchyActive="false" displayAttribute="false" transparentFilter="false">        <descr |
+|161,601 |iptions defaultDescription="EXPENSE_GL"/>        <keyMapping columnObjectName="Projection_12" colum |nName="EXPENSE_GL"/>      </attribute>      <attribute id="ZCHANNEL_TXT" order="3" attributeHierar  |
+|161,801 |chyActive="false" displayAttribute="false">        <descriptions defaultDescription="ZCHANNEL_TXT"/ |>        <keyMapping columnObjectName="Projection_12" columnName="ZCHANNEL_TXT"/>      </attribute  |
+|162,001 |>      <attribute id="PROFIT_CTR_TXT" order="4" attributeHierarchyActive="false" displayAttribute=" |false">        <descriptions defaultDescription="PROFIT_CTR_TXT"/>        <keyMapping columnObject  |
+|162,201 |Name="Projection_12" columnName="PROFIT_CTR_TXT"/>      </attribute>      <attribute id="WW214_TXT  |" order="5" attributeHierarchyActive="false" displayAttribute="false">        <descriptions default |
+|162,401 |Description="WW214_TXT"/>        <keyMapping columnObjectName="Projection_12" columnName="WW214_TXT |"/>      </attribute>      <attribute id="WW223_TXT" order="6" attributeHierarchyActive="false" di  |
+|162,601 |splayAttribute="false">        <descriptions defaultDescription="WW223_TXT"/>        <keyMapping c  |olumnObjectName="Projection_12" columnName="WW223_TXT"/>      </attribute>      <attribute id="GL_  |
+|162,801 |ACCOUNT_TXT" order="7" attributeHierarchyActive="false" displayAttribute="false">        <descripti |ons defaultDescription="GL_ACCOUNT_TXT"/>        <keyMapping columnObjectName="Projection_12" colum |
+|163,001 |nName="GL_ACCOUNT_TXT"/>      </attribute>      <attribute id="CCJC_ACC" order="8" attributeHierar  |chyActive="false" displayAttribute="false">        <descriptions defaultDescription="CCJC_ACC"/>    |
+|163,201 |      <keyMapping columnObjectName="Projection_12" columnName="CCJC_ACC"/>      </attribute>        |<attribute id="ACC_GRP_CODE" order="9" attributeHierarchyActive="false" displayAttribute="false">   |
+|163,401 |      <descriptions defaultDescription="ACC_GRP_CODE"/>        <keyMapping columnObjectName="Projec |tion_12" columnName="ACC_GRP_CODE"/>      </attribute>      <attribute id="ACC_GRP_CODE_DESC" orde  |
+|163,601 |r="10" attributeHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescr |iption="ACC_GRP_CODE_DESC"/>        <keyMapping columnObjectName="Projection_12" columnName="ACC_GR |
+|163,801 |P_CODE_DESC"/>      </attribute>      <attribute id="CCJCACC_DESC" order="11" attributeHierarchyAc  |tive="false" displayAttribute="false">        <descriptions defaultDescription="CCJCACC_DESC"/>     |
+|164,001 |     <keyMapping columnObjectName="Projection_12" columnName="CCJCACC_DESC"/>      </attribute>     |   <attribute id="CHANNEL" order="12" attributeHierarchyActive="false" displayAttribute="false">    |
+|164,201 |     <descriptions defaultDescription="CHANNEL"/>        <keyMapping columnObjectName="Projection_1 |2" columnName="CHANNEL"/>      </attribute>      <attribute id="ACCURAL_GL_ACC" order="13" attribu  |
+|164,401 |teHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="ACCURA |L_GL_ACC"/>        <keyMapping columnObjectName="Projection_12" columnName="ACCURAL_GL_ACC"/>       |
+|164,601 | </attribute>      <attribute id="POSTING_GL_ACC" order="14" attributeHierarchyActive="false" displ |ayAttribute="false">        <descriptions defaultDescription="POSTING_GL_ACC"/>        <keyMapping  |
+|164,801 | columnObjectName="Projection_12" columnName="POSTING_GL_ACC"/>      </attribute>      <attribute   |id="VALUE_FIELD" order="15" attributeHierarchyActive="false" displayAttribute="false">        <desc |
+|165,001 |riptions defaultDescription="VALUE_FIELD"/>        <keyMapping columnObjectName="Projection_12" col |umnName="VALUE_FIELD"/>      </attribute>      <attribute id="TAX_CODE" order="16" attributeHierar  |
+|165,201 |chyActive="false" displayAttribute="false">        <descriptions defaultDescription="TAX_CODE"/>    |      <keyMapping columnObjectName="Projection_12" columnName="TAX_CODE"/>      </attribute>        |
+|165,401 |<attribute id="ACCURAL_GL_TXT" order="17" attributeHierarchyActive="false" displayAttribute="false">|        <descriptions defaultDescription="ACCURAL_GL_TXT"/>        <keyMapping columnObjectName="P  |
+|165,601 |rojection_12" columnName="ACCURAL_GL_TXT"/>      </attribute>      <attribute id="POSTING_GL_TXT"   |order="18" attributeHierarchyActive="false" displayAttribute="false">        <descriptions defaultD |
+|165,801 |escription="POSTING_GL_TXT"/>        <keyMapping columnObjectName="Projection_12" columnName="POSTI |NG_GL_TXT"/>      </attribute>      <attribute id="_CCEJ_KNA1_FIXED_VALUE1" order="19" attributeHi  |
+|166,001 |erarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="_CCEJ_KNA1 |_FIXED_VALUE1"/>        <keyMapping columnObjectName="Projection_12" columnName="_CCEJ_KNA1_FIXED_V |
+|166,201 |ALUE1"/>      </attribute>      <attribute id="WW207" order="20" attributeHierarchyActive="false"   |displayAttribute="false" transparentFilter="false">        <descriptions defaultDescription="WW207" |
+|166,401 |/>        <keyMapping columnObjectName="Projection_12" columnName="WW207"/>      </attribute>       |  <attribute id="WW220" order="21" attributeHierarchyActive="false" displayAttribute="false" transpa|
+|166,601 |rentFilter="false">        <descriptions defaultDescription="WW220"/>        <keyMapping columnObj  |ectName="Projection_12" columnName="WW220"/>      </attribute>      <attribute id="RPPCAT" order="  |
+|166,801 |22" attributeHierarchyActive="false" displayAttribute="false" transparentFilter="false">        <de |scriptions defaultDescription="RPPCAT"/>        <keyMapping columnObjectName="Projection_12" column |
+|167,001 |Name="RPPCAT"/>      </attribute>      <attribute id="BAC" order="23" attributeHierarchyActive="fa  |lse" displayAttribute="false" transparentFilter="false">        <descriptions defaultDescription="B |
+|167,201 |AC"/>        <keyMapping columnObjectName="Projection_12" columnName="BAC"/>      </attribute>      |   <attribute id="ARTNR" order="24" attributeHierarchyActive="false" displayAttribute="false" transp|
+|167,401 |arentFilter="false">        <descriptions defaultDescription="ARTNR"/>        <keyMapping columnOb  |jectName="Projection_12" columnName="ARTNR"/>      </attribute>      <attribute id="AC_LEDGER" ord  |
+|167,601 |er="25" attributeHierarchyActive="false" displayAttribute="false" transparentFilter="false">        | <descriptions defaultDescription="AC_LEDGER"/>        <keyMapping columnObjectName="Projection_12" |
+|167,801 | columnName="AC_LEDGER"/>      </attribute>      <attribute id="FISCYEAR" order="26" attributeHier  |archyActive="false" displayAttribute="false" transparentFilter="false">        <descriptions defaul |
+|168,001 |tDescription="FISCYEAR"/>        <keyMapping columnObjectName="Projection_12" columnName="FISCYEAR" |/>      </attribute>      <attribute id="FISCPER3" order="27" attributeHierarchyActive="false" dis  |
+|168,201 |playAttribute="false" transparentFilter="false">        <descriptions defaultDescription="FISCPER3" |/>        <keyMapping columnObjectName="Projection_12" columnName="FISCPER3"/>      </attribute>    |
+|168,401 |     <attribute id="COMP_CODE" order="28" attributeHierarchyActive="false" displayAttribute="false" |transparentFilter="false">        <descriptions defaultDescription="COMP_CODE"/>        <keyMappin  |
+|168,601 |g columnObjectName="Projection_12" columnName="COMP_CODE"/>      </attribute>      <attribute id="  |AC_DOC_NR" order="29" attributeHierarchyActive="false" displayAttribute="false" transparentFilter="f|
+|168,801 |alse">        <descriptions defaultDescription="AC_DOC_NR"/>        <keyMapping columnObjectName="  |Projection_12" columnName="AC_DOC_NR"/>      </attribute>      <attribute id="CO_AREA" order="30"   |
+|169,001 |attributeHierarchyActive="false" displayAttribute="false" transparentFilter="false">        <descri |ptions defaultDescription="CO_AREA"/>        <keyMapping columnObjectName="Projection_12" columnNam |
+|169,201 |e="CO_AREA"/>      </attribute>      <attribute id="FISCPER" order="31" attributeHierarchyActive="  |false" displayAttribute="false" transparentFilter="false">        <descriptions defaultDescription= |
+|169,401 |"FISCPER"/>        <keyMapping columnObjectName="Projection_12" columnName="FISCPER"/>      </attr  |ibute>      <attribute id="SOURCE" order="32" attributeHierarchyActive="false" displayAttribute="fa |
+|169,601 |lse" transparentFilter="false">        <descriptions defaultDescription="SOURCE"/>        <keyMapp  |ing columnObjectName="Projection_12" columnName="SOURCE"/>      </attribute>      <attribute id="P  |
+|169,801 |ROFIT_CTR" order="33" attributeHierarchyActive="false" displayAttribute="false" transparentFilter="f|alse">        <descriptions defaultDescription="PROFIT_CTR"/>        <keyMapping columnObjectName=  |
+|170,001 |"Projection_12" columnName="PROFIT_CTR"/>      </attribute>      <attribute id="KOKRS" order="34"   |attributeHierarchyActive="false" displayAttribute="false" transparentFilter="false">        <descri |
+|170,201 |ptions defaultDescription="KOKRS"/>        <keyMapping columnObjectName="Projection_12" columnName= |"KOKRS"/>      </attribute>      <attribute id="WERKS" order="35" attributeHierarchyActive="false"  |
+|170,401 | displayAttribute="false" transparentFilter="false">        <descriptions defaultDescription="WERKS |"/>        <keyMapping columnObjectName="Projection_12" columnName="WERKS"/>      </attribute>      |
+|170,601 |   <attribute id="VKORG" order="36" attributeHierarchyActive="false" displayAttribute="false" transp|arentFilter="false">        <descriptions defaultDescription="VKORG"/>        <keyMapping columnOb  |
+|170,801 |jectName="Projection_12" columnName="VKORG"/>      </attribute>      <attribute id="VTWEG" order="  |37" attributeHierarchyActive="false" displayAttribute="false" transparentFilter="false">        <de |
+|171,001 |scriptions defaultDescription="VTWEG"/>        <keyMapping columnObjectName="Projection_12" columnN |ame="VTWEG"/>      </attribute>      <attribute id="SPART" order="38" attributeHierarchyActive="fa  |
+|171,201 |lse" displayAttribute="false" transparentFilter="false">        <descriptions defaultDescription="S |PART"/>        <keyMapping columnObjectName="Projection_12" columnName="SPART"/>      </attribute>  |
+|171,401 |      <attribute id="COSTCENTER" order="39" attributeHierarchyActive="false" displayAttribute="fals |e" transparentFilter="false">        <descriptions defaultDescription="COSTCENTER"/>        <keyMa  |
+|171,601 |pping columnObjectName="Projection_12" columnName="COSTCENTER"/>      </attribute>      <attribute  | id="RBELN" order="40" attributeHierarchyActive="false" displayAttribute="false" transparentFilter="|
+|171,801 |false">        <descriptions defaultDescription="RBELN"/>        <keyMapping columnObjectName="Pro  |jection_12" columnName="RBELN"/>      </attribute>      <attribute id="ZFLAG" order="41" attribute  |
+|172,001 |HierarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="ZFLAG"/> |        <keyMapping columnObjectName="Projection_12" columnName="ZFLAG"/>      </attribute>         |
+|172,201 |<attribute id="LANGU" order="42" attributeHierarchyActive="false" displayAttribute="false">         |<descriptions defaultDescription="LANGU"/>        <keyMapping columnObjectName="Projection_12" colu |
+|172,401 |mnName="LANGU"/>      </attribute>      <attribute id="BELNR" order="43" attributeHierarchyActive=  |"false" displayAttribute="false" transparentFilter="false">        <descriptions defaultDescription |
+|172,601 |="BELNR"/>        <keyMapping columnObjectName="Projection_12" columnName="BELNR"/>      </attribu  |te>      <attribute id="KNDNR" order="44" attributeHierarchyActive="false" displayAttribute="false" |
+|172,801 | transparentFilter="false">        <descriptions defaultDescription="Customer"/>        <keyMappin  |g columnObjectName="Projection_12" columnName="KNDNR"/>      </attribute>      <attribute id="POST  |
+|173,001 |XT" order="45" attributeHierarchyActive="false" displayAttribute="false">        <descriptions defa |ultDescription="POSTXT"/>        <keyMapping columnObjectName="Projection_12" columnName="POSTXT"/> |
+|173,201 |      </attribute>      <attribute id="KMVKBU" order="46" attributeHierarchyActive="false" display  |Attribute="false" transparentFilter="false">        <descriptions defaultDescription="Revenue Manag |
+|173,401 |ement Plant Code"/>        <keyMapping columnObjectName="Projection_12" columnName="KMVKBU"/>       | </attribute>      <attribute id="WW233" order="49" attributeHierarchyActive="false" displayAttribu |
+|173,601 |te="false" transparentFilter="false">        <descriptions defaultDescription="DDIS Brand Code"/>   |       <keyMapping columnObjectName="Projection_12" columnName="WW233"/>      </attribute>      <a  |
+|173,801 |ttribute id="WW237" order="50" attributeHierarchyActive="false" displayAttribute="false" transparent|Filter="false">        <descriptions defaultDescription="WW237"/>        <keyMapping columnObjectN  |
+|174,001 |ame="Projection_12" columnName="WW237"/>      </attribute>    </attributes>    <calculatedAttribu   |tes/>    <privateDataFoundation>      <tableProxies/>      <joins/>      <layout>        <shape     |
+|174,201 |s/>      </layout>    </privateDataFoundation>    <baseMeasures>      <measure id="CA_COPA_VF_SU    |M" order="47" aggregationType="sum" engineAggregation="sum" measureType="simple">        <descripti |
+|174,401 |ons defaultDescription="CA_COPA_VF_SUM"/>        <measureMapping columnObjectName="Projection_12" c |olumnName="CA_COPA_VF_SUM"/>      </measure>      <measure id="DEB_CRE_LC" order="48" aggregationT  |
+|174,601 |ype="sum" engineAggregation="sum" measureType="simple">        <descriptions defaultDescription="DE |B_CRE_LC"/>        <measureMapping columnObjectName="Projection_12" columnName="DEB_CRE_LC"/>       |
+|174,801 | </measure>    </baseMeasures>    <calculatedMeasures/>    <restrictedMeasures/>    <localDimens    |ions/>  </logicalModel>  <layout>    <shapes>      <shape expanded="true" modelObjectName="Outpu    |
+|175,001 |t" modelObjectNameSpace="MeasureGroup">        <upperLeftCorner x="599" y="87"/>        <rectangle  |Size height="0" width="0"/>      </shape>      <shape expanded="true" modelObjectName="PN_MAP_GL"   |
+|175,201 |modelObjectNameSpace="CalculationView">        <upperLeftCorner x="607" y="1281"/>        <rectang  |leSize height="64" width="282"/>      </shape>      <shape expanded="true" modelObjectName="Aggreg  |
+|175,401 |ation_1" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="678" y="1185"/>         | <rectangleSize height="0" width="0"/>      </shape>      <shape expanded="true" modelObjectName="  |
+|175,601 |Exclude_VRGAR_F" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="487" y="1997"/> |        <rectangleSize height="64" width="283"/>      </shape>      <shape expanded="true" modelO   |
+|175,801 |bjectName="Projection_3" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="348" y= |"2093"/>        <rectangleSize height="64" width="253"/>      </shape>      <shape expanded="true   |
+|176,001 |" modelObjectName="Aggregation_2" modelObjectNameSpace="CalculationView">        <upperLeftCorner x |="22" y="2093"/>        <rectangleSize height="64" width="312"/>      </shape>      <shape expand   |
+|176,201 |ed="true" modelObjectName="Join_2" modelObjectNameSpace="CalculationView">        <upperLeftCorner  |x="179" y="1997"/>        <rectangleSize height="-1" width="-1"/>      </shape>      <shape expan   |
+|176,401 |ded="true" modelObjectName="Join_6" modelObjectNameSpace="CalculationView">        <upperLeftCorner | x="333" y="1997"/>        <rectangleSize height="-1" width="-1"/>      </shape>      <shape expa   |
+|176,601 |nded="true" modelObjectName="Union_3" modelObjectNameSpace="CalculationView">        <upperLeftCorn |er x="323" y="1881"/>        <rectangleSize height="-1" width="-1"/>      </shape>      <shape ex   |
+|176,801 |panded="true" modelObjectName="FI" modelObjectNameSpace="CalculationView">        <upperLeftCorner  |x="323" y="1669"/>        <rectangleSize height="-1" width="-1"/>      </shape>      <shape expan   |
+|177,001 |ded="true" modelObjectName="COPA" modelObjectNameSpace="CalculationView">        <upperLeftCorner x |="411" y="1765"/>        <rectangleSize height="-1" width="-1"/>      </shape>      <shape expand   |
+|177,201 |ed="true" modelObjectName="Projection_1" modelObjectNameSpace="CalculationView">        <upperLeftC |orner x="559" y="1881"/>        <rectangleSize height="64" width="282"/>      </shape>      <shap   |
+|177,401 |e expanded="true" modelObjectName="Union_4" modelObjectNameSpace="CalculationView">        <upperLe |ftCorner x="565" y="1765"/>        <rectangleSize height="0" width="0"/>      </shape>      <shap   |
+|177,601 |e expanded="true" modelObjectName="Join_4" modelObjectNameSpace="CalculationView">        <upperLef |tCorner x="477" y="1669"/>        <rectangleSize height="-1" width="-1"/>      </shape>      <sha   |
+|177,801 |pe expanded="true" modelObjectName="Union_2" modelObjectNameSpace="CalculationView">        <upperL |eftCorner x="280" y="1553"/>        <rectangleSize height="-1" width="-1"/>      </shape>      <s   |
+|178,001 |hape expanded="true" modelObjectName="PN_KNA1" modelObjectNameSpace="CalculationView">        <uppe |rLeftCorner x="455" y="1089"/>        <rectangleSize height="-1" width="-1"/>      </shape>         |
+|178,201 |<shape expanded="true" modelObjectName="Aggregation_3" modelObjectNameSpace="CalculationView">      |   <upperLeftCorner x="588" y="1553"/>        <rectangleSize height="-1" width="-1"/>      </shape  |
+|178,401 |>      <shape expanded="true" modelObjectName="Aggregation_5" modelObjectNameSpace="CalculationView |">        <upperLeftCorner x="434" y="1553"/>        <rectangleSize height="-1" width="-1"/>        |
+|178,601 | </shape>      <shape expanded="true" modelObjectName="Union_1" modelObjectNameSpace="CalculationVi |ew">        <upperLeftCorner x="434" y="1437"/>        <rectangleSize height="-1" width="-1"/>      |
+|178,801 |   </shape>      <shape expanded="true" modelObjectName="Aggregation_4" modelObjectNameSpace="Calcu |lationView">        <upperLeftCorner x="401" y="1359"/>        <rectangleSize height="-1" width="-  |
+|179,001 |1"/>      </shape>      <shape expanded="true" modelObjectName="Projection_9" modelObjectNameSpace  |="CalculationView">        <upperLeftCorner x="368" y="1281"/>        <rectangleSize height="-1" w  |
+|179,201 |idth="-1"/>      </shape>      <shape expanded="true" modelObjectName="Join_14" modelObjectNameSpa  |ce="CalculationView">        <upperLeftCorner x="280" y="1185"/>        <rectangleSize height="-1"  |
+|179,401 | width="-1"/>      </shape>      <shape expanded="true" modelObjectName="Projection_11" modelObjec  |tNameSpace="CalculationView">        <upperLeftCorner x="280" y="1089"/>        <rectangleSize hei  |
+|179,601 |ght="-1" width="-1"/>      </shape>      <shape expanded="true" modelObjectName="Join_5" modelObje  |ctNameSpace="CalculationView">        <upperLeftCorner x="455" y="993"/>        <rectangleSize hei  |
+|179,801 |ght="-1" width="-1"/>      </shape>      <shape expanded="true" modelObjectName="Projection_4" mod  |elObjectNameSpace="CalculationView">        <upperLeftCorner x="436" y="1185"/>        <rectangleS  |
+|180,001 |ize height="64" width="228"/>      </shape>      <shape expanded="true" modelObjectName="Join_10"   |modelObjectNameSpace="CalculationView">        <upperLeftCorner x="630" y="1089"/>        <rectang  |
+|180,201 |leSize height="-1" width="-1"/>      </shape>      <shape expanded="true" modelObjectName="Join_11  |" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="609" y="993"/>        <rectan  |
+|180,401 |gleSize height="-1" width="-1"/>      </shape>      <shape expanded="true" modelObjectName="Join_1  |" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="609" y="897"/>        <rectan  |
+|180,601 |gleSize height="-1" width="-1"/>      </shape>      <shape expanded="true" modelObjectName="Projec  |tion_10" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="787" y="819"/>          |
+|180,801 |<rectangleSize height="0" width="0"/>      </shape>      <shape expanded="true" modelObjectName="P  |rojection_2" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="455" y="819"/>      |
+|181,001 |    <rectangleSize height="64" width="318"/>      </shape>      <shape expanded="true" modelObject  |Name="Join_3" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="544" y="723"/>     |
+|181,201 |     <rectangleSize height="-1" width="-1"/>      </shape>      <shape expanded="true" modelObject  |Name="Join_7" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="367" y="627"/>     |
+|181,401 |     <rectangleSize height="-1" width="-1"/>      </shape>      <shape expanded="true" modelObject  |Name="Projection_5" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="521" y="627" |
+|181,601 |/>        <rectangleSize height="64" width="347"/>      </shape>      <shape expanded="true" mode   |lObjectName="Join_8" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="491" y="531 |
+|181,801 |"/>        <rectangleSize height="-1" width="-1"/>      </shape>      <shape expanded="true" mode   |lObjectName="Projection_6" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="645"  |
+|182,001 |y="531"/>        <rectangleSize height="64" width="303"/>      </shape>      <shape expanded="tru   |e" modelObjectName="Join_9" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="605" |
+|182,201 | y="435"/>        <rectangleSize height="-1" width="-1"/>      </shape>      <shape expanded="tru   |e" modelObjectName="Projection_7" modelObjectNameSpace="CalculationView">        <upperLeftCorner x |
+|182,401 |="759" y="435"/>        <rectangleSize height="64" width="268"/>      </shape>      <shape expand   |ed="true" modelObjectName="Join_12" modelObjectNameSpace="CalculationView">        <upperLeftCorner |
+|182,601 | x="712" y="339"/>        <rectangleSize height="-1" width="-1"/>      </shape>      <shape expan   |ded="true" modelObjectName="Projection_8" modelObjectNameSpace="CalculationView">        <upperLeft |
+|182,801 |Corner x="417" y="339"/>        <rectangleSize height="64" width="281"/>      </shape>      <shap   |e expanded="true" modelObjectName="Join_13" modelObjectNameSpace="CalculationView">        <upperLe |
+|183,001 |ftCorner x="599" y="243"/>        <rectangleSize height="-1" width="-1"/>      </shape>      <sha   |pe expanded="true" modelObjectName="Projection_12" modelObjectNameSpace="CalculationView">        < |
+|183,201 |upperLeftCorner x="599" y="165"/>        <rectangleSize height="-1" width="-1"/>      </shape>      | </shapes>  </layout></Calculation:scenario>                                                        |
+|183,401 |                                                                                                    |                                                                                                    |
+|183,601 |                                                                                                    |                                                                                                    |
+|183,801 |                                                                                                    |                                                                                                    |
+|184,001 |                                                                                                    |                                                                                                    |
+|184,201 |                                                                                                    |                                                                                                    |
+|184,401 |                                                                                                    |                                                                                                    |
+|184,601 |                                                                                                    |                                                                                                    |
+|184,801 |                                                                                                    |                                                                                                    |
+|185,001 |                                                                                                    |                                                                                                    |
+|185,201 |                                                                                                    |                                                                                                    |
+|185,401 |                                                                                                    |                                                                                                    |
+|185,601 |                                                                                                    |                                                                                                    |
+|185,801 |                                                                                                    |                                                                                                    |
+|186,001 |                                                                                                    |                                                                                                    |
+|186,201 |                                                                                                    |                                                                                                    |
+|186,401 |                                                                                                    |                                                                                                    |
+|186,601 |                                                                                                    |                                                                                                    |
+|186,801 |                                                                                                    |                                                                                                    |
+|187,001 |                                                                                                    |                                                                                                    |
+|187,201 |                                                                                                    |                                                                                                    |
+|187,401 |                                                                                                    |                                                                                                    |
+|187,601 |                                                                                                    |                                                                                                    |
+|187,801 |                                                                                                    |                                                                                                    |
+|188,001 |                                                                                                    |                                                                                                    |
+|188,201 |                                                                                                    |                                                                                                    |
+|188,401 |                                                                                                    |                                                                                                    |
+|188,601 |                                                                                                    |                                                                                                    |
+|188,801 |                                                                                                    |                                                                                                    |
+|189,001 |                                                                                                    |                                                                                                    |
+|189,201 |                                                                                                    |                                                                                                    |
+|189,401 |                                                                                                    |                                                                                                    |
+|189,601 |                                                                                                    |                                                                                                    |
+|189,801 |                                                                                                    |                                                                                                    |
+|190,001 |                                                                                                    |                                                                                                    |
+|190,201 |                                                                                                    |                                                                                                    |
+|190,401 |                                                                                                    |                                                                                                    |
+|190,601 |                                                                                                    |                                                                                                    |
+|190,801 |                                                                                                    |                                                                                                    |
+|191,001 |                                                                                                    |                                                                                                    |
+|191,201 |                                                                                                    |                                                                                                    |
+|191,401 |                                                                                                    |                                                                                                    |
+|191,601 |                                                                                                    |                                                                                                    |
+|191,801 |                                                                                                    |                                                                                                    |
+|192,001 |                                                                                                    |                                                                                                    |
+|192,201 |                                                                                                    |                                                                                                    |
+|192,401 |                                                                                                    |                                                                                                    |
+|192,601 |                                                                                                    |                                                                                                    |
+|192,801 |                                                                                                    |                                                                                                    |
+|193,001 |                                                                                                    |                                                                                                    |
+|193,201 |                                                                                                    |                                                                                                    |
+|193,401 |                                                                                                    |                                                                                                    |
+|193,601 |                                                                                                    |                                                                                                    |
+|193,801 |                                                                                                    |                                                                                                    |
+|194,001 |                                                                                                    |                                                                                                    |
+|194,201 |                                                                                                    |                                                                                                    |
+|194,401 |                                                                                                    |                                                                                                    |
+|194,601 |                                                                                                    |                                                                                                    |
+|194,801 |                                                                                                    |                                                                                                    |
+|195,001 |                                                                                                    |                                                                                                    |
+|195,201 |                                                                                                    |                                                                                                    |
+|195,401 |                                                                                                    |                                                                                                    |
+|195,601 |                                                                                                    |                                                                                                    |
+|195,801 |                                                                                                    |                                                                                                    |
+|196,001 |                                                                                                    |                                                                                                    |
+|196,201 |                                                                                                    |                                                                                                    |
+|196,401 |                                                                                                    |                                                                                                    |
+|196,601 |                                                                                                    |                                                                                                    |
+|196,801 |                                                                                                    |                                                                                                    |
+|197,001 |                                                                                                    |                                                                                                    |
+|197,201 |                                                                                                    |                                                                                                    |
+|197,401 |                                                                                                    |                                                                                                    |
+|197,601 |                                                                                                    |                                                                                                    |
+|197,801 |                                                                                                    |                                                                                                    |
+|198,001 |                                                                                                    |                                                                                                    |
+|198,201 |                                                                                                    |                                                                                                    |
+|198,401 |                                                                                                    |                                                                                                    |
+|198,601 |                                                                                                    |                                                                                                    |
+|198,801 |                                                                                                    |                                                                                                    |
+|199,001 |                                                                                                    |                                                                                                    |
+|199,201 |                                                                                                    |                                                                                                    |
+|199,401 |                                                                                                    |                                                                                                    |
+|199,601 |                                                                                                    |                                                                                                    |
+|199,801 |                                                                                                    |                                                                                                    |
+|200,001 |                                                                                                    |                                                                                                    |
+|200,201 |                                                                                                    |                                                                                                    |
+|200,401 |                                                                                                    |                                                                                                    |
+|200,601 |                                                                                                    |                                                                                                    |
+|200,801 |                                                                                                    |                                                                                                    |
+|201,001 |                                                                                                    |                                                                                                    |
+|201,201 |                                                                                                    |                                                                                                    |
+|201,401 |                                                                                                    |                                                                                                    |
+|201,601 |                                                                                                    |                                                                                                    |
+|201,801 |                                                                                                    |                                                                                                    |
+|202,001 |                                                                                                    |                                                                                                    |
+|202,201 |                                                                                                    |                                                                                                    |
+|202,401 |                                                                                                    |                                                                                                    |
+|202,601 |                                                                                                    |                                                                                                    |
+|202,801 |                                                                                                    |                                                                                                    |
+|203,001 |                                                                                                    |                                                                                                    |
+|203,201 |                                                                                                    |                                                                                                    |
+|203,401 |                                                                                                    |                                                                                                    |
+|203,601 |                                                                                                    |                                                                                                    |
+|203,801 |                                                                                                    |                                                                                                    |
+|204,001 |                                                                                                    |                                                                                                    |
+|204,201 |                                                                                                    |                                                                                                    |
+|204,401 |                                                                                                    |                                                                                                    |
+|204,601 |                                                                                                    |                                                                                                    |
+|204,801 |                                                                                                    |                                                                                                    |
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

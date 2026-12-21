@@ -1,154 +1,254 @@
--------------------------------------------------------------------------------------------------------------
-|    POS|TXT                                                                                                |
--------------------------------------------------------------------------------------------------------------
-|45,001 |ttribute="false">        <descriptions defaultDescription="WW207"/>        <keyMapping columnObjec |
-|45,101 |tName="JN_PRCTR_02" columnName="WW207"/>      </attribute>      <attribute id="GJAHR" order="13" a |
-|45,201 |ttributeHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="|
-|45,301 |GJAHR"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="GJAHR"/>      </attribute>  |
-|45,401 |      <attribute id="BUKRS" order="14" attributeHierarchyActive="false" displayAttribute="false">  |
-|45,501 |      <descriptions defaultDescription="BUKRS"/>        <keyMapping columnObjectName="JN_PRCTR_02" |
-|45,601 |columnName="BUKRS"/>      </attribute>      <attribute id="KSTAR" order="15" attributeHierarchyAct |
-|45,701 |ive="false" displayAttribute="false">        <descriptions defaultDescription="KSTAR"/>        <ke |
-|45,801 |yMapping columnObjectName="JN_PRCTR_02" columnName="KSTAR"/>      </attribute>      <attribute id= |
-|45,901 |"RBELN" order="16" attributeHierarchyActive="false" displayAttribute="false">        <descriptions |
-|46,001 |defaultDescription="RBELN"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="RBELN"/>|
-|46,101 |      </attribute>      <attribute id="RPOSN" order="17" semanticType="empty" attributeHierarchyAc |
-|46,201 |tive="false" displayAttribute="false">        <descriptions defaultDescription="Item number from re|
-|46,301 |ference document (CO-PA)"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="RPOSN"/> |
-|46,401 |      </attribute>      <attribute id="PERIO" order="18" attributeHierarchyActive="false" displayAt|
-|46,501 |tribute="false">        <descriptions defaultDescription="PERIO"/>        <keyMapping columnObject |
-|46,601 |Name="JN_PRCTR_02" columnName="PERIO"/>      </attribute>      <attribute id="VRGAR" order="19" at |
-|46,701 |tributeHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="V|
-|46,801 |RGAR"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="VRGAR"/>      </attribute>   |
-|46,901 |     <attribute id="PALEDGER" order="20" attributeHierarchyActive="false" displayAttribute="false">|
-|47,001 |        <descriptions defaultDescription="PALEDGER"/>        <keyMapping columnObjectName="JN_PRCTR|
-|47,101 |_02" columnName="PALEDGER"/>      </attribute>      <attribute id="KMVKBU" order="21" attributeHie |
-|47,201 |rarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="Revenue Man|
-|47,301 |agement Plant Code"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="KMVKBU"/>      |
-|47,401 | </attribute>      <attribute id="WW235" order="22" attributeHierarchyActive="false" displayAttribu|
-|47,501 |te="false">        <descriptions defaultDescription="WW235"/>        <keyMapping columnObjectName= |
-|47,601 |"JN_PRCTR_02" columnName="WW235"/>      </attribute>      <attribute id="WW233" order="23" attribu |
-|47,701 |teHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="DDIS B|
-|47,801 |rand Code"/>        <keyMapping columnObjectName="JN_PRCTR_02" columnName="WW233"/>      </attribu |
-|47,901 |te>      <attribute id="WW237" order="24" attributeHierarchyActive="false" displayAttribute="false"|
-|48,001 |>        <descriptions defaultDescription="WW237"/>        <keyMapping columnObjectName="JN_PRCTR_ |
-|48,101 |02" columnName="WW237"/>      </attribute>      <attribute id="PRCTR" order="25" attributeHierarch |
-|48,201 |yActive="false" displayAttribute="false">        <descriptions defaultDescription="PRCTR"/>        |
-|48,301 | <keyMapping columnObjectName="JN_PRCTR_02" columnName="PRCTR_New_Final"/>      </attribute>       |
-|48,401 |<attribute id="KUNWE" order="26" attributeHierarchyActive="false" displayAttribute="false">        |
-|48,501 |<descriptions defaultDescription="Ship-to party"/>        <keyMapping columnObjectName="JN_PRCTR_02|
-|48,601 |" columnName="KUNWE"/>      </attribute>      <attribute id="WW223" order="27" attributeHierarchyA |
-|48,701 |ctive="false" displayAttribute="false">        <descriptions defaultDescription="WW223"/>        < |
-|48,801 |keyMapping columnObjectName="JN_PRCTR_02" columnName="WW223"/>      </attribute>    </attributes>  |
-|48,901 |    <calculatedAttributes/>    <privateDataFoundation>      <tableProxies/>      <joins/>      <   |
-|49,001 |layout>        <shapes/>      </layout>    </privateDataFoundation>    <baseMeasures>      <mea    |
-|49,101 |sure id="CA_COPA_VF_SUM" order="28" aggregationType="sum" measureType="simple">        <description|
-|49,201 |s/>        <measureMapping columnObjectName="JN_PRCTR_02" columnName="CA_COPA_VF_SUM"/>      </mea |
-|49,301 |sure>    </baseMeasures>    <calculatedMeasures/>    <restrictedMeasures/>    <localDimensions/>   |
-|49,401 |  </logicalModel>  <layout>    <shapes>      <shape expanded="true" modelObjectName="Output" mod   |
-|49,501 |elObjectNameSpace="MeasureGroup">        <upperLeftCorner x="551" y="87"/>        <rectangleSize h |
-|49,601 |eight="0" width="0"/>      </shape>      <shape expanded="true" modelObjectName="PN_CE1JP00" model |
-|49,701 |ObjectNameSpace="CalculationView">        <upperLeftCorner x="22" y="741"/>        <rectangleSize  |
-|49,801 |height="64" width="210"/>      </shape>      <shape expanded="true" modelObjectName="PN_MARA" mode |
-|49,901 |lObjectNameSpace="CalculationView">        <upperLeftCorner x="246" y="741"/>        <rectangleSiz |
-|50,001 |e height="64" width="151"/>      </shape>      <shape expanded="true" modelObjectName="JN_MARA" mo |
-|50,101 |delObjectNameSpace="CalculationView">        <upperLeftCorner x="154" y="645"/>        <rectangleS |
-|50,201 |ize height="-1" width="-1"/>      </shape>      <shape expanded="true" modelObjectName="Projection |
-|50,301 |_1" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="308" y="645"/>        <rect |
-|50,401 |angleSize height="99" width="231"/>      </shape>      <shape expanded="true" modelObjectName="Joi |
-|50,501 |n_1" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="252" y="549"/>        <rec |
-|50,601 |tangleSize height="0" width="0"/>      </shape>      <shape expanded="true" modelObjectName="PN_KA |
-|50,701 |M_ORG" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="529" y="453"/>        <r |
-|50,801 |ectangleSize height="64" width="211"/>      </shape>      <shape expanded="true" modelObjectName=" |
-|50,901 |PN_WW235" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="406" y="549"/>        |
-|51,001 | <rectangleSize height="64" width="205"/>      </shape>      <shape expanded="true" modelObjectNam |
-|51,101 |e="JN_WW235" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="310" y="453"/>     |
-|51,201 |    <rectangleSize height="82" width="205"/>      </shape>      <shape expanded="true" modelObject |
-|51,301 |Name="JN_KAM_ORG" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="436" y="357"/>|
-|51,401 |        <rectangleSize height="82" width="168"/>      </shape>      <shape expanded="true" modelO  |
-|51,501 |bjectName="PN_CV_PRCTR" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="92" y="3|
-|51,601 |57"/>        <rectangleSize height="64" width="330"/>      </shape>      <shape expanded="true" m  |
-|51,701 |odelObjectName="JN_CV_PRCTR" modelObjectNameSpace="CalculationView">        <upperLeftCorner x="422|
-|51,801 |" y="261"/>        <rectangleSize height="82" width="197"/>      </shape>      <shape expanded="t  |
-|51,901 |rue" modelObjectName="PN_PRCTR_02" modelObjectNameSpace="CalculationView">        <upperLeftCorner |
-|52,001 |x="618" y="357"/>        <rectangleSize height="64" width="253"/>      </shape>      <shape expan  |
-|52,101 |ded="true" modelObjectName="Rank_PRCTR_02" modelObjectNameSpace="CalculationView">        <upperLef|
-|52,201 |tCorner x="633" y="261"/>        <rectangleSize height="64" width="180"/>      </shape>      <sha  |
-|52,301 |pe expanded="true" modelObjectName="JN_PRCTR_02" modelObjectNameSpace="CalculationView">        <up|
-|52,401 |perLeftCorner x="551" y="165"/>        <rectangleSize height="0" width="0"/>      </shape>    </s  |
-|52,501 |hapes>  </layout></Calculation:scenario>                                                           |
-|52,601 |                                                                                                   |
-|52,701 |                                                                                                   |
-|52,801 |                                                                                                   |
-|52,901 |                                                                                                   |
-|53,001 |                                                                                                   |
-|53,101 |                                                                                                   |
-|53,201 |                                                                                                   |
-|53,301 |                                                                                                   |
-|53,401 |                                                                                                   |
-|53,501 |                                                                                                   |
-|53,601 |                                                                                                   |
-|53,701 |                                                                                                   |
-|53,801 |                                                                                                   |
-|53,901 |                                                                                                   |
-|54,001 |                                                                                                   |
-|54,101 |                                                                                                   |
-|54,201 |                                                                                                   |
-|54,301 |                                                                                                   |
-|54,401 |                                                                                                   |
-|54,501 |                                                                                                   |
-|54,601 |                                                                                                   |
-|54,701 |                                                                                                   |
-|54,801 |                                                                                                   |
-|54,901 |                                                                                                   |
-|55,001 |                                                                                                   |
-|55,101 |                                                                                                   |
-|55,201 |                                                                                                   |
-|55,301 |                                                                                                   |
-|55,401 |                                                                                                   |
-|55,501 |                                                                                                   |
-|55,601 |                                                                                                   |
-|55,701 |                                                                                                   |
-|55,801 |                                                                                                   |
-|55,901 |                                                                                                   |
-|56,001 |                                                                                                   |
-|56,101 |                                                                                                   |
-|56,201 |                                                                                                   |
-|56,301 |                                                                                                   |
-|56,401 |                                                                                                   |
-|56,501 |                                                                                                   |
-|56,601 |                                                                                                   |
-|56,701 |                                                                                                   |
-|56,801 |                                                                                                   |
-|56,901 |                                                                                                   |
-|57,001 |                                                                                                   |
-|57,101 |                                                                                                   |
-|57,201 |                                                                                                   |
-|57,301 |                                                                                                   |
-|57,401 |                                                                                                   |
-|57,501 |                                                                                                   |
-|57,601 |                                                                                                   |
-|57,701 |                                                                                                   |
-|57,801 |                                                                                                   |
-|57,901 |                                                                                                   |
-|58,001 |                                                                                                   |
-|58,101 |                                                                                                   |
-|58,201 |                                                                                                   |
-|58,301 |                                                                                                   |
-|58,401 |                                                                                                   |
-|58,501 |                                                                                                   |
-|58,601 |                                                                                                   |
-|58,701 |                                                                                                   |
-|58,801 |                                                                                                   |
-|58,901 |                                                                                                   |
-|59,001 |                                                                                                   |
-|59,101 |                                                                                                   |
-|59,201 |                                                                                                   |
-|59,301 |                                                                                                   |
-|59,401 |                                                                                                   |
-|59,501 |                                                                                                   |
-|59,601 |                                                                                                   |
-|59,701 |                                                                                                   |
-|59,801 |                                                                                                   |
-|59,901 |                                                                                                   |
--------------------------------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+|     POS|T1                                                                                                  |T2                                                                                                  |
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+|141,001 |        <viewAttribute id="COMP_CODE" transparentFilter="false"/>        <viewAttribute id="AC_DOC  |_NR" transparentFilter="false"/>        <viewAttribute id="GL_ACCOUNT" transparentFilter="false"/>  |
+|141,201 |        <viewAttribute id="CO_AREA" transparentFilter="false"/>        <viewAttribute id="AC_DOC_TY |P" transparentFilter="false"/>        <viewAttribute id="FISCPER" transparentFilter="false"/>       |
+|141,401 |   <viewAttribute id="SOURCE" transparentFilter="false"/>        <viewAttribute id="PROFIT_CTR" tra |nsparentFilter="false"/>        <viewAttribute id="KOKRS" transparentFilter="false"/>        <view  |
+|141,601 |Attribute id="WERKS" transparentFilter="false"/>        <viewAttribute id="VKORG" transparentFilter |="false"/>        <viewAttribute id="VTWEG" transparentFilter="false"/>        <viewAttribute id="  |
+|141,801 |SPART" transparentFilter="false"/>        <viewAttribute id="COSTCENTER" transparentFilter="false"/ |>        <viewAttribute id="RBELN" transparentFilter="false"/>        <viewAttribute id="ZFLAG"/>   |
+|142,001 |        <viewAttribute id="DEB_CRE_LC"/>        <viewAttribute id="LANGU"/>        <viewAttribute   |id="BELNR" transparentFilter="false"/>        <viewAttribute id="KNDNR" transparentFilter="false"/> |
+|142,201 |        <viewAttribute id="POSTXT" transparentFilter="false"/>        <viewAttribute id="KMVKBU" t  |ransparentFilter="false"/>        <viewAttribute id="WW233" transparentFilter="false"/>        <vi  |
+|142,401 |ewAttribute id="WW237" transparentFilter="false"/>        <viewAttribute id="ZJ_FLAG" transparentFi |lter="false"/>      </viewAttributes>      <calculatedViewAttributes/>      <input node="#Join_7"   |
+|142,601 |>        <mapping xsi:type="Calculation:AttributeMapping" target="GL_ACCOUNT_TXT" source="GL_ACCOUN |T_TXT"/>        <mapping xsi:type="Calculation:AttributeMapping" target="CCJC_ACC" source="CCJC_ACC |
+|142,801 |"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ACC_GRP_CODE" source="ACC_GRP_C |ODE"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ACC_GRP_CODE_DESC" source="A |
+|143,001 |CC_GRP_CODE_DESC"/>        <mapping xsi:type="Calculation:AttributeMapping" target="CCJCACC_DESC" s |ource="CCJCACC_DESC"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ZCHANNEL" so |
+|143,201 |urce="ZCHANNEL"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ACCURAL_GL_ACC" s |ource="ACCURAL_GL_ACC"/>        <mapping xsi:type="Calculation:AttributeMapping" target="POSTING_GL |
+|143,401 |_ACC" source="POSTING_GL_ACC"/>        <mapping xsi:type="Calculation:AttributeMapping" target="VAL |UE_FIELD" source="VALUE_FIELD"/>        <mapping xsi:type="Calculation:AttributeMapping" target="TA |
+|143,601 |X_CODE" source="TAX_CODE"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ACCURAL |_GL_TXT" source="ACCURAL_GL_TXT"/>        <mapping xsi:type="Calculation:AttributeMapping" target=" |
+|143,801 |POSTING_GL_TXT" source="POSTING_GL_TXT"/>        <mapping xsi:type="Calculation:AttributeMapping" t |arget="_CCEJ_KNA1_FIXED_VALUE1" source="_CCEJ_KNA1_FIXED_VALUE1"/>        <mapping xsi:type="Calcul |
+|144,001 |ation:AttributeMapping" target="WW207" source="WW207"/>        <mapping xsi:type="Calculation:Attri |buteMapping" target="WW220" source="WW220"/>        <mapping xsi:type="Calculation:AttributeMapping |
+|144,201 |" target="WW223" source="WW223"/>        <mapping xsi:type="Calculation:AttributeMapping" target="W |W214" source="WW214"/>        <mapping xsi:type="Calculation:AttributeMapping" target="CA_COPA_VF_S |
+|144,401 |UM" source="CA_COPA_VF_SUM"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ARTNR |" source="ARTNR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="AC_LEDGER" sourc |
+|144,601 |e="AC_LEDGER"/>        <mapping xsi:type="Calculation:AttributeMapping" target="FISCYEAR" source="F |ISCYEAR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="FISCPER3" source="FISCPE |
+|144,801 |R3"/>        <mapping xsi:type="Calculation:AttributeMapping" target="COMP_CODE" source="COMP_CODE" |/>        <mapping xsi:type="Calculation:AttributeMapping" target="AC_DOC_NR" source="AC_DOC_NR"/>  |
+|145,001 |        <mapping xsi:type="Calculation:AttributeMapping" target="GL_ACCOUNT" source="GL_ACCOUNT"/>  |       <mapping xsi:type="Calculation:AttributeMapping" target="CO_AREA" source="CO_AREA"/>         |
+|145,201 |<mapping xsi:type="Calculation:AttributeMapping" target="AC_DOC_TYP" source="AC_DOC_TYP"/>        < |mapping xsi:type="Calculation:AttributeMapping" target="FISCPER" source="FISCPER"/>        <mapping |
+|145,401 | xsi:type="Calculation:AttributeMapping" target="SOURCE" source="SOURCE"/>        <mapping xsi:type |="Calculation:AttributeMapping" target="PROFIT_CTR" source="PROFIT_CTR"/>        <mapping xsi:type= |
+|145,601 |"Calculation:AttributeMapping" target="KOKRS" source="KOKRS"/>        <mapping xsi:type="Calculatio |n:AttributeMapping" target="WERKS" source="WERKS"/>        <mapping xsi:type="Calculation:Attribute |
+|145,801 |Mapping" target="VKORG" source="VKORG"/>        <mapping xsi:type="Calculation:AttributeMapping" ta |rget="VTWEG" source="VTWEG"/>        <mapping xsi:type="Calculation:AttributeMapping" target="SPART |
+|146,001 |" source="SPART"/>        <mapping xsi:type="Calculation:AttributeMapping" target="COSTCENTER" sour |ce="COSTCENTER"/>        <mapping xsi:type="Calculation:AttributeMapping" target="RBELN" source="RB |
+|146,201 |ELN"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ZFLAG" source="ZFLAG"/>      |    <mapping xsi:type="Calculation:AttributeMapping" target="DEB_CRE_LC" source="DEB_CRE_LC"/>      |
+|146,401 |   <mapping xsi:type="Calculation:AttributeMapping" target="BELNR" source="BELNR"/>        <mapping | xsi:type="Calculation:AttributeMapping" target="KNDNR" source="KNDNR"/>        <mapping xsi:type=" |
+|146,601 |Calculation:AttributeMapping" target="POSTXT" source="POSTXT"/>        <mapping xsi:type="Calculati |on:AttributeMapping" target="KMVKBU" source="KMVKBU"/>        <mapping xsi:type="Calculation:Attrib |
+|146,801 |uteMapping" target="WW233" source="WW233"/>        <mapping xsi:type="Calculation:AttributeMapping" | target="WW237" source="WW237"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ZJ |
+|147,001 |_FLAG" source="ZJ_FLAG"/>      </input>      <input node="#Projection_5">        <mapping xsi:typ   |e="Calculation:AttributeMapping" target="WW223_TXT" source="TXTSH"/>        <mapping xsi:type="Calc |
+|147,201 |ulation:AttributeMapping" target="LANGU" source="LANGU"/>        <mapping xsi:type="Calculation:Att |ributeMapping" target="WW223" source="_BIC_ZJ_WW223"/>      </input>      <joinAttribute name="WW2  |
+|147,401 |23"/>    </calculationView>    <calculationView xsi:type="Calculation:ProjectionView" id="Projecti  |on_6">      <descriptions/>      <viewAttributes>        <viewAttribute id="_BIC_ZJ_ZBOTAC"/>       |
+|147,601 |     <viewAttribute id="TXTMD"/>        <viewAttribute id="LANGU">          <filter xsi:type="Acce  |ssControl:SingleValueFilter" including="true" value="E"/>        </viewAttribute>      </viewAttri  |
+|147,801 |butes>      <calculatedViewAttributes/>      <input node="#/BIC/TZJ_ZBOTAC">        <mapping xsi:   |type="Calculation:AttributeMapping" target="_BIC_ZJ_ZBOTAC" source="/BIC/ZJ_ZBOTAC"/>        <mappi |
+|148,001 |ng xsi:type="Calculation:AttributeMapping" target="TXTMD" source="TXTMD"/>        <mapping xsi:type |="Calculation:AttributeMapping" target="LANGU" source="LANGU"/>      </input>    </calculationView  |
+|148,201 |>    <calculationView xsi:type="Calculation:JoinView" id="Join_9" joinOrder="OUTSIDE_IN" joinType=" |leftOuter">      <descriptions/>      <viewAttributes>        <viewAttribute id="WW214_TXT"/>       |
+|148,401 |     <viewAttribute id="WW223_TXT"/>        <viewAttribute id="GL_ACCOUNT_TXT"/>        <viewAttri  |bute id="CCJC_ACC"/>        <viewAttribute id="ACC_GRP_CODE"/>        <viewAttribute id="ACC_GRP_C  |
+|148,601 |ODE_DESC"/>        <viewAttribute id="CCJCACC_DESC"/>        <viewAttribute id="ZCHANNEL"/>         |  <viewAttribute id="ACCURAL_GL_ACC"/>        <viewAttribute id="POSTING_GL_ACC"/>        <viewAtt  |
+|148,801 |ribute id="VALUE_FIELD"/>        <viewAttribute id="TAX_CODE"/>        <viewAttribute id="ACCURAL_  |GL_TXT"/>        <viewAttribute id="POSTING_GL_TXT"/>        <viewAttribute id="_CCEJ_KNA1_FIXED_V  |
+|149,001 |ALUE1"/>        <viewAttribute id="WW207" transparentFilter="false"/>        <viewAttribute id="WW  |220" transparentFilter="false"/>        <viewAttribute id="WW223" transparentFilter="false"/>       |
+|149,201 |   <viewAttribute id="WW214" transparentFilter="false"/>        <viewAttribute id="CA_COPA_VF_SUM"  |transparentFilter="false"/>        <viewAttribute id="ARTNR" transparentFilter="false"/>        <v  |
+|149,401 |iewAttribute id="AC_LEDGER" transparentFilter="false"/>        <viewAttribute id="FISCYEAR" transpa |rentFilter="false"/>        <viewAttribute id="FISCPER3" transparentFilter="false"/>        <viewA  |
+|149,601 |ttribute id="COMP_CODE" transparentFilter="false"/>        <viewAttribute id="AC_DOC_NR" transparen |tFilter="false"/>        <viewAttribute id="GL_ACCOUNT" transparentFilter="false"/>        <viewAt  |
+|149,801 |tribute id="CO_AREA" transparentFilter="false"/>        <viewAttribute id="AC_DOC_TYP" transparentF |ilter="false"/>        <viewAttribute id="FISCPER" transparentFilter="false"/>        <viewAttribu  |
+|150,001 |te id="SOURCE" transparentFilter="false"/>        <viewAttribute id="PROFIT_CTR" transparentFilter= |"false"/>        <viewAttribute id="KOKRS" transparentFilter="false"/>        <viewAttribute id="W  |
+|150,201 |ERKS" transparentFilter="false"/>        <viewAttribute id="VKORG" transparentFilter="false"/>      |    <viewAttribute id="VTWEG" transparentFilter="false"/>        <viewAttribute id="SPART" transpar |
+|150,401 |entFilter="false"/>        <viewAttribute id="COSTCENTER" transparentFilter="false"/>        <view  |Attribute id="RBELN" transparentFilter="false"/>        <viewAttribute id="ZFLAG"/>        <viewAt  |
+|150,601 |tribute id="DEB_CRE_LC"/>        <viewAttribute id="LANGU"/>        <viewAttribute id="BELNR" tran  |sparentFilter="false"/>        <viewAttribute id="KNDNR" transparentFilter="false"/>        <viewA  |
+|150,801 |ttribute id="POSTXT" transparentFilter="false"/>        <viewAttribute id="KMVKBU" transparentFilte |r="false"/>        <viewAttribute id="WW233" transparentFilter="false"/>        <viewAttribute id=  |
+|151,001 |"WW237" transparentFilter="false"/>        <viewAttribute id="ZJ_FLAG" transparentFilter="false"/>  |      </viewAttributes>      <calculatedViewAttributes/>      <input node="#Join_8">        <mapp   |
+|151,201 |ing xsi:type="Calculation:AttributeMapping" target="WW223_TXT" source="WW223_TXT"/>        <mapping | xsi:type="Calculation:AttributeMapping" target="GL_ACCOUNT_TXT" source="GL_ACCOUNT_TXT"/>        < |
+|151,401 |mapping xsi:type="Calculation:AttributeMapping" target="CCJC_ACC" source="CCJC_ACC"/>        <mappi |ng xsi:type="Calculation:AttributeMapping" target="ACC_GRP_CODE" source="ACC_GRP_CODE"/>        <ma |
+|151,601 |pping xsi:type="Calculation:AttributeMapping" target="ACC_GRP_CODE_DESC" source="ACC_GRP_CODE_DESC"/|>        <mapping xsi:type="Calculation:AttributeMapping" target="CCJCACC_DESC" source="CCJCACC_DES |
+|151,801 |C"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ZCHANNEL" source="ZCHANNEL"/>  |        <mapping xsi:type="Calculation:AttributeMapping" target="ACCURAL_GL_ACC" source="ACCURAL_GL_|
+|152,001 |ACC"/>        <mapping xsi:type="Calculation:AttributeMapping" target="POSTING_GL_ACC" source="POST |ING_GL_ACC"/>        <mapping xsi:type="Calculation:AttributeMapping" target="VALUE_FIELD" source=" |
+|152,201 |VALUE_FIELD"/>        <mapping xsi:type="Calculation:AttributeMapping" target="TAX_CODE" source="TA |X_CODE"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ACCURAL_GL_TXT" source="A |
+|152,401 |CCURAL_GL_TXT"/>        <mapping xsi:type="Calculation:AttributeMapping" target="POSTING_GL_TXT" so |urce="POSTING_GL_TXT"/>        <mapping xsi:type="Calculation:AttributeMapping" target="_CCEJ_KNA1_ |
+|152,601 |FIXED_VALUE1" source="_CCEJ_KNA1_FIXED_VALUE1"/>        <mapping xsi:type="Calculation:AttributeMap |ping" target="WW207" source="WW207"/>        <mapping xsi:type="Calculation:AttributeMapping" targe |
+|152,801 |t="WW220" source="WW220"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW223" s |ource="WW223"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW214" source="WW21 |
+|153,001 |4"/>        <mapping xsi:type="Calculation:AttributeMapping" target="CA_COPA_VF_SUM" source="CA_COP |A_VF_SUM"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ARTNR" source="ARTNR"/> |
+|153,201 |        <mapping xsi:type="Calculation:AttributeMapping" target="AC_LEDGER" source="AC_LEDGER"/>    |      <mapping xsi:type="Calculation:AttributeMapping" target="FISCYEAR" source="FISCYEAR"/>        |
+|153,401 | <mapping xsi:type="Calculation:AttributeMapping" target="FISCPER3" source="FISCPER3"/>        <map |ping xsi:type="Calculation:AttributeMapping" target="COMP_CODE" source="COMP_CODE"/>        <mappin |
+|153,601 |g xsi:type="Calculation:AttributeMapping" target="AC_DOC_NR" source="AC_DOC_NR"/>        <mapping x |si:type="Calculation:AttributeMapping" target="GL_ACCOUNT" source="GL_ACCOUNT"/>        <mapping xs |
+|153,801 |i:type="Calculation:AttributeMapping" target="CO_AREA" source="CO_AREA"/>        <mapping xsi:type= |"Calculation:AttributeMapping" target="AC_DOC_TYP" source="AC_DOC_TYP"/>        <mapping xsi:type=" |
+|154,001 |Calculation:AttributeMapping" target="FISCPER" source="FISCPER"/>        <mapping xsi:type="Calcula |tion:AttributeMapping" target="SOURCE" source="SOURCE"/>        <mapping xsi:type="Calculation:Attr |
+|154,201 |ibuteMapping" target="PROFIT_CTR" source="PROFIT_CTR"/>        <mapping xsi:type="Calculation:Attri |buteMapping" target="KOKRS" source="KOKRS"/>        <mapping xsi:type="Calculation:AttributeMapping |
+|154,401 |" target="WERKS" source="WERKS"/>        <mapping xsi:type="Calculation:AttributeMapping" target="V |KORG" source="VKORG"/>        <mapping xsi:type="Calculation:AttributeMapping" target="VTWEG" sourc |
+|154,601 |e="VTWEG"/>        <mapping xsi:type="Calculation:AttributeMapping" target="SPART" source="SPART"/> |        <mapping xsi:type="Calculation:AttributeMapping" target="COSTCENTER" source="COSTCENTER"/>  |
+|154,801 |        <mapping xsi:type="Calculation:AttributeMapping" target="RBELN" source="RBELN"/>        <ma |pping xsi:type="Calculation:AttributeMapping" target="ZFLAG" source="ZFLAG"/>        <mapping xsi:t |
+|155,001 |ype="Calculation:AttributeMapping" target="DEB_CRE_LC" source="DEB_CRE_LC"/>        <mapping xsi:ty |pe="Calculation:AttributeMapping" target="LANGU" source="LANGU"/>        <mapping xsi:type="Calcula |
+|155,201 |tion:AttributeMapping" target="BELNR" source="BELNR"/>        <mapping xsi:type="Calculation:Attrib |uteMapping" target="KNDNR" source="KNDNR"/>        <mapping xsi:type="Calculation:AttributeMapping" |
+|155,401 | target="POSTXT" source="POSTXT"/>        <mapping xsi:type="Calculation:AttributeMapping" target=" |KMVKBU" source="KMVKBU"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW233" so |
+|155,601 |urce="WW233"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW237" source="WW237 |"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ZJ_FLAG" source="ZJ_FLAG"/>     |
+|155,801 |   </input>      <input node="#Projection_6">        <mapping xsi:type="Calculation:AttributeMappi  |ng" target="WW214_TXT" source="TXTMD"/>        <mapping xsi:type="Calculation:AttributeMapping" tar |
+|156,001 |get="WW214" source="_BIC_ZJ_ZBOTAC"/>      </input>      <joinAttribute name="WW214"/>    </calcu   |lationView>    <calculationView xsi:type="Calculation:ProjectionView" id="Projection_7">      <des  |
+|156,201 |criptions/>      <viewAttributes>        <viewAttribute id="PROFIT_CTR"/>        <viewAttribute i   |d="CO_AREA">          <filter xsi:type="AccessControl:SingleValueFilter" including="true" value="JP |
+|156,401 |00"/>        </viewAttribute>        <viewAttribute id="TXTMD"/>        <viewAttribute id="LANGU"   |>          <filter xsi:type="AccessControl:SingleValueFilter" including="true" value="$$IP_LANGU$$" |
+|156,601 |/>        </viewAttribute>        <viewAttribute id="DATETO">          <filter xsi:type="AccessCo   |ntrol:SingleValueFilter" including="true" value="99991231"/>        </viewAttribute>      </viewAt  |
+|156,801 |tributes>      <calculatedViewAttributes/>      <input node="#/BI0/TPROFIT_CTR">        <mapping    |xsi:type="Calculation:AttributeMapping" target="PROFIT_CTR" source="PROFIT_CTR"/>        <mapping x |
+|157,001 |si:type="Calculation:AttributeMapping" target="CO_AREA" source="CO_AREA"/>        <mapping xsi:type |="Calculation:AttributeMapping" target="TXTMD" source="TXTMD"/>        <mapping xsi:type="Calculati |
+|157,201 |on:AttributeMapping" target="LANGU" source="LANGU"/>        <mapping xsi:type="Calculation:Attribut |eMapping" target="DATETO" source="DATETO"/>      </input>    </calculationView>    <calculationVi   |
+|157,401 |ew xsi:type="Calculation:JoinView" id="Join_12" joinOrder="OUTSIDE_IN" joinType="leftOuter">      < |descriptions/>      <viewAttributes>        <viewAttribute id="PROFIT_CTR_TXT"/>        <viewAttr   |
+|157,601 |ibute id="WW214_TXT"/>        <viewAttribute id="WW223_TXT"/>        <viewAttribute id="GL_ACCOUNT  |_TXT"/>        <viewAttribute id="CCJC_ACC"/>        <viewAttribute id="ACC_GRP_CODE"/>        <v   |
+|157,801 |iewAttribute id="ACC_GRP_CODE_DESC"/>        <viewAttribute id="CCJCACC_DESC"/>        <viewAttrib  |ute id="ZCHANNEL"/>        <viewAttribute id="ACCURAL_GL_ACC"/>        <viewAttribute id="POSTING_  |
+|158,001 |GL_ACC"/>        <viewAttribute id="VALUE_FIELD"/>        <viewAttribute id="TAX_CODE"/>        <   |viewAttribute id="ACCURAL_GL_TXT"/>        <viewAttribute id="POSTING_GL_TXT"/>        <viewAttrib  |
+|158,201 |ute id="_CCEJ_KNA1_FIXED_VALUE1"/>        <viewAttribute id="WW207" transparentFilter="false"/>     |     <viewAttribute id="WW220" transparentFilter="false"/>        <viewAttribute id="WW223" transpa |
+|158,401 |rentFilter="false"/>        <viewAttribute id="WW214" transparentFilter="false"/>        <viewAttr  |ibute id="CA_COPA_VF_SUM" transparentFilter="false"/>        <viewAttribute id="ARTNR" transparentF |
+|158,601 |ilter="false"/>        <viewAttribute id="AC_LEDGER" transparentFilter="false"/>        <viewAttri  |bute id="FISCYEAR" transparentFilter="false"/>        <viewAttribute id="FISCPER3" transparentFilte |
+|158,801 |r="false"/>        <viewAttribute id="COMP_CODE" transparentFilter="false"/>        <viewAttribute  | id="AC_DOC_NR" transparentFilter="false"/>        <viewAttribute id="GL_ACCOUNT" transparentFilter |
+|159,001 |="false"/>        <viewAttribute id="CO_AREA" transparentFilter="false"/>        <viewAttribute id  |="AC_DOC_TYP" transparentFilter="false"/>        <viewAttribute id="FISCPER" transparentFilter="fal |
+|159,201 |se"/>        <viewAttribute id="SOURCE" transparentFilter="false"/>        <viewAttribute id="PROF  |IT_CTR" transparentFilter="false"/>        <viewAttribute id="KOKRS" transparentFilter="false"/>    |
+|159,401 |      <viewAttribute id="WERKS" transparentFilter="false"/>        <viewAttribute id="VKORG" transp |arentFilter="false"/>        <viewAttribute id="VTWEG" transparentFilter="false"/>        <viewAtt  |
+|159,601 |ribute id="SPART" transparentFilter="false"/>        <viewAttribute id="COSTCENTER" transparentFilt |er="false"/>        <viewAttribute id="RBELN" transparentFilter="false"/>        <viewAttribute id  |
+|159,801 |="ZFLAG"/>        <viewAttribute id="DEB_CRE_LC"/>        <viewAttribute id="LANGU"/>        <vie   |wAttribute id="BELNR" transparentFilter="false"/>        <viewAttribute id="KNDNR" transparentFilte |
+|160,001 |r="false"/>        <viewAttribute id="POSTXT" transparentFilter="false"/>        <viewAttribute id  |="KMVKBU" transparentFilter="false"/>        <viewAttribute id="WW233" transparentFilter="false"/>  |
+|160,201 |        <viewAttribute id="WW237" transparentFilter="false"/>        <viewAttribute id="ZJ_FLAG" tr |ansparentFilter="false"/>      </viewAttributes>      <calculatedViewAttributes/>      <input nod   |
+|160,401 |e="#Join_9">        <mapping xsi:type="Calculation:AttributeMapping" target="WW214_TXT" source="WW2 |14_TXT"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW223_TXT" source="WW223_ |
+|160,601 |TXT"/>        <mapping xsi:type="Calculation:AttributeMapping" target="GL_ACCOUNT_TXT" source="GL_A |CCOUNT_TXT"/>        <mapping xsi:type="Calculation:AttributeMapping" target="CCJC_ACC" source="CCJ |
+|160,801 |C_ACC"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ACC_GRP_CODE" source="ACC_ |GRP_CODE"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ACC_GRP_CODE_DESC" sour |
+|161,001 |ce="ACC_GRP_CODE_DESC"/>        <mapping xsi:type="Calculation:AttributeMapping" target="CCJCACC_DE |SC" source="CCJCACC_DESC"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ZCHANNE |
+|161,201 |L" source="ZCHANNEL"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ACCURAL_GL_A |CC" source="ACCURAL_GL_ACC"/>        <mapping xsi:type="Calculation:AttributeMapping" target="POSTI |
+|161,401 |NG_GL_ACC" source="POSTING_GL_ACC"/>        <mapping xsi:type="Calculation:AttributeMapping" target |="VALUE_FIELD" source="VALUE_FIELD"/>        <mapping xsi:type="Calculation:AttributeMapping" targe |
+|161,601 |t="TAX_CODE" source="TAX_CODE"/>        <mapping xsi:type="Calculation:AttributeMapping" target="AC |CURAL_GL_TXT" source="ACCURAL_GL_TXT"/>        <mapping xsi:type="Calculation:AttributeMapping" tar |
+|161,801 |get="POSTING_GL_TXT" source="POSTING_GL_TXT"/>        <mapping xsi:type="Calculation:AttributeMappi |ng" target="_CCEJ_KNA1_FIXED_VALUE1" source="_CCEJ_KNA1_FIXED_VALUE1"/>        <mapping xsi:type="C |
+|162,001 |alculation:AttributeMapping" target="WW207" source="WW207"/>        <mapping xsi:type="Calculation: |AttributeMapping" target="WW220" source="WW220"/>        <mapping xsi:type="Calculation:AttributeMa |
+|162,201 |pping" target="WW223" source="WW223"/>        <mapping xsi:type="Calculation:AttributeMapping" targ |et="WW214" source="WW214"/>        <mapping xsi:type="Calculation:AttributeMapping" target="CA_COPA |
+|162,401 |_VF_SUM" source="CA_COPA_VF_SUM"/>        <mapping xsi:type="Calculation:AttributeMapping" target=" |ARTNR" source="ARTNR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="AC_LEDGER"  |
+|162,601 |source="AC_LEDGER"/>        <mapping xsi:type="Calculation:AttributeMapping" target="FISCYEAR" sour |ce="FISCYEAR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="FISCPER3" source="F |
+|162,801 |ISCPER3"/>        <mapping xsi:type="Calculation:AttributeMapping" target="COMP_CODE" source="COMP_ |CODE"/>        <mapping xsi:type="Calculation:AttributeMapping" target="AC_DOC_NR" source="AC_DOC_N |
+|163,001 |R"/>        <mapping xsi:type="Calculation:AttributeMapping" target="GL_ACCOUNT" source="GL_ACCOUNT |"/>        <mapping xsi:type="Calculation:AttributeMapping" target="CO_AREA" source="CO_AREA"/>     |
+|163,201 |     <mapping xsi:type="Calculation:AttributeMapping" target="AC_DOC_TYP" source="AC_DOC_TYP"/>     |    <mapping xsi:type="Calculation:AttributeMapping" target="FISCPER" source="FISCPER"/>        <ma |
+|163,401 |pping xsi:type="Calculation:AttributeMapping" target="SOURCE" source="SOURCE"/>        <mapping xsi |:type="Calculation:AttributeMapping" target="PROFIT_CTR" source="PROFIT_CTR"/>        <mapping xsi: |
+|163,601 |type="Calculation:AttributeMapping" target="KOKRS" source="KOKRS"/>        <mapping xsi:type="Calcu |lation:AttributeMapping" target="WERKS" source="WERKS"/>        <mapping xsi:type="Calculation:Attr |
+|163,801 |ibuteMapping" target="VKORG" source="VKORG"/>        <mapping xsi:type="Calculation:AttributeMappin |g" target="VTWEG" source="VTWEG"/>        <mapping xsi:type="Calculation:AttributeMapping" target=" |
+|164,001 |SPART" source="SPART"/>        <mapping xsi:type="Calculation:AttributeMapping" target="COSTCENTER" | source="COSTCENTER"/>        <mapping xsi:type="Calculation:AttributeMapping" target="RBELN" sourc |
+|164,201 |e="RBELN"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ZFLAG" source="ZFLAG"/> |        <mapping xsi:type="Calculation:AttributeMapping" target="DEB_CRE_LC" source="DEB_CRE_LC"/>  |
+|164,401 |        <mapping xsi:type="Calculation:AttributeMapping" target="LANGU" source="LANGU"/>        <ma |pping xsi:type="Calculation:AttributeMapping" target="BELNR" source="BELNR"/>        <mapping xsi:t |
+|164,601 |ype="Calculation:AttributeMapping" target="KNDNR" source="KNDNR"/>        <mapping xsi:type="Calcul |ation:AttributeMapping" target="POSTXT" source="POSTXT"/>        <mapping xsi:type="Calculation:Att |
+|164,801 |ributeMapping" target="KMVKBU" source="KMVKBU"/>        <mapping xsi:type="Calculation:AttributeMap |ping" target="WW233" source="WW233"/>        <mapping xsi:type="Calculation:AttributeMapping" targe |
+|165,001 |t="WW237" source="WW237"/>        <mapping xsi:type="Calculation:AttributeMapping" target="ZJ_FLAG" | source="ZJ_FLAG"/>      </input>      <input node="#Projection_7">        <mapping xsi:type="Cal   |
+|165,201 |culation:AttributeMapping" target="PROFIT_CTR_TXT" source="TXTMD"/>        <mapping xsi:type="Calcu |lation:AttributeMapping" target="PROFIT_CTR" source="PROFIT_CTR"/>      </input>      <joinAttribu  |
+|165,401 |te name="PROFIT_CTR"/>    </calculationView>    <calculationView xsi:type="Calculation:ProjectionV  |iew" id="Projection_8">      <descriptions/>      <viewAttributes>        <viewAttribute id="_BIC   |
+|165,601 |_ZJ_WW220"/>        <viewAttribute id="TXTLG"/>        <viewAttribute id="LANGU">          <filte   |r xsi:type="AccessControl:SingleValueFilter" including="true" value="E"/>        </viewAttribute>   |
+|165,801 |       <viewAttribute id="LANGU_1"/>        <viewAttribute id="LANGU_2"/>      </viewAttributes>    |     <calculatedViewAttributes/>      <input node="#/BIC/TZJ_WW220">        <mapping xsi:type="Cal  |
+|166,001 |culation:AttributeMapping" target="_BIC_ZJ_WW220" source="/BIC/ZJ_WW220"/>        <mapping xsi:type |="Calculation:AttributeMapping" target="TXTLG" source="TXTLG"/>        <mapping xsi:type="Calculati |
+|166,201 |on:AttributeMapping" target="LANGU" source="LANGU"/>        <mapping xsi:type="Calculation:Attribut |eMapping" target="LANGU_1" source="LANGU"/>        <mapping xsi:type="Calculation:AttributeMapping" |
+|166,401 | target="LANGU_2" source="LANGU"/>      </input>    </calculationView>    <calculationView xsi:ty   |pe="Calculation:JoinView" id="Join_13" joinOrder="OUTSIDE_IN" joinType="leftOuter">      <descripti |
+|166,601 |ons/>      <viewAttributes>        <viewAttribute id="ZCHANNEL_TXT"/>        <viewAttribute id="P   |ROFIT_CTR_TXT"/>        <viewAttribute id="WW214_TXT"/>        <viewAttribute id="WW223_TXT"/>      |
+|166,801 |     <viewAttribute id="GL_ACCOUNT_TXT"/>        <viewAttribute id="CCJC_ACC"/>        <viewAttrib  |ute id="ACC_GRP_CODE"/>        <viewAttribute id="ACC_GRP_CODE_DESC"/>        <viewAttribute id="C  |
+|167,001 |CJCACC_DESC"/>        <viewAttribute id="ZCHANNEL"/>        <viewAttribute id="ACCURAL_GL_ACC"/>    |       <viewAttribute id="POSTING_GL_ACC"/>        <viewAttribute id="VALUE_FIELD"/>        <viewA  |
+|167,201 |ttribute id="TAX_CODE"/>        <viewAttribute id="ACCURAL_GL_TXT"/>        <viewAttribute id="POS  |TING_GL_TXT"/>        <viewAttribute id="_CCEJ_KNA1_FIXED_VALUE1"/>        <viewAttribute id="WW20  |
+|167,401 |7" transparentFilter="false"/>        <viewAttribute id="WW220" transparentFilter="false"/>         | <viewAttribute id="WW223" transparentFilter="false"/>        <viewAttribute id="WW214" transparent |
+|167,601 |Filter="false"/>        <viewAttribute id="CA_COPA_VF_SUM_1" transparentFilter="false"/>        <v  |iewAttribute id="ARTNR" transparentFilter="false"/>        <viewAttribute id="AC_LEDGER" transparen |
+|167,801 |tFilter="false"/>        <viewAttribute id="FISCYEAR" transparentFilter="false"/>        <viewAttr  |ibute id="FISCPER3" transparentFilter="false"/>        <viewAttribute id="COMP_CODE" transparentFil |
+|168,001 |ter="false"/>        <viewAttribute id="AC_DOC_NR" transparentFilter="false"/>        <viewAttribu  |te id="GL_ACCOUNT" transparentFilter="false"/>        <viewAttribute id="CO_AREA" transparentFilter |
+|168,201 |="false"/>        <viewAttribute id="AC_DOC_TYP" transparentFilter="false"/>        <viewAttribute  | id="FISCPER" transparentFilter="false"/>        <viewAttribute id="SOURCE" transparentFilter="fals |
+|168,401 |e"/>        <viewAttribute id="PROFIT_CTR" transparentFilter="false"/>        <viewAttribute id="K  |OKRS" transparentFilter="false"/>        <viewAttribute id="WERKS" transparentFilter="false"/>      |
+|168,601 |    <viewAttribute id="VKORG" transparentFilter="false"/>        <viewAttribute id="VTWEG" transpar |entFilter="false"/>        <viewAttribute id="SPART" transparentFilter="false"/>        <viewAttri  |
+|168,801 |bute id="COSTCENTER" transparentFilter="false"/>        <viewAttribute id="RBELN" transparentFilter |="false"/>        <viewAttribute id="ZFLAG"/>        <viewAttribute id="DEB_CRE_LC_1"/>        <v   |
+|169,001 |iewAttribute id="LANGU"/>        <viewAttribute id="BELNR" transparentFilter="false"/>        <vie  |wAttribute id="KNDNR" transparentFilter="false"/>        <viewAttribute id="POSTXT" transparentFilt |
+|169,201 |er="false"/>        <viewAttribute id="KMVKBU" transparentFilter="false"/>        <viewAttribute i  |d="WW233" transparentFilter="false"/>        <viewAttribute id="WW237" transparentFilter="false"/>  |
+|169,401 |        <viewAttribute id="ZJ_FLAG" transparentFilter="false"/>      </viewAttributes>      <calcu  |latedViewAttributes>        <calculatedViewAttribute datatype="DECIMAL" id="DEB_CRE_LC" length="15" |
+|169,601 | scale="2" expressionLanguage="COLUMN_ENGINE">          <formula>&quot;DEB_CRE_LC_1&quot;*100</form |ula>        </calculatedViewAttribute>        <calculatedViewAttribute datatype="DECIMAL" id="CA_C  |
+|169,801 |OPA_VF_SUM" length="15" scale="2" expressionLanguage="COLUMN_ENGINE">          <formula>&quot;CA_CO |PA_VF_SUM_1&quot;* -100</formula>        </calculatedViewAttribute>      </calculatedViewAttribute  |
+|170,001 |s>      <input node="#Join_12">        <mapping xsi:type="Calculation:AttributeMapping" target="PR  |OFIT_CTR_TXT" source="PROFIT_CTR_TXT"/>        <mapping xsi:type="Calculation:AttributeMapping" tar |
+|170,201 |get="WW214_TXT" source="WW214_TXT"/>        <mapping xsi:type="Calculation:AttributeMapping" target |="WW223_TXT" source="WW223_TXT"/>        <mapping xsi:type="Calculation:AttributeMapping" target="G |
+|170,401 |L_ACCOUNT_TXT" source="GL_ACCOUNT_TXT"/>        <mapping xsi:type="Calculation:AttributeMapping" ta |rget="CCJC_ACC" source="CCJC_ACC"/>        <mapping xsi:type="Calculation:AttributeMapping" target= |
+|170,601 |"ACC_GRP_CODE" source="ACC_GRP_CODE"/>        <mapping xsi:type="Calculation:AttributeMapping" targ |et="ACC_GRP_CODE_DESC" source="ACC_GRP_CODE_DESC"/>        <mapping xsi:type="Calculation:Attribute |
+|170,801 |Mapping" target="CCJCACC_DESC" source="CCJCACC_DESC"/>        <mapping xsi:type="Calculation:Attrib |uteMapping" target="ZCHANNEL" source="ZCHANNEL"/>        <mapping xsi:type="Calculation:AttributeMa |
+|171,001 |pping" target="ACCURAL_GL_ACC" source="ACCURAL_GL_ACC"/>        <mapping xsi:type="Calculation:Attr |ibuteMapping" target="POSTING_GL_ACC" source="POSTING_GL_ACC"/>        <mapping xsi:type="Calculati |
+|171,201 |on:AttributeMapping" target="VALUE_FIELD" source="VALUE_FIELD"/>        <mapping xsi:type="Calculat |ion:AttributeMapping" target="TAX_CODE" source="TAX_CODE"/>        <mapping xsi:type="Calculation:A |
+|171,401 |ttributeMapping" target="ACCURAL_GL_TXT" source="ACCURAL_GL_TXT"/>        <mapping xsi:type="Calcul |ation:AttributeMapping" target="POSTING_GL_TXT" source="POSTING_GL_TXT"/>        <mapping xsi:type= |
+|171,601 |"Calculation:AttributeMapping" target="_CCEJ_KNA1_FIXED_VALUE1" source="_CCEJ_KNA1_FIXED_VALUE1"/>  |       <mapping xsi:type="Calculation:AttributeMapping" target="WW207" source="WW207"/>        <map |
+|171,801 |ping xsi:type="Calculation:AttributeMapping" target="WW220" source="WW220"/>        <mapping xsi:ty |pe="Calculation:AttributeMapping" target="WW223" source="WW223"/>        <mapping xsi:type="Calcula |
+|172,001 |tion:AttributeMapping" target="WW214" source="WW214"/>        <mapping xsi:type="Calculation:Attrib |uteMapping" target="CA_COPA_VF_SUM_1" source="CA_COPA_VF_SUM"/>        <mapping xsi:type="Calculati |
+|172,201 |on:AttributeMapping" target="ARTNR" source="ARTNR"/>        <mapping xsi:type="Calculation:Attribut |eMapping" target="AC_LEDGER" source="AC_LEDGER"/>        <mapping xsi:type="Calculation:AttributeMa |
+|172,401 |pping" target="FISCYEAR" source="FISCYEAR"/>        <mapping xsi:type="Calculation:AttributeMapping |" target="FISCPER3" source="FISCPER3"/>        <mapping xsi:type="Calculation:AttributeMapping" tar |
+|172,601 |get="COMP_CODE" source="COMP_CODE"/>        <mapping xsi:type="Calculation:AttributeMapping" target |="AC_DOC_NR" source="AC_DOC_NR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="G |
+|172,801 |L_ACCOUNT" source="GL_ACCOUNT"/>        <mapping xsi:type="Calculation:AttributeMapping" target="CO |_AREA" source="CO_AREA"/>        <mapping xsi:type="Calculation:AttributeMapping" target="AC_DOC_TY |
+|173,001 |P" source="AC_DOC_TYP"/>        <mapping xsi:type="Calculation:AttributeMapping" target="FISCPER" s |ource="FISCPER"/>        <mapping xsi:type="Calculation:AttributeMapping" target="SOURCE" source="S |
+|173,201 |OURCE"/>        <mapping xsi:type="Calculation:AttributeMapping" target="PROFIT_CTR" source="PROFIT |_CTR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="KOKRS" source="KOKRS"/>     |
+|173,401 |     <mapping xsi:type="Calculation:AttributeMapping" target="WERKS" source="WERKS"/>        <mappi |ng xsi:type="Calculation:AttributeMapping" target="VKORG" source="VKORG"/>        <mapping xsi:type |
+|173,601 |="Calculation:AttributeMapping" target="VTWEG" source="VTWEG"/>        <mapping xsi:type="Calculati |on:AttributeMapping" target="SPART" source="SPART"/>        <mapping xsi:type="Calculation:Attribut |
+|173,801 |eMapping" target="COSTCENTER" source="COSTCENTER"/>        <mapping xsi:type="Calculation:Attribute |Mapping" target="RBELN" source="RBELN"/>        <mapping xsi:type="Calculation:AttributeMapping" ta |
+|174,001 |rget="ZFLAG" source="ZFLAG"/>        <mapping xsi:type="Calculation:AttributeMapping" target="DEB_C |RE_LC_1" source="DEB_CRE_LC"/>        <mapping xsi:type="Calculation:AttributeMapping" target="LANG |
+|174,201 |U" source="LANGU"/>        <mapping xsi:type="Calculation:AttributeMapping" target="BELNR" source=" |BELNR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="KNDNR" source="KNDNR"/>    |
+|174,401 |      <mapping xsi:type="Calculation:AttributeMapping" target="POSTXT" source="POSTXT"/>        <ma |pping xsi:type="Calculation:AttributeMapping" target="KMVKBU" source="KMVKBU"/>        <mapping xsi |
+|174,601 |:type="Calculation:AttributeMapping" target="WW233" source="WW233"/>        <mapping xsi:type="Calc |ulation:AttributeMapping" target="WW237" source="WW237"/>        <mapping xsi:type="Calculation:Att |
+|174,801 |ributeMapping" target="ZJ_FLAG" source="ZJ_FLAG"/>      </input>      <input node="#Projection_8">  |        <mapping xsi:type="Calculation:AttributeMapping" target="ZCHANNEL_TXT" source="TXTLG"/>     |
+|175,001 |     <mapping xsi:type="Calculation:AttributeMapping" target="ZCHANNEL" source="_BIC_ZJ_WW220"/>    |   </input>      <joinAttribute name="ZCHANNEL"/>    </calculationView>    <calculationView xsi:t   |
+|175,201 |ype="Calculation:ProjectionView" id="Projection_12" filterExpressionLanguage="COLUMN_ENGINE">       |<descriptions/>      <viewAttributes>        <viewAttribute id="BLART" transparentFilter="false"/>  |
+|175,401 |        <viewAttribute id="EXPENSE_GL" transparentFilter="false"/>        <viewAttribute id="ZCHAN  |NEL_TXT"/>        <viewAttribute id="PROFIT_CTR_TXT"/>        <viewAttribute id="WW214_TXT"/>       |
+|175,601 |    <viewAttribute id="WW223_TXT"/>        <viewAttribute id="GL_ACCOUNT_TXT"/>        <viewAttrib  |ute id="CCJC_ACC"/>        <viewAttribute id="ACC_GRP_CODE"/>        <viewAttribute id="ACC_GRP_CO  |
+|175,801 |DE_DESC"/>        <viewAttribute id="CCJCACC_DESC"/>        <viewAttribute id="CHANNEL"/>           |<viewAttribute id="ACCURAL_GL_ACC"/>        <viewAttribute id="POSTING_GL_ACC"/>        <viewAttri  |
+|176,001 |bute id="VALUE_FIELD"/>        <viewAttribute id="TAX_CODE"/>        <viewAttribute id="ACCURAL_GL  |_TXT"/>        <viewAttribute id="POSTING_GL_TXT"/>        <viewAttribute id="_CCEJ_KNA1_FIXED_VAL  |
+|176,201 |UE1"/>        <viewAttribute id="WW207" transparentFilter="false"/>        <viewAttribute id="WW22  |0" transparentFilter="false"/>        <viewAttribute id="RPPCAT" transparentFilter="false"/>        |
+|176,401 |  <viewAttribute id="BAC" transparentFilter="false"/>        <viewAttribute id="ARTNR" transparentF |ilter="false"/>        <viewAttribute id="AC_LEDGER" transparentFilter="false"/>        <viewAttri  |
+|176,601 |bute id="FISCYEAR" transparentFilter="false"/>        <viewAttribute id="FISCPER3" transparentFilte |r="false"/>        <viewAttribute id="COMP_CODE" transparentFilter="false"/>        <viewAttribute  |
+|176,801 | id="AC_DOC_NR" transparentFilter="false"/>        <viewAttribute id="CO_AREA" transparentFilter="f |alse"/>        <viewAttribute id="FISCPER" transparentFilter="false"/>        <viewAttribute id="S  |
+|177,001 |OURCE" transparentFilter="false"/>        <viewAttribute id="PROFIT_CTR" transparentFilter="false"/ |>        <viewAttribute id="KOKRS" transparentFilter="false"/>        <viewAttribute id="WERKS" tr  |
+|177,201 |ansparentFilter="false"/>        <viewAttribute id="VKORG" transparentFilter="false"/>        <vie  |wAttribute id="VTWEG" transparentFilter="false"/>        <viewAttribute id="SPART" transparentFilte |
+|177,401 |r="false"/>        <viewAttribute id="COSTCENTER" transparentFilter="false"/>        <viewAttribut  |e id="RBELN" transparentFilter="false"/>        <viewAttribute id="ZFLAG"/>        <viewAttribute   |
+|177,601 |id="DEB_CRE_LC_1"/>        <viewAttribute id="LANGU"/>        <viewAttribute id="DEB_CRE_LC"/>      |     <viewAttribute id="CA_COPA_VF_SUM"/>        <viewAttribute id="BELNR" transparentFilter="false |
+|177,801 |"/>        <viewAttribute id="KNDNR" transparentFilter="false"/>        <viewAttribute id="POSTXT"  |/>        <viewAttribute id="KMVKBU" transparentFilter="false"/>        <viewAttribute id="WW233"   |
+|178,001 |transparentFilter="false"/>        <viewAttribute id="WW237" transparentFilter="false"/>        <v  |iewAttribute id="ZJ_FLAG" transparentFilter="false"/>      </viewAttributes>      <calculatedViewA  |
+|178,201 |ttributes/>      <input node="#Join_13">        <mapping xsi:type="Calculation:AttributeMapping" t  |arget="BLART" source="AC_DOC_TYP"/>        <mapping xsi:type="Calculation:AttributeMapping" target= |
+|178,401 |"EXPENSE_GL" source="GL_ACCOUNT"/>        <mapping xsi:type="Calculation:AttributeMapping" target=" |ZCHANNEL_TXT" source="ZCHANNEL_TXT"/>        <mapping xsi:type="Calculation:AttributeMapping" targe |
+|178,601 |t="PROFIT_CTR_TXT" source="PROFIT_CTR_TXT"/>        <mapping xsi:type="Calculation:AttributeMapping |" target="WW214_TXT" source="WW214_TXT"/>        <mapping xsi:type="Calculation:AttributeMapping" t |
+|178,801 |arget="WW223_TXT" source="WW223_TXT"/>        <mapping xsi:type="Calculation:AttributeMapping" targ |et="GL_ACCOUNT_TXT" source="GL_ACCOUNT_TXT"/>        <mapping xsi:type="Calculation:AttributeMappin |
+|179,001 |g" target="CCJC_ACC" source="CCJC_ACC"/>        <mapping xsi:type="Calculation:AttributeMapping" ta |rget="ACC_GRP_CODE" source="ACC_GRP_CODE"/>        <mapping xsi:type="Calculation:AttributeMapping" |
+|179,201 | target="ACC_GRP_CODE_DESC" source="ACC_GRP_CODE_DESC"/>        <mapping xsi:type="Calculation:Attr |ibuteMapping" target="CCJCACC_DESC" source="CCJCACC_DESC"/>        <mapping xsi:type="Calculation:A |
+|179,401 |ttributeMapping" target="CHANNEL" source="ZCHANNEL"/>        <mapping xsi:type="Calculation:Attribu |teMapping" target="ACCURAL_GL_ACC" source="ACCURAL_GL_ACC"/>        <mapping xsi:type="Calculation: |
+|179,601 |AttributeMapping" target="POSTING_GL_ACC" source="POSTING_GL_ACC"/>        <mapping xsi:type="Calcu |lation:AttributeMapping" target="VALUE_FIELD" source="VALUE_FIELD"/>        <mapping xsi:type="Calc |
+|179,801 |ulation:AttributeMapping" target="TAX_CODE" source="TAX_CODE"/>        <mapping xsi:type="Calculati |on:AttributeMapping" target="ACCURAL_GL_TXT" source="ACCURAL_GL_TXT"/>        <mapping xsi:type="Ca |
+|180,001 |lculation:AttributeMapping" target="POSTING_GL_TXT" source="POSTING_GL_TXT"/>        <mapping xsi:t |ype="Calculation:AttributeMapping" target="_CCEJ_KNA1_FIXED_VALUE1" source="_CCEJ_KNA1_FIXED_VALUE1"|
+|180,201 |/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW207" source="WW207"/>          |<mapping xsi:type="Calculation:AttributeMapping" target="WW220" source="WW220"/>        <mapping xs |
+|180,401 |i:type="Calculation:AttributeMapping" target="RPPCAT" source="WW223"/>        <mapping xsi:type="Ca |lculation:AttributeMapping" target="BAC" source="WW214"/>        <mapping xsi:type="Calculation:Att |
+|180,601 |ributeMapping" target="ARTNR" source="ARTNR"/>        <mapping xsi:type="Calculation:AttributeMappi |ng" target="AC_LEDGER" source="AC_LEDGER"/>        <mapping xsi:type="Calculation:AttributeMapping" |
+|180,801 | target="FISCYEAR" source="FISCYEAR"/>        <mapping xsi:type="Calculation:AttributeMapping" targ |et="FISCPER3" source="FISCPER3"/>        <mapping xsi:type="Calculation:AttributeMapping" target="C |
+|181,001 |OMP_CODE" source="COMP_CODE"/>        <mapping xsi:type="Calculation:AttributeMapping" target="AC_D |OC_NR" source="AC_DOC_NR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="CO_AREA |
+|181,201 |" source="CO_AREA"/>        <mapping xsi:type="Calculation:AttributeMapping" target="FISCPER" sourc |e="FISCPER"/>        <mapping xsi:type="Calculation:AttributeMapping" target="SOURCE" source="SOURC |
+|181,401 |E"/>        <mapping xsi:type="Calculation:AttributeMapping" target="PROFIT_CTR" source="PROFIT_CTR |"/>        <mapping xsi:type="Calculation:AttributeMapping" target="KOKRS" source="KOKRS"/>         |
+|181,601 | <mapping xsi:type="Calculation:AttributeMapping" target="WERKS" source="WERKS"/>        <mapping x |si:type="Calculation:AttributeMapping" target="VKORG" source="VKORG"/>        <mapping xsi:type="Ca |
+|181,801 |lculation:AttributeMapping" target="VTWEG" source="VTWEG"/>        <mapping xsi:type="Calculation:A |ttributeMapping" target="SPART" source="SPART"/>        <mapping xsi:type="Calculation:AttributeMap |
+|182,001 |ping" target="COSTCENTER" source="COSTCENTER"/>        <mapping xsi:type="Calculation:AttributeMapp |ing" target="RBELN" source="RBELN"/>        <mapping xsi:type="Calculation:AttributeMapping" target |
+|182,201 |="ZFLAG" source="ZFLAG"/>        <mapping xsi:type="Calculation:AttributeMapping" target="DEB_CRE_L |C_1" source="DEB_CRE_LC_1"/>        <mapping xsi:type="Calculation:AttributeMapping" target="LANGU" |
+|182,401 | source="LANGU"/>        <mapping xsi:type="Calculation:AttributeMapping" target="DEB_CRE_LC" sourc |e="DEB_CRE_LC"/>        <mapping xsi:type="Calculation:AttributeMapping" target="CA_COPA_VF_SUM" so |
+|182,601 |urce="CA_COPA_VF_SUM"/>        <mapping xsi:type="Calculation:AttributeMapping" target="BELNR" sour |ce="BELNR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="KNDNR" source="KNDNR"/ |
+|182,801 |>        <mapping xsi:type="Calculation:AttributeMapping" target="POSTXT" source="POSTXT"/>         | <mapping xsi:type="Calculation:AttributeMapping" target="KMVKBU" source="KMVKBU"/>        <mapping |
+|183,001 | xsi:type="Calculation:AttributeMapping" target="WW233" source="WW233"/>        <mapping xsi:type=" |Calculation:AttributeMapping" target="WW237" source="WW237"/>        <mapping xsi:type="Calculation |
+|183,201 |:AttributeMapping" target="ZJ_FLAG" source="ZJ_FLAG"/>      </input>      <filter>(&quot;DEB_CRE_L  |C&quot;+&quot;CA_COPA_VF_SUM&quot;)!=0</filter>    </calculationView>  </calculationViews>  <logi   |
+|183,401 |calModel id="Projection_12">    <descriptions/>    <attributes>      <attribute id="BLART" order=   |"1" attributeHierarchyActive="false" displayAttribute="false" transparentFilter="false">        <de |
+|183,601 |scriptions defaultDescription="BLART"/>        <keyMapping columnObjectName="Projection_12" columnN |ame="BLART"/>      </attribute>      <attribute id="EXPENSE_GL" order="2" attributeHierarchyActive  |
+|183,801 |="false" displayAttribute="false" transparentFilter="false">        <descriptions defaultDescriptio |n="EXPENSE_GL"/>        <keyMapping columnObjectName="Projection_12" columnName="EXPENSE_GL"/>      |
+|184,001 |  </attribute>      <attribute id="ZCHANNEL_TXT" order="3" attributeHierarchyActive="false" display |Attribute="false">        <descriptions defaultDescription="ZCHANNEL_TXT"/>        <keyMapping col  |
+|184,201 |umnObjectName="Projection_12" columnName="ZCHANNEL_TXT"/>      </attribute>      <attribute id="PR  |OFIT_CTR_TXT" order="4" attributeHierarchyActive="false" displayAttribute="false">        <descript |
+|184,401 |ions defaultDescription="PROFIT_CTR_TXT"/>        <keyMapping columnObjectName="Projection_12" colu |mnName="PROFIT_CTR_TXT"/>      </attribute>      <attribute id="WW214_TXT" order="5" attributeHier  |
+|184,601 |archyActive="false" displayAttribute="false">        <descriptions defaultDescription="WW214_TXT"/> |        <keyMapping columnObjectName="Projection_12" columnName="WW214_TXT"/>      </attribute>     |
+|184,801 |    <attribute id="WW223_TXT" order="6" attributeHierarchyActive="false" displayAttribute="false">  |       <descriptions defaultDescription="WW223_TXT"/>        <keyMapping columnObjectName="Projecti |
+|185,001 |on_12" columnName="WW223_TXT"/>      </attribute>      <attribute id="GL_ACCOUNT_TXT" order="7" at  |tributeHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescription="G |
+|185,201 |L_ACCOUNT_TXT"/>        <keyMapping columnObjectName="Projection_12" columnName="GL_ACCOUNT_TXT"/>  |      </attribute>      <attribute id="CCJC_ACC" order="8" attributeHierarchyActive="false" display |
+|185,401 |Attribute="false">        <descriptions defaultDescription="CCJC_ACC"/>        <keyMapping columnO  |bjectName="Projection_12" columnName="CCJC_ACC"/>      </attribute>      <attribute id="ACC_GRP_CO  |
+|185,601 |DE" order="9" attributeHierarchyActive="false" displayAttribute="false">        <descriptions defau |ltDescription="ACC_GRP_CODE"/>        <keyMapping columnObjectName="Projection_12" columnName="ACC_ |
+|185,801 |GRP_CODE"/>      </attribute>      <attribute id="ACC_GRP_CODE_DESC" order="10" attributeHierarchy  |Active="false" displayAttribute="false">        <descriptions defaultDescription="ACC_GRP_CODE_DESC |
+|186,001 |"/>        <keyMapping columnObjectName="Projection_12" columnName="ACC_GRP_CODE_DESC"/>      </at  |tribute>      <attribute id="CCJCACC_DESC" order="11" attributeHierarchyActive="false" displayAttri |
+|186,201 |bute="false">        <descriptions defaultDescription="CCJCACC_DESC"/>        <keyMapping columnOb  |jectName="Projection_12" columnName="CCJCACC_DESC"/>      </attribute>      <attribute id="CHANNEL  |
+|186,401 |" order="12" attributeHierarchyActive="false" displayAttribute="false">        <descriptions defaul |tDescription="CHANNEL"/>        <keyMapping columnObjectName="Projection_12" columnName="CHANNEL"/> |
+|186,601 |      </attribute>      <attribute id="ACCURAL_GL_ACC" order="13" attributeHierarchyActive="false"  | displayAttribute="false">        <descriptions defaultDescription="ACCURAL_GL_ACC"/>        <keyM  |
+|186,801 |apping columnObjectName="Projection_12" columnName="ACCURAL_GL_ACC"/>      </attribute>      <attr  |ibute id="POSTING_GL_ACC" order="14" attributeHierarchyActive="false" displayAttribute="false">     |
+|187,001 |    <descriptions defaultDescription="POSTING_GL_ACC"/>        <keyMapping columnObjectName="Projec |tion_12" columnName="POSTING_GL_ACC"/>      </attribute>      <attribute id="VALUE_FIELD" order="1  |
+|187,201 |5" attributeHierarchyActive="false" displayAttribute="false">        <descriptions defaultDescripti |on="VALUE_FIELD"/>        <keyMapping columnObjectName="Projection_12" columnName="VALUE_FIELD"/>   |
+|187,401 |     </attribute>      <attribute id="TAX_CODE" order="16" attributeHierarchyActive="false" display |Attribute="false">        <descriptions defaultDescription="TAX_CODE"/>        <keyMapping columnO  |
+|187,601 |bjectName="Projection_12" columnName="TAX_CODE"/>      </attribute>      <attribute id="ACCURAL_GL  |_TXT" order="17" attributeHierarchyActive="false" displayAttribute="false">        <descriptions de |
+|187,801 |faultDescription="ACCURAL_GL_TXT"/>        <keyMapping columnObjectName="Projection_12" columnName= |"ACCURAL_GL_TXT"/>      </attribute>      <attribute id="POSTING_GL_TXT" order="18" attributeHiera  |
+|188,001 |rchyActive="false" displayAttribute="false">        <descriptions defaultDescription="POSTING_GL_TX |T"/>        <keyMapping columnObjectName="Projection_12" columnName="POSTING_GL_TXT"/>      </attr  |
+|188,201 |ibute>      <attribute id="_CCEJ_KNA1_FIXED_VALUE1" order="19" attributeHierarchyActive="false" dis |playAttribute="false">        <descriptions defaultDescription="_CCEJ_KNA1_FIXED_VALUE1"/>          |
+|188,401 |<keyMapping columnObjectName="Projection_12" columnName="_CCEJ_KNA1_FIXED_VALUE1"/>      </attribut |e>      <attribute id="WW207" order="20" attributeHierarchyActive="false" displayAttribute="false"  |
+|188,601 |transparentFilter="false">        <descriptions defaultDescription="WW207"/>        <keyMapping co  |lumnObjectName="Projection_12" columnName="WW207"/>      </attribute>      <attribute id="WW220" o  |
+|188,801 |rder="21" attributeHierarchyActive="false" displayAttribute="false" transparentFilter="false">      |   <descriptions defaultDescription="WW220"/>        <keyMapping columnObjectName="Projection_12" c |
+|189,001 |olumnName="WW220"/>      </attribute>      <attribute id="RPPCAT" order="22" attributeHierarchyAct  |ive="false" displayAttribute="false" transparentFilter="false">        <descriptions defaultDescrip |
+|189,201 |tion="RPPCAT"/>        <keyMapping columnObjectName="Projection_12" columnName="RPPCAT"/>      </a  |ttribute>      <attribute id="BAC" order="23" attributeHierarchyActive="false" displayAttribute="fa |
+|189,401 |lse" transparentFilter="false">        <descriptions defaultDescription="BAC"/>        <keyMapping  | columnObjectName="Projection_12" columnName="BAC"/>      </attribute>      <attribute id="ARTNR"   |
+|189,601 |order="24" attributeHierarchyActive="false" displayAttribute="false" transparentFilter="false">     |    <descriptions defaultDescription="ARTNR"/>        <keyMapping columnObjectName="Projection_12"  |
+|189,801 |columnName="ARTNR"/>      </attribute>      <attribute id="AC_LEDGER" order="25" attributeHierarch  |yActive="false" displayAttribute="false" transparentFilter="false">        <descriptions defaultDes |
+|190,001 |cription="AC_LEDGER"/>        <keyMapping columnObjectName="Projection_12" columnName="AC_LEDGER"/> |      </attribute>      <attribute id="FISCYEAR" order="26" attributeHierarchyActive="false" displ  |
+|190,201 |ayAttribute="false" transparentFilter="false">        <descriptions defaultDescription="FISCYEAR"/> |        <keyMapping columnObjectName="Projection_12" columnName="FISCYEAR"/>      </attribute>      |
+|190,401 |   <attribute id="FISCPER3" order="27" attributeHierarchyActive="false" displayAttribute="false" tra|nsparentFilter="false">        <descriptions defaultDescription="FISCPER3"/>        <keyMapping co  |
+|190,601 |lumnObjectName="Projection_12" columnName="FISCPER3"/>      </attribute>      <attribute id="COMP_  |CODE" order="28" attributeHierarchyActive="false" displayAttribute="false" transparentFilter="false"|
+|190,801 |>        <descriptions defaultDescription="COMP_CODE"/>        <keyMapping columnObjectName="Proje  |ction_12" columnName="COMP_CODE"/>      </attribute>      <attribute id="AC_DOC_NR" order="29" att  |
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
