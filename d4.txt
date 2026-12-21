@@ -1,0 +1,131 @@
+21.12.2026 Dynamic List Display                                                           1
+-------------------------------------------------------------------------------------------
+-------------------------------------------------------------------------------------------
+|NAME                       |TYPE|NUMB|SIGN|OPTI|LOW                           |HIGH      |
+-------------------------------------------------------------------------------------------
+|/CCBJI/RTR/ARO_GL          |S   |0000|I   |EQ  |0235303300                    |          |
+|/CCBJI/RTR/COGS_SO         |S   |0000|I   |EQ  |2295                          |          |
+|/CCBJI/RTR/POSTING_GL      |S   |0000|I   |EQ  |0505101538                    |          |
+|/CCBJI/RTR/POSTING_GL      |S   |0001|I   |EQ  |0893309311                    |          |
+|/CCBJI/RTR/POSTING_GL      |S   |0002|I   |EQ  |0893201521                    |          |
+|/CCBJI/RTR/POSTING_GL      |S   |0003|I   |EQ  |0505101540                    |          |
+|/CCBJI/RTR/POSTING_GL      |S   |0004|I   |EQ  |0893201522                    |          |
+|/CCBJI/RTR/POSTING_GL      |S   |0005|I   |EQ  |0893309312                    |          |
+|/CCBJI/RTR/RECTYPE         |S   |0000|I   |EQ  |4                             |          |
+|/CCBJI/RTR/RECTYPE         |S   |0001|I   |EQ  |6                             |          |
+|/CCBJI/RTR/RECTYPE         |S   |0002|I   |EQ  |7                             |          |
+|/CCBJI/RTR/RECTYPE         |S   |0003|I   |EQ  |8                             |          |
+|/CCBJI/RTR/RECTYPE         |S   |0004|I   |EQ  |9                             |          |
+|/CCBJI/RTR/RECTYPE         |S   |0005|I   |EQ  |B                             |          |
+|/CCBJI/RTR_APEX_GL         |P   |0000|    |    |205303322                     |          |
+|/CCBJI/RTR_AUTO_USER       |S   |0000|I   |EQ  |WF-BATCH                      |          |
+|/CCBJI/RTR_AUTO_USER       |S   |0001|I   |EQ  |WF-BATCH3                     |          |
+|/CCBJI/RTR_AUTO_USER       |S   |0002|I   |EQ  |WF-BATCH2                     |          |
+|/CCBJI/RTR_BACKGROUNDJOB   |S   |0000|I   |EQ  |/CCEJ/RUMMIMRR_INV_REP_EXT    |          |
+|/CCBJI/RTR_BACKGROUNDJOB   |S   |0001|I   |EQ  |RASIMU02                      |          |
+|/CCBJI/RTR_BACKGROUNDJOB   |S   |0002|I   |EQ  |RFDOPR10                      |          |
+|/CCBJI/RTR_BACKGROUNDJOB   |S   |0003|I   |EQ  |RFUMSV10                      |          |
+|/CCBJI/RTR_BACKGROUNDJOB   |S   |0004|I   |EQ  |RFITEMGL                      |          |
+|/CCBJI/RTR_BACKGROUNDJOB   |S   |0005|I   |EQ  |/CCEJ/RUFIAMR_AST_TAX_DECL_MOD|          |
+|/CCBJI/RTR_BACKGROUNDJOB   |S   |0006|I   |EQ  |/CCEJ/RUFIAMR_TX_VAL_ADJST    |          |
+|/CCBJI/RTR_BACKGROUNDJOB   |S   |0007|I   |EQ  |/CCEJ/RUFIAMR_TX_ADJST_SUM_UPD|          |
+|/CCBJI/RTR_BILL_TYPE       |S   |0000|I   |EQ  |ZF2                           |          |
+|/CCBJI/RTR_BILL_TYPE       |S   |0001|I   |EQ  |YF2                           |          |
+|/CCBJI/RTR_BSCHL           |S   |0000|I   |EQ  |40                            |          |
+|/CCBJI/RTR_BSCHL           |S   |0001|I   |EQ  |50                            |          |
+|/CCBJI/RTR_BSCHL           |S   |0002|I   |EQ  |81                            |          |
+|/CCBJI/RTR_BSCHL           |S   |0003|I   |EQ  |91                            |          |
+|/CCBJI/RTR_CCA_LAYOUT      |P   |0000|I   |EQ  |/ZCCACOST                     |          |
+|/CCBJI/RTR_CCA_LAYOUT_P    |P   |0000|    |    |/ZCCACOSTP                    |          |
+|/CCBJI/RTR_DEBITGL         |P   |0000|    |    |0115103238                    |          |
+|/CCBJI/RTR_DME_CDATE       |P   |0000|    |    |20190930                      |          |
+|/CCBJI/RTR_DME_CRGL        |P   |0000|    |    |205101473                     |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0000|I   |EQ  |K200029999                    |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0001|I   |EQ  |K200030000                    |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0002|I   |EQ  |K300019999                    |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0003|I   |EQ  |K300010000                    |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0004|I   |EQ  |K200039999                    |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0005|I   |EQ  |K200040000                    |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0006|I   |EQ  |K300029999                    |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0007|I   |EQ  |K300020000                    |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0008|I   |EQ  |K200008367                    |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0009|I   |EQ  |K200008366                    |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0010|I   |EQ  |K000001047                    |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0011|I   |EQ  |K300002064                    |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0012|I   |EQ  |K100000062                    |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0013|I   |EQ  |K200024479                    |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0014|I   |EQ  |K300006306                    |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0015|I   |EQ  |K000015516                    |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0016|I   |EQ  |K000015517                    |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0017|I   |EQ  |K100014095                    |          |
+|/CCBJI/RTR_DME_DUMMY_VENDOR|S   |0018|I   |EQ  |K100014096                    |          |
+|/CCBJI/RTR_DME_JCTAPPDAT   |P   |0000|    |    |20231001                      |          |
+|/CCBJI/RTR_DME_PER         |P   |0000|    |    |06                            |          |
+|/CCBJI/RTR_DOCTY_UPL       |S   |0000|I   |EQ  |FS                            |          |
+|/CCBJI/RTR_DOCTY_UPL       |S   |0001|I   |EQ  |Z9                            |          |
+|/CCBJI/RTR_DOCTY_UPL       |S   |0002|I   |EQ  |SA                            |          |
+|/CCBJI/RTR_DOCTY_UPL       |S   |0003|I   |EQ  |AB                            |          |
+|/CCBJI/RTR_EMPEROR_DATE    |P   |0000|    |    |20190501                      |          |
+|/CCBJI/RTR_FIXD_PRCTR      |P   |0000|    |    |7827019901                    |          |
+|/CCBJI/RTR_FKART           |S   |0000|I   |EQ  |ZIV                           |          |
+|/CCBJI/RTR_FKART           |S   |0001|I   |EQ  |IVS                           |          |
+|/CCBJI/RTR_FS_TAX          |S   |0000|I   |EQ  |W1                            |          |
+|/CCBJI/RTR_FV_PLANTS       |S   |0000|I   |EQ  |JF*                           |          |
+|/CCBJI/RTR_GL              |S   |0000|I   |EQ  |0205105200                    |          |
+|/CCBJI/RTR_GL_ACC          |S   |0000|I   |EQ  |505101601                     |          |
+|/CCBJI/RTR_GL_ACC          |S   |0001|I   |EQ  |880201000                     |          |
+|/CCBJI/RTR_GL_INTERC       |S   |0000|I   |EQ  |0310101301                    |          |
+|/CCBJI/RTR_INV_EXMAT       |S   |0000|I   |EQ  |000000009600550000            |          |
+|/CCBJI/RTR_INV_EXMAT       |S   |0001|I   |EQ  |000000009600560000            |          |
+|/CCBJI/RTR_INV_EXMAT       |S   |0002|I   |EQ  |000000009650310000            |          |
+|/CCBJI/RTR_INV_EXMAT       |S   |0003|I   |EQ  |000000009650380000            |          |
+|/CCBJI/RTR_INV_EXMAT       |S   |0004|I   |EQ  |000000009650400000            |          |
+|/CCBJI/RTR_INV_EXMAT       |S   |0005|I   |EQ  |000000009650430000            |          |
+|/CCBJI/RTR_INV_EXMAT       |S   |0006|I   |EQ  |000000009650540000            |          |
+|/CCBJI/RTR_INV_EXMAT       |S   |0007|I   |EQ  |000000009650550000            |          |
+|/CCBJI/RTR_INV_EXMAT       |S   |0008|I   |EQ  |000000009651520000            |          |
+|/CCBJI/RTR_KOSTL           |S   |0000|I   |BT  |7827                          |7827019901|
+|/CCBJI/RTR_KOSTL           |S   |0001|I   |BT  |7830                          |7830010162|
+|/CCBJI/RTR_KSB1_LIMIT      |P   |0000|    |    |2147483647                    |          |
+|/CCBJI/RTR_KSBP_LIMIT      |P   |0000|    |    |2147483647                    |          |
+|/CCBJI/RTR_KTGRM_CO        |S   |0000|I   |EQ  |63                            |          |
+|/CCBJI/RTR_KTGRM_CO        |S   |0001|I   |EQ  |64                            |          |
+|/CCBJI/RTR_KTGRM_CO        |S   |0002|I   |EQ  |65                            |          |
+|/CCBJI/RTR_KTGRM_CO        |S   |0003|I   |EQ  |66                            |          |
+|/CCBJI/RTR_KTGRM_CO        |S   |0004|I   |EQ  |68                            |          |
+|/CCBJI/RTR_KTGRM_CO        |S   |0005|I   |EQ  |69                            |          |
+|/CCBJI/RTR_KTGRM_CO        |S   |0006|I   |EQ  |71                            |          |
+|/CCBJI/RTR_KTGRM_CO        |S   |0007|I   |EQ  |72                            |          |
+|/CCBJI/RTR_KTGRM_CO        |S   |0008|I   |EQ  |73                            |          |
+|/CCBJI/RTR_KTGRM_CO        |S   |0009|I   |EQ  |74                            |          |
+|/CCBJI/RTR_KTGRM_CO        |S   |0010|I   |EQ  |75                            |          |
+|/CCBJI/RTR_KTGRM_CO        |S   |0011|I   |EQ  |76                            |          |
+|/CCBJI/RTR_KTGRM_CO        |S   |0012|I   |EQ  |77                            |          |
+|/CCBJI/RTR_KTGRM_CO        |S   |0013|I   |EQ  |78                            |          |
+|/CCBJI/RTR_KTGRM_CO        |S   |0014|I   |EQ  |79                            |          |
+|/CCBJI/RTR_KTGRM_CO        |S   |0015|I   |EQ  |80                            |          |
+|/CCBJI/RTR_KTGRM_CO        |S   |0016|I   |EQ  |92                            |          |
+|/CCBJI/RTR_KTOKD_ONLINEFLAG|S   |0000|I   |EQ  |ZFSV                          |          |
+|/CCBJI/RTR_MVT_TYP         |S   |0000|I   |EQ  |551                           |          |
+|/CCBJI/RTR_MVT_TYP         |S   |0001|I   |EQ  |552                           |          |
+|/CCBJI/RTR_MVT_TYP         |S   |0002|I   |EQ  |553                           |          |
+|/CCBJI/RTR_MVT_TYP         |S   |0003|I   |EQ  |554                           |          |
+|/CCBJI/RTR_MVT_TYP         |S   |0004|I   |EQ  |555                           |          |
+|/CCBJI/RTR_MVT_TYP         |S   |0005|I   |EQ  |556                           |          |
+|/CCBJI/RTR_PAY_METHOD      |P   |0000|    |    |T                             |          |
+|/CCBJI/RTR_PLANTS          |S   |0000|I   |EQ  |JW*                           |          |
+|/CCBJI/RTR_SENDEN_COND     |S   |0000|I   |EQ  |YJVA                          |          |
+|/CCBJI/RTR_SENDEN_COND     |S   |0001|I   |EQ  |YJV3                          |          |
+|/CCBJI/RTR_SENDEN_COND     |S   |0002|I   |EQ  |YJST                          |          |
+|/CCBJI/RTR_SENDEN_COND     |S   |0003|I   |EQ  |YJV4                          |          |
+|/CCBJI/RTR_SFEE_TAXGL      |P   |0000|    |    |0130301000                    |          |
+|/CCBJI/RTR_SHP_CGL         |S   |0000|I   |EQ  |845201366                     |          |
+|/CCBJI/RTR_SHP_CGL         |S   |0001|I   |EQ  |845201367                     |          |
+|/CCBJI/RTR_SHP_DOC         |P   |0000|    |    |X                             |          |
+|/CCBJI/RTR_TAX_CONV        |S   |0000|I   |BT  |B1                            |U1        |
+|/CCBJI/RTR_TAX_CONV        |S   |0001|I   |BT  |C1                            |W1        |
+|/CCBJI/RTR_TAX_INTERC      |S   |0000|I   |EQ  |0220307000                    |          |
+|/CCBJI/RTR_TP_GL           |S   |0000|I   |EQ  |0835101000                    |          |
+|/CCBJI/RTR_TP_GL           |S   |0000|I   |EQ  |835101000                     |          |
+|/CCBJI/RTR_VENDOR_ACC      |S   |0000|I   |EQ  |2820020994                    |          |
+-------------------------------------------------------------------------------------------

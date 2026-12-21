@@ -1,0 +1,109 @@
+21.12.2026            Dynamic List Display                                                                      1
+-----------------------------------------------------------------------------------------------------------------
+-----------------------------------------------------------------------------------------------------------------
+|TABNAME         |POSITION|FIELDNAME               |KEYFLAG|ROLLNAME                   |DATATYPE|LENG  |DECIMALS|
+-----------------------------------------------------------------------------------------------------------------
+|/CCBJI/T_DOC_TYP|0001    |MANDT                   |X      |MANDT                      |CLNT    |000003|000000  |
+|/CCBJI/T_DOC_TYP|0002    |SOURCE                  |X      |/CCBJI/RTR_SOURCE          |CHAR    |000010|000000  |
+|/CCBJI/T_DOC_TYP|0003    |BLART                   |X      |BLART                      |CHAR    |000002|000000  |
+|/CCBJI/T_DOC_TYP|0004    |HKONT                   |X      |HKONT                      |CHAR    |000010|000000  |
+|/CCBJI/T_DOC_TYP|0005    |.INCLUDE                |       |                           |        |000000|000000  |
+|/CCBJI/T_DOC_TYP|0006    |ZERNAM                  |       |ERNAM                      |CHAR    |000012|000000  |
+|/CCBJI/T_DOC_TYP|0007    |ZERSDA                  |       |ERSDA                      |DATS    |000008|000000  |
+|/CCBJI/T_DOC_TYP|0008    |ZERZZT                  |       |ERZZT                      |TIMS    |000006|000000  |
+|/CCBJI/T_DOC_TYP|0009    |ZAENAM                  |       |AENAM                      |CHAR    |000012|000000  |
+|/CCBJI/T_DOC_TYP|0010    |ZUPDAT                  |       |UPDAT                      |DATS    |000008|000000  |
+|/CCBJI/T_DOC_TYP|0011    |ZUPTIM                  |       |UPTIM                      |TIMS    |000006|000000  |
+|/CCBJI/T_DOC_TYP|0012    |ZUPDIND                 |       |/CCEJ/MDM_UPD_IND          |CHAR    |000001|000000  |
+|/CCBJI/T_MAP_GL |0001    |MANDT                   |X      |MANDT                      |CLNT    |000003|000000  |
+|/CCBJI/T_MAP_GL |0002    |REF_GL_ACCOUNT          |X      |RACCT                      |CHAR    |000010|000000  |
+|/CCBJI/T_MAP_GL |0003    |DEBIT_POSTING_KEY       |X      |BSCH1                      |CHAR    |000002|000000  |
+|/CCBJI/T_MAP_GL |0004    |ACCURAL_GL_ACC          |X      |/CCBJI/RTR_SUPPFEE_DEBITGL |CHAR    |000010|000000  |
+|/CCBJI/T_MAP_GL |0005    |CREDIT_POSTING_KEY      |X      |BSCH2                      |CHAR    |000002|000000  |
+|/CCBJI/T_MAP_GL |0006    |POSTING_GL_ACC          |X      |/CCBJI/RTR_SUPPFEE_CREDITGL|CHAR    |000010|000000  |
+|/CCBJI/T_MAP_GL |0007    |VALUE_FIELD             |       |RKE_VFIELD                 |CHAR    |000030|000000  |
+|/CCBJI/T_MAP_GL |0008    |SOURCE                  |       |/CCBJI/RTR_SOURCE          |CHAR    |000010|000000  |
+|/CCBJI/T_MAP_GL |0009    |TAX_CODE                |       |MWSKZ                      |CHAR    |000002|000000  |
+|/CCBJI/T_MAP_GL |0010    |.INCLUDE                |       |                           |        |000000|000000  |
+|/CCBJI/T_MAP_GL |0011    |ZERNAM                  |       |ERNAM                      |CHAR    |000012|000000  |
+|/CCBJI/T_MAP_GL |0012    |ZERSDA                  |       |ERSDA                      |DATS    |000008|000000  |
+|/CCBJI/T_MAP_GL |0013    |ZERZZT                  |       |ERZZT                      |TIMS    |000006|000000  |
+|/CCBJI/T_MAP_GL |0014    |ZAENAM                  |       |AENAM                      |CHAR    |000012|000000  |
+|/CCBJI/T_MAP_GL |0015    |ZUPDAT                  |       |UPDAT                      |DATS    |000008|000000  |
+|/CCBJI/T_MAP_GL |0016    |ZUPTIM                  |       |UPTIM                      |TIMS    |000006|000000  |
+|/CCBJI/T_MAP_GL |0017    |ZUPDIND                 |       |/CCEJ/MDM_UPD_IND          |CHAR    |000001|000000  |
+|/CCBJI/T_SUP_COS|0001    |MANDT                   |X      |MANDT                      |CLNT    |000003|000000  |
+|/CCBJI/T_SUP_COS|0002    |HKONT                   |X      |HKONT                      |CHAR    |000010|000000  |
+|/CCBJI/T_SUP_COS|0003    |WW214                   |X      |/CCBJI/WW214               |CHAR    |000001|000000  |
+|/CCBJI/T_SUP_COS|0004    |WW207                   |X      |/CCBJI/WW207               |CHAR    |000001|000000  |
+|/CCBJI/T_SUP_COS|0005    |WW237                   |X      |/CCBJI/WW237               |CHAR    |000001|000000  |
+|/CCBJI/T_SUP_COS|0006    |KSTAR                   |       |KSTAR                      |CHAR    |000010|000000  |
+|/CCBJI/T_SUP_FEE|0001    |MANDT                   |X      |MANDT                      |CLNT    |000003|000000  |
+|/CCBJI/T_SUP_FEE|0002    |SOURCE                  |X      |/CCBJI/RTR_SOURCE          |CHAR    |000010|000000  |
+|/CCBJI/T_SUP_FEE|0003    |BAC                     |X      |/CCEJ/MDM_BOTACCT          |CHAR    |000007|000000  |
+|/CCBJI/T_SUP_FEE|0004    |RPPCAT                  |X      |/CCEJ/MDM_RPPCAT           |CHAR    |000003|000000  |
+|/CCBJI/T_SUP_FEE|0005    |RACCT                   |X      |RACCT                      |CHAR    |000010|000000  |
+|/CCBJI/T_SUP_FEE|0006    |PERIO                   |X      |JAHRPER                    |NUMC    |000007|000000  |
+|/CCBJI/T_SUP_FEE|0007    |CHANNEL                 |X      |/CCEJ/MDM_RPPCHNL          |CHAR    |000003|000000  |
+|/CCBJI/T_SUP_FEE|0008    |KOSTL                   |X      |KOSTL                      |CHAR    |000010|000000  |
+|/CCBJI/T_SUP_FEE|0009    |INCIDENCE_PER           |       |/CCBJI/RTR_INC_PERCENT     |DEC     |000008|000002  |
+|/CCBJI/T_SUP_FEE|0010    |.INCLUDE                |       |                           |        |000000|000000  |
+|/CCBJI/T_SUP_FEE|0011    |ZERNAM                  |       |ERNAM                      |CHAR    |000012|000000  |
+|/CCBJI/T_SUP_FEE|0012    |ZERSDA                  |       |ERSDA                      |DATS    |000008|000000  |
+|/CCBJI/T_SUP_FEE|0013    |ZERZZT                  |       |ERZZT                      |TIMS    |000006|000000  |
+|/CCBJI/T_SUP_FEE|0014    |ZAENAM                  |       |AENAM                      |CHAR    |000012|000000  |
+|/CCBJI/T_SUP_FEE|0015    |ZUPDAT                  |       |UPDAT                      |DATS    |000008|000000  |
+|/CCBJI/T_SUP_FEE|0016    |ZUPTIM                  |       |UPTIM                      |TIMS    |000006|000000  |
+|/CCBJI/T_SUP_FEE|0017    |ZUPDIND                 |       |/CCEJ/MDM_UPD_IND          |CHAR    |000001|000000  |
+|ACDOCA          |0236    |WWERT                   |       |WWERT_D                    |DATS    |000008|000000  |
+|ACDOCA          |0461    |WW009_PA                |       |RKEG_WW009                 |CHAR    |000002|000000  |
+|ACDOCA          |0462    |WW200_PA                |       |/CCEJ/MDM_ROUTE            |CHAR    |000004|000000  |
+|ACDOCA          |0463    |WW201_PA                |       |RKEG_WW201                 |NUMC    |000008|000000  |
+|ACDOCA          |0464    |WW202_PA                |       |/LOT/SC_FIX_ROUTE          |CHAR    |000010|000000  |
+|ACDOCA          |0465    |WW206_PA                |       |/CCEJ/MDM_PCD              |CHAR    |000008|000000  |
+|ACDOCA          |0466    |WW207_PA                |       |RKEG_WW207                 |CHAR    |000010|000000  |
+|ACDOCA          |0467    |WW208_PA                |       |RKEG_WW208                 |CHAR    |000010|000000  |
+|ACDOCA          |0468    |WW215_PA                |       |BRAN3                      |CHAR    |000010|000000  |
+|ACDOCA          |0469    |WW210_PA                |       |/SCL/OPCHANNEL             |CHAR    |000003|000000  |
+|ACDOCA          |0470    |WW205_PA                |       |/CCEJ/MDM_KBCD             |CHAR    |000002|000000  |
+|ACDOCA          |0471    |WW217_PA                |       |/SCL/BPR                   |CHAR    |000004|000000  |
+|ACDOCA          |0473    |WW211_PA                |       |RKEG_WW211                 |CHAR    |000010|000000  |
+|ACDOCA          |0475    |WW212_PA                |       |RKEG_WW212                 |CHAR    |000010|000000  |
+|ACDOCA          |0476    |WW214_PA                |       |/CCEJ/MDM_BOTACCT          |CHAR    |000007|000000  |
+|ACDOCA          |0478    |WW218_PA                |       |/CCEJ/MDM_ACCOTCD          |CHAR    |000006|000000  |
+|ACDOCA          |0480    |WW219_PA                |       |/CCEJ/MDM_BOACKEY          |CHAR    |000005|000000  |
+|ACDOCA          |0481    |WW220_PA                |       |/CCEJ/MDM_RPPCHNL          |CHAR    |000003|000000  |
+|ACDOCA          |0482    |WW221_PA                |       |/CCC/MDM_CLUSTER_ID        |CHAR    |000004|000000  |
+|ACDOCA          |0483    |WW222_PA                |       |/CCEJ/MDM_RPPPACK          |CHAR    |000003|000000  |
+|ACDOCA          |0484    |WW223_PA                |       |/CCEJ/MDM_RPPCAT           |CHAR    |000003|000000  |
+|ACDOCA          |0486    |WW224_PA                |       |/CCEJ/MDM_SUBCAT           |NUMC    |000003|000000  |
+|ACDOCA          |0487    |WW225_PA                |       |/SCL/BRAND                 |CHAR    |000003|000000  |
+|ACDOCA          |0488    |WW226_PA                |       |/CCEJ/MDM_CNTNRSIZ         |CHAR    |000004|000000  |
+|ACDOCA          |0489    |WW227_PA                |       |/SCL/FLAVO                 |CHAR    |000003|000000  |
+|ACDOCA          |0490    |WW228_PA                |       |KNUMA                      |CHAR    |000010|000000  |
+|ACDOCA          |0491    |WW229_PA                |       |/CCBJI/OTC_TPOSN           |NUMC    |000006|000000  |
+|ACDOCA          |0492    |WW230_PA                |       |/CCEJ/MDM_CMODEFLG         |CHAR    |000001|000000  |
+|ACDOCA          |0493    |WW231_PA                |       |/CCBJI/BCD                 |CHAR    |000003|000000  |
+|ACDOCA          |0494    |WW233_PA                |       |/CCBJI/DBCD                |CHAR    |000003|000000  |
+|ACDOCA          |0495    |WW234_PA                |       |KNUMA_PI                   |CHAR    |000010|000000  |
+|ACDOCA          |0496    |WW235_PA                |       |/CCBJI/RTR_PCD             |CHAR    |000008|000000  |
+|ACDOCA          |0497    |WW236_PA                |       |/CCBJI/RTR_RPPCAT          |CHAR    |000003|000000  |
+|ACDOCA          |0498    |WW237_PA                |       |/CCBJI/RTR_DBCD            |CHAR    |000003|000000  |
+|ACDOCA          |0499    |WW238_PA                |       |GJAHR                      |NUMC    |000004|000000  |
+|MARA            |0362    |/CCEJ/MARA_FIXED_VAL01  |       |/CCEJ/MDM_RPPCAT           |CHAR    |000003|000000  |
+|MARA            |0363    |/CCEJ/MARA_FIXED_VAL02  |       |/CCEJ/MDM_RPPPACK          |CHAR    |000003|000000  |
+|MARA            |0364    |/CCEJ/MARA_FIELD_01     |       |/CCEJ/MDM_FREE_TEXT        |CHAR    |000025|000000  |
+|MARA            |0365    |/CCEJ/MARA_FIELD_02     |       |/CCEJ/MDM_FREE_TEXT        |CHAR    |000025|000000  |
+|MARA            |0366    |/CCEJ/MARA_ZKZBEVMAKER  |       |/CCEJ/MDM_ZKZBEVMAKER      |NUMC    |000005|000000  |
+|MARA            |0367    |/CCEJ/MARA_ZKZSUBCAT    |       |/CCEJ/MDM_SUBCAT           |NUMC    |000003|000000  |
+|MARA            |0368    |/CCEJ/MARA_ZKZCNTNRSIZ  |       |/CCEJ/MDM_CNTNRSIZ         |CHAR    |000004|000000  |
+|MARA            |0369    |/CCEJ/MARA_ZKZMLTPKFLG  |       |/CCEJ/MDM_MLTPKFLG         |CHAR    |000001|000000  |
+|MARA            |0370    |/CCEJ/MARA_ZKZFSOPCAT   |       |/CCEJ/MDM_FSOPCAT          |CHAR    |000002|000000  |
+|MARA            |0371    |/CCEJ/MARA_ZKZHOTABLFG  |       |/CCEJ/MDM_HOTABLFG         |CHAR    |000001|000000  |
+|MARA            |0372    |/CCEJ/MARA_ZKZFSHOTSTD  |       |/CCEJ/MDM_FSHOTSTD         |DEC     |000003|000000  |
+|MARA            |0373    |/CCEJ/MARA_ZKZFSCLDSTD  |       |/CCEJ/MDM_FSCLDSTD         |DEC     |000003|000000  |
+|MARA            |0374    |/CCEJ/MARA_ZKZFSHEXPSTD |       |/CCEJ/MDM_FSHEXPSTD        |DEC     |000003|000000  |
+|MARA            |0375    |/CCEJ/MARA_ZKZFSCEXPSTD |       |/CCEJ/MDM_FSCEXPSTD        |DEC     |000003|000000  |
+|MARA            |0376    |/CCEJ/MARA_ZKZNEWPRODKMN|       |/CCEJ/MDM_NEWPRODKMN       |CHAR    |000001|000000  |
+|MARA            |0377    |/CCEJ/MARA_ZKZRELEASEDT |       |/CCEJ/MDM_RELEASEDT        |DATS    |000008|000000  |
+-----------------------------------------------------------------------------------------------------------------
