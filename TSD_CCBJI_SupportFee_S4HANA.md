@@ -10,15 +10,23 @@
 | Package | `/CCBJI/SUPPFEE` (created manually in DEV) — every object in the `/CCBJI/` namespace, no Z or Y |
 | Delivery | abapGit offline ZIP, imported with `ZABAPGIT_STANDALONE` |
 | Based on | FS_SupportFee_S4HANA_v1.4, answered functional questionnaire, mails of 24.11, 30.11, 17.12, 18.12 (go-ahead) and 21.12.2026, legacy BW program `ZBW_RUFIGLR_REPORTING_SUPP`, the 8 BW HANA procedures, the complete BW views `ZJ_SUPPORT_FEE_CF_001` / `_CF_TYPE_F_001` / `_CF_PRCTR_02`, ECC program `/CCBJI/RUFIGLR_SUPPFI_POST`, Q4R data checks of 02.12–21.12.2026 |
-| Status | **v1.5 — design final for the reporting build. No code written yet.** |
+| Status | **v1.6 — design final for the reporting build, re-verified against the complete BW data views. No code written yet.** |
 | Author | Claude (Diligent Consulting) — reviewed by Vaibhav Maheshwari |
+
+**What changed in v1.6** (re-verification on 21.12.2026 against the complete BW views `ZJ_SUPPORT_FEE_DATA_001` and `_DATA_F_001`):
+
+* **Sign rule corrected**: BW multiplies the billing COPA amount by −100, so the BW cost has the journal sign in every case. No reversal in S/4 (§6.4). v1.5 was wrong here.
+* **Channel rule added**: channel = customer master field `/CCEJ/KNA1_FIXED_VALUE1` of the ship-to party, else WW220 (§7). v1.5 used WW220 only.
+* **Source assignment** follows the BW view: document type table by account, mapping table as inner join on account and source (§5.2, §5.6).
+* **Report fields**: source of every text and code field fixed from the view and DD03L (§10.1).
+* **FI detail row** includes the item text, as in BW (§5.5).
 
 **What changed in v1.5** (v1.4 is superseded in these points):
 
 * **Scope = reporting only** for the Lift phase (Kundan 21.12.2026; Arun Kumar 18.12.2026: "please go ahead, FSD looks fine for reporting and calculation logic"). Simulation, FI posting, the posting log, parallel posting and the COPA result table move to a later posting phase (§15).
 * **GH documents** are reported under their original GB/GC/GD/GP document through `BKPF-XREF2_HD` (§5.3) — approved by Kundan.
 * **Costing-based-only journal lines (`AO`)** go to the COPA flow; their characteristics come from the costing-based segment table `CE4JP00` (§5.4). This makes January 2026 and 2025 calculable.
-* **Sign rule** fixed from S/4 data, no BW output needed (§6.4).
+* **Sign rule** fixed from S/4 data (corrected again in v1.6, §6.4).
 * **Brand rule corrected**: WW237, else WW233 — not a material attribute (§7).
 * **Document type list** derived from the data: 34 types (§8).
 * Table structures confirmed from DD03L (§3).
@@ -100,7 +108,7 @@ Deferred to the posting phase (§15): Simulation / Posting / Posting log modes, 
 
 | Table | Fields used | Notes |
 |---|---|---|
-| `ACDOCA` | RCLNT, RLDNR (`0L`), RBUKRS, RYEAR, POPER, BELNR, GJAHR, BLART, AWTYP, RACCT, HSL, RCNTR, PRCTR, ACCASTY, PAOBJNR, MATNR, WW207_PA, WW214_PA, WW220_PA, WW223_PA, WW226_PA, WW233_PA, WW235_PA, WW237_PA, KMVKBU_PA and the sales fields | WW fields confirmed in DD03L |
+| `ACDOCA` | RCLNT, RLDNR (`0L`), RBUKRS, RYEAR, POPER, BELNR, GJAHR, BLART, AWTYP, RACCT, HSL, RCNTR, PRCTR, ACCASTY, PAOBJNR, MATNR, KUNNR, KUNWE, SGTXT, AWREF, VKORG, VTWEG, SPART, WERKS, WW207_PA, WW214_PA, WW220_PA, WW223_PA, WW226_PA, WW233_PA, WW235_PA, WW237_PA, KMVKBU_PA | WW fields confirmed in DD03L |
 | `CE4JP00` | MANDT, AKTBO, PAOBJNR (CHAR 10), PASUBNR, KNDNR, ARTNR, BUKRS, WERKS, VKORG, VTWEG, SPART, PRCTR, KUNWE, KMVKBU, WW207, WW214, WW220, WW223, WW226, WW233, WW235, WW237 | Only for `AO` lines (§5.4) |
 | `BKPF` | BUKRS, BELNR, GJAHR, MONAT, BLART, XREF2_HD | Only for GH documents of the period (§5.3) |
 | `/CCBJI/T_DOC_TYP` | key SOURCE (CHAR 10), BLART, HKONT | BLART is blank in all rows today = any document type |
@@ -109,7 +117,9 @@ Deferred to the posting phase (§15): Simulation / Posting / Posting log modes, 
 | `MARA` | MATNR, `/CCEJ/MARA_FIXED_VAL01` (RPP category) | §7 |
 | `TCURX`, `T001` | currency decimals, company code currency | §6.3 |
 | `TVARVC` | §8 | |
-| Texts | SKAT, CSKT, CEPCT, RPP channel / category texts | Read in ABAP for the returned rows only |
+| `KNA1` | KUNNR, `/CCEJ/KNA1_FIXED_VALUE1` (RPP channel, CHAR 3) | Channel rule (§7) |
+| `/CCBJI/T_CCJCACC` | key HKONT; ACC_GRP_CODE, ACC_GRP_CODE_DESC, CCJC_ACC, CCJCACC_DESC | JC account columns |
+| Texts | `SKAT` (chart JP00), `CEPCT` (JP00), `/CCEJ/TRPPCATE` (`/CCEJ/RPPCAT`, `/CCEJ/RPPCAT_DES`), `/CCEJ/TZKTSD0023` (`ZKZBOTACCT`, `ZKZBOTATXT`), `DD07T` domain `/CCEJ/MDM_RPPCHNL` | Read in ABAP for the returned rows only |
 
 ## 4. Selection screen
 
@@ -145,7 +155,7 @@ The six BW branches (normal / BA / billing × FI / COPA), the RJ and AB addition
 | Any other line (`KS`, blank, …) | any | yes | **FI** |
 | Any other line | yes | no | not selected |
 
-A `/CCBJI/T_DOC_TYP` row matches when HKONT = account and (BLART is blank or BLART = document type).
+An account is assigned to a flow when `/CCBJI/T_DOC_TYP` has a row with that SOURCE and HKONT = account. As in the BW view, a row with BLART filled assigns the flow to every line of that document type instead (alternative path, not a combined key); today BLART is blank in all rows. A line is kept only if `/CCBJI/T_MAP_GL` has a row for its account and flow (inner join, as in BW).
 Confirmed by Kundan (no double counting; "if COPA data is available, it should be considered").
 
 ### 5.3 GH documents
@@ -166,13 +176,13 @@ GH documents move cost of an original GB/GC/GD/GP document from the cost center 
 
 ### 5.5 Detail row
 Lines are summed to the detail row key:
-* FI flow: document type, flow, account, document number, cost center, profit center.
-* COPA flow: document type, flow, account, document number, dealer (WW207), customer, material, bottler account, channel, RPP category, brand, KAM rep, sales office, sales organisation / channel / division, plant, ship-to, profit center, cost center.
+* FI flow: document type, flow, account, document number, cost center, profit center, item text (`SGTXT`), reference document (`AWREF`).
+* COPA flow: document type, flow, account, document number, dealer (WW207), customer, material, bottler account, channel, RPP category, brand, KAM rep, sales office, sales organisation / channel / division, plant, ship-to, profit center, cost center, item text, reference document.
 
 Rows whose cost sums to zero are dropped (as BW).
 
 ### 5.6 Credit account
-From `/CCBJI/T_MAP_GL` by account and source (`POSTING_GL_ACC`, `TAX_CODE`). A second row for the same account and source is logged; the first row in key order is used.
+From `/CCBJI/T_MAP_GL` by account and source: debit account (`ACCURAL_GL_ACC`), credit account (`POSTING_GL_ACC`), `VALUE_FIELD`, `TAX_CODE`. Lines without a mapping row are not selected and the account is listed in the run log. A second row for the same account and source is logged; the first row in key order is used.
 
 ### 5.7 Result returned to ABAP
 
@@ -215,15 +225,15 @@ ACDOCA stores yen in SAP internal format (JPY: value ÷ 100). The procedure rece
 * returned amounts are in internal format for the CURR fields of the result structures.
 
 ### 6.4 Sign
-To reproduce what BW read:
-* FI flow: cost = journal amount (BW: DEB_CRE_LC).
-* COPA flow, billing documents (`AWTYP = 'VBRK'`): cost = journal amount × −1.
-* COPA flow, all other documents: cost = journal amount.
+BW scaling in the views: FI amount × 100; COPA amount × 100 in `DATA_001` and × −100 in `DATA_F_001` (billing). Costing-based billing values are negative, other costing-based values have the journal sign (Q4R 2025/010 and 2026/009). The BW cost therefore has the journal sign in every case:
 
-Reports apply the legacy × −1 to cost and fee where the BW report did (§10).
+* **cost = journal amount (`HSL`) × scale factor, for both flows and all document types. No reversal.**
+
+Reports apply the legacy × −1 to the ALV cost and fee columns where the BW report did (§10).
 
 ## 7. Derivations (from the complete BW views)
 
+0. **Channel** (lookup key in steps 3 and 4) = KNA1 `/CCEJ/KNA1_FIXED_VALUE1` of the **ship-to party** (`KUNWE` of the line, or CE4JP00-KUNWE); if the ship-to is empty, not in KNA1 or the field is empty: WW220. The BW views join KNA1 on KUNWE; the FS names the dealer (WW207), which is not what BW does. FI-flow rows have no ship-to and no WW220: channel stays blank.
 1. **Brand** = WW237 of the line (`WW237_PA`, or CE4JP00-WW237); if empty, WW233.
 2. **RPP category** = MARA `/CCEJ/MARA_FIXED_VAL01` when the line has a material; otherwise WW223.
 3. **Profit center** (lookup key and report): for document types in TVARVC `/CCBJI/RTR_CC_BLART` (GA, GB, GC, GD, GP, GR, GS, GH — the BW record types 4–9) = cost center of the line (`RCNTR`); if empty, profit center of the line. All other lines: profit center of the line (`PRCTR`, or CE4JP00-PRCTR for AO lines). Confirmed by Kundan (RCNTR is filled).
@@ -258,7 +268,33 @@ Targets (volume test on 2026/009): Summary / Monthly / Audit under 1 minute; Det
 
 ## 10. Reports and run log
 
-Summary, Detail, Monthly and Audit keep the legacy content and the legacy sign handling (BW `F_PROCESS_DATA`, `F_MONREP`, `F_JCREP`; fee and cost × −1 where BW did), shown with `CL_SALV_TABLE`. Detail shows "n of m rows" when capped; FB03 hotspot on the document number. Rule texts = BW text symbols TEXT-026 … TEXT-049. Run log as a second ALV when entries exist.
+Summary, Detail, Monthly and Audit keep the legacy content and the legacy sign handling (BW `F_PROCESS_DATA`, `F_MONREP`, `F_JCREP`; fee and cost × −1 where BW did), shown with `CL_SALV_TABLE`. Detail shows "n of m rows" when capped; FB03 hotspot on the document number. Rule texts = BW text symbols 026 `FI-GL`, 027 `RPP Category-GL`, 028 `BAC & Channel`, 029 `Channel`, 030 `COPA-GL`, 048 `FI-GL-CC`, 049 `COPA-GL-CC`. Run log as a second ALV when entries exist.
+
+### 10.1 Source of the report fields
+
+| Field | Source |
+|---|---|
+| BLART, EXPENSE_GL, FI_DOCNR, RYEAR, PERIOD, BUKRS | Journal line (original document for GH, §5.3) |
+| SOURCE | `FI` or `COPA` (§5.2) |
+| COST | FI flow: journal amount. COPA flow: 0 (BW zeroes the FI amount when it equals the COPA amount) |
+| COPA_COST | COPA flow: journal amount |
+| SUPPORT_FEE, COPA_SUPPFEE, INCIDENT_PER, CAL_RULES | §6 |
+| FICOST_ALV, COPACOST_ALV, FISUPPFEE_ALV, COPASUPPFEE_ALV | As BW: cost / fee × −1 |
+| DEBIT_GL, CREDIT_GL, VALUE_FIELD, TAX_CODE | `/CCBJI/T_MAP_GL` |
+| EXPGL_TXT, DEBIT_GL_TXT, CREDITGL_TXT | `SKAT`, chart of accounts JP00, logon language |
+| RPPCAT / RPPCAT_DESC | §7 / `/CCEJ/TRPPCATE` |
+| CHANNEL / CHANNEL_DESC | §7 / fixed values of domain `/CCEJ/MDM_RPPCHNL`, English (as BW) |
+| BAC / BAC_DESC | WW214 / `/CCEJ/TZKTSD0023-ZKZBOTATXT` |
+| PRCTR / PRCTR_TXT | §7 / `CEPCT`, controlling area JP00, logon language, valid on the last day of the period |
+| ACC_CODE, ACCCODE_TXT, CCJCACC, CCJCACC_TXT | `/CCBJI/T_CCJCACC` by account |
+| KOSTL | Cost center of the line |
+| RBELN | `AWREF` |
+| COPA_DOCNR | Blank (no separate COPA document in S/4) |
+| DEALER, CUSTOMER, SKU, WERKS, VKORG, VTWEG, SPART, WW233, WW237 | Line or segment: WW207, KUNNR / KNDNR, material, plant, sales data |
+| POSTXT | Item text `SGTXT` |
+| REF_ITEMNO, ROW_NUM | Blank / `1` |
+
+SKU is CHAR 40 in S/4 (BW: CHAR 18).
 
 ## 11. Messages
 `/CCBJI/MC_SUPFEE`: period invalid, company code invalid, no authorization, document type list missing, account not mapped, nothing selected, detail capped, GH without original, conflicting segment rows, duplicate mapping row.
@@ -281,6 +317,8 @@ Summary, Detail, Monthly and Audit keep the legacy content and the legacy sign h
 | O-30 | Posting phase: FI posting (YE), COPA result table, HANA table write-back, owner of Account P/L reporting objects | Kundan | Posting phase |
 | O-31 | Material on EO lines: ACDOCA `MATNR` vs `MATNR_COPA` — check at build | Dev | Phase 2 |
 | O-32 | CE4JP00 rows per segment (AKTBO / PASUBNR) — check at build | Dev | Phase 2 |
+| O-33 | Known difference to BW: the BW program uses only the first row per (FI document, reference document, COPA document), and the BW view join multiplies FI lines with COPA rows. S/4 counts each journal line once. Same result when a COPA document has one line per account; to be measured in the comparison | Dev / Kundan | Comparison test |
+| O-34 | Text symbols 001–008 and 035–051 of the BW program (ALV headings) not captured; headings written from the field meaning unless screenshots are provided | Vaibhav | Phase 3 (optional) |
 
 Closed since v1.4: O-16 routing (confirmed), O-17 first test period (Q4R 2026/001; production period validated in R4R), O-18 G* types and cost center, O-19 GH / SC / SD added, KG excluded, O-20 tax code (existing logic kept; posting phase), O-21 sign (from S/4 data), O-22 BAdI (posting phase), O-23 KAM rep / sales office from the line, O-24 three billing accounts (not added), O-25 Account P/L owner (posting phase), O-26 test data (Q4R 2026/001).
 
@@ -291,12 +329,15 @@ D-21 to D-30 of v1.4 stay valid except where replaced below.
 * D-31 Lift phase = reporting only; posting topics deferred (Kundan 21.12.2026, Arun Kumar 18.12.2026).
 * D-32 GH lines reported under the original document via XREF2_HD; offsetting instead of suppression (Kundan approved).
 * D-33 AO lines → COPA flow with characteristics from CE4JP00.
-* D-34 Sign: COPA billing = journal × −1; other COPA and FI = journal.
+* D-34 Sign: cost = journal amount in every case (v1.6; the v1.5 rule "billing × −1" is withdrawn — BW itself reverses the billing sign).
 * D-35 Brand = WW237, else WW233 (corrects v1.4 §7).
 * D-36 Document type list from data: 34 types; KG excluded; GG pending.
 * D-37 Profit center = cost center for TVARVC `/CCBJI/RTR_CC_BLART` types.
 * D-38 Tax code and the three unmapped billing accounts: existing logic unchanged.
 * D-39 No parallel ABAP sessions for reporting; they are part of the posting phase.
+* D-40 Channel = ship-to customer master field `/CCEJ/KNA1_FIXED_VALUE1`, else WW220 (BW views).
+* D-41 Source assignment and mapping as in the BW views: document type table by account, mapping table as inner join.
+* D-42 Channel and bottler account texts in English, other texts in logon language (as BW).
 
 ## 15. Posting phase (deferred) — design kept
 

@@ -76,6 +76,46 @@ VV574 = GL 0894252201; VV579 = 0894451205; VV578 = 0894451202 + 0897106201 (+ 07
 VV578 with Y38 = 0810109001 (not in map); VV608 = 0893205237 (+ 0885101336, 0835201346 not in map).
 All 188,916 billing documents post to exactly one in-scope account.
 
+## Data views completed on 21.12.2026
+
+* `VIEW_ZJ_SUPPORT_FEE_DATA_001_reassembled.xml` and
+  `VIEW_ZJ_SUPPORT_FEE_DATA_F_001_reassembled.xml` - complete view XML, reassembled
+  from row exports (whitespace normalised). DATA_BA_001 was not extracted; per the
+  FS comparison sheet it equals DATA_001 except the BA filter and the line number in the join.
+
+### Logic common to DATA_001 and DATA_F_001
+* FI lines: /BIC/AZJPFL001A2, ledger 0L, year, period, document type <> BA,
+  summed per document, line, account, profit center, cost center, item text (POSTXT).
+* SOURCE: FI lines joined to /BIC/AZJDDOCTYP2 by AC_DOC_TYP = BLART (Join_2) UNION
+  by GL_ACCOUNT = HKONT (Join_6). Two alternative paths, not a combined key.
+* Mapping: INNER join to /BIC/AZJDMAPGL2 on account and SOURCE (Join_1) - a line
+  without a mapping row for its source is dropped.
+* Channel: ZCHANNEL = KNA1./CCEJ/KNA1_FIXED_VALUE1 when filled, else WW220.
+  KNA1 is joined on **KUNWE** (ship-to party of the COPA row) = KUNNR (Join_5).
+  The FS (section 8.6) names the dealer WW207 - the view uses KUNWE.
+* De-duplication: ZFLAG = 'X' when FI total = COPA total per document and account;
+  joined back by document number; FI amount set to 0 when ZFLAG = 'X'.
+  Rows with FI amount + COPA amount = 0 are dropped.
+* Texts: G/L account text (chart JP00, logon language); RPP category text
+  (/BIC/TZJ_WW236, logon language); bottler account text (English); profit center
+  text (JP00, logon language, valid-to 99991231); channel text (English).
+* JC account: /BIC/AZJCCJCACC2 by account (left outer).
+
+### Differences
+* DATA_001: COPA rows from CF_001 joined on document = RBELN, period, company code
+  and account = KSTAR. Scaling: FI x 100, COPA x 100.
+* DATA_F_001: COPA rows from CF_TYPE_F_001 (record type F). Document types <> AB joined
+  on document = RBELN, period, company code (no account); AB joined on PSM_AWKEY = RBELN
+  (ZJ_FLAG = 'X'). Scaling: FI x 100, **COPA x -100** (sign reversed).
+
+### Consequence for the sign
+Costing-based billing values are negative in CE1JP00 and BW multiplies them by -100,
+so the BW COPA cost has the same sign as the journal (ACDOCA) amount in every view.
+
+### BW behaviour not reproduced in S/4
+The BW program uses only ROW_NUM = 1 per (FI document, RBELN, COPA document) and the
+view join multiplies FI lines with COPA rows. S/4 counts each journal line once.
+Identical when a COPA document has one line per account; to be checked in the R4R comparison.
+
 ## Not extracted (not needed)
-DATA_001 / DATA_BA_001 / DATA_F_001 view XMLs beyond the first chunks. Their FI-to-COPA
-joins are replaced in S/4 by the ACDOCA line-type rule (TSD section 5.2).
+DATA_BA_001 view XML beyond the first chunk (same logic as DATA_001).
