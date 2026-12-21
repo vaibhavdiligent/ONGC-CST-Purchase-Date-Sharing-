@@ -1,0 +1,254 @@
+--------------------------------------------------------------------------------------------------------------
+|    POS|TXT                                                                                                 |
+--------------------------------------------------------------------------------------------------------------
+|16,001 |:type="Calculation:AttributeMapping" target="CO_AREA" source="CO_AREA"/>        <mapping xsi:type=" |
+|16,101 |Calculation:AttributeMapping" target="PROFIT_CTR" source="PROFIT_CTR"/>        <mapping xsi:type="C |
+|16,201 |alculation:AttributeMapping" target="AC_DOC_TYP" source="AC_DOC_TYP"/>        <mapping xsi:type="Ca |
+|16,301 |lculation:AttributeMapping" target="FISCPER" source="FISCPER"/>        <mapping xsi:type="Calculati |
+|16,401 |on:AttributeMapping" target="POSTXT" source="POSTXT"/>        <mapping xsi:type="Calculation:Attrib |
+|16,501 |uteMapping" target="COSTCENTER" source="COSTCENTER"/>        <mapping xsi:type="Calculation:Attribu |
+|16,601 |teMapping" target="AC_DOC_LN" source="AC_DOC_LN"/>        <mapping xsi:type="Calculation:AttributeM |
+|16,701 |apping" target="PSM_AWKEY" source="PSM_AWKEY"/>      </input>      <input node="#Projection_3">     |
+|16,801 |      <mapping xsi:type="Calculation:AttributeMapping" target="SOURCE" source="SOURCE"/>        <ma |
+|16,901 |pping xsi:type="Calculation:AttributeMapping" target="GL_ACCOUNT" source="HKONT"/>      </input>    |
+|17,001 |    <joinAttribute name="GL_ACCOUNT"/>    </calculationView>    <calculationView xsi:type="Calcula  |
+|17,101 |tion:UnionView" id="Union_3">      <descriptions/>      <viewAttributes>        <viewAttribute id   |
+|17,201 |="AC_LEDGER" transparentFilter="false"/>        <viewAttribute id="FISCYEAR" transparentFilter="fal |
+|17,301 |se"/>        <viewAttribute id="FISCPER3" transparentFilter="false"/>        <viewAttribute id="CO  |
+|17,401 |MP_CODE" transparentFilter="false"/>        <viewAttribute id="AC_DOC_NR" transparentFilter="false" |
+|17,501 |/>        <viewAttribute id="GL_ACCOUNT" transparentFilter="false"/>        <viewAttribute id="DEB  |
+|17,601 |_CRE_LC" transparentFilter="false"/>        <viewAttribute id="CO_AREA" transparentFilter="false"/> |
+|17,701 |        <viewAttribute id="PROFIT_CTR" transparentFilter="false"/>        <viewAttribute id="AC_DO  |
+|17,801 |C_TYP" transparentFilter="false"/>        <viewAttribute id="FISCPER" transparentFilter="false"/>   |
+|17,901 |       <viewAttribute id="SOURCE" transparentFilter="false"/>        <viewAttribute id="POSTXT" tra |
+|18,001 |nsparentFilter="false"/>        <viewAttribute id="COSTCENTER" transparentFilter="false"/>          |
+|18,101 |<viewAttribute id="AC_DOC_LN" transparentFilter="false"/>        <viewAttribute id="PSM_AWKEY" tran |
+|18,201 |sparentFilter="false"/>      </viewAttributes>      <calculatedViewAttributes/>      <input empty   |
+|18,301 |UnionBehavior="NO_ROW" node="#Join_2">        <mapping xsi:type="Calculation:AttributeMapping" targ |
+|18,401 |et="AC_LEDGER" source="AC_LEDGER"/>        <mapping xsi:type="Calculation:AttributeMapping" target= |
+|18,501 |"FISCYEAR" source="FISCYEAR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="FISC |
+|18,601 |PER3" source="FISCPER3"/>        <mapping xsi:type="Calculation:AttributeMapping" target="COMP_CODE |
+|18,701 |" source="COMP_CODE"/>        <mapping xsi:type="Calculation:AttributeMapping" target="AC_DOC_NR" s |
+|18,801 |ource="AC_DOC_NR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="GL_ACCOUNT" sou |
+|18,901 |rce="GL_ACCOUNT"/>        <mapping xsi:type="Calculation:AttributeMapping" target="DEB_CRE_LC" sour |
+|19,001 |ce="DEB_CRE_LC"/>        <mapping xsi:type="Calculation:AttributeMapping" target="CO_AREA" source=" |
+|19,101 |CO_AREA"/>        <mapping xsi:type="Calculation:AttributeMapping" target="PROFIT_CTR" source="PROF |
+|19,201 |IT_CTR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="AC_DOC_TYP" source="AC_DO |
+|19,301 |C_TYP"/>        <mapping xsi:type="Calculation:AttributeMapping" target="FISCPER" source="FISCPER"/ |
+|19,401 |>        <mapping xsi:type="Calculation:AttributeMapping" target="SOURCE" source="SOURCE"/>         |
+|19,501 | <mapping xsi:type="Calculation:AttributeMapping" target="POSTXT" source="POSTXT"/>        <mapping |
+|19,601 | xsi:type="Calculation:AttributeMapping" target="COSTCENTER" source="COSTCENTER"/>        <mapping  |
+|19,701 |xsi:type="Calculation:AttributeMapping" target="AC_DOC_LN" source="AC_DOC_LN"/>        <mapping xsi |
+|19,801 |:type="Calculation:AttributeMapping" target="PSM_AWKEY" source="PSM_AWKEY"/>      </input>      <i  |
+|19,901 |nput emptyUnionBehavior="NO_ROW" node="#Join_6">        <mapping xsi:type="Calculation:AttributeMap |
+|20,001 |ping" target="AC_LEDGER" source="AC_LEDGER"/>        <mapping xsi:type="Calculation:AttributeMappin |
+|20,101 |g" target="FISCYEAR" source="FISCYEAR"/>        <mapping xsi:type="Calculation:AttributeMapping" ta |
+|20,201 |rget="FISCPER3" source="FISCPER3"/>        <mapping xsi:type="Calculation:AttributeMapping" target= |
+|20,301 |"COMP_CODE" source="COMP_CODE"/>        <mapping xsi:type="Calculation:AttributeMapping" target="AC |
+|20,401 |_DOC_NR" source="AC_DOC_NR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="GL_AC |
+|20,501 |COUNT" source="GL_ACCOUNT"/>        <mapping xsi:type="Calculation:AttributeMapping" target="DEB_CR |
+|20,601 |E_LC" source="DEB_CRE_LC"/>        <mapping xsi:type="Calculation:AttributeMapping" target="CO_AREA |
+|20,701 |" source="CO_AREA"/>        <mapping xsi:type="Calculation:AttributeMapping" target="PROFIT_CTR" so |
+|20,801 |urce="PROFIT_CTR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="AC_DOC_TYP" sou |
+|20,901 |rce="AC_DOC_TYP"/>        <mapping xsi:type="Calculation:AttributeMapping" target="FISCPER" source= |
+|21,001 |"FISCPER"/>        <mapping xsi:type="Calculation:AttributeMapping" target="SOURCE" source="SOURCE" |
+|21,101 |/>        <mapping xsi:type="Calculation:AttributeMapping" target="POSTXT" source="POSTXT"/>        |
+|21,201 |  <mapping xsi:type="Calculation:AttributeMapping" target="COSTCENTER" source="COSTCENTER"/>        |
+|21,301 | <mapping xsi:type="Calculation:AttributeMapping" target="AC_DOC_LN" source="AC_DOC_LN"/>        <m |
+|21,401 |apping xsi:type="Calculation:AttributeMapping" target="PSM_AWKEY" source="PSM_AWKEY"/>      </input |
+|21,501 |>    </calculationView>    <calculationView xsi:type="Calculation:ProjectionView" id="FI">      <   |
+|21,601 |descriptions/>      <viewAttributes>        <viewAttribute id="AC_LEDGER" transparentFilter="false  |
+|21,701 |"/>        <viewAttribute id="FISCYEAR" transparentFilter="false"/>        <viewAttribute id="FISC  |
+|21,801 |PER3" transparentFilter="false"/>        <viewAttribute id="COMP_CODE" transparentFilter="false"/>  |
+|21,901 |        <viewAttribute id="AC_DOC_NR" transparentFilter="false"/>        <viewAttribute id="GL_ACCO |
+|22,001 |UNT" transparentFilter="false"/>        <viewAttribute id="DEB_CRE_LC" transparentFilter="false"/>  |
+|22,101 |        <viewAttribute id="CO_AREA" transparentFilter="false"/>        <viewAttribute id="PROFIT_CT |
+|22,201 |R" transparentFilter="false"/>        <viewAttribute id="AC_DOC_TYP" transparentFilter="false"/>    |
+|22,301 |      <viewAttribute id="FISCPER" transparentFilter="false"/>        <viewAttribute id="SOURCE" tra |
+|22,401 |nsparentFilter="false">          <filter xsi:type="AccessControl:SingleValueFilter" including="true |
+|22,501 |" value="FI"/>        </viewAttribute>        <viewAttribute id="POSTXT" transparentFilter="false"  |
+|22,601 |/>        <viewAttribute id="COSTCENTER" transparentFilter="false"/>        <viewAttribute id="SOU  |
+|22,701 |RCE_1" transparentFilter="false"/>      </viewAttributes>      <calculatedViewAttributes/>      <   |
+|22,801 |input node="#Union_3">        <mapping xsi:type="Calculation:AttributeMapping" target="AC_LEDGER" s |
+|22,901 |ource="AC_LEDGER"/>        <mapping xsi:type="Calculation:AttributeMapping" target="FISCYEAR" sourc |
+|23,001 |e="FISCYEAR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="FISCPER3" source="FI |
+|23,101 |SCPER3"/>        <mapping xsi:type="Calculation:AttributeMapping" target="COMP_CODE" source="COMP_C |
+|23,201 |ODE"/>        <mapping xsi:type="Calculation:AttributeMapping" target="AC_DOC_NR" source="AC_DOC_NR |
+|23,301 |"/>        <mapping xsi:type="Calculation:AttributeMapping" target="GL_ACCOUNT" source="GL_ACCOUNT" |
+|23,401 |/>        <mapping xsi:type="Calculation:AttributeMapping" target="DEB_CRE_LC" source="DEB_CRE_LC"/ |
+|23,501 |>        <mapping xsi:type="Calculation:AttributeMapping" target="CO_AREA" source="CO_AREA"/>       |
+|23,601 |   <mapping xsi:type="Calculation:AttributeMapping" target="PROFIT_CTR" source="PROFIT_CTR"/>       |
+|23,701 |  <mapping xsi:type="Calculation:AttributeMapping" target="AC_DOC_TYP" source="AC_DOC_TYP"/>        |
+|23,801 | <mapping xsi:type="Calculation:AttributeMapping" target="FISCPER" source="FISCPER"/>        <mappi |
+|23,901 |ng xsi:type="Calculation:AttributeMapping" target="SOURCE" source="SOURCE"/>        <mapping xsi:ty |
+|24,001 |pe="Calculation:AttributeMapping" target="POSTXT" source="POSTXT"/>        <mapping xsi:type="Calcu |
+|24,101 |lation:AttributeMapping" target="COSTCENTER" source="COSTCENTER"/>        <mapping xsi:type="Calcul |
+|24,201 |ation:AttributeMapping" target="SOURCE_1" source="SOURCE"/>      </input>    </calculationView>     |
+|24,301 |  <calculationView xsi:type="Calculation:ProjectionView" id="COPA">      <descriptions/>      <vie  |
+|24,401 |wAttributes>        <viewAttribute id="AC_LEDGER" transparentFilter="false"/>        <viewAttribut  |
+|24,501 |e id="FISCYEAR" transparentFilter="false"/>        <viewAttribute id="FISCPER3" transparentFilter=" |
+|24,601 |false"/>        <viewAttribute id="COMP_CODE" transparentFilter="false"/>        <viewAttribute id  |
+|24,701 |="AC_DOC_NR" transparentFilter="false"/>        <viewAttribute id="GL_ACCOUNT" transparentFilter="f |
+|24,801 |alse"/>        <viewAttribute id="DEB_CRE_LC" transparentFilter="false"/>        <viewAttribute id  |
+|24,901 |="CO_AREA" transparentFilter="false"/>        <viewAttribute id="PROFIT_CTR" transparentFilter="fal |
+|25,001 |se"/>        <viewAttribute id="AC_DOC_TYP" transparentFilter="false"/>        <viewAttribute id="  |
+|25,101 |FISCPER" transparentFilter="false"/>        <viewAttribute id="SOURCE" transparentFilter="false">   |
+|25,201 |         <filter xsi:type="AccessControl:SingleValueFilter" including="true" value="COPA"/>         |
+|25,301 |</viewAttribute>        <viewAttribute id="COSTCENTER" transparentFilter="false"/>        <viewAtt  |
+|25,401 |ribute id="POSTXT" transparentFilter="false"/>        <viewAttribute id="AC_DOC_LN" transparentFilt |
+|25,501 |er="false"/>        <viewAttribute id="PSM_AWKEY" transparentFilter="false"/>      </viewAttribute  |
+|25,601 |s>      <calculatedViewAttributes/>      <input node="#Union_3">        <mapping xsi:type="Calcul   |
+|25,701 |ation:AttributeMapping" target="AC_LEDGER" source="AC_LEDGER"/>        <mapping xsi:type="Calculati |
+|25,801 |on:AttributeMapping" target="FISCYEAR" source="FISCYEAR"/>        <mapping xsi:type="Calculation:At |
+|25,901 |tributeMapping" target="FISCPER3" source="FISCPER3"/>        <mapping xsi:type="Calculation:Attribu |
+|26,001 |teMapping" target="COMP_CODE" source="COMP_CODE"/>        <mapping xsi:type="Calculation:AttributeM |
+|26,101 |apping" target="AC_DOC_NR" source="AC_DOC_NR"/>        <mapping xsi:type="Calculation:AttributeMapp |
+|26,201 |ing" target="GL_ACCOUNT" source="GL_ACCOUNT"/>        <mapping xsi:type="Calculation:AttributeMappi |
+|26,301 |ng" target="DEB_CRE_LC" source="DEB_CRE_LC"/>        <mapping xsi:type="Calculation:AttributeMappin |
+|26,401 |g" target="CO_AREA" source="CO_AREA"/>        <mapping xsi:type="Calculation:AttributeMapping" targ |
+|26,501 |et="PROFIT_CTR" source="PROFIT_CTR"/>        <mapping xsi:type="Calculation:AttributeMapping" targe |
+|26,601 |t="AC_DOC_TYP" source="AC_DOC_TYP"/>        <mapping xsi:type="Calculation:AttributeMapping" target |
+|26,701 |="FISCPER" source="FISCPER"/>        <mapping xsi:type="Calculation:AttributeMapping" target="SOURC |
+|26,801 |E" source="SOURCE"/>        <mapping xsi:type="Calculation:AttributeMapping" target="COSTCENTER" so |
+|26,901 |urce="COSTCENTER"/>        <mapping xsi:type="Calculation:AttributeMapping" target="POSTXT" source= |
+|27,001 |"POSTXT"/>        <mapping xsi:type="Calculation:AttributeMapping" target="AC_DOC_LN" source="AC_DO |
+|27,101 |C_LN"/>        <mapping xsi:type="Calculation:AttributeMapping" target="PSM_AWKEY" source="PSM_AWKE |
+|27,201 |Y"/>      </input>    </calculationView>    <calculationView xsi:type="Calculation:ProjectionView   |
+|27,301 |" id="VRGAR_F">      <descriptions/>      <viewAttributes>        <viewAttribute id="PALEDGER">     |
+|27,401 |         <filter xsi:type="AccessControl:SingleValueFilter" including="true" value="01"/>        </ |
+|27,501 |viewAttribute>        <viewAttribute id="VRGAR">          <filter xsi:type="AccessControl:SingleVa  |
+|27,601 |lueFilter" including="true" value="F"/>        </viewAttribute>        <viewAttribute id="PERIO"/>  |
+|27,701 |        <viewAttribute id="RBELN"/>        <viewAttribute id="KSTAR"/>        <viewAttribute id="   |
+|27,801 |BUKRS"/>        <viewAttribute id="GJAHR">          <filter xsi:type="AccessControl:SingleValueFil  |
+|27,901 |ter" including="true" value="$$IP_YEAR$$"/>        </viewAttribute>        <viewAttribute id="WW20  |
+|28,001 |7"/>        <viewAttribute id="WW220"/>        <viewAttribute id="WW223"/>        <viewAttribute    |
+|28,101 |id="WW214"/>        <viewAttribute id="ARTNR"/>        <viewAttribute id="KOKRS"/>        <viewAt   |
+|28,201 |tribute id="WERKS"/>        <viewAttribute id="VKORG"/>        <viewAttribute id="VTWEG"/>          |
+|28,301 | <viewAttribute id="SPART"/>        <viewAttribute id="PRCTR"/>        <viewAttribute id="BELNR"/>  |
+|28,401 |        <viewAttribute id="KNDNR"/>        <viewAttribute id="PERDE">          <filter xsi:type="   |
+|28,501 |AccessControl:SingleValueFilter" including="true" value="$$IP_PERIOD$$"/>        </viewAttribute>   |
+|28,601 |       <viewAttribute id="KMVKBU"/>        <viewAttribute id="WW233"/>        <viewAttribute id="W  |
+|28,701 |W237"/>        <viewAttribute id="RPOSN"/>        <viewAttribute id="CA_COPA_VF_SUM"/>        <vi   |
+|28,801 |ewAttribute id="KUNWE"/>      </viewAttributes>      <calculatedViewAttributes>        <calculate   |
+|28,901 |dViewAttribute datatype="NVARCHAR" id="PERIOD" length="3" expressionLanguage="COLUMN_ENGINE">       |
+|29,001 |    <formula>rightstr(&quot;PERIO&quot;,3)</formula>        </calculatedViewAttribute>      </calc  |
+|29,101 |ulatedViewAttributes>      <input node="#ZJ_SUPPORT_FEE_CF_TYPE_F_001">        <mapping xsi:type="  |
+|29,201 |Calculation:AttributeMapping" target="PALEDGER" source="PALEDGER"/>        <mapping xsi:type="Calcu |
+|29,301 |lation:AttributeMapping" target="VRGAR" source="VRGAR"/>        <mapping xsi:type="Calculation:Attr |
+|29,401 |ibuteMapping" target="PERIO" source="PERIO"/>        <mapping xsi:type="Calculation:AttributeMappin |
+|29,501 |g" target="RBELN" source="RBELN"/>        <mapping xsi:type="Calculation:AttributeMapping" target=" |
+|29,601 |KSTAR" source="KSTAR"/>        <mapping xsi:type="Calculation:AttributeMapping" target="BUKRS" sour |
+|29,701 |ce="BUKRS"/>        <mapping xsi:type="Calculation:AttributeMapping" target="GJAHR" source="GJAHR"/ |
+|29,801 |>        <mapping xsi:type="Calculation:AttributeMapping" target="WW207" source="WW207"/>        <  |
+|29,901 |mapping xsi:type="Calculation:AttributeMapping" target="WW220" source="WW220"/>        <mapping xsi |
+|30,001 |:type="Calculation:AttributeMapping" target="WW223" source="WW223"/>        <mapping xsi:type="Calc |
+|30,101 |ulation:AttributeMapping" target="WW214" source="WW214"/>        <mapping xsi:type="Calculation:Att |
+|30,201 |ributeMapping" target="ARTNR" source="ARTNR"/>        <mapping xsi:type="Calculation:AttributeMappi |
+|30,301 |ng" target="KOKRS" source="KOKRS"/>        <mapping xsi:type="Calculation:AttributeMapping" target= |
+|30,401 |"WERKS" source="WERKS"/>        <mapping xsi:type="Calculation:AttributeMapping" target="VKORG" sou |
+|30,501 |rce="VKORG"/>        <mapping xsi:type="Calculation:AttributeMapping" target="VTWEG" source="VTWEG" |
+|30,601 |/>        <mapping xsi:type="Calculation:AttributeMapping" target="SPART" source="SPART"/>          |
+|30,701 |<mapping xsi:type="Calculation:AttributeMapping" target="PRCTR" source="PRCTR"/>        <mapping xs |
+|30,801 |i:type="Calculation:AttributeMapping" target="BELNR" source="BELNR"/>        <mapping xsi:type="Cal |
+|30,901 |culation:AttributeMapping" target="KNDNR" source="KNDNR"/>        <mapping xsi:type="Calculation:At |
+|31,001 |tributeMapping" target="PERDE" source="PERDE"/>        <mapping xsi:type="Calculation:AttributeMapp |
+|31,101 |ing" target="KMVKBU" source="KMVKBU"/>        <mapping xsi:type="Calculation:AttributeMapping" targ |
+|31,201 |et="WW233" source="WW233"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW237"  |
+|31,301 |source="WW237"/>        <mapping xsi:type="Calculation:AttributeMapping" target="RPOSN" source="RPO |
+|31,401 |SN"/>        <mapping xsi:type="Calculation:AttributeMapping" target="CA_COPA_VF_SUM" source="CA_CO |
+|31,501 |PA_VF_SUM"/>        <mapping xsi:type="Calculation:AttributeMapping" target="KUNWE" source="KUNWE"/ |
+|31,601 |>      </input>    </calculationView>    <calculationView xsi:type="Calculation:ProjectionView" i   |
+|31,701 |d="Projection_13">      <descriptions/>      <viewAttributes>        <viewAttribute id="WW207"/>    |
+|31,801 |        <viewAttribute id="WW220"/>        <viewAttribute id="WW223"/>        <viewAttribute id="W  |
+|31,901 |W214"/>        <viewAttribute id="ARTNR"/>        <viewAttribute id="KOKRS"/>        <viewAttribu   |
+|32,001 |te id="WERKS"/>        <viewAttribute id="VKORG"/>        <viewAttribute id="VTWEG"/>        <vie   |
+|32,101 |wAttribute id="SPART"/>        <viewAttribute id="PRCTR"/>        <viewAttribute id="RBELN"/>       |
+|32,201 |    <viewAttribute id="BELNR"/>        <viewAttribute id="KNDNR"/>        <viewAttribute id="KMVKB  |
+|32,301 |U"/>        <viewAttribute id="WW233"/>        <viewAttribute id="WW237"/>        <viewAttribute    |
+|32,401 |id="PERIO"/>        <viewAttribute id="KSTAR"/>        <viewAttribute id="BUKRS"/>        <viewAt   |
+|32,501 |tribute id="RPOSN"/>        <viewAttribute id="CA_COPA_VF_SUM"/>        <viewAttribute id="KUNWE"/  |
+|32,601 |>      </viewAttributes>      <calculatedViewAttributes/>      <input node="#VRGAR_F">        <m    |
+|32,701 |apping xsi:type="Calculation:AttributeMapping" target="WW207" source="WW207"/>        <mapping xsi: |
+|32,801 |type="Calculation:AttributeMapping" target="WW220" source="WW220"/>        <mapping xsi:type="Calcu |
+|32,901 |lation:AttributeMapping" target="WW223" source="WW223"/>        <mapping xsi:type="Calculation:Attr |
+|33,001 |ibuteMapping" target="WW214" source="WW214"/>        <mapping xsi:type="Calculation:AttributeMappin |
+|33,101 |g" target="ARTNR" source="ARTNR"/>        <mapping xsi:type="Calculation:AttributeMapping" target=" |
+|33,201 |KOKRS" source="KOKRS"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WERKS" sour |
+|33,301 |ce="WERKS"/>        <mapping xsi:type="Calculation:AttributeMapping" target="VKORG" source="VKORG"/ |
+|33,401 |>        <mapping xsi:type="Calculation:AttributeMapping" target="VTWEG" source="VTWEG"/>        <  |
+|33,501 |mapping xsi:type="Calculation:AttributeMapping" target="SPART" source="SPART"/>        <mapping xsi |
+|33,601 |:type="Calculation:AttributeMapping" target="PRCTR" source="PRCTR"/>        <mapping xsi:type="Calc |
+|33,701 |ulation:AttributeMapping" target="RBELN" source="RBELN"/>        <mapping xsi:type="Calculation:Att |
+|33,801 |ributeMapping" target="BELNR" source="BELNR"/>        <mapping xsi:type="Calculation:AttributeMappi |
+|33,901 |ng" target="KNDNR" source="KNDNR"/>        <mapping xsi:type="Calculation:AttributeMapping" target= |
+|34,001 |"KMVKBU" source="KMVKBU"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW233" s |
+|34,101 |ource="WW233"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW237" source="WW23 |
+|34,201 |7"/>        <mapping xsi:type="Calculation:AttributeMapping" target="PERIO" source="PERIO"/>        |
+|34,301 |  <mapping xsi:type="Calculation:AttributeMapping" target="KSTAR" source="KSTAR"/>        <mapping  |
+|34,401 |xsi:type="Calculation:AttributeMapping" target="BUKRS" source="BUKRS"/>        <mapping xsi:type="C |
+|34,501 |alculation:AttributeMapping" target="RPOSN" source="RPOSN"/>        <mapping xsi:type="Calculation: |
+|34,601 |AttributeMapping" target="CA_COPA_VF_SUM" source="CA_COPA_VF_SUM"/>        <mapping xsi:type="Calcu |
+|34,701 |lation:AttributeMapping" target="KUNWE" source="KUNWE"/>      </input>    </calculationView>    <   |
+|34,801 |calculationView xsi:type="Calculation:UnionView" id="Union_4">      <descriptions/>      <viewAttr  |
+|34,901 |ibutes>        <viewAttribute id="WW207"/>        <viewAttribute id="WW220"/>        <viewAttribu   |
+|35,001 |te id="WW223"/>        <viewAttribute id="WW214"/>        <viewAttribute id="ARTNR"/>        <vie   |
+|35,101 |wAttribute id="KOKRS"/>        <viewAttribute id="WERKS"/>        <viewAttribute id="VKORG"/>       |
+|35,201 |    <viewAttribute id="VTWEG"/>        <viewAttribute id="SPART"/>        <viewAttribute id="PRCTR  |
+|35,301 |"/>        <viewAttribute id="RBELN"/>        <viewAttribute id="BELNR"/>        <viewAttribute i   |
+|35,401 |d="KNDNR"/>        <viewAttribute id="KMVKBU"/>        <viewAttribute id="WW233"/>        <viewAt   |
+|35,501 |tribute id="WW237"/>        <viewAttribute id="PERIO"/>        <viewAttribute id="KSTAR"/>          |
+|35,601 | <viewAttribute id="BUKRS"/>        <viewAttribute id="RPOSN"/>        <viewAttribute id="CA_COPA_  |
+|35,701 |VF_SUM"/>        <viewAttribute id="KUNWE" transparentFilter="false"/>      </viewAttributes>       |
+|35,801 |  <calculatedViewAttributes/>      <input emptyUnionBehavior="NO_ROW" node="#Projection_13">        |
+|35,901 |  <mapping xsi:type="Calculation:AttributeMapping" target="WW207" source="WW207"/>        <mapping  |
+|36,001 |xsi:type="Calculation:AttributeMapping" target="WW220" source="WW220"/>        <mapping xsi:type="C |
+|36,101 |alculation:AttributeMapping" target="WW223" source="WW223"/>        <mapping xsi:type="Calculation: |
+|36,201 |AttributeMapping" target="WW214" source="WW214"/>        <mapping xsi:type="Calculation:AttributeMa |
+|36,301 |pping" target="ARTNR" source="ARTNR"/>        <mapping xsi:type="Calculation:AttributeMapping" targ |
+|36,401 |et="KOKRS" source="KOKRS"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WERKS"  |
+|36,501 |source="WERKS"/>        <mapping xsi:type="Calculation:AttributeMapping" target="VKORG" source="VKO |
+|36,601 |RG"/>        <mapping xsi:type="Calculation:AttributeMapping" target="VTWEG" source="VTWEG"/>       |
+|36,701 |   <mapping xsi:type="Calculation:AttributeMapping" target="SPART" source="SPART"/>        <mapping |
+|36,801 | xsi:type="Calculation:AttributeMapping" target="PRCTR" source="PRCTR"/>        <mapping xsi:type=" |
+|36,901 |Calculation:AttributeMapping" target="RBELN" source="RBELN"/>        <mapping xsi:type="Calculation |
+|37,001 |:AttributeMapping" target="BELNR" source="BELNR"/>        <mapping xsi:type="Calculation:AttributeM |
+|37,101 |apping" target="KNDNR" source="KNDNR"/>        <mapping xsi:type="Calculation:AttributeMapping" tar |
+|37,201 |get="KMVKBU" source="KMVKBU"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW23 |
+|37,301 |3" source="WW233"/>        <mapping xsi:type="Calculation:AttributeMapping" target="WW237" source=" |
+|37,401 |WW237"/>        <mapping xsi:type="Calculation:AttributeMapping" target="PERIO" source="PERIO"/>    |
+|37,501 |      <mapping xsi:type="Calculation:AttributeMapping" target="KSTAR" source="KSTAR"/>        <mapp |
+|37,601 |ing xsi:type="Calculation:AttributeMapping" target="BUKRS" source="BUKRS"/>        <mapping xsi:typ |
+|37,701 |e="Calculation:AttributeMapping" target="RPOSN" source="RPOSN"/>        <mapping xsi:type="Calculat |
+|37,801 |ion:AttributeMapping" target="CA_COPA_VF_SUM" source="CA_COPA_VF_SUM"/>        <mapping xsi:type="C |
+|37,901 |alculation:AttributeMapping" target="KUNWE" source="KUNWE"/>      </input>    </calculationView>    |
+|38,001 |   <calculationView xsi:type="Calculation:ProjectionView" id="Proj_1" filterExpressionLanguage="COLU|
+|38,101 |MN_ENGINE">      <descriptions/>      <viewAttributes>        <viewAttribute id="AC_LEDGER" trans   |
+|38,201 |parentFilter="false"/>        <viewAttribute id="FISCYEAR" transparentFilter="false"/>        <vie  |
+|38,301 |wAttribute id="FISCPER3" transparentFilter="false"/>        <viewAttribute id="COMP_CODE" transpare |
+|38,401 |ntFilter="false"/>        <viewAttribute id="AC_DOC_NR" transparentFilter="false"/>        <viewAt  |
+|38,501 |tribute id="GL_ACCOUNT" transparentFilter="false"/>        <viewAttribute id="DEB_CRE_LC" transpare |
+|38,601 |ntFilter="false"/>        <viewAttribute id="CO_AREA" transparentFilter="false"/>        <viewAttr  |
+|38,701 |ibute id="PROFIT_CTR" transparentFilter="false"/>        <viewAttribute id="AC_DOC_TYP" transparent |
+|38,801 |Filter="false"/>        <viewAttribute id="FISCPER" transparentFilter="false"/>        <viewAttrib  |
+|38,901 |ute id="SOURCE" transparentFilter="false"/>        <viewAttribute id="COSTCENTER" transparentFilter |
+|39,001 |="false"/>        <viewAttribute id="POSTXT" transparentFilter="false"/>        <viewAttribute id=  |
+|39,101 |"AC_DOC_LN" transparentFilter="false"/>        <viewAttribute id="PSM_AWKEY" transparentFilter="fal |
+|39,201 |se"/>      </viewAttributes>      <calculatedViewAttributes/>      <input node="#COPA">        <    |
+|39,301 |mapping xsi:type="Calculation:AttributeMapping" target="AC_LEDGER" source="AC_LEDGER"/>        <map |
+|39,401 |ping xsi:type="Calculation:AttributeMapping" target="FISCYEAR" source="FISCYEAR"/>        <mapping  |
+|39,501 |xsi:type="Calculation:AttributeMapping" target="FISCPER3" source="FISCPER3"/>        <mapping xsi:t |
+|39,601 |ype="Calculation:AttributeMapping" target="COMP_CODE" source="COMP_CODE"/>        <mapping xsi:type |
+|39,701 |="Calculation:AttributeMapping" target="AC_DOC_NR" source="AC_DOC_NR"/>        <mapping xsi:type="C |
+|39,801 |alculation:AttributeMapping" target="GL_ACCOUNT" source="GL_ACCOUNT"/>        <mapping xsi:type="Ca |
+|39,901 |lculation:AttributeMapping" target="DEB_CRE_LC" source="DEB_CRE_LC"/>        <mapping xsi:type="Cal |
+|40,001 |culation:AttributeMapping" target="CO_AREA" source="CO_AREA"/>        <mapping xsi:type="Calculatio |
+|40,101 |n:AttributeMapping" target="PROFIT_CTR" source="PROFIT_CTR"/>        <mapping xsi:type="Calculation |
+|40,201 |:AttributeMapping" target="AC_DOC_TYP" source="AC_DOC_TYP"/>        <mapping xsi:type="Calculation: |
+|40,301 |AttributeMapping" target="FISCPER" source="FISCPER"/>        <mapping xsi:type="Calculation:Attribu |
+|40,401 |teMapping" target="SOURCE" source="SOURCE"/>        <mapping xsi:type="Calculation:AttributeMapping |
+|40,501 |" target="COSTCENTER" source="COSTCENTER"/>        <mapping xsi:type="Calculation:AttributeMapping" |
+|40,601 | target="POSTXT" source="POSTXT"/>        <mapping xsi:type="Calculation:AttributeMapping" target=" |
+|40,701 |AC_DOC_LN" source="AC_DOC_LN"/>        <mapping xsi:type="Calculation:AttributeMapping" target="PSM |
+|40,801 |_AWKEY" source="PSM_AWKEY"/>      </input>      <filter>(&quot;AC_DOC_TYP&quot; != 'AB')</filter>   |
+|40,901 |    </calculationView>    <calculationView xsi:type="Calculation:JoinView" id="Join_15" joinOrder=" |
+--------------------------------------------------------------------------------------------------------------
