@@ -1,5 +1,5 @@
 *----------------------------------------------------------------------*
-* Include          : /CCBJI/RUFIGLI_REP_SEL                            *
+* Include          : /CCBJI/RUFIGLI_SUPPFEE_SEL                            *
 * Description      : Selection screen                                  *
 * RICEF ID         : GAP-1000002273                                    *
 *----------------------------------------------------------------------*

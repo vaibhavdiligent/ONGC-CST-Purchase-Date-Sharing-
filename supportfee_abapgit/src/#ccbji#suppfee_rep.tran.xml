@@ -3,20 +3,20 @@
  <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
   <asx:values>
    <TSTC>
-    <TCODE>/CCBJI/RURGL_REPSUPP</TCODE>
-    <PGMNA>/CCBJI/RUFIGLR_REPORTING_SUPP</PGMNA>
+    <TCODE>/CCBJI/SUPPFEE_REP</TCODE>
+    <PGMNA>/CCBJI/RUFIGLR_SUPPFEE_REP</PGMNA>
     <DYPNO>1000</DYPNO>
     <CINFO>gA==</CINFO>
    </TSTC>
    <TSTCC>
-    <TCODE>/CCBJI/RURGL_REPSUPP</TCODE>
+    <TCODE>/CCBJI/SUPPFEE_REP</TCODE>
     <S_WEBGUI>1</S_WEBGUI>
     <S_PLATIN>X</S_PLATIN>
     <S_WIN32>X</S_WIN32>
    </TSTCC>
    <TSTCT>
     <SPRSL>E</SPRSL>
-    <TCODE>/CCBJI/RURGL_REPSUPP</TCODE>
+    <TCODE>/CCBJI/SUPPFEE_REP</TCODE>
     <TTEXT>Accounts PL support fee calculation</TTEXT>
    </TSTCT>
   </asx:values>

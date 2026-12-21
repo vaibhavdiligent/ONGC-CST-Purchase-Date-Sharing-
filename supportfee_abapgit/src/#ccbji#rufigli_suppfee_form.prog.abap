@@ -1,5 +1,5 @@
 *----------------------------------------------------------------------*
-* Include          : /CCBJI/RUFIGLI_REP_FORM                           *
+* Include          : /CCBJI/RUFIGLI_SUPPFEE_FORM                           *
 * Description      : Local application class                           *
 * RICEF ID         : GAP-1000002273                                    *
 *----------------------------------------------------------------------*

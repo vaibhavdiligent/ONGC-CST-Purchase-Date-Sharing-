@@ -1,5 +1,5 @@
 *----------------------------------------------------------------------*
-* Include          : /CCBJI/RUFIGLI_REP_TOP                            *
+* Include          : /CCBJI/RUFIGLI_SUPPFEE_TOP                            *
 * Description      : Types, global data and constants                  *
 * RICEF ID         : GAP-1000002273                                    *
 *----------------------------------------------------------------------*

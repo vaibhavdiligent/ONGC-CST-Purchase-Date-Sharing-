@@ -3,8 +3,8 @@
 
 | | |
 |---|---|
-| Program | `/CCBJI/RUFIGLR_REPORTING_SUPP` |
-| Transaction | `/CCBJI/RURGL_REPSUPP` (new) |
+| Program | `/CCBJI/RUFIGLR_SUPPFEE_REP` |
+| Transaction | `/CCBJI/SUPPFEE_REP` (new) |
 | RICEF | GAP-1000002273 |
 | Company code | 7827 (BJI) |
 | Package | `/CCBJI/SUPPFEE` (created manually in DEV) — every object in the `/CCBJI/` namespace, no Z or Y |
@@ -86,11 +86,11 @@ All objects come in one abapGit ZIP.
 
 | # | Object | Type | Purpose |
 |---|---|---|---|
-| 1 | `/CCBJI/RUFIGLR_REPORTING_SUPP` | Report | Main program, with local ABAP Unit test class |
-| 2 | `/CCBJI/RUFIGLI_REP_TOP` | Include | Types, data, constants |
-| 3 | `/CCBJI/RUFIGLI_REP_SEL` | Include | Selection screen, checks |
-| 4 | `/CCBJI/RUFIGLI_REP_FORM` | Include | Logic, ALV, run log |
-| 5 | `/CCBJI/RURGL_REPSUPP` | Transaction | Starts the report |
+| 1 | `/CCBJI/RUFIGLR_SUPPFEE_REP` | Report | Main program, with local ABAP Unit test class |
+| 2 | `/CCBJI/RUFIGLI_SUPPFEE_TOP` | Include | Types, data, constants |
+| 3 | `/CCBJI/RUFIGLI_SUPPFEE_SEL` | Include | Selection screen, checks |
+| 4 | `/CCBJI/RUFIGLI_SUPPFEE_FORM` | Include | Logic, ALV, run log |
+| 5 | `/CCBJI/SUPPFEE_REP` | Transaction | Starts the report |
 | 6 | `/CCBJI/CL_SUPFEE_DATA` | AMDP class | Database procedure (§5–§7); test include with unit tests |
 | 7 | `/CCBJI/S_SUPFEE_RESULT` | Structure | Summary / Detail line; fields of BW `ZSRTR_RESULT` |
 | 8 | `/CCBJI/S_SUPFEE_MONTH` | Structure | Monthly line; fields of BW `ZSRTR_MONTHRES` |
@@ -341,6 +341,7 @@ D-21 to D-30 of v1.4 stay valid except where replaced below.
 * D-41 Source assignment and mapping as in the BW views: document type table by account, mapping table as inner join.
 * D-42 Channel and bottler account texts in English, other texts in logon language (as BW).
 * D-44 GH lines of the FI flow take the item text of the original line (same document, account, cost center), so that the offset lands in the same detail row; RBELN of a GH line shows the GH document number.
+* D-45 Program, includes and transaction renamed (21.12.2026): the names first planned (`/CCBJI/RUFIGLR_REPORTING_SUPP`, `/CCBJI/RUFIGLI_REP_*`, transaction `/CCBJI/RURGL_REPSUPP`) already exist in the system for another CCBJI program. New names: program `/CCBJI/RUFIGLR_SUPPFEE_REP`, includes `/CCBJI/RUFIGLI_SUPPFEE_TOP` / `_SEL` / `_FORM`, transaction `/CCBJI/SUPPFEE_REP`.
 * D-43 Build details (21.12.2026): profit-center-from-cost-center rule applies to the COPA flow only; `/CCBJI/RTR_CC_BLART` falls back to GA GB GC GD GP GR GS GH when not maintained (message 014); `CE4JP00` row per segment = active row first, then highest sub-number; Summary drops rows with cost 0 (as BW), Monthly and Audit keep them (as BW).
 
 ## 15. Posting phase (deferred) — design kept

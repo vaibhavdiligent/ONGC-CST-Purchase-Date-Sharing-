@@ -3,7 +3,7 @@
  <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
   <asx:values>
    <PROGDIR>
-    <NAME>/CCBJI/RUFIGLR_REPORTING_SUPP</NAME>
+    <NAME>/CCBJI/RUFIGLR_SUPPFEE_REP</NAME>
     <STATE>A</STATE>
     <DTEFPS>U</DTEFPS>
     <UCCHECK>X</UCCHECK>
