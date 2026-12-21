@@ -200,7 +200,7 @@ Example (GAIL requirement): lifted 200 MT = 125 MT plant A + 75 MT plant B, elig
 | SIGN |   | CHAR 1 (`YCIS_GST_SIGN`, values + / −) | + invoice, − return |
 | ACTIVE |   | FLAG | X = used |
 
-Initial entries (GAIL 16.12.2026): `ZP01 10 + X`, `ZP06 20 + X`, `ZFST 10 + X`, `RE 10 − X`, `RE 20 − X`.
+Initial entries (GAIL 16.12.2026): `ZP01 10 + X`, `ZP06 20 + X`, `ZFST 20 + X` (GAIL 21.12.2026), `RE 10 − X`, `RE 20 − X`.
 **Not** ZP02/40 (stock transfer to CS). Further types/channels: SM30 only, no code change.
 ZP06 invoices carry the CS plant (51xx/52xx) – those plants must be allowed for 5000/10 (TVKWZ),
 else the L3 pre-check stops the order.
@@ -227,6 +227,9 @@ FORM `fill_gst_consent` (one KNA1 read for all listed customers, KATR10 = X). Ba
 | ORD_NETWR |   | `YCIS_GST_AMT` DEC 15,2 | Item net value SAP calculated |
 | ERNAM / ERDAT |   | ERNAM / ERDAT | Created by / on |
 | CN_DOC |   | VBELN_VF | G2 credit note of this plant (filled at L6) |
+| VTWEG |   | VTWEG | Distribution channel of this rebate order |
+| KVGR2 |   | KVGR2 | Customer group of the approval line (completes its key) |
+| MAIN_VBELN |   | VBELN_VA | Order stored on YCIS_APPRVL for the line; blank = Execute did not finish |
 
 ### 1B.4 ZCMU on a multi-item order – switch `GC_GST_CND_MODE` in the include
 | Value | Behaviour |
@@ -294,3 +297,26 @@ If PDR puts both plants in one business place, one G2 with 2 items is created �
 - Scheme description: new text table instead of the hard-coded REB_COND list (PE08, ZMIS, ZQIS,
   ZAMS, PE07, PE09, ZSTR … print empty today).
 - Plant lines are **not** printed (GAIL: not shown) – total only.
+
+### 1B.8 One rebate order per distribution channel (GAIL 21.12.2026)
+GAIL: C&F plants are allowed for sale only on channel 20; ZFST is channel 20. The rebate order of
+the CIS line is on channel 10, so a C&F plant cannot be an item of it. Decision: split by channel.
+
+- `gst_plant_split` gives each plant a channel: the channel of the approval line if TVKWZ allows the
+  plant for it, else the channel of the plant's invoices (largest quantity first). Item numbers
+  restart at 10 in each channel.
+- L3 (`create_order`): one ZP09 per channel (`gst_channels`, approval channel last). Header channel
+  and, in mode H, header ZCMU = share of that channel (`gst_group_values`). Each order gets its own
+  VBKD period and YRVA_REBATE row (share figures) and is committed at once.
+- Main order = order of the approval's channel, else the last one. Only the main order is on
+  YCIS_APPRVL / YCIS_APPRVL_GRD / CIS master; the others point to it through
+  YRVA_GST_PLSPLIT-MAIN_VBELN (`gst_split_link`, set when all channels are done). Remarks list all.
+- A later channel fails: the line stays at L3 with "Channel nn: <SAP message>"; the orders already
+  created keep MAIN_VBELN blank and are taken again by the next Execute (`gst_orders_pending`) if
+  their value still equals the channel share; otherwise they are set aside and named in Remarks.
+- L6: `gst_orders_get` returns main + other orders; all are checked (exists, no billing block),
+  the value check adds them up, one BAPI_BILLINGDOC_CREATEMULTIPLE call bills all, CN_DOC is
+  written per order.
+- L2, L4, L5 and YRVG052 show the main order only (unchanged programs).
+- Not verified in the system: ZP09 for sales area 5000/20 (TVAKZ), customer and REBATE(POLYMER)
+  for 5000/20. If missing, SAP's message appears with "Channel 20:".

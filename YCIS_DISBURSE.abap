@@ -853,7 +853,10 @@ FORM post_disbursement USING    ps_appr  TYPE ycis_apprvl
         lv_cndoc  TYPE vbeln_vf,
         lv_accd2  TYPE belnr_d,
         lv_accy2  TYPE gjahr,
-        lv_npost  TYPE string.
+        lv_npost  TYPE string,
+        lt_orders TYPE ty_t_gst_vbeln,
+        lv_order  TYPE vbeln_va,
+        lv_ordno  TYPE ycis_apprvl-order_no.
 
   CLEAR: p_ok, p_cndoc, p_accdoc, p_accyr, p_msg, pt_cndoc.
 *   need the L3 rebate order (ZP09) as the billing reference
@@ -868,22 +871,33 @@ FORM post_disbursement USING    ps_appr  TYPE ycis_apprvl
     p_accdoc = ps_appr-acc_doc.
     p_accyr  = ps_appr-acc_year.
     APPEND p_cndoc TO pt_cndoc.
-    PERFORM gst_cn_read USING ps_appr-order_no CHANGING pt_cndoc.
+    PERFORM gst_orders_get USING ps_appr-order_no CHANGING lt_orders.
+    LOOP AT lt_orders INTO lv_order.
+      lv_ordno = lv_order.
+      PERFORM gst_cn_read USING lv_ordno CHANGING pt_cndoc.
+    ENDLOOP.
     RETURN.
   ENDIF.
 
+*   GST plant split: a line can have one rebate order per distribution
+*   channel - all of them are checked and billed together
+  PERFORM gst_orders_get USING ps_appr-order_no CHANGING lt_orders.
+
 *   GAIL 23.11.2026: check the rebate order first - a missing order or a
 *   billing block on it is reported by name instead of a generic failure
-  SELECT SINGLE faksk FROM vbak INTO lv_faksk
-    WHERE vbeln = ps_appr-order_no.
-  IF sy-subrc <> 0.
-    p_msg = |Rebate order { ps_appr-order_no } not found (VBAK)|.
-    RETURN.
-  ENDIF.
-  IF lv_faksk IS NOT INITIAL.
-    p_msg = |Rebate order { ps_appr-order_no } has billing block { lv_faksk } - remove it (VA02 / V.23) and post again|.
-    RETURN.
-  ENDIF.
+  LOOP AT lt_orders INTO lv_order.
+    CLEAR lv_faksk.
+    SELECT SINGLE faksk FROM vbak INTO lv_faksk
+      WHERE vbeln = lv_order.
+    IF sy-subrc <> 0.
+      p_msg = |Rebate order { lv_order } not found (VBAK)|.
+      RETURN.
+    ENDIF.
+    IF lv_faksk IS NOT INITIAL.
+      p_msg = |Rebate order { lv_order } has billing block { lv_faksk } - remove it (VA02 / V.23) and post again|.
+      RETURN.
+    ENDIF.
+  ENDLOOP.
 
 *   GST plant split: a split order whose value is not the approved
 *   discount is never billed (include YRV_GST_PLANT_SPLIT)
@@ -892,12 +906,15 @@ FORM post_disbursement USING    ps_appr  TYPE ycis_apprvl
     RETURN.
   ENDIF.
 
-  ls_bill-salesorg   = ps_appr-sales_org.
-  ls_bill-ref_doc    = ps_appr-order_no.    " ZP09 credit-memo request
-  ls_bill-ref_doc_ca = 'C'.                 " order-related billing
-  ls_bill-doc_number = ps_appr-order_no.
-  ls_bill-bill_date  = sy-datum.            " billing/posting date = disbursement date
-  APPEND ls_bill TO lt_bill.
+  LOOP AT lt_orders INTO lv_order.
+    CLEAR ls_bill.
+    ls_bill-salesorg   = ps_appr-sales_org.
+    ls_bill-ref_doc    = lv_order.            " ZP09 credit-memo request
+    ls_bill-ref_doc_ca = 'C'.                 " order-related billing
+    ls_bill-doc_number = lv_order.
+    ls_bill-bill_date  = sy-datum.            " billing/posting date = disbursement date
+    APPEND ls_bill TO lt_bill.
+  ENDLOOP.
 
 *   CPC (24.09.2026): FULL automation - create the G2 Credit Note AND post it
 *   to accounting IMMEDIATELY. Posting to FI happens automatically provided the
@@ -949,7 +966,10 @@ FORM post_disbursement USING    ps_appr  TYPE ycis_apprvl
       APPEND ls_succ-bill_doc TO pt_cndoc.
     ENDIF.
   ENDLOOP.
-  PERFORM gst_cn_save USING ps_appr-order_no pt_cndoc.
+  LOOP AT lt_orders INTO lv_order.
+    lv_ordno = lv_order.
+    PERFORM gst_cn_save USING lv_ordno pt_cndoc.
+  ENDLOOP.
 
 *   read the accounting document posted for this billing document, so both
 *   numbers can be shown against the workflow (CPC 24.09.2026 pt.2).

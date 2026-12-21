@@ -47,6 +47,18 @@
 *& YRVA_GST_PLSPLIT-CN_DOC (FORM gst_cn_save) and read back by
 *& FORM gst_cn_read.
 *&
+*& One rebate order per distribution channel (GAIL 21.12.2026: C&F
+*& plants are allowed only for channel 20, the rebate order is on
+*& channel 10). Each plant gets a channel in FORM gst_plant_split: the
+*& channel of the approval line if the plant is allowed for it (TVKWZ),
+*& else the channel of the plant's invoices. L3 creates one ZP09 per
+*& channel. The order of the approval's channel (or, if there is none,
+*& the last one) is the MAIN order and is the one stored on YCIS_APPRVL;
+*& the others carry it in YRVA_GST_PLSPLIT-MAIN_VBELN. A row with a
+*& blank MAIN_VBELN belongs to a run that did not finish - the next
+*& Execute takes that order instead of creating a second one. L6 bills
+*& all orders of the line together (FORM gst_orders_get).
+*&
 *& Used by YCIS_EXECUTE (L3, FORM create_order) and YCIS_DISBURSE (L6).
 *& Needs tables
 *& YRVA_GST_BILTYP and YRVA_GST_PLSPLIT (GAIL_GST_CN_PHASE1_TECHNICAL_
@@ -69,10 +81,18 @@ TYPES: BEGIN OF ty_gst_split,
          target_qty TYPE p LENGTH 15 DECIMALS 3,   " part of TARGET_QTY
          cd_value   TYPE p LENGTH 15 DECIMALS 3,   " part of CD_VALUE
          posnr      TYPE posnr_va,
+         vtweg      TYPE vtweg,                    " channel of the order
        END OF ty_gst_split.
+TYPES: BEGIN OF ty_gst_order,
+         vtweg TYPE vtweg,
+         vbeln TYPE vbeln_va,
+       END OF ty_gst_order.
 TYPES: ty_t_gst_split TYPE STANDARD TABLE OF ty_gst_split WITH DEFAULT KEY,
        ty_t_gst_items TYPE STANDARD TABLE OF bapiitemin WITH DEFAULT KEY,
-       ty_t_gst_cndoc TYPE STANDARD TABLE OF vbeln_vf WITH DEFAULT KEY.
+       ty_t_gst_cndoc TYPE STANDARD TABLE OF vbeln_vf WITH DEFAULT KEY,
+       ty_t_gst_order TYPE STANDARD TABLE OF ty_gst_order WITH DEFAULT KEY,
+       ty_t_gst_vbeln TYPE STANDARD TABLE OF vbeln_va WITH DEFAULT KEY,
+       ty_t_gst_vtweg TYPE STANDARD TABLE OF vtweg WITH DEFAULT KEY.
 
 * Note for the Remarks of the YCIS_APPRVL line (set per order)
 DATA gv_gst_note TYPE string.
@@ -111,7 +131,18 @@ FORM gst_plant_split USING    ps_appr  TYPE ycis_apprvl
         lv_big    TYPE sy-tabix,
         lv_bigq   TYPE p LENGTH 13 DECIMALS 3,
         ls_split  TYPE ty_gst_split,
-        lv_cnt    TYPE i.
+        lv_cnt    TYPE i,
+        lv_pos    TYPE i,
+        lv_nchan  TYPE i,
+        lv_werks  TYPE werks_d,
+        lv_vtweg  TYPE vtweg.
+  TYPES: BEGIN OF lty_wv,
+           werks TYPE werks_d,
+           vtweg TYPE vtweg,
+           qty   TYPE p LENGTH 13 DECIMALS 3,
+         END OF lty_wv.
+  DATA: lt_wv TYPE STANDARD TABLE OF lty_wv,
+        ls_wv TYPE lty_wv.
   FIELD-SYMBOLS <ls_split> TYPE ty_gst_split.
 
   CLEAR: pt_split, pv_note.
@@ -201,6 +232,12 @@ FORM gst_plant_split USING    ps_appr  TYPE ycis_apprvl
     ELSE.
       ls_split-inv_qty = lv_qty.
       ls_split-net_qty = lv_qty.
+*     channel on which the plant sold (for the channel of its order)
+      CLEAR ls_wv.
+      ls_wv-werks = ls_item-werks.
+      ls_wv-vtweg = ls_item-vtweg.
+      ls_wv-qty   = lv_qty.
+      COLLECT ls_wv INTO lt_wv.
     ENDIF.
     COLLECT ls_split INTO pt_split.
   ENDLOOP.
@@ -242,12 +279,55 @@ FORM gst_plant_split USING    ps_appr  TYPE ycis_apprvl
     <ls_split>-cd_value   = <ls_split>-cd_value   + ps_appr-cd_value   - lv_sumc.
   ENDIF.
 
-* item numbers 10, 20, ...
+* 6. Distribution channel of each plant's rebate order: the channel of
+*    the approval line if the plant is allowed for it (TVKWZ), else the
+*    channel of the plant's invoices (largest quantity first). Nothing
+*    allowed: the approval's channel stays and FORM gst_plant_check
+*    names the plant.
+  SORT lt_wv BY werks ASCENDING qty DESCENDING.
   LOOP AT pt_split ASSIGNING <ls_split>.
+    <ls_split>-vtweg = ps_appr-distr_chan.
+    CLEAR lv_werks.
+    SELECT SINGLE werks FROM tvkwz
+      WHERE vkorg = @ps_appr-sales_org
+        AND vtweg = @ps_appr-distr_chan
+        AND werks = @<ls_split>-werks
+      INTO @lv_werks.
+    IF sy-subrc = 0.
+      CONTINUE.
+    ENDIF.
+    LOOP AT lt_wv INTO ls_wv WHERE werks = <ls_split>-werks.
+      CLEAR lv_werks.
+      SELECT SINGLE werks FROM tvkwz
+        WHERE vkorg = @ps_appr-sales_org
+          AND vtweg = @ls_wv-vtweg
+          AND werks = @ls_wv-werks
+        INTO @lv_werks.
+      IF sy-subrc = 0.
+        <ls_split>-vtweg = ls_wv-vtweg.
+        EXIT.
+      ENDIF.
+    ENDLOOP.
+  ENDLOOP.
+
+* item numbers 10, 20, ... within each channel (= within each order)
+  SORT pt_split BY vtweg werks.
+  CLEAR: lv_vtweg, lv_pos, lv_cnt, lv_nchan.
+  LOOP AT pt_split ASSIGNING <ls_split>.
+    IF lv_nchan = 0 OR <ls_split>-vtweg <> lv_vtweg.
+      lv_vtweg = <ls_split>-vtweg.
+      lv_nchan = lv_nchan + 1.
+      CLEAR lv_pos.
+    ENDIF.
     lv_cnt = lv_cnt + 1.
-    <ls_split>-posnr = lv_cnt * 10.
+    lv_pos = lv_pos + 1.
+    <ls_split>-posnr = lv_pos * 10.
   ENDLOOP.
   pv_note = |Plant split: { lv_cnt } plant(s)|.
+  IF lv_nchan > 1.
+    pv_note = |{ pv_note }, { lv_nchan } rebate orders (one per | &&
+              |distribution channel)|.
+  ENDIF.
 * invoices should reconcile with the scheme lifting (S922). A difference
 * usually means sales through a billing type / channel that is not in
 * YRVA_GST_BILTYP - say so on the line. Compared like with like: the
@@ -311,12 +391,12 @@ FORM gst_plant_check USING    ps_appr  TYPE ycis_apprvl
     CLEAR lv_werks.
     SELECT SINGLE werks FROM tvkwz
       WHERE vkorg = @ps_appr-sales_org
-        AND vtweg = @ps_appr-distr_chan
+        AND vtweg = @ls_split-vtweg
         AND werks = @ls_split-werks
       INTO @lv_werks.
     IF sy-subrc <> 0.
       lv_err = |{ lv_err }Plant { ls_split-werks }: not allowed for | &&
-               |{ ps_appr-sales_org }/{ ps_appr-distr_chan } (TVKWZ); |.
+               |{ ps_appr-sales_org }/{ ls_split-vtweg } (TVKWZ); |.
     ENDIF.
 *   3. plant has a business place (needed by billing for the GSTIN)
     CLEAR lv_bupla.
@@ -341,6 +421,7 @@ ENDFORM.                    "gst_plant_check
 *----------------------------------------------------------------------*
 FORM gst_fill_items USING    ps_appr      TYPE ycis_apprvl
                              pt_split     TYPE ty_t_gst_split
+                             pv_vtweg     TYPE vtweg
                     CHANGING pt_items     TYPE ty_t_gst_items
                              pv_hdr_clear TYPE c
                              pv_note      TYPE string.
@@ -352,7 +433,7 @@ FORM gst_fill_items USING    ps_appr      TYPE ycis_apprvl
 
   CLEAR: pt_items, pv_hdr_clear.
   lv_ok = 'X'.
-  LOOP AT pt_split INTO ls_split.
+  LOOP AT pt_split INTO ls_split WHERE vtweg = pv_vtweg.
     CLEAR ls_item.
     ls_item-itm_number = ls_split-posnr.
     ls_item-material   = ps_appr-material.
@@ -385,7 +466,9 @@ FORM gst_fill_items USING    ps_appr      TYPE ycis_apprvl
           MODIFY pt_items FROM ls_item.
         ENDIF.
       ENDLOOP.
-      pv_note = |{ pv_note }; item ZCMU not possible - header ZCMU used|.
+      IF pv_note NS 'item ZCMU not possible'.
+        pv_note = |{ pv_note }; item ZCMU not possible - header ZCMU used|.
+      ENDIF.
     ENDIF.
   ENDIF.
 ENDFORM.
@@ -400,6 +483,7 @@ ENDFORM.
 FORM gst_split_save USING    ps_appr  TYPE ycis_apprvl
                              pv_vbeln TYPE vbeln
                              pt_split TYPE ty_t_gst_split
+                             pv_vtweg TYPE vtweg
                     CHANGING pv_note  TYPE string.
   DATA: ls_row   TYPE yrva_gst_plsplit,
         ls_split TYPE ty_gst_split,
@@ -407,7 +491,7 @@ FORM gst_split_save USING    ps_appr  TYPE ycis_apprvl
         lv_diff  TYPE p LENGTH 15 DECIMALS 2,
         lv_bad   TYPE c LENGTH 1.
 
-  LOOP AT pt_split INTO ls_split.
+  LOOP AT pt_split INTO ls_split WHERE vtweg = pv_vtweg.
     CLEAR: ls_row, lv_netwr.
     SELECT SINGLE netwr FROM vbap
       WHERE vbeln = @pv_vbeln AND posnr = @ls_split-posnr
@@ -429,6 +513,9 @@ FORM gst_split_save USING    ps_appr  TYPE ycis_apprvl
     ls_row-ord_netwr   = lv_netwr.
     ls_row-ernam       = sy-uname.
     ls_row-erdat       = sy-datum.
+    ls_row-vtweg       = pv_vtweg.
+    ls_row-kvgr2       = ps_appr-kvgr2.
+    CLEAR ls_row-main_vbeln.          " set by gst_split_link at the end
     MODIFY yrva_gst_plsplit FROM ls_row.
 
     lv_diff = abs( lv_netwr ) - ls_split-amount.
@@ -437,10 +524,155 @@ FORM gst_split_save USING    ps_appr  TYPE ycis_apprvl
     ENDIF.
   ENDLOOP.
   IF lv_bad = 'X'.
-    pv_note = |{ pv_note }; CHECK: item values differ from plant split | &&
-              |(see YRVA_GST_PLSPLIT) - L6 will not post this order|.
+    IF pv_note NS 'CHECK: item values differ'.
+      pv_note = |{ pv_note }; CHECK: item values differ from plant split | &&
+                |(see YRVA_GST_PLSPLIT) - L6 will not post this order|.
+    ENDIF.
   ENDIF.
 ENDFORM.
+
+*&---------------------------------------------------------------------*
+*&      Form  gst_group_values   (figures of one channel = one order)
+*&---------------------------------------------------------------------*
+*  Returns a copy of the approval line that carries only the share of
+*  the plants of channel PV_VTWEG (quantities, amount, ZCMU value) and
+*  that channel as distribution channel. Used for the order header and
+*  for the rebate log of that order.
+*----------------------------------------------------------------------*
+FORM gst_group_values USING    ps_appr  TYPE ycis_apprvl
+                               pt_split TYPE ty_t_gst_split
+                               pv_vtweg TYPE vtweg
+                      CHANGING ps_part  TYPE ycis_apprvl.
+  DATA: ls_split TYPE ty_gst_split,
+        lv_netq  TYPE p LENGTH 13 DECIMALS 3,
+        lv_shrq  TYPE p LENGTH 13 DECIMALS 3,
+        lv_amt   TYPE p LENGTH 15 DECIMALS 2,
+        lv_tgt   TYPE p LENGTH 15 DECIMALS 3,
+        lv_cdv   TYPE p LENGTH 15 DECIMALS 3.
+
+  ps_part = ps_appr.
+  LOOP AT pt_split INTO ls_split WHERE vtweg = pv_vtweg.
+    lv_netq = lv_netq + ls_split-net_qty.
+    lv_shrq = lv_shrq + ls_split-share_qty.
+    lv_amt  = lv_amt  + ls_split-amount.
+    lv_tgt  = lv_tgt  + ls_split-target_qty.
+    lv_cdv  = lv_cdv  + ls_split-cd_value.
+  ENDLOOP.
+  ps_part-distr_chan = pv_vtweg.
+  ps_part-lft_qty    = lv_netq.
+  ps_part-elig_qty   = lv_shrq.
+  ps_part-rebate_val = lv_amt.
+  ps_part-target_qty = lv_tgt.
+  ps_part-cd_value   = lv_cdv.
+ENDFORM.                    "gst_group_values
+
+*&---------------------------------------------------------------------*
+*&      Form  gst_channels   (channels of a split, main channel last)
+*&---------------------------------------------------------------------*
+FORM gst_channels USING    ps_appr  TYPE ycis_apprvl
+                           pt_split TYPE ty_t_gst_split
+                  CHANGING pt_vtweg TYPE ty_t_gst_vtweg.
+  DATA: ls_split TYPE ty_gst_split,
+        lv_main  TYPE c LENGTH 1.
+
+  CLEAR pt_vtweg.
+  LOOP AT pt_split INTO ls_split.
+    IF ls_split-vtweg = ps_appr-distr_chan.
+      lv_main = 'X'.
+      CONTINUE.
+    ENDIF.
+    READ TABLE pt_vtweg WITH KEY table_line = ls_split-vtweg
+         TRANSPORTING NO FIELDS.
+    IF sy-subrc <> 0.
+      APPEND ls_split-vtweg TO pt_vtweg.
+    ENDIF.
+  ENDLOOP.
+  SORT pt_vtweg.
+  IF lv_main = 'X'.
+    APPEND ps_appr-distr_chan TO pt_vtweg.
+  ENDIF.
+ENDFORM.                    "gst_channels
+
+*&---------------------------------------------------------------------*
+*&      Form  gst_orders_pending   (orders of a run that did not finish)
+*&---------------------------------------------------------------------*
+*  Orders already created for this approval line by an Execute that
+*  stopped before all channels were done (MAIN_VBELN still blank). They
+*  are used again, so no channel gets a second order.
+*----------------------------------------------------------------------*
+FORM gst_orders_pending USING    ps_appr  TYPE ycis_apprvl
+                        CHANGING pt_order TYPE ty_t_gst_order.
+  DATA: lt_ps    TYPE STANDARD TABLE OF yrva_gst_plsplit,
+        ls_ps    TYPE yrva_gst_plsplit,
+        ls_order TYPE ty_gst_order,
+        lv_vbeln TYPE vbeln_va.
+
+  CLEAR pt_order.
+  SELECT * FROM yrva_gst_plsplit INTO TABLE lt_ps
+    WHERE qais_no     = ps_appr-qais_no
+      AND scheme_type = ps_appr-scheme_type
+      AND period_from = ps_appr-period_from
+      AND period_to   = ps_appr-period_to
+      AND kunnr       = ps_appr-kunnr
+      AND kvgr2       = ps_appr-kvgr2
+      AND main_vbeln  = space.
+  LOOP AT lt_ps INTO ls_ps.
+    READ TABLE pt_order WITH KEY vtweg = ls_ps-vtweg
+         TRANSPORTING NO FIELDS.
+    CHECK sy-subrc <> 0.
+    CLEAR lv_vbeln.
+    SELECT SINGLE vbeln FROM vbak INTO lv_vbeln
+      WHERE vbeln = ls_ps-vbeln.
+    CHECK sy-subrc = 0.
+    ls_order-vtweg = ls_ps-vtweg.
+    ls_order-vbeln = ls_ps-vbeln.
+    APPEND ls_order TO pt_order.
+  ENDLOOP.
+ENDFORM.                    "gst_orders_pending
+
+*&---------------------------------------------------------------------*
+*&      Form  gst_split_link   (all orders of the line -> main order)
+*&---------------------------------------------------------------------*
+*  Called when every channel has its order. The caller commits.
+*----------------------------------------------------------------------*
+FORM gst_split_link USING ps_appr TYPE ycis_apprvl
+                          pv_main TYPE vbeln.
+  DATA lv_main TYPE vbeln_va.
+
+  lv_main = pv_main.
+  UPDATE yrva_gst_plsplit SET main_vbeln = lv_main
+    WHERE qais_no     = ps_appr-qais_no
+      AND scheme_type = ps_appr-scheme_type
+      AND period_from = ps_appr-period_from
+      AND period_to   = ps_appr-period_to
+      AND kunnr       = ps_appr-kunnr
+      AND kvgr2       = ps_appr-kvgr2
+      AND main_vbeln  = space.
+ENDFORM.                    "gst_split_link
+
+*&---------------------------------------------------------------------*
+*&      Form  gst_orders_get   (L6 - all rebate orders of one line)
+*&---------------------------------------------------------------------*
+*  PV_ORDER is the order on YCIS_APPRVL (main order). Returns it first,
+*  then the orders of the other channels. Not a split order: only
+*  PV_ORDER.
+*----------------------------------------------------------------------*
+FORM gst_orders_get USING    pv_order TYPE ycis_apprvl-order_no
+                    CHANGING pt_vbeln TYPE ty_t_gst_vbeln.
+  DATA: lt_more  TYPE ty_t_gst_vbeln,
+        lv_main  TYPE vbeln_va,
+        lv_vbeln TYPE vbeln_va.
+
+  CLEAR pt_vbeln.
+  lv_main = pv_order.
+  APPEND lv_main TO pt_vbeln.
+  SELECT DISTINCT vbeln FROM yrva_gst_plsplit INTO TABLE lt_more
+    WHERE main_vbeln = lv_main.
+  SORT lt_more.
+  LOOP AT lt_more INTO lv_vbeln WHERE table_line <> lv_main.
+    APPEND lv_vbeln TO pt_vbeln.
+  ENDLOOP.
+ENDFORM.                    "gst_orders_get
 
 *&---------------------------------------------------------------------*
 *&      Form  gst_cn_save   (L6 - credit note per plant)
@@ -468,7 +700,8 @@ FORM gst_cn_save USING pv_order TYPE ycis_apprvl-order_no
 
   LOOP AT pt_cndoc INTO lv_cndoc.
     CLEAR lt_werks.
-    SELECT werks FROM vbrp INTO TABLE lt_werks WHERE vbeln = lv_cndoc.
+    SELECT werks FROM vbrp INTO TABLE lt_werks
+      WHERE vbeln = lv_cndoc AND aubel = lv_vbeln.
     LOOP AT lt_ps ASSIGNING <ls_ps>.
       READ TABLE lt_werks WITH KEY table_line = <ls_ps>-werks
            TRANSPORTING NO FIELDS.
@@ -518,7 +751,8 @@ ENDFORM.                    "gst_cn_read
 *&---------------------------------------------------------------------*
 *&      Form  gst_order_check   (L6 - before the credit note is created)
 *&---------------------------------------------------------------------*
-*  Safety net for a split order: the net value of the rebate order must
+*  Safety net for a split order: the net value of the rebate order(s) -
+*  one per distribution channel, FORM gst_orders_get - must
 *  be the approved discount (YCIS_APPRVL-REBATE_VAL). If SAP priced the
 *  items differently (e.g. a header ZCMU copied to every item) the credit
 *  note must not be posted. PV_MSG empty = order is fine, or it is not a
@@ -526,7 +760,9 @@ ENDFORM.                    "gst_cn_read
 *----------------------------------------------------------------------*
 FORM gst_order_check USING    ps_appr TYPE ycis_apprvl
                      CHANGING pv_msg  TYPE bapi_msg.
-  DATA: lv_vbeln TYPE vbeln_va,
+  DATA: lt_vbeln TYPE ty_t_gst_vbeln,
+        lv_vbeln TYPE vbeln_va,
+        lv_list  TYPE string,
         lv_cnt   TYPE i,
         lv_netwr TYPE vbak-netwr,
         lv_ord   TYPE p LENGTH 15 DECIMALS 2,
@@ -539,13 +775,23 @@ FORM gst_order_check USING    ps_appr TYPE ycis_apprvl
     INTO @lv_cnt.
   CHECK lv_cnt > 0.
 
-  SELECT SUM( netwr ) FROM vbap WHERE vbeln = @lv_vbeln
-    INTO @lv_netwr.
-  lv_ord  = abs( lv_netwr ).
+* all orders of the line (one per distribution channel)
+  PERFORM gst_orders_get USING ps_appr-order_no CHANGING lt_vbeln.
+  LOOP AT lt_vbeln INTO lv_vbeln.
+    CLEAR lv_netwr.
+    SELECT SUM( netwr ) FROM vbap WHERE vbeln = @lv_vbeln
+      INTO @lv_netwr.
+    lv_ord = lv_ord + abs( lv_netwr ).
+    IF lv_list IS INITIAL.
+      lv_list = |{ lv_vbeln ALPHA = OUT }|.
+    ELSE.
+      lv_list = |{ lv_list }, { lv_vbeln ALPHA = OUT }|.
+    ENDIF.
+  ENDLOOP.
   lv_appr = abs( ps_appr-rebate_val ).
   lv_diff = lv_ord - lv_appr.
   IF abs( lv_diff ) > 1.
-    pv_msg = |Rebate order { ps_appr-order_no }: value { lv_ord } is not | &&
+    pv_msg = |Rebate order { lv_list }: value { lv_ord } is not | &&
              |the approved discount { lv_appr } (plant split) - | &&
              |Credit Note not created; reject the line and create the order again|.
   ENDIF.

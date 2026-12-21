@@ -1110,7 +1110,18 @@ FORM create_order USING p_appr TYPE ycis_apprvl
 * GST plant split (include YRV_GST_PLANT_SPLIT)
   DATA: lt_split    TYPE ty_t_gst_split,
         lt_gitems   TYPE ty_t_gst_items,
-        lv_hdrclr   TYPE c LENGTH 1.
+        lv_hdrclr   TYPE c LENGTH 1,
+        lt_vtweg    TYPE ty_t_gst_vtweg,
+        lv_vtweg    TYPE vtweg,
+        lt_done     TYPE ty_t_gst_order,
+        ls_done     TYPE ty_gst_order,
+        ls_part     TYPE ycis_apprvl,
+        lv_ord      TYPE vbeln,
+        lv_main     TYPE vbeln,
+        lv_list     TYPE string,
+        lv_nord     TYPE i,
+        lv_oldnet   TYPE vbak-netwr,
+        lv_olddif   TYPE p LENGTH 15 DECIMALS 2.
 
   CLEAR gv_gst_note.
 
@@ -1145,65 +1156,169 @@ FORM create_order USING p_appr TYPE ycis_apprvl
   i_partner-partn_numb = p_appr-kunnr.
   APPEND i_partner.
 
-  CLEAR i_items. REFRESH i_items.
+  w_objtype = 'BUS2094'.
+
 * GST credit note Phase 1B: opted customer -> one item per plant
   PERFORM gst_plant_split USING p_appr CHANGING lt_split gv_gst_note.
-  IF lt_split IS NOT INITIAL.
-*   every plant must be usable on the order - else stop with the reason
-    PERFORM gst_plant_check USING p_appr lt_split CHANGING p_msg.
-    IF p_msg IS NOT INITIAL.
-      RETURN.
-    ENDIF.
-    PERFORM gst_fill_items USING    p_appr lt_split
-                           CHANGING lt_gitems lv_hdrclr gv_gst_note.
-    i_items[] = lt_gitems.
-    IF lv_hdrclr = 'X'.               " item ZCMU per plant instead
-      CLEAR: x_header-cd_type1, x_header-cd_value1.
-    ENDIF.
-  ELSE.
+
+  IF lt_split IS INITIAL.
+*   ---- no split: one order with one item, exactly as before ----
+    CLEAR i_items. REFRESH i_items.
     i_items-material   = p_appr-material.
     i_items-target_qty = p_appr-target_qty.
     APPEND i_items.
-  ENDIF.
 
-  w_objtype = 'BUS2094'.
-
-  CALL FUNCTION 'BAPI_SALESDOCU_CREATEFROMDATA'
-    EXPORTING
-      order_header_in = x_header
-      business_object = w_objtype
-      without_commit  = ' '
-    IMPORTING
-      salesdocument   = w_vbeln
-      sold_to_party   = x_sold_to
-      return          = x_return
-    TABLES
-      order_items_in  = i_items
-      order_partners  = i_partner.
-
-  IF w_vbeln IS NOT INITIAL.
-    p_vbeln = w_vbeln.
-    CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'
+    CALL FUNCTION 'BAPI_SALESDOCU_CREATEFROMDATA'
       EXPORTING
-        wait = 'X'.
+        order_header_in = x_header
+        business_object = w_objtype
+        without_commit  = ' '
+      IMPORTING
+        salesdocument   = w_vbeln
+        sold_to_party   = x_sold_to
+        return          = x_return
+      TABLES
+        order_items_in  = i_items
+        order_partners  = i_partner.
+
+    IF w_vbeln IS NOT INITIAL.
+      p_vbeln = w_vbeln.
+      CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'
+        EXPORTING
+          wait = 'X'.
 *   Post-order updates that the original YRVG004 did after order creation:
 *   stamp the CIS period on the order (VBKD), log the rebate (YRVA_REBATE)
 *   and write the sale order back into the CIS master (YRVA_QAIS_DATA / _M).
-    PERFORM post_order_update USING p_appr w_vbeln.
-    PERFORM post_master_update USING p_appr w_vbeln.
-*   GST plant split: store the plant lines + check SAP's item values
-    IF lt_split IS NOT INITIAL.
-      PERFORM gst_split_save USING p_appr w_vbeln lt_split
-                             CHANGING gv_gst_note.
-    ENDIF.
-  ELSE.
-    CALL FUNCTION 'BAPI_TRANSACTION_ROLLBACK'.
+      PERFORM post_order_update USING p_appr w_vbeln.
+      PERFORM post_master_update USING p_appr w_vbeln.
+    ELSE.
+      CALL FUNCTION 'BAPI_TRANSACTION_ROLLBACK'.
 *   GAIL 23.11.2026: keep SAP's reason (shown in Remarks / job log)
-    p_msg = x_return-message.
-    IF p_msg IS INITIAL.
-      p_msg = |{ x_return-type } { x_return-id } { x_return-number }|.
+      p_msg = x_return-message.
+      IF p_msg IS INITIAL.
+        p_msg = |{ x_return-type } { x_return-id } { x_return-number }|.
+      ENDIF.
     ENDIF.
+    RETURN.
   ENDIF.
+
+* ---- plant split: one order per distribution channel ----
+* (GAIL 21.12.2026: C&F plants are allowed only for channel 20)
+* every plant must be usable on its order - else stop with the reason
+  PERFORM gst_plant_check USING p_appr lt_split CHANGING p_msg.
+  IF p_msg IS NOT INITIAL.
+    RETURN.
+  ENDIF.
+* channels of the split; the channel of the approval line comes last,
+* so its order is the main order (the one stored on YCIS_APPRVL)
+  PERFORM gst_channels USING p_appr lt_split CHANGING lt_vtweg.
+* orders of an earlier Execute that stopped half-way are taken again
+  PERFORM gst_orders_pending USING p_appr CHANGING lt_done.
+
+  LOOP AT lt_vtweg INTO lv_vtweg.
+    CLEAR: lv_ord, ls_done.
+*   figures of this channel only (quantity, amount, ZCMU value)
+    PERFORM gst_group_values USING    p_appr lt_split lv_vtweg
+                             CHANGING ls_part.
+    READ TABLE lt_done INTO ls_done WITH KEY vtweg = lv_vtweg.
+    IF sy-subrc = 0.
+*     an order of an unfinished run is used only if its value is still
+*     the share of this channel; otherwise it is left aside
+      CLEAR lv_oldnet.
+      SELECT SUM( netwr ) FROM vbap INTO lv_oldnet
+        WHERE vbeln = ls_done-vbeln.
+      lv_olddif = abs( lv_oldnet ).
+      lv_olddif = lv_olddif - ls_part-rebate_val.
+      IF abs( lv_olddif ) <= 1.
+        lv_ord = ls_done-vbeln.
+      ELSE.
+        UPDATE yrva_gst_plsplit SET main_vbeln = ls_done-vbeln
+          WHERE vbeln = ls_done-vbeln.
+        gv_gst_note = |{ gv_gst_note }; earlier order | &&
+                      |{ ls_done-vbeln ALPHA = OUT } not used (value | &&
+                      |differs) - reject it in VA02|.
+      ENDIF.
+    ENDIF.
+    IF lv_ord IS INITIAL.
+      x_header-distr_chan = lv_vtweg.
+      x_header-cd_type1   = p_appr-cd_type.
+      x_header-cd_value1  = ls_part-cd_value.
+      CLEAR lv_hdrclr.
+      PERFORM gst_fill_items USING    p_appr lt_split lv_vtweg
+                             CHANGING lt_gitems lv_hdrclr gv_gst_note.
+      CLEAR i_items. REFRESH i_items.
+      i_items[] = lt_gitems.
+      IF lv_hdrclr = 'X'.               " item ZCMU per plant instead
+        CLEAR: x_header-cd_type1, x_header-cd_value1.
+      ENDIF.
+
+      CLEAR: w_vbeln, x_return, x_sold_to.
+      CALL FUNCTION 'BAPI_SALESDOCU_CREATEFROMDATA'
+        EXPORTING
+          order_header_in = x_header
+          business_object = w_objtype
+          without_commit  = ' '
+        IMPORTING
+          salesdocument   = w_vbeln
+          sold_to_party   = x_sold_to
+          return          = x_return
+        TABLES
+          order_items_in  = i_items
+          order_partners  = i_partner.
+
+      IF w_vbeln IS INITIAL.
+        CALL FUNCTION 'BAPI_TRANSACTION_ROLLBACK'.
+        p_msg = x_return-message.
+        IF p_msg IS INITIAL.
+          p_msg = |{ x_return-type } { x_return-id } { x_return-number }|.
+        ENDIF.
+        p_msg = |Channel { lv_vtweg }: { p_msg }|.
+        IF lv_list IS NOT INITIAL.
+*         the orders of the other channels stay and are used again
+          p_msg = |{ p_msg } (order { lv_list } is kept - correct | &&
+                  |and Execute again)|.
+        ENDIF.
+        RETURN.
+      ENDIF.
+      CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'
+        EXPORTING
+          wait = 'X'.
+      lv_ord = w_vbeln.
+*     period on the order + rebate log with the figures of this order
+      PERFORM post_order_update USING ls_part lv_ord.
+*     plant lines of this order + check of SAP's item values
+      PERFORM gst_split_save USING    ls_part lv_ord lt_split lv_vtweg
+                             CHANGING gv_gst_note.
+*     saved at once, so a later channel that fails does not lose it
+      COMMIT WORK.
+    ENDIF.
+    lv_main = lv_ord.
+    lv_nord = lv_nord + 1.
+    IF lv_list IS INITIAL.
+      lv_list = |{ lv_ord ALPHA = OUT }|.
+    ELSE.
+      lv_list = |{ lv_list }, { lv_ord ALPHA = OUT }|.
+    ENDIF.
+  ENDLOOP.
+
+  IF lv_main IS INITIAL.
+    p_msg = 'GST plant split: no rebate order created'.
+    RETURN.
+  ENDIF.
+* all channels have their order: the last one is the main order
+  UPDATE ycis_apprvl_grd SET order_no = lv_main
+    WHERE qais_no     = p_appr-qais_no
+      AND scheme_type = p_appr-scheme_type
+      AND period_from = p_appr-period_from
+      AND period_to   = p_appr-period_to
+      AND kunnr       = p_appr-kunnr
+      AND kvgr2       = p_appr-kvgr2.
+  PERFORM post_master_update USING p_appr lv_main.
+  PERFORM gst_split_link USING p_appr lv_main.
+  IF lv_nord > 1.
+    gv_gst_note = |{ gv_gst_note }; rebate orders { lv_list }|.
+  ENDIF.
+  p_vbeln = lv_main.
 ENDFORM.
 
 *&---------------------------------------------------------------------*

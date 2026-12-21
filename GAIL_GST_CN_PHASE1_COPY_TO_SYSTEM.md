@@ -29,7 +29,7 @@ Not in this delivery: PSD rebate (`YCIS_REB_*`, parked) and the Phase 2 credit n
 |---|---|---|---|---|
 | 1 | `YRVA_GST_CONSENT` | A | design doc 1A.3 | no |
 | 2 | `YRVA_GST_BILTYP` | C | design doc 1B.3 | **yes** – generate maintenance (auth group &NC&) |
-| 3 | `YRVA_GST_PLSPLIT` | A | design doc 1B.3, **including field `CN_DOC` (VBELN_VF) at the end** | no |
+| 3 | `YRVA_GST_PLSPLIT` | A | design doc 1B.3, **including fields `CN_DOC` (VBELN_VF), `VTWEG`, `KVGR2`, `MAIN_VBELN` (VBELN_VA) at the end** | no |
 
 ## STEP 3 – Settings
 
@@ -37,7 +37,7 @@ Not in this delivery: PSD rebate (`YCIS_REB_*`, parked) and the Phase 2 credit n
 |---|---|---|
 | 1 | SM30 `YRVA_GST_BILTYP` | `ZP01 / 10 / + / X` – sale from Pata |
 | 2 | SM30 `YRVA_GST_BILTYP` | `ZP06 / 20 / + / X` – sale from C&F warehouse |
-| 3 | SM30 `YRVA_GST_BILTYP` | `ZFST / 10 / + / X` – sale from GAIL-owned warehouse (channel to be confirmed) |
+| 3 | SM30 `YRVA_GST_BILTYP` | `ZFST / 20 / + / X` – sale from GAIL-owned warehouse (GAIL 21.12.2026: channel 20) |
 | 4 | SM30 `YRVA_GST_BILTYP` | `RE / 10 / − / X` – return |
 | 5 | SM30 `YRVA_GST_BILTYP` | `RE / 20 / − / X` – return |
 | 6 | Customer attribute 10 (table TVK0 / TVK0T) | value `X`, text "Opted for GST credit note" |
@@ -92,7 +92,8 @@ The other programs keep their existing GUI status and T-codes.
 | V5 | Material `REBATE(POLYMER)` exists in every plant that can supply | MARC / MM03 |
 | V6 | `BAPIITEMIN` has `ITM_NUMBER`, `PLANT`, `TARGET_QTY`, `COND_TYPE`, `COND_VALUE` | SE11 |
 | V7 | Condition ZCMU: calculation type, group condition, header / item | V/06 |
-| V8 | C&F plants are allowed for 5000 / channel 10; every plant has a business place | TVKWZ, T001W |
+| V8 | Every supplying plant is allowed for 5000 / channel 10 **or** its own sales channel (C&F plants: 20) and has a business place | TVKWZ, T001W |
+| V9 | For channel 20 orders: order type ZP09 allowed for sales area 5000/20; customer and material REBATE(POLYMER) set up for 5000/20 | TVAKZ, KNVV, MVKE |
 
 ## STEP 7 – Tests in QAR
 
@@ -101,7 +102,8 @@ The other programs keep their existing GUI status and T-codes.
 | 1 | Consent screen: upload, replace, withdraw, display, history | KATR10 set / cleared; PDF opens; history complete |
 | 2 | YRVG004 with a consented and a non-consented customer | Column "GST CN Consent" = Yes only for the consented one |
 | 3 | Consented customer, one plant, through L1–L6 | One item with plant; order value = approved; one credit note |
-| 4 | Consented customer, Pata + C&F plant | Two items in proportion; total = approved; YRVA_GST_PLSPLIT filled |
+| 4 | Consented customer, Pata + C&F plant (e.g. 30475) | Two rebate orders: channel 10 (Pata) and channel 20 (C&F); Remarks name both; total of both = approved; YRVA_GST_PLSPLIT filled, MAIN_VBELN = order on the CIS line. L6 posts a credit note for each |
+| 4a | Consented customer, C&F only (e.g. 28767) | One rebate order on channel 20 |
 | 5 | Consented customer, plants in two states | Credit note per business place; each posted, e-mailed, CN_DOC filled |
 | 6 | Consented customer with an RE return | Returning plant's share reduced |
 | 7 | Non-consented customer | Exactly as today |
