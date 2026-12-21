@@ -1,0 +1,79 @@
+21.12.2026    Dynamic List Display                                                             1
+------------------------------------------------------------------------------------------------
+------------------------------------------------------------------------------------------------
+|TABNAME         |POSITION|FIELDNAME              |KEYFLAG|ROLLNAME            |DATATYPE|LENG  |
+------------------------------------------------------------------------------------------------
+|/CCBJI/T_CCJCACC|0001    |MANDT                  |X      |MANDT               |CLNT    |000003|
+|/CCBJI/T_CCJCACC|0002    |HKONT                  |X      |RACCT               |CHAR    |000010|
+|/CCBJI/T_CCJCACC|0003    |ACC_GRP_CODE           |       |KTOKS               |CHAR    |000004|
+|/CCBJI/T_CCJCACC|0004    |ACC_GRP_CODE_DESC      |       |TXT30_077T          |CHAR    |000030|
+|/CCBJI/T_CCJCACC|0005    |CCJC_ACC               |       |/CCBJI/RTR_CCJC_ACC |CHAR    |000010|
+|/CCBJI/T_CCJCACC|0006    |CCJCACC_DESC           |       |TXT50_SKAT          |CHAR    |000050|
+|/CCBJI/T_CCJCACC|0007    |.INCLUDE               |       |                    |        |000000|
+|/CCBJI/T_CCJCACC|0008    |ZERNAM                 |       |ERNAM               |CHAR    |000012|
+|/CCBJI/T_CCJCACC|0009    |ZERSDA                 |       |ERSDA               |DATS    |000008|
+|/CCBJI/T_CCJCACC|0010    |ZERZZT                 |       |ERZZT               |TIMS    |000006|
+|/CCBJI/T_CCJCACC|0011    |ZAENAM                 |       |AENAM               |CHAR    |000012|
+|/CCBJI/T_CCJCACC|0012    |ZUPDAT                 |       |UPDAT               |DATS    |000008|
+|/CCBJI/T_CCJCACC|0013    |ZUPTIM                 |       |UPTIM               |TIMS    |000006|
+|/CCBJI/T_CCJCACC|0014    |ZUPDIND                |       |/CCEJ/MDM_UPD_IND   |CHAR    |000001|
+|/CCBJI/T_SUP_FEE|0007    |CHANNEL                |X      |/CCEJ/MDM_RPPCHNL   |CHAR    |000003|
+|/CCEJ/TRPPCATE  |0001    |MANDT                  |X      |MANDT               |CLNT    |000003|
+|/CCEJ/TRPPCATE  |0002    |/CCEJ/RPPCAT           |X      |/CCEJ/MDM_RPPCAT    |CHAR    |000003|
+|/CCEJ/TRPPCATE  |0003    |/CCEJ/RPPCAT_DES       |       |/CCEJ/MDM_RPPCAT_DES|CHAR    |000100|
+|/CCEJ/TRPPCATE  |0004    |.INCLUDE               |       |                    |        |000000|
+|/CCEJ/TRPPCATE  |0005    |ZERNAM                 |       |ERNAM               |CHAR    |000012|
+|/CCEJ/TRPPCATE  |0006    |ZERSDA                 |       |ERSDA               |DATS    |000008|
+|/CCEJ/TRPPCATE  |0007    |ZERZZT                 |       |ERZZT               |TIMS    |000006|
+|/CCEJ/TRPPCATE  |0008    |ZAENAM                 |       |AENAM               |CHAR    |000012|
+|/CCEJ/TRPPCATE  |0009    |ZUPDAT                 |       |UPDAT               |DATS    |000008|
+|/CCEJ/TRPPCATE  |0010    |ZUPTIM                 |       |UPTIM               |TIMS    |000006|
+|/CCEJ/TRPPCATE  |0011    |ZUPDIND                |       |/CCEJ/MDM_UPD_IND   |CHAR    |000001|
+|/CCEJ/TZKTSD0023|0001    |MANDT                  |X      |MANDT               |CLNT    |000003|
+|/CCEJ/TZKTSD0023|0002    |ZKZBOTACCT             |X      |/CCEJ/MDM_BOTACCT   |CHAR    |000007|
+|/CCEJ/TZKTSD0023|0003    |ZKZBOTATXT             |       |/CCEJ/MDM_BOTNM     |CHAR    |000040|
+|/CCEJ/TZKTSD0023|0004    |ZKZBOTAMEI             |       |/CCEJ/MDM_BOTNMKN   |CHAR    |000020|
+|/CCEJ/TZKTSD0023|0005    |ZKZBOTAKEY             |       |/CCEJ/MDM_BOACKEY   |CHAR    |000005|
+|/CCEJ/TZKTSD0023|0006    |ZKZCCCMCAC             |       |/CCEJ/MDM_ACCOTCD   |CHAR    |000006|
+|/CCEJ/TZKTSD0023|0007    |ZKZMADCODE             |       |/CCEJ/MDM_MADCODE   |CHAR    |000004|
+|/CCEJ/TZKTSD0023|0008    |ZKZMAPLANT             |       |/CCEJ/MDM_MAPLANT   |CHAR    |000004|
+|/CCEJ/TZKTSD0023|0009    |ZKZGDSFLAG             |       |/CCEJ/MDM_GDSFLAG   |CHAR    |000001|
+|/CCEJ/TZKTSD0023|0010    |ZKZACCOITACD           |       |/CCEJ/MDM_ACCOITACD |CHAR    |000005|
+|/CCEJ/TZKTSD0023|0011    |ZKZACCKBNCD            |       |/CCEJ/MDM_ACCKBNCD  |CHAR    |000005|
+|/CCEJ/TZKTSD0023|0012    |ZKZOUTSHEETS           |       |/CCEJ/MDM_OUTSHEETS |NUMC    |000001|
+|/CCEJ/TZKTSD0023|0013    |ZKZNOSHEETS            |       |/CCEJ/MDM_NOSHEETS  |NUMC    |000001|
+|/CCEJ/TZKTSD0023|0014    |ZKZCSTDIVKBN           |       |/CCEJ/MDM_CSTDIVKBN |CHAR    |000001|
+|/CCEJ/TZKTSD0023|0015    |.INCLUDE               |       |                    |        |000000|
+|/CCEJ/TZKTSD0023|0016    |ZERNAM                 |       |ERNAM               |CHAR    |000012|
+|/CCEJ/TZKTSD0023|0017    |ZERSDA                 |       |ERSDA               |DATS    |000008|
+|/CCEJ/TZKTSD0023|0018    |ZERZZT                 |       |ERZZT               |TIMS    |000006|
+|/CCEJ/TZKTSD0023|0019    |ZAENAM                 |       |AENAM               |CHAR    |000012|
+|/CCEJ/TZKTSD0023|0020    |ZUPDAT                 |       |UPDAT               |DATS    |000008|
+|/CCEJ/TZKTSD0023|0021    |ZUPTIM                 |       |UPTIM               |TIMS    |000006|
+|/CCEJ/TZKTSD0023|0022    |ZUPDIND                |       |/CCEJ/MDM_UPD_IND   |CHAR    |000001|
+|A626            |0006    |/CCEJ/RPPCHANNEL       |X      |/CCEJ/MDM_RPPCHNL   |CHAR    |000003|
+|A714            |0006    |/CCEJ/RPPCHANNEL       |X      |/CCEJ/MDM_RPPCHNL   |CHAR    |000003|
+|CE8JP00         |0202    |WW220                  |X      |/CCEJ/MDM_RPPCHNL   |CHAR    |000003|
+|GLU1            |0390    |WW220_PA               |X      |/CCEJ/MDM_RPPCHNL   |CHAR    |000003|
+|KNA1            |0243    |/CCEJ/KNA1_ZKZCMODEFLG |       |/CCEJ/MDM_CMODEFLG  |CHAR    |000001|
+|KNA1            |0244    |/CCEJ/KNA1_ZKZEMOCOFLG |       |/CCEJ/MDM_EMOCOFLG  |CHAR    |000001|
+|KNA1            |0245    |/CCEJ/KNA1_ZKZPPAIDKBN |       |/CCEJ/MDM_PPAIDKBN  |CHAR    |000001|
+|KNA1            |0246    |/CCEJ/KNA1_ZKZIDCADKBN |       |/CCEJ/MDM_IDCADKBN  |CHAR    |000001|
+|KNA1            |0247    |/CCEJ/KNA1_ZKZPPAEMOCD |       |/CCEJ/MDM_PPAEMOCD  |CHAR    |000004|
+|KNA1            |0248    |/CCEJ/KNA1_ZKZTAXKBN   |       |/CCEJ/MDM_TAXKBN    |CHAR    |000001|
+|KNA1            |0249    |/CCEJ/KNA1_ZKZKEMONKBN |       |/CCEJ/MDM_KEMONKBN  |CHAR    |000001|
+|KNA1            |0250    |/CCEJ/KNA1_ZKZFRPKBN   |       |/CCEJ/MDM_FRPKBN    |CHAR    |000001|
+|KNA1            |0251    |/CCEJ/KNA1_ZKZPROEKBN  |       |/CCEJ/MDM_PROEKBN   |CHAR    |000001|
+|KNA1            |0252    |/CCEJ/KNA1_ZKZPAINUKBN |       |/CCEJ/MDM_PAINUKBN  |CHAR    |000001|
+|KNA1            |0253    |/CCEJ/KNA1_ZKZIMCEDFLG |       |/CCEJ/MDM_IMCEDFLG  |CHAR    |000001|
+|KNA1            |0254    |/CCEJ/KNA1_ZKZCMONSFLG |       |/CCEJ/MDM_CMONSFLG  |CHAR    |000001|
+|KNA1            |0255    |/CCEJ/KNA1_ZKZARMGTKBN |       |/CCEJ/MDM_ARMGTKBN  |CHAR    |000001|
+|KNA1            |0256    |/CCEJ/KNA1_ZKZDECATKBN |       |/CCEJ/MDM_DECATKBN  |CHAR    |000001|
+|KNA1            |0257    |/CCEJ/KNA1_ZKZOPCPGRCD |       |/CCEJ/MDM_OPCPGRCD  |CHAR    |000009|
+|KNA1            |0258    |/CCEJ/KNA1_FIXED_VALUE1|       |/CCEJ/MDM_RPPCHNL   |CHAR    |000003|
+|KNA1            |0259    |/CCEJ/KNA1_FIXED_VALUE2|       |/CCEJ/MDM_DROPDOWN  |CHAR    |000001|
+|KNA1            |0260    |/CCEJ/KNA1_FIXED_VALUE3|       |/CCEJ/MDM_DROPDOWN  |CHAR    |000001|
+|KNA1            |0261    |/CCEJ/KNA1_INVPAT      |       |/CCEJ/MDM_INVPAT    |CHAR    |000002|
+|KNA1            |0262    |/CCEJ/KNA1_INVFOR      |       |/CCEJ/MDM_INVFOR    |CHAR    |000004|
+|ZOXDJR0455      |0007    |CHANNEL                |X      |/CCEJ/MDM_RPPCHNL   |CHAR    |000003|
+------------------------------------------------------------------------------------------------
