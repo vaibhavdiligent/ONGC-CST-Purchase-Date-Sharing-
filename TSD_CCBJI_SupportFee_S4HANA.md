@@ -318,7 +318,7 @@ SKU is CHAR 40 in S/4 (BW: CHAR 18).
 | O-31 | Material on EO lines: ACDOCA `MATNR` vs `MATNR_COPA` — check at build | Dev | Phase 2 |
 | O-32 | CE4JP00 rows per segment (AKTBO / PASUBNR) — check at build | Dev | Phase 2 |
 | O-33 | Known difference to BW: the BW program uses only the first row per (FI document, reference document, COPA document), and the BW view join multiplies FI lines with COPA rows. S/4 counts each journal line once. Same result when a COPA document has one line per account; to be measured in the comparison | Dev / Kundan | Comparison test |
-| O-34 | Text symbols 001–008 and 035–051 of the BW program (ALV headings) not captured; headings written from the field meaning unless screenshots are provided | Vaibhav | Phase 3 (optional) |
+| O-34 | ~~Text symbols of the BW program~~ **CLOSED 21.12.2026**: complete list 001–051, E01, E02 received and stored in `bw_sources/TEXT_SYMBOLS_ZBW_RUFIGLR_REPORTING_SUPP.txt`; ALV headings are taken from it | — | Closed |
 
 Closed since v1.4: O-16 routing (confirmed), O-17 first test period (Q4R 2026/001; production period validated in R4R), O-18 G* types and cost center, O-19 GH / SC / SD added, KG excluded, O-20 tax code (existing logic kept; posting phase), O-21 sign (from S/4 data), O-22 BAdI (posting phase), O-23 KAM rep / sales office from the line, O-24 three billing accounts (not added), O-25 Account P/L owner (posting phase), O-26 test data (Q4R 2026/001).
 
