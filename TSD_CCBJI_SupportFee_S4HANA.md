@@ -196,7 +196,7 @@ From `/CCBJI/T_MAP_GL` by account and source: debit account (`ACCURAL_GL_ACC`), 
 ## 6. Calculation
 
 ### 6.1 Valid rates
-Only rows of the **single newest PERIO ≤ run period** of `/CCBJI/T_SUP_FEE` are used, as in BW (Kundan: same result as today). Today this is 2023/002 for every run from 2023/002 on.
+Only rows of the **single newest PERIO ≤ run period** of `/CCBJI/T_SUP_FEE` (over all mapped accounts, independent of the account selection) are used, as in a full BW run (Kundan: same result as today). Today this is 2023/002 for every run from 2023/002 on.
 
 ### 6.2 Lookup order
 
@@ -279,13 +279,14 @@ Summary, Detail, Monthly and Audit keep the legacy content and the legacy sign h
 | COST | FI flow: journal amount. COPA flow: 0 (BW zeroes the FI amount when it equals the COPA amount) |
 | COPA_COST | COPA flow: journal amount |
 | SUPPORT_FEE, COPA_SUPPFEE, INCIDENT_PER, CAL_RULES | §6 |
-| FICOST_ALV, COPACOST_ALV, FISUPPFEE_ALV, COPASUPPFEE_ALV | As BW: cost / fee × −1 |
+| FISUPPFEE_ALV, COPASUPPFEE_ALV | Fee × −1 (shown in Detail, as BW) |
+| FICOST_ALV, COPACOST_ALV | Not filled; BW shows COST and COPA_COST unsigned in Detail |
 | DEBIT_GL, CREDIT_GL, VALUE_FIELD, TAX_CODE | `/CCBJI/T_MAP_GL` |
 | EXPGL_TXT, DEBIT_GL_TXT, CREDITGL_TXT | `SKAT`, chart of accounts JP00, logon language |
 | RPPCAT / RPPCAT_DESC | §7 / `/CCEJ/TRPPCATE` |
 | CHANNEL / CHANNEL_DESC | §7 / fixed values of domain `/CCEJ/MDM_RPPCHNL`, English (as BW) |
 | BAC / BAC_DESC | WW214 / `/CCEJ/TZKTSD0023-ZKZBOTATXT` |
-| PRCTR / PRCTR_TXT | §7 / `CEPCT`, controlling area JP00, logon language, valid on the last day of the period |
+| PRCTR / PRCTR_TXT | §7 / `CEPCT`, controlling area of the company code, logon language, row with the latest validity (BW: valid-to 31.12.9999) |
 | ACC_CODE, ACCCODE_TXT, CCJCACC, CCJCACC_TXT | `/CCBJI/T_CCJCACC` by account |
 | KOSTL | Cost center of the line |
 | RBELN | `AWREF` for COPA rows; blank for FI rows (as BW) |

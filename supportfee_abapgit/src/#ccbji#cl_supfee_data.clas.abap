@@ -110,7 +110,6 @@ CLASS /ccbji/cl_supfee_data DEFINITION
     "! @parameter it_cc_blart     | Document types with profit center = cost center (COPA flow)
     "! @parameter iv_line_filter  | Filter on EXPENSE_GL and KOSTL (CL_SHDB_SELTAB)
     "! @parameter iv_row_filter   | Filter on CHANNEL, RPPCAT and BAC (CL_SHDB_SELTAB)
-    "! @parameter iv_racct_filter | Filter on EXPENSE_GL for the rate period (CL_SHDB_SELTAB)
     "! @parameter et_row          | Result rows
     "! @parameter et_log          | Run log
     "! @parameter ev_total        | Number of result rows before the level D cap
@@ -128,7 +127,6 @@ CLASS /ccbji/cl_supfee_data DEFINITION
         VALUE(it_cc_blart)     TYPE tt_blart
         VALUE(iv_line_filter)  TYPE string
         VALUE(iv_row_filter)   TYPE string
-        VALUE(iv_racct_filter) TYPE string
       EXPORTING
         VALUE(et_row)          TYPE tt_row
         VALUE(et_log)          TYPE tt_log
@@ -196,7 +194,7 @@ CLASS /ccbji/cl_supfee_data IMPLEMENTATION.
                             FROM "/CCBJI/T_MAP_GL"
                            WHERE mandt = :iv_mandt );
 
-    IF :iv_line_filter <> '' THEN
+    IF LENGTH( :iv_line_filter ) > 0 THEN
       lt_line0 = APPLY_FILTER( :lt_line0, :iv_line_filter );
     END IF;
 
@@ -457,7 +455,7 @@ CLASS /ccbji/cl_supfee_data IMPLEMENTATION.
                 d.werks, d.vkorg, d.vtweg, d.spart, d.ww233, d.ww237, d.sgtxt,
                 p.accural_gl_acc, p.posting_gl_acc, p.value_field, p.tax_code;
 
-    IF :iv_row_filter <> '' THEN
+    IF LENGTH( :iv_row_filter ) > 0 THEN
       lt_det0 = APPLY_FILTER( :lt_det0, :iv_row_filter );
     END IF;
 
@@ -498,22 +496,16 @@ CLASS /ccbji/cl_supfee_data IMPLEMENTATION.
           OR ( source = 'COPA' AND copa_cost <> 0 );
 
     /* ------------------------------------------------------------------
-       9. Valid rates (TSD 6.1): single newest upload period <= run period
+       9. Valid rates (TSD 6.1): single newest upload period <= run period,
+          over all mapped accounts - independent of the account selection
        ------------------------------------------------------------------ */
-    lt_rscope =
-      SELECT perio, racct AS expense_gl
-        FROM "/CCBJI/T_SUP_FEE"
-       WHERE mandt  = :iv_mandt
-         AND perio <= :lv_perio
-         AND racct IN ( SELECT ref_gl_account
-                          FROM "/CCBJI/T_MAP_GL"
-                         WHERE mandt = :iv_mandt );
-
-    IF :iv_racct_filter <> '' THEN
-      lt_rscope = APPLY_FILTER( :lt_rscope, :iv_racct_filter );
-    END IF;
-
-    SELECT MAX( perio ) INTO lv_maxperio FROM :lt_rscope;
+    SELECT MAX( perio ) INTO lv_maxperio
+      FROM "/CCBJI/T_SUP_FEE"
+     WHERE mandt  = :iv_mandt
+       AND perio <= :lv_perio
+       AND racct IN ( SELECT ref_gl_account
+                        FROM "/CCBJI/T_MAP_GL"
+                       WHERE mandt = :iv_mandt );
 
     lt_rate =
       SELECT CAST( source  AS NVARCHAR(10) ) AS source,
@@ -622,9 +614,12 @@ CLASS /ccbji/cl_supfee_data IMPLEMENTATION.
              CAST( line_cnt    AS INTEGER )       AS line_cnt
         FROM ( SELECT o.*,
                       ROW_NUMBER() OVER ( ORDER BY o.blart, o.source, o.expense_gl, o.fi_docnr,
-                                                   o.gjahr, o.prctr, o.kostl, o.rppcat, o.bac,
-                                                   o.channel, o.dealer, o.customer, o.sku,
-                                                   o.postxt, o.credit_gl, o.cal_rule ) AS rn
+                                                   o.gjahr, o.rbeln, o.prctr, o.kostl, o.rppcat,
+                                                   o.bac, o.channel, o.dealer, o.customer, o.sku,
+                                                   o.werks, o.vkorg, o.vtweg, o.spart, o.ww233,
+                                                   o.ww237, o.postxt, o.debit_gl, o.credit_gl,
+                                                   o.value_field, o.tax_code, o.cal_rule,
+                                                   o.incident_per ) AS rn
                  FROM :lt_out AS o ) AS t
        WHERE :iv_level <> 'D'
           OR t.rn <= :iv_maxrec;

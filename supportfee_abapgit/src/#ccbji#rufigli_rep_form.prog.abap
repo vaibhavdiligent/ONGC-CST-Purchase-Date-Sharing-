@@ -8,6 +8,8 @@ CLASS lcl_app DEFINITION FINAL.
   PUBLIC SECTION.
     "! Checks of the selection screen (AT SELECTION-SCREEN)
     CLASS-METHODS validate.
+    "! Value help for the document type: document types of TVARVC /CCBJI/RTR_DOC_TYPE
+    CLASS-METHODS f4_blart.
     "! Read, calculate and display (START-OF-SELECTION)
     METHODS run.
 
@@ -62,7 +64,7 @@ CLASS lcl_app DEFINITION FINAL.
       mt_jc     TYPE tt_jc.
 
     METHODS read_company.
-    METHODS read_doc_types
+    CLASS-METHODS read_doc_types
       IMPORTING iv_name         TYPE rvari_vnam
       RETURNING VALUE(rt_blart) TYPE /ccbji/cl_supfee_data=>tt_blart.
     METHODS currency_factor
@@ -167,6 +169,48 @@ CLASS lcl_app IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD f4_blart.
+    TYPES: BEGIN OF ty_f4,
+             blart TYPE blart,
+             ltext TYPE t003t-ltext,
+           END OF ty_f4.
+    DATA: lt_f4    TYPE STANDARD TABLE OF ty_f4 WITH EMPTY KEY,
+          lr_blart TYPE RANGE OF blart.
+
+    DATA(lt_blart) = read_doc_types( gc_tv_doc_type ).
+    IF lt_blart IS INITIAL.
+      RETURN.
+    ENDIF.
+    lr_blart = VALUE #( FOR ls_blart IN lt_blart ( sign = 'I' option = 'EQ' low = ls_blart-blart ) ).
+
+    SELECT a~blart, t~ltext
+      FROM t003 AS a
+      LEFT OUTER JOIN t003t AS t
+        ON  t~blart = a~blart
+        AND t~spras = @sy-langu
+      WHERE a~blart IN @lr_blart
+      ORDER BY a~blart
+      INTO TABLE @lt_f4.
+
+    CALL FUNCTION 'F4IF_INT_TABLE_VALUE_REQUEST'
+      EXPORTING
+        retfield        = 'BLART'
+        dynpprog        = sy-repid
+        dynpnr          = sy-dynnr
+        dynprofield     = 'S_BLART-LOW'
+        value_org       = 'S'
+      TABLES
+        value_tab       = lt_f4
+      EXCEPTIONS
+        parameter_error = 1
+        no_values_found = 2
+        OTHERS          = 3.
+    IF sy-subrc <> 0.
+      RETURN.
+    ENDIF.
+  ENDMETHOD.
+
+
   METHOD run.
     mv_level = COND #( WHEN rb_det = abap_true THEN /ccbji/cl_supfee_data=>gc_level-detail
                        WHEN rb_mon = abap_true THEN /ccbji/cl_supfee_data=>gc_level-monthly
@@ -197,15 +241,20 @@ CLASS lcl_app IMPLEMENTATION.
     ENDIF.
 
     " Select-options as filter strings for the database procedure
-    DATA(lv_line_filter) = cl_shdb_seltab=>combine_seltabs(
-      it_named_seltabs = VALUE #( ( name = 'EXPENSE_GL' dref = REF #( s_racct[] ) )
-                                  ( name = 'KOSTL'      dref = REF #( s_kostl[] ) ) ) ).
-    DATA(lv_row_filter) = cl_shdb_seltab=>combine_seltabs(
-      it_named_seltabs = VALUE #( ( name = 'CHANNEL' dref = REF #( s_channl[] ) )
-                                  ( name = 'RPPCAT'  dref = REF #( s_rppcat[] ) )
-                                  ( name = 'BAC'     dref = REF #( s_bac[] ) ) ) ).
-    DATA(lv_racct_filter) = cl_shdb_seltab=>combine_seltabs(
-      it_named_seltabs = VALUE #( ( name = 'EXPENSE_GL' dref = REF #( s_racct[] ) ) ) ).
+    DATA: lv_line_filter TYPE string,
+          lv_row_filter  TYPE string.
+    TRY.
+        lv_line_filter = cl_shdb_seltab=>combine_seltabs(
+          it_named_seltabs = VALUE #( ( name = 'EXPENSE_GL' dref = REF #( s_racct[] ) )
+                                      ( name = 'KOSTL'      dref = REF #( s_kostl[] ) ) ) ).
+        lv_row_filter = cl_shdb_seltab=>combine_seltabs(
+          it_named_seltabs = VALUE #( ( name = 'CHANNEL' dref = REF #( s_channl[] ) )
+                                      ( name = 'RPPCAT'  dref = REF #( s_rppcat[] ) )
+                                      ( name = 'BAC'     dref = REF #( s_bac[] ) ) ) ).
+      CATCH cx_shdb_exception INTO DATA(lx_seltab).
+        MESSAGE lx_seltab TYPE 'S' DISPLAY LIKE 'E'.
+        RETURN.
+    ENDTRY.
 
     DATA(lv_factor) = currency_factor( ).
 
@@ -224,7 +273,6 @@ CLASS lcl_app IMPLEMENTATION.
             it_cc_blart     = lt_cc_blart
             iv_line_filter  = lv_line_filter
             iv_row_filter   = lv_row_filter
-            iv_racct_filter = lv_racct_filter
           IMPORTING
             et_row          = mt_row
             et_log          = mt_log
@@ -281,7 +329,7 @@ CLASS lcl_app IMPLEMENTATION.
 
     SELECT kokrs FROM tka02
       WHERE bukrs = @p_bukrs
-      ORDER BY PRIMARY KEY
+      ORDER BY gsber
       INTO @mv_kokrs
       UP TO 1 ROWS.
     ENDSELECT.
@@ -509,6 +557,9 @@ CLASS lcl_app IMPLEMENTATION.
 
     IF mv_level = /ccbji/cl_supfee_data=>gc_level-summary.
       SORT mt_result BY blart source expense_gl rppcat channel cal_rules incident_per credit_gl.
+    ELSE.
+      SORT mt_result BY blart source expense_gl fi_docnr ryear rbeln prctr kostl rppcat bac
+                        channel dealer customer sku postxt credit_gl.
     ENDIF.
   ENDMETHOD.
 
