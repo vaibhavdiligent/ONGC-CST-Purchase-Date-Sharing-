@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_MSAG" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <T100A>
+    <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+    <MASTERLANG>E</MASTERLANG>
+    <STEXT>Support fee reporting</STEXT>
+   </T100A>
+   <T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>000</MSGNR>
+     <TEXT>&amp;1&amp;2&amp;3&amp;4</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>001</MSGNR>
+     <TEXT>Invalid period</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>002</MSGNR>
+     <TEXT>Company code &amp;1 does not exist</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>003</MSGNR>
+     <TEXT>No authorization for company code &amp;1</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>004</MSGNR>
+     <TEXT>TVARVC variable &amp;1 is not maintained</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>005</MSGNR>
+     <TEXT>G/L account &amp;1 is not in the support fee mapping table</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>006</MSGNR>
+     <TEXT>No data found for the selection</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>007</MSGNR>
+     <TEXT>Detail list shows &amp;1 of &amp;2 rows (increase Maximum records to see more)</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>008</MSGNR>
+     <TEXT>Error in generating ALV</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>009</MSGNR>
+     <TEXT>Invalid Channel &amp;1</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>010</MSGNR>
+     <TEXT>Invalid Bottler Account Code &amp;1</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>011</MSGNR>
+     <TEXT>Invalid RPP Category &amp;1</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>012</MSGNR>
+     <TEXT>Database procedure error: &amp;1&amp;2&amp;3&amp;4</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>013</MSGNR>
+     <TEXT>Run log has &amp;1 entries (see run log list)</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>014</MSGNR>
+     <TEXT>TVARVC &amp;1 not maintained - default document types used</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>015</MSGNR>
+     <TEXT>Maximum records must be greater than zero</TEXT>
+    </T100>
+   </T100>
+  </asx:values>
+ </asx:abap>
+</abapGit>

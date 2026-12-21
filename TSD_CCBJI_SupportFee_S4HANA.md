@@ -236,7 +236,7 @@ Reports apply the legacy × −1 to the ALV cost and fee columns where the BW re
 0. **Channel** (lookup key in steps 3 and 4) = KNA1 `/CCEJ/KNA1_FIXED_VALUE1` of the **ship-to party** (`KUNWE` of the line, or CE4JP00-KUNWE); if the ship-to is empty, not in KNA1 or the field is empty: WW220. The BW views join KNA1 on KUNWE; the FS names the dealer (WW207), which is not what BW does. FI-flow rows have no ship-to and no WW220: channel stays blank.
 1. **Brand** = WW237 of the line (`WW237_PA`, or CE4JP00-WW237); if empty, WW233.
 2. **RPP category** = MARA `/CCEJ/MARA_FIXED_VAL01` when the line has a material; otherwise WW223.
-3. **Profit center** (lookup key and report): for document types in TVARVC `/CCBJI/RTR_CC_BLART` (GA, GB, GC, GD, GP, GR, GS, GH — the BW record types 4–9) = cost center of the line (`RCNTR`); if empty, profit center of the line. All other lines: profit center of the line (`PRCTR`, or CE4JP00-PRCTR for AO lines). Confirmed by Kundan (RCNTR is filled).
+3. **Profit center** (lookup key and report): **COPA flow only** (as BW, where the rule belonged to the COPA record types; FI rows keep the profit center of the line): for document types in TVARVC `/CCBJI/RTR_CC_BLART` (GA, GB, GC, GD, GP, GR, GS, GH — the BW record types 4–9) = cost center of the line (`RCNTR`); if empty, profit center of the line. All other lines: profit center of the line (`PRCTR`, or CE4JP00-PRCTR for AO lines). Confirmed by Kundan (RCNTR is filled).
 4. **KAM rep** = WW235; **sales office** = KMVKBU — from the line / segment. BW's fallback tables are not used; neither field takes part in the lookup.
 5. **Packaging** = WW226.
 
@@ -288,8 +288,8 @@ Summary, Detail, Monthly and Audit keep the legacy content and the legacy sign h
 | PRCTR / PRCTR_TXT | §7 / `CEPCT`, controlling area JP00, logon language, valid on the last day of the period |
 | ACC_CODE, ACCCODE_TXT, CCJCACC, CCJCACC_TXT | `/CCBJI/T_CCJCACC` by account |
 | KOSTL | Cost center of the line |
-| RBELN | `AWREF` |
-| COPA_DOCNR | Blank (no separate COPA document in S/4) |
+| RBELN | `AWREF` for COPA rows; blank for FI rows (as BW) |
+| COPA_DOCNR | Blank (no separate COPA document in S/4); column not shown in Detail |
 | DEALER, CUSTOMER, SKU, WERKS, VKORG, VTWEG, SPART, WW233, WW237 | Line or segment: WW207, KUNNR / KNDNR, material, plant, sales data |
 | POSTXT | Item text `SGTXT` |
 | REF_ITEMNO, ROW_NUM | Blank / `1` |
@@ -319,6 +319,7 @@ SKU is CHAR 40 in S/4 (BW: CHAR 18).
 | O-32 | CE4JP00 rows per segment (AKTBO / PASUBNR) — check at build | Dev | Phase 2 |
 | O-33 | Known difference to BW: the BW program uses only the first row per (FI document, reference document, COPA document), and the BW view join multiplies FI lines with COPA rows. S/4 counts each journal line once. Same result when a COPA document has one line per account; to be measured in the comparison | Dev / Kundan | Comparison test |
 | O-34 | ~~Text symbols of the BW program~~ **CLOSED 21.12.2026**: complete list 001–051, E01, E02 received and stored in `bw_sources/TEXT_SYMBOLS_ZBW_RUFIGLR_REPORTING_SUPP.txt`; ALV headings are taken from it | — | Closed |
+| O-35 | Rounding detail: the BW program assigns `cost * ( % / 100 )` to a CHAR 16 field before rounding to whole yen. If ABAP rounds that intermediate value to 2 decimals first, BW rounds twice (difference of 1 yen when the exact fee ends in .495 – .4999). The build rounds once; a short test program in the system decides which is right | Vaibhav (test program) | Before comparison |
 
 Closed since v1.4: O-16 routing (confirmed), O-17 first test period (Q4R 2026/001; production period validated in R4R), O-18 G* types and cost center, O-19 GH / SC / SD added, KG excluded, O-20 tax code (existing logic kept; posting phase), O-21 sign (from S/4 data), O-22 BAdI (posting phase), O-23 KAM rep / sales office from the line, O-24 three billing accounts (not added), O-25 Account P/L owner (posting phase), O-26 test data (Q4R 2026/001).
 
@@ -338,6 +339,8 @@ D-21 to D-30 of v1.4 stay valid except where replaced below.
 * D-40 Channel = ship-to customer master field `/CCEJ/KNA1_FIXED_VALUE1`, else WW220 (BW views).
 * D-41 Source assignment and mapping as in the BW views: document type table by account, mapping table as inner join.
 * D-42 Channel and bottler account texts in English, other texts in logon language (as BW).
+* D-44 GH lines of the FI flow take the item text of the original line (same document, account, cost center), so that the offset lands in the same detail row; RBELN of a GH line shows the GH document number.
+* D-43 Build details (21.12.2026): profit-center-from-cost-center rule applies to the COPA flow only; `/CCBJI/RTR_CC_BLART` falls back to GA GB GC GD GP GR GS GH when not maintained (message 014); `CE4JP00` row per segment = active row first, then highest sub-number; Summary drops rows with cost 0 (as BW), Monthly and Audit keep them (as BW).
 
 ## 15. Posting phase (deferred) — design kept
 
