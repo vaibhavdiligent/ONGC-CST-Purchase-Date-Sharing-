@@ -17,10 +17,7 @@ Design: `TSD_CCBJI_SupportFee_S4HANA.md` v1.6. Scope: **reporting only** (Lift p
 | `/CCBJI/S_SUPFEE_AUDIT` | Structure | JC audit report line (as BW `ZSRTR_AUDITRES`) |
 | `/CCBJI/MC_SUPFEE` | Message class | Messages 000–015 |
 | `/CCBJI/CL_SUPFEE_DATA` | Class (AMDP) | Database procedures `GET_DATA` and `CALC_RATES`, with ABAP Unit tests |
-| `/CCBJI/RUFIGLR_SUPPFEE_REP` | Program | Main report, with text symbols and selection texts |
-| `/CCBJI/RUFIGLI_SUPPFEE_TOP` | Include | Data and constants |
-| `/CCBJI/RUFIGLI_SUPPFEE_SEL` | Include | Selection screen |
-| `/CCBJI/RUFIGLI_SUPPFEE_FORM` | Include | Local class `LCL_APP` (logic, texts, ALV) |
+| `/CCBJI/RUFIGLR_SUPPFEE_REP` | Program | Main report (one program, no includes): selection screen, local class `LCL_APP` (logic, texts, ALV), text symbols and selection texts |
 | `/CCBJI/SUPPFEE_REP` | Transaction | Starts the report |
 
 Existing objects used (not in the ZIP): data element `/CCBJI/RTR_INC_PERCENT`, tables
@@ -41,7 +38,7 @@ MARA, KNA1, T001, TKA02, TCURX, T003, TVARVC, SKAT, CEPCT, DD07T.
 
 4. `ZABAPGIT_STANDALONE` → *New Offline* → package `/CCBJI/SUPPFEE` → *Import ZIP* → choose `SUPPORTFEE_abapGit.zip` → *Pull*; select the transport request when asked.
 5. Activate everything (abapGit mass activation). If something stays inactive, activate in this order in SE80:
-   domain → data element → structures → message class → class → includes → program → transaction.
+   domain → data element → structures → message class → class → program → transaction.
 6. If the transaction is not created by the import: SE93 → `/CCBJI/SUPPFEE_REP` → *Program and selection screen (report transaction)* → program `/CCBJI/RUFIGLR_SUPPFEE_REP`, screen `1000`, GUI support for SAP GUI for HTML / Java / Windows.
 
 ## Settings after the import (STVARV, customizing request)
