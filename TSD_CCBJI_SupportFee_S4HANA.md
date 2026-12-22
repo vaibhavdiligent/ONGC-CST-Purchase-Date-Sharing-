@@ -263,6 +263,8 @@ ABAP parallel sessions are not used for reporting: the work is one database stat
 
 Measured in Q4R (22.12.2026, Detail with 20,000 rows): 36 s in total, 31.6 s of it in the database procedure, 0.5 s result transfer, about 3 s ALV display. Tuning: D-48.
 
+After tuning (V3, 22.12.2026, 2025/012 with 886,568 detail rows): database procedure 25.1–25.4 s for Detail, 23.6 s for Summary, 23.0 s for Monthly (D-49, D-51).
+
 Targets (volume test on 2026/009): Summary / Monthly / Audit under 1 minute; Detail with 20,000 rows under 2 minutes; application-server memory under 500 MB.
 
 ## 10. Reports and run log
@@ -353,6 +355,7 @@ D-21 to D-30 of v1.4 stay valid except where replaced below.
 * D-48 Performance (22.12.2026, ST05 trace in Q4R: run 36 s, of which 31.6 s in the database procedure, within the §9 targets). Changes: ACDOCA also read with GJAHR = fiscal year (key field, partition pruning; check that GJAHR = RYEAR in ledger 0L); selected document types applied in the journal read (GH lines kept and checked on the original type); Detail cap with ORDER BY … LIMIT instead of ROW_NUMBER over all rows, no sort for the other levels; CE4JP00 conflict check with COUNT(DISTINCT) instead of string comparisons. Results unchanged. Measurement steps in `SUPPORTFEE_PERF_CHECK.md`.
 * D-49 Q4R test of 22.12.2026 (2025/012, 886,568 detail rows): results correct in all modes, but GET_DATA 34.3–35.0 s against 31.6 s before. The journal read became faster (11.8 → 4.1 s), but other steps became slower. ACDOCA has 17.3 billion rows in 18 even partitions (probably hash), so the GJAHR filter hardly prunes. Round 2: the document type filter is back in the detail step (LT_FLOW had doubled after the move); Detail skips the level grouping (rows are already unique per detail key); Monthly/Audit show the rate in the user's number format; the report lists size each column to at least its heading; hidden amount columns with the same heading get the column name added.
 * D-50 Posting monitor and analysis app designed (§15.1, 22.12.2026): Fiori Launchpad, embedded analytics, no new licence. Design only; development on request after approval.
+* D-51 Q4R re-test V3 (22.12.2026): all tests passed; results unchanged (2026/012 total fee 20,372-; 2025/012 still 886,568 detail rows and the same run log). GET_DATA on 2025/012: Detail 25.1–25.4 s (V1 31.6 s, V2 34–35 s), Summary 23.6 s, Monthly 23.0 s, all within the §9 targets. Further tuning has small returns and is stopped. Follow-up: text columns are sized by their values, not by their field length (V3 lists were about 4 screens wide), and duplicate hidden headings start with the column name. FICOST_ALV / COPACOST_ALV stay empty, as in BW (§10.1).
 * D-43 Build details (21.12.2026): profit-center-from-cost-center rule applies to the COPA flow only; `/CCBJI/RTR_CC_BLART` falls back to GA GB GC GD GP GR GS GH when not maintained (message 014); `CE4JP00` row per segment = active row first, then highest sub-number; Summary drops rows with cost 0 (as BW), Monthly and Audit keep them (as BW).
 
 ## 15. Posting phase (deferred) — design kept

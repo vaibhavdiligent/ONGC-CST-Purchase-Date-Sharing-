@@ -169,7 +169,8 @@ CLASS lcl_app DEFINITION FINAL.
       CHANGING  cv_pos     TYPE i
       RAISING   cx_salv_not_found.
     METHODS fit_columns
-      IMPORTING io_columns TYPE REF TO cl_salv_columns_table.
+      IMPORTING io_columns TYPE REF TO cl_salv_columns_table
+                it_data    TYPE ANY TABLE.
     METHODS hide_all
       IMPORTING io_columns TYPE REF TO cl_salv_columns_table
                 iv_struct  TYPE ddobjname.
@@ -811,7 +812,7 @@ CLASS lcl_app IMPLEMENTATION.
                       CHANGING cv_pos = lv_pos ).
         ENDIF.
 
-        fit_columns( lo_salv->get_columns( ) ).
+        fit_columns( io_columns = lo_salv->get_columns( ) it_data = mt_result ).
         lo_salv->display( ).
       CATCH cx_salv_msg cx_salv_not_found.
         MESSAGE s008 DISPLAY LIKE 'E'.
@@ -850,7 +851,7 @@ CLASS lcl_app IMPLEMENTATION.
         set_column( EXPORTING io_columns = lo_columns iv_name = 'SUPPORT_FEE'  iv_text = TEXT-025 iv_amount = abap_true
                     CHANGING cv_pos = lv_pos ).
 
-        fit_columns( lo_salv->get_columns( ) ).
+        fit_columns( io_columns = lo_salv->get_columns( ) it_data = mt_month ).
         lo_salv->display( ).
       CATCH cx_salv_msg cx_salv_not_found.
         MESSAGE s008 DISPLAY LIKE 'E'.
@@ -891,7 +892,7 @@ CLASS lcl_app IMPLEMENTATION.
         set_column( EXPORTING io_columns = lo_columns iv_name = 'SUPPORT_FEE'  iv_text = TEXT-025 iv_amount = abap_true
                     CHANGING cv_pos = lv_pos ).
 
-        fit_columns( lo_salv->get_columns( ) ).
+        fit_columns( io_columns = lo_salv->get_columns( ) it_data = mt_audit ).
         lo_salv->display( ).
       CATCH cx_salv_msg cx_salv_not_found.
         MESSAGE s008 DISPLAY LIKE 'E'.
@@ -918,10 +919,12 @@ CLASS lcl_app IMPLEMENTATION.
 
 
   METHOD fit_columns.
-    " Width of each shown column: at least the width of its heading (Japanese
-    " characters count double), else the field length - texts at most 50,
-    " amounts and percentages 15
+    " Width of each shown column: the widest of its heading and its values
+    " (Japanese characters count double), at most 50; amounts 15. Empty text
+    " columns stay as narrow as their heading
     DATA lv_width TYPE i.
+    FIELD-SYMBOLS: <ls_row>   TYPE any,
+                   <lv_value> TYPE any.
 
     DATA(lt_columns) = io_columns->get( ).
     LOOP AT lt_columns ASSIGNING FIELD-SYMBOL(<ls_column>).
@@ -929,13 +932,24 @@ CLASS lcl_app IMPLEMENTATION.
       IF lo_column->is_visible( ) = abap_false.
         CONTINUE.
       ENDIF.
+      lv_width = cl_abap_list_utilities=>dynamic_output_length( lo_column->get_long_text( ) ).
       IF lo_column->get_ddic_inttype( ) = 'P'.
-        lv_width = 15.
-      ELSE.
-        lv_width = nmin( val1 = CONV i( lo_column->get_output_length( ) ) val2 = 50 ).
+        lv_width = nmax( val1 = lv_width val2 = 15 ).
+      ELSEIF CONV i( lo_column->get_output_length( ) ) > lv_width.
+        " The field can be wider than its heading: measure the values
+        LOOP AT it_data ASSIGNING <ls_row>.
+          ASSIGN COMPONENT <ls_column>-columnname OF STRUCTURE <ls_row> TO <lv_value>.
+          IF sy-subrc = 0 AND <lv_value> IS NOT INITIAL.
+            lv_width = nmax( val1 = lv_width
+                             val2 = cl_abap_list_utilities=>dynamic_output_length( <lv_value> ) ).
+            IF lv_width >= 50.
+              EXIT.
+            ENDIF.
+          ENDIF.
+        ENDLOOP.
+        lv_width = nmin( val1 = lv_width val2 = 50 ).
       ENDIF.
-      DATA(lv_head) = cl_abap_list_utilities=>dynamic_output_length( lo_column->get_long_text( ) ).
-      lo_column->set_output_length( CONV #( nmax( val1 = lv_width val2 = lv_head ) ) ).
+      lo_column->set_output_length( CONV #( lv_width ) ).
     ENDLOOP.
   ENDMETHOD.
 
@@ -1013,7 +1027,7 @@ CLASS lcl_app IMPLEMENTATION.
       IF lv_head IS INITIAL OR lines( FILTER #( lt_heads WHERE table_line = lv_head ) ) < 2.
         CONTINUE.
       ENDIF.
-      <ls_column>-r_column->set_long_text( CONV #( |{ lv_head } ({ <ls_column>-columnname })| ) ).
+      <ls_column>-r_column->set_long_text( CONV #( |{ <ls_column>-columnname }: { lv_head }| ) ).
       <ls_column>-r_column->set_medium_text( CONV #( <ls_column>-columnname ) ).
       <ls_column>-r_column->set_short_text( CONV #( <ls_column>-columnname ) ).
     ENDLOOP.
