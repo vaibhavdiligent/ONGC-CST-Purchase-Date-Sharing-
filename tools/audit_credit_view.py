@@ -64,6 +64,31 @@ need('a refusal of the role is an error of the row - the customer that was creat
      r"DATA\(lo_own\)\s*= NEW lcl_log\( \)\.\s*\n\s*DATA\(lo_cvis\) = NEW lcl_cvis\( lo_own \)\.", X)
 need('the check rule is not written to the credit profile', r"lo_bp->get_bp_cms\( IMPORTING es_bp_cms = ls_cms \)\.\s*\n\s*ls_cms-check_rule = lv_rule\.", X)
 need('a limit the segment has is written over', r"IF ls_sgm-credit_limit IS INITIAL\.\s*\n\s*ls_sgm-credit_limit\s*= gc_limit\.", X)
+# ---- 22.12.2026 (CRS, customers 147357 / 147358): role UKM000 created, no credit segment and no limit. The
+# segment was asked of the row's company code only; the MDM team creates customers without company code data.
+S, T = meth('segment'), meth('try_area')
+need('the credit segment is not looked for in the company code of the row first', 
+     r"IF iv_bukrs IS NOT INITIAL\.\s*\n\s*SELECT SINGLE kkber FROM t001 WHERE bukrs = @iv_bukrs INTO @lv_kkber\.", S)
+need('a row without company code gets no credit limit: the sales area\'s credit control area (TVTA) is not asked',
+     r"IF ev_sgmnt IS INITIAL AND iv_vkorg IS NOT INITIAL\.\s*\n\s*CLEAR lv_kkber\.\s*\n\s*SELECT SINGLE kkber FROM tvta"
+     r"\s*\n\s*WHERE vkorg = @iv_vkorg AND vtweg = @iv_vtweg AND spart = @iv_spart\s*\n\s*INTO @lv_kkber\.", S)
+need('the company code of the sales organization (TVKO) is not asked for the credit control area',
+     r"SELECT SINGLE bukrs FROM tvko WHERE vkorg = @iv_vkorg INTO @lv_bukrs\.\s*\n\s*"
+     r"IF sy-subrc = 0 AND lv_bukrs IS NOT INITIAL AND lv_bukrs <> iv_bukrs\.\s*\n\s*CLEAR lv_kkber\.\s*\n\s*"
+     r"SELECT SINGLE kkber FROM t001 WHERE bukrs = @lv_bukrs INTO @lv_kkber\.", S)
+if len(re.findall(r"INTO @lv_kkber\.\s*\n\s*IF sy-subrc <> 0\.\s*\n\s*CLEAR lv_kkber\.", S)) < 3:
+    bad.append('a read of the credit control area that finds nothing leaves the area read before in the variable')
+need('a credit control area without a credit segment is taken, or the next place is not tried',
+     r"cv_sgmnt = lcl_cfg=>get\( \)->segment_of\( iv_kkber \)\.\s*\n\s*IF cv_sgmnt IS NOT INITIAL\.\s*\n\s*"
+     r"cv_how = [^\n]*\n\s*RETURN\.\s*\n\s*ENDIF\.", T)
+need('a segment found earlier is replaced by a later place', r"^\s*IF cv_sgmnt IS NOT INITIAL\.\s*\n\s*RETURN\.", T)
+need('the sales area of the row is not handed to the credit view',
+     r"lcl_credit_view=>extend\((?:(?!\)\.).)*iv_bukrs\s*= lv_bukrs\s*\n\s*iv_vkorg\s*= lv_vkorg\s*\n\s*"
+     r"iv_vtweg\s*= lv_vtweg\s*\n\s*iv_spart\s*= lv_spart \)\.", SRC)
+need('the test run does not say where the credit limit will go, or that there will be none',
+     r"lcl_credit_view=>preview\((?:(?!\)\.).)*iv_vkorg = lv_vkorg(?:(?!\)\.).)*iv_spart = lv_spart \)\.", SRC)
+need('a view created without a credit limit does not say why no credit segment was found',
+     r"WITHOUT a credit limit - no credit segment found: \{ lv_nosg \}", X)
 need('a failed save of the credit profile is not seen (classic exception of SAVE_ALL)',
      r"lo_factory->save_all\( EXPORTING\s+i_upd_task = abap_false\s*\n\s*EXCEPTIONS OTHERS\s*= 1 \)\.\s*\n\s*IF sy-subrc <> 0\.", X)
 need('"created" is said without reading the check rule again',

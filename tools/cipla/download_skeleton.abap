@@ -3116,8 +3116,14 @@ ENDCLASS.
 *             and the doctor groups
 *     rule    India 03, every other region Z05, doctors Z04 (no check)
 *     risk    risk class 001 for every customer (19.12.2026)
-*     limit   1, in the credit segment of the company code of the row
-*             (T001-KKBER -> UKM_KKBER2SGM)
+*     limit   1, in the credit segment of the customer's credit control
+*             area (UKM_KKBER2SGM). The area is that of the row's company
+*             code (T001-KKBER); a row without company code data - the
+*             MDM team creates customers without them - takes it from its
+*             sales area (TVTA-KKBER), then from the company code of its
+*             sales organization (TVKO-BUKRS). Until 22.12.2026 only the
+*             row's company code was asked: without one the role was
+*             created and no limit (CRS, customers 147357 / 147358).
 *
 *   The role goes through the business partner interface, the credit
 *   profile and the limit through SAP Credit Management's own classes
@@ -3138,17 +3144,28 @@ CLASS lcl_credit_view DEFINITION FINAL.
                 iv_ktokd TYPE ktokd
       EXPORTING ev_rule  TYPE ukm_check_rule
                 ev_why   TYPE string.
-    " The credit segment a company code's credit control area stands for.
+    " The credit segment of the customer's credit control area: of the
+    " row's company code, else of its sales area, else of the company code
+    " of its sales organization - the first that has a segment. EV_HOW says
+    " where it was found, EV_WHY what was looked at when there is none.
     CLASS-METHODS segment
-      IMPORTING iv_bukrs  TYPE bukrs
-      RETURNING VALUE(rv) TYPE ukm_credit_sgmnt.
+      IMPORTING iv_bukrs TYPE bukrs
+                iv_vkorg TYPE vkorg OPTIONAL
+                iv_vtweg TYPE vtweg OPTIONAL
+                iv_spart TYPE spart OPTIONAL
+      EXPORTING ev_sgmnt TYPE ukm_credit_sgmnt
+                ev_how   TYPE string
+                ev_why   TYPE string.
     " A test run: what a productive run would do for this row.
     CLASS-METHODS preview
       IMPORTING io_log   TYPE REF TO lcl_log
                 iv_row   TYPE i
                 iv_regn  TYPE clike
                 iv_ktokd TYPE ktokd
-                iv_bukrs TYPE bukrs.
+                iv_bukrs TYPE bukrs
+                iv_vkorg TYPE vkorg OPTIONAL
+                iv_vtweg TYPE vtweg OPTIONAL
+                iv_spart TYPE spart OPTIONAL.
     " A customer that has just been created: role, check rule, limit.
     CLASS-METHODS extend
       IMPORTING io_log     TYPE REF TO lcl_log
@@ -3158,9 +3175,20 @@ CLASS lcl_credit_view DEFINITION FINAL.
                 iv_guid    TYPE bu_partner_guid
                 iv_regn    TYPE clike
                 iv_ktokd   TYPE ktokd
-                iv_bukrs   TYPE bukrs.
+                iv_bukrs   TYPE bukrs
+                iv_vkorg   TYPE vkorg OPTIONAL
+                iv_vtweg   TYPE vtweg OPTIONAL
+                iv_spart   TYPE spart OPTIONAL.
   PRIVATE SECTION.
     CLASS-METHODS reset_bp.
+    " One place the credit control area may come from: taken when it has
+    " a credit segment, noted in CV_WHY when not.
+    CLASS-METHODS try_area
+      IMPORTING iv_kkber TYPE kkber
+                iv_from  TYPE string
+      CHANGING  cv_sgmnt TYPE ukm_credit_sgmnt
+                cv_how   TYPE string
+                cv_why   TYPE string.
 ENDCLASS.
 
 
@@ -3206,18 +3234,69 @@ CLASS lcl_credit_view IMPLEMENTATION.
     ENDCASE.
   ENDMETHOD.
 
+  METHOD try_area.
+    IF cv_sgmnt IS NOT INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(lv_note) = ``.
+    IF iv_kkber IS INITIAL.
+      lv_note = |{ iv_from } has no credit control area|.
+    ELSE.
+      cv_sgmnt = lcl_cfg=>get( )->segment_of( iv_kkber ).
+      IF cv_sgmnt IS NOT INITIAL.
+        cv_how = |credit control area { iv_kkber } of { iv_from }|.
+        RETURN.
+      ENDIF.
+      lv_note = |credit control area { iv_kkber } of { iv_from } has no credit segment (UKM_KKBER2SGM)|.
+    ENDIF.
+    cv_why = COND #( WHEN cv_why IS INITIAL THEN lv_note ELSE |{ cv_why }; { lv_note }| ).
+  ENDMETHOD.
+
   METHOD segment.
-    CLEAR rv.
-    IF iv_bukrs IS INITIAL.
-      RETURN.
+    CLEAR: ev_sgmnt, ev_how, ev_why.
+    DATA: lv_kkber TYPE kkber,
+          lv_bukrs TYPE bukrs.
+    CLEAR: lv_kkber, lv_bukrs.
+    " ---- 1. the company code of the row
+    IF iv_bukrs IS NOT INITIAL.
+      SELECT SINGLE kkber FROM t001 WHERE bukrs = @iv_bukrs INTO @lv_kkber.
+      IF sy-subrc <> 0.
+        CLEAR lv_kkber.
+      ENDIF.
+      try_area( EXPORTING iv_kkber = lv_kkber iv_from = |company code { iv_bukrs }|
+                CHANGING  cv_sgmnt = ev_sgmnt cv_how = ev_how cv_why = ev_why ).
     ENDIF.
-    DATA lv_kkber TYPE kkber.
-    CLEAR lv_kkber.
-    SELECT SINGLE kkber FROM t001 WHERE bukrs = @iv_bukrs INTO @lv_kkber.
-    IF sy-subrc <> 0 OR lv_kkber IS INITIAL.
-      RETURN.
+    " ---- 2. the sales area of the row (the area SAP takes for its orders)
+    IF ev_sgmnt IS INITIAL AND iv_vkorg IS NOT INITIAL.
+      CLEAR lv_kkber.
+      SELECT SINGLE kkber FROM tvta
+        WHERE vkorg = @iv_vkorg AND vtweg = @iv_vtweg AND spart = @iv_spart
+        INTO @lv_kkber.
+      IF sy-subrc <> 0.
+        CLEAR lv_kkber.
+      ENDIF.
+      try_area( EXPORTING iv_kkber = lv_kkber iv_from = |sales area { iv_vkorg }/{ iv_vtweg }/{ iv_spart }|
+                CHANGING  cv_sgmnt = ev_sgmnt cv_how = ev_how cv_why = ev_why ).
     ENDIF.
-    rv = lcl_cfg=>get( )->segment_of( lv_kkber ).
+    " ---- 3. the company code the sales organization belongs to
+    IF ev_sgmnt IS INITIAL AND iv_vkorg IS NOT INITIAL.
+      SELECT SINGLE bukrs FROM tvko WHERE vkorg = @iv_vkorg INTO @lv_bukrs.
+      IF sy-subrc = 0 AND lv_bukrs IS NOT INITIAL AND lv_bukrs <> iv_bukrs.
+        CLEAR lv_kkber.
+        SELECT SINGLE kkber FROM t001 WHERE bukrs = @lv_bukrs INTO @lv_kkber.
+        IF sy-subrc <> 0.
+          CLEAR lv_kkber.
+        ENDIF.
+        try_area( EXPORTING iv_kkber = lv_kkber
+                            iv_from  = |company code { lv_bukrs } (sales organization { iv_vkorg })|
+                  CHANGING  cv_sgmnt = ev_sgmnt cv_how = ev_how cv_why = ev_why ).
+      ENDIF.
+    ENDIF.
+    IF ev_sgmnt IS NOT INITIAL.
+      CLEAR ev_why.
+    ELSEIF ev_why IS INITIAL.
+      ev_why = `the row has neither a company code nor a sales organization`.
+    ENDIF.
   ENDMETHOD.
 
   METHOD preview.
@@ -3231,13 +3310,18 @@ CLASS lcl_credit_view IMPLEMENTATION.
                    iv_text = |Credit Management view (role { gc_role }) would not be created: { lv_why }| ).
       RETURN.
     ENDIF.
-    DATA(lv_sgmnt) = segment( iv_bukrs ).
-    io_log->add( iv_row = iv_row iv_type = 'I' iv_struc = 'CREDIT'
+    DATA: lv_sgmnt TYPE ukm_credit_sgmnt,
+          lv_how   TYPE string,
+          lv_nosg  TYPE string.
+    CLEAR: lv_sgmnt, lv_how, lv_nosg.
+    segment( EXPORTING iv_bukrs = iv_bukrs iv_vkorg = iv_vkorg iv_vtweg = iv_vtweg iv_spart = iv_spart
+             IMPORTING ev_sgmnt = lv_sgmnt ev_how = lv_how ev_why = lv_nosg ).
+    io_log->add( iv_row = iv_row iv_type = COND #( WHEN lv_sgmnt IS NOT INITIAL THEN 'I' ELSE 'W' ) iv_struc = 'CREDIT'
                  iv_text = |Credit Management view (role { gc_role }) would be created: check rule { lv_rule }, | &&
                            |risk class { gc_risk }, | &&
                            COND string( WHEN lv_sgmnt IS NOT INITIAL
-                                        THEN |credit limit { gc_limit } in credit segment { lv_sgmnt }|
-                                        ELSE |no credit limit - company code "{ iv_bukrs }" has no credit segment| ) ).
+                                        THEN |credit limit { gc_limit } in credit segment { lv_sgmnt } ({ lv_how })|
+                                        ELSE |but NO credit limit - no credit segment found: { lv_nosg }| ) ).
   ENDMETHOD.
 
   METHOD extend.
@@ -3250,7 +3334,9 @@ CLASS lcl_credit_view IMPLEMENTATION.
           ls_cms   TYPE ukm_s_bp_cms,
           ls_sgm   TYPE ukm_s_bp_cms_sgm,
           ls_ret   TYPE bapiret2.
-    CLEAR: lv_rule, lv_why, lv_sgmnt, lv_set, ls_cv, ls_role, ls_cms, ls_sgm, ls_ret.
+    DATA: lv_how  TYPE string,
+          lv_nosg TYPE string.
+    CLEAR: lv_rule, lv_why, lv_sgmnt, lv_set, ls_cv, ls_role, ls_cms, ls_sgm, ls_ret, lv_how, lv_nosg.
     DATA(lo_cfg)  = lcl_cfg=>get( ).
     DATA(lv_tail) = |extend the customer to role { gc_role } in BP|.
 
@@ -3307,7 +3393,8 @@ CLASS lcl_credit_view IMPLEMENTATION.
     ENDIF.
 
     " ---- 3. the credit profile and the limit, through SAP Credit Management
-    lv_sgmnt = segment( iv_bukrs ).
+    segment( EXPORTING iv_bukrs = iv_bukrs iv_vkorg = iv_vkorg iv_vtweg = iv_vtweg iv_spart = iv_spart
+             IMPORTING ev_sgmnt = lv_sgmnt ev_how = lv_how ev_why = lv_nosg ).
     TRY.
         DATA(lo_facade)  = cl_ukm_facade=>create( i_activity = cl_ukm_cnst_eventing=>bp_maintenance ).
         DATA(lo_factory) = lo_facade->get_bupa_factory( ).
@@ -3398,9 +3485,9 @@ CLASS lcl_credit_view IMPLEMENTATION.
     ENDIF.
     IF lv_sgmnt IS INITIAL.
       io_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'CREDIT' iv_fld = 'CREDIT_LIMIT'
-                   iv_text = |Credit Management view created (role { gc_role }, check rule { lv_rule }), without | &&
-                             |a credit limit: company code "{ iv_bukrs }" has no credit segment (T001-KKBER, | &&
-                             |UKM_KKBER2SGM) - enter the limit in BP| ).
+                   iv_text = |Credit Management view created (role { gc_role }, check rule { lv_rule }), but | &&
+                             |WITHOUT a credit limit - no credit segment found: { lv_nosg }. Enter the limit | &&
+                             |in BP, or give the row its company code / sales area| ).
       RETURN.
     ENDIF.
     lo_cfg->stored_limit( EXPORTING iv_partner = iv_partner iv_sgmnt = lv_sgmnt
@@ -3416,7 +3503,7 @@ CLASS lcl_credit_view IMPLEMENTATION.
     ENDIF.
     io_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'S' iv_struc = 'CREDIT'
                  iv_text = |Credit Management view created: role { gc_role }, check rule { lv_rule }, risk class | &&
-                           |{ lv_risknow }, credit limit { lv_lnow } in segment { lv_sgmnt }| ).
+                           |{ lv_risknow }, credit limit { lv_lnow } in segment { lv_sgmnt } ({ lv_how })| ).
   ENDMETHOD.
 
 ENDCLASS.
@@ -4874,7 +4961,10 @@ CLASS lcl_engine IMPLEMENTATION.
                                   iv_row   = is_row-row
                                   iv_regn  = p_regn
                                   iv_ktokd = lv_ktokd
-                                  iv_bukrs = lv_bukrs ).
+                                  iv_bukrs = lv_bukrs
+                                  iv_vkorg = lv_vkorg
+                                  iv_vtweg = lv_vtweg
+                                  iv_spart = lv_spart ).
       ELSEIF lv_kunnr IS NOT INITIAL.
         lcl_credit_view=>extend( io_log     = mo_log
                                  iv_row     = is_row-row
@@ -4883,7 +4973,10 @@ CLASS lcl_engine IMPLEMENTATION.
                                  iv_guid    = lv_guid
                                  iv_regn    = p_regn
                                  iv_ktokd   = lv_ktokd
-                                 iv_bukrs   = lv_bukrs ).
+                                 iv_bukrs   = lv_bukrs
+                                 iv_vkorg   = lv_vkorg
+                                 iv_vtweg   = lv_vtweg
+                                 iv_spart   = lv_spart ).
       ENDIF.
     ENDIF.
 

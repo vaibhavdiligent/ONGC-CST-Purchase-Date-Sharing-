@@ -1189,6 +1189,16 @@ CASES = [
      [('tools/ccej/bp_maint/60_ul.abap', '    DATA(lv_clean) = xsdbool( cs_obj-err = abap_false AND cs_obj-exists = abap_true ).\n', '    DATA(lv_clean) = abap_true.\n')]),
     ("CCBJI extend: 'Mandatory partner role is missing' [CMD_API 100] shown without what to do", 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_copy_area.py',
      [('tools/ccej/bp_maint/60_ul.abap', "      WHEN is_ret-id = 'CMD_API' AND is_ret-number = '100'\n", "      WHEN is_ret-id = 'CMD_API' AND is_ret-number = '999'\n")]),
+    ('Credit view: customer row without company code gets role UKM000 but no credit segment / limit (CRS 147357, 147358) - sales area not asked', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_view.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', '    IF ev_sgmnt IS INITIAL AND iv_vkorg IS NOT INITIAL.\n      CLEAR lv_kkber.\n      SELECT SINGLE kkber FROM tvta', '    IF 1 = 2.\n      CLEAR lv_kkber.\n      SELECT SINGLE kkber FROM tvta')]),
+    ('Credit view: sales area of the row not handed to the credit view', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_view.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', '                                 iv_bukrs   = lv_bukrs\n                                 iv_vkorg   = lv_vkorg\n                                 iv_vtweg   = lv_vtweg\n                                 iv_spart   = lv_spart ).\n', '                                 iv_bukrs   = lv_bukrs ).\n')]),
+    ('Credit view: credit control area of the company code used for a sales area that has none (variable not cleared on a miss)', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_view.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', '        INTO @lv_kkber.\n      IF sy-subrc <> 0.\n        CLEAR lv_kkber.\n      ENDIF.\n      try_area( EXPORTING iv_kkber = lv_kkber iv_from = |sales area', '        INTO @lv_kkber.\n      try_area( EXPORTING iv_kkber = lv_kkber iv_from = |sales area')]),
+    ('Credit view: credit control area without a credit segment taken, next place not tried', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_view.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', '      IF cv_sgmnt IS NOT INITIAL.\n        cv_how = |credit control area { iv_kkber } of { iv_from }|.\n        RETURN.\n      ENDIF.\n', '      cv_how = |credit control area { iv_kkber } of { iv_from }|.\n      RETURN.\n')]),
+    ('Credit view: view created without a limit does not say why no credit segment was found', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_view.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', 'WITHOUT a credit limit - no credit segment found: { lv_nosg }. Enter the limit | &&', 'without a credit limit. Enter the limit | &&')]),
 ]
 
 

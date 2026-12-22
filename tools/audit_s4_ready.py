@@ -90,6 +90,10 @@ KNOWN = {
     # ukm_limit_rules.html, read 18.12.2026), and the account groups a partner function takes
     # (sapdatasheet.org/abap/tabl/tpakd.html) - the credit view of a new customer, LCL_CREDIT_VIEW
     'UKM_LIMIT_RULES', 'TPAKD',
+    # ... and the credit control area of a sales area (IMG "Assign sales area to credit control area",
+    # transaction OVFL, maintenance view V_TVTA_KKB on TVTA - SAP Community threads read 22.12.2026):
+    # where the credit segment of a customer row without company code data comes from
+    'TVTA',
     # dictionary metadata and text IDs read by the CCEJ dynamic programs
     'DD05S', 'DD07L', 'TTXID', 'TTXIT',
     # Cipla's own
