@@ -478,6 +478,10 @@
   "If it is a typing error, correct it": "入力ミスの場合は修正してください",
   "Required field {1} ({2}) is not in the file - add the column and fill it. ": "必須項目 {1} ({2}) がファイルにありません - 列を追加して値を入力してください。",
   "Required field {1} ({2}) is empty - fill it. ": "必須項目 {1} ({2}) が空です - 値を入力してください。",
-  "{1} {2} is new for this record and cannot be added without it. ": "{1} {2} はこのレコードにとって新規で、この項目なしでは追加できません。"
+  "{1} {2} is new for this record and cannot be added without it. ": "{1} {2} はこのレコードにとって新規で、この項目なしでは追加できません。",
+  " - a new sales area needs its mandatory partner functions: add them to the file ": " - 新しい販売エリアには必須の取引先機能が必要です: ファイルに追加するか ",
+  "(KNVP-PARVW with KNVP-PARTNER), or copy the sales area with column COPY_FROM": "(KNVP-PARVW と KNVP-PARTNER)、列 COPY_FROM で販売エリアをコピーしてください",
+  "SAP could not be asked which fields {1} needs: {2}": "{1} に必要な項目を SAP に照会できませんでした: {2}",
+  "SAP's check names no further required field for {1}": "SAP のチェックでは {1} にほかの必須項目はありません"
  }
 }

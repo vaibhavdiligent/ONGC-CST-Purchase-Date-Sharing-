@@ -511,6 +511,24 @@ CLASS lcl_dl IMPLEMENTATION.
         APPEND gc_action TO lt_head.
       ENDIF.
     ENDLOOP.
+    " COPY_FROM is the last column of a change file that has the keys of
+    " the sales area / purchasing organisation, and each row says the one
+    " it shows (0801/Z1/Z0). To give a record a further one, the user
+    " overwrites the key columns with the new one and uploads the file -
+    " COPY_FROM then says where its data comes from (CCBJI, 22.12.2026:
+    " "why can't we add it when the user downloads sales data"). A row
+    " left as it is copies nothing: its COPY_FROM is its own sales area.
+    DATA(lv_copyg) = COND ty_grp( WHEN gc_side = 'C' THEN 'SALE' ELSE 'PURC' ).
+    DATA(lv_copy)  = abap_false.
+    IF p_chg = abap_true.
+      LOOP AT lt_fld INTO ls_f WHERE key = abap_true AND grp = lv_copyg.
+        lv_copy = abap_true.
+        EXIT.
+      ENDLOOP.
+    ENDIF.
+    IF lv_copy = abap_true.
+      APPEND gc_copy TO lt_head.
+    ENDIF.
 
     " ---- rows: none without numbers, the records of each number otherwise
     DATA lt_rows TYPE tt_row.
@@ -742,6 +760,17 @@ CLASS lcl_dl IMPLEMENTATION.
               APPEND `` TO ls_row-cells.
             ENDIF.
           ENDLOOP.
+          " COPY_FROM: the sales area / purchasing organisation of the row,
+          " where the row has one the record really has.
+          IF lv_copy = abap_true.
+            DATA lv_cfrom TYPE string.
+            CLEAR lv_cfrom.
+            IF ls_slot-skey IS NOT INITIAL
+               AND lo_db->rec( iv_grp = lv_copyg iv_num = lv_n iv_key = ls_slot-skey ) IS BOUND.
+              lv_cfrom = replace( val = ls_slot-skey sub = `|` with = `/` occ = 0 ).
+            ENDIF.
+            APPEND lv_cfrom TO ls_row-cells.
+          ENDIF.
           ls_row-row = lines( lt_rows ) + 2.
           APPEND ls_row TO lt_rows.
         ENDLOOP.

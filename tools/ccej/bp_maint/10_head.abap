@@ -154,7 +154,10 @@
 *&     columns and, in column COPY_FROM, the one to copy from (0801/Z1/Z0)
 *&     - 22.12.2026. Its fields and its partner functions are taken from
 *&     that one, as XD01 / XK01 "with reference" do; what the row gives
-*&     itself stays; texts are not copied. CCBJI uploaded a file of
+*&     itself stays; texts are not copied. The change download writes
+*&     the column itself, as the last one, with the row's own sales area
+*&     in it: the user overwrites the key columns with the new sales area
+*&     and uploads the file. CCBJI uploaded a file of
 *&     customer and sales area only, to extend three customers, and was
 *&     told "The file has key columns only" - that message now says how a
 *&     sales area is added, and a new one a row gives no data for is
@@ -166,6 +169,11 @@
 *&     for the record cannot be added without it. Which fields are
 *&     required is SAP's answer (CVI_API 003, FSBP_GENERIC 008 - the field
 *&     status of the account group), in a test run as in a posting.
+*&     A new sales area or purchasing organisation the file gives no
+*&     data for (and no COPY_FROM), or a new company code without its
+*&     reconciliation account, is not posted - but SAP's check is asked
+*&     (VALIDATE_SINGLE only) and the list names each field to add to the
+*&     file (LCL_UL=>PROBE).
 *&   - Customer: the driver's transportation planning point of SAP
 *&     Direct Store Delivery (/DSD/RP_DRVTPLST-TPLST; LSMW object
 *&     XD02_CCEJ_TPPT, column TPLST_01) is offered (14.12.2026). It is no

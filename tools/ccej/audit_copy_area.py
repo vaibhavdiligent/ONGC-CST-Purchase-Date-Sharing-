@@ -14,6 +14,9 @@ reference" do. This audit holds, in tools/ccej/bp_maint/*.abap:
 
   - the column has a name, is read as a column of its own (no field of the
     record), and its position does not stay from one file to the next;
+  - the change download writes the column itself next to the sales area
+    keys, each row with its own sales area - and a row uploaded as it was
+    downloaded copies nothing and is no error;
   - it is refused in a creation, and without the key columns of the new one;
   - a file of key columns only is still refused without it - with the way to
     add a sales area in the message;
@@ -32,7 +35,10 @@ reference" do. This audit holds, in tools/ccej/bp_maint/*.abap:
   - nothing of one row's copy reaches the next row;
   - a required field SAP refuses the record for (CVI_API 003, FSBP_GENERIC
     008) is said as the column of the file: missing or empty, and that the
-    new sales area / company code cannot be added without it.
+    new sales area / company code cannot be added without it;
+  - a new sales area without COPY_FROM and without data is not posted, but
+    SAP's check is asked - VALIDATE_SINGLE only, buffers discarded - and
+    its required fields are listed as the columns to add.
 
     python3 tools/ccej/audit_copy_area.py
 """
@@ -42,6 +48,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 P = os.path.join(ROOT, 'tools', 'ccej', 'bp_maint')
 HEAD = open(os.path.join(P, '10_head.abap'), encoding='utf-8').read()
 UL = open(os.path.join(P, '60_ul.abap'), encoding='utf-8').read()
+DL = open(os.path.join(P, '50_dl.abap'), encoding='utf-8').read()
 fail = []
 
 
@@ -89,10 +96,25 @@ need('a row with COPY_FROM and no new sales area is not refused', CA,
      r"IF lv_new CO '\|'\.\s*\n\s*mo_log->add\(.*?iv_type = 'E'.*?cs_obj-err = abap_true\.\s*\n\s*CONTINUE\.")
 need('COPY_FROM is not read as a key cell of the file is read (ROW_KEY) - 801 would not be 0801', CA,
      r"lv_ref\s*= row_key\( is_row = ls_fake iv_grp = lv_ag \)\.")
-need('a sales area copied from itself is not refused', CA,
-     r"IF lv_ref = lv_new\.\s*\n\s*mo_log->add\(.*?iv_type = 'E'.*?cs_obj-err = abap_true\.\s*\n\s*CONTINUE\.")
+need('a row as the download wrote it (COPY_FROM = its own sales area) is refused or copied - it is a plain change; '
+     'only a new sales area named as its own source is an error', CA,
+     r"IF lv_ref = lv_new\.\s*\n\s*IF line_exists\( cs_obj-ent\[ grp = lv_ag key = lv_new task = gc_ins \] \)\.\s*\n"
+     r"\s*mo_log->add\(.*?iv_type = 'E'.*?cs_obj-err = abap_true\.\s*\n\s*ENDIF\.\s*\n\s*CONTINUE\.\s*\n\s*ENDIF\.")
 need('a sales area the record has already is copied over', CA,
-     r"IF ls_ae-task <> gc_ins\.\s*\n\s*mo_log->add\(.*?iv_type = 'W'.*?CLEAR ls_ae\.\s*\n\s*CONTINUE\.")
+     r"IF ls_ae-task <> gc_ins\.\s*\n\s*mo_log->add\(.*?iv_type = 'I'.*?CLEAR ls_ae\.\s*\n\s*CONTINUE\.")
+# ---- the download writes the column (22.12.2026: "why can't we add it when the user downloads sales data")
+need('the change download does not write the COPY_FROM column next to the sales area keys', DL,
+     r"IF p_chg = abap_true\.\s*\n\s*LOOP AT lt_fld INTO ls_f WHERE key = abap_true AND grp = lv_copyg\.\s*\n\s*"
+     r"lv_copy = abap_true\.\s*\n\s*EXIT\.\s*\n\s*ENDLOOP\.\s*\n\s*ENDIF\.\s*\n\s*IF lv_copy = abap_true\.\s*\n\s*"
+     r"APPEND gc_copy TO lt_head\.")
+need('the downloaded rows do not carry their own sales area in COPY_FROM, or carry the one of the row before', DL,
+     r"IF lv_copy = abap_true\.\s*\n\s*DATA lv_cfrom TYPE string\.\s*\n\s*CLEAR lv_cfrom\.\s*\n\s*"
+     r"IF ls_slot-skey IS NOT INITIAL\s*\n\s*AND lo_db->rec\( iv_grp = lv_copyg iv_num = lv_n iv_key = ls_slot-skey \) "
+     r"IS BOUND\.\s*\n\s*lv_cfrom = replace\( val = ls_slot-skey sub = `\|` with = `/` occ = 0 \)\.\s*\n\s*ENDIF\.\s*\n"
+     r"\s*APPEND lv_cfrom TO ls_row-cells\.")
+if len(re.findall(r'APPEND gc_copy TO lt_head\.', DL)) != len(re.findall(r'APPEND lv_cfrom TO ls_row-cells\.', DL)):
+    fail.append('the download writes the COPY_FROM heading without a cell in every row (or the other way round) - '
+                'the columns after it would shift')
 need('a sales area that is not there to copy from does not leave the record - a copy of nothing is posted', CA,
      r"IF mo_db->rec\( iv_grp = lv_ag iv_num = cs_obj-num iv_key = lv_ref \) IS NOT BOUND\..*?"
      r"iv_type = 'E'.*?cs_obj-err = abap_true\.\s*\n\s*CONTINUE\.\s*\n\s*ENDIF\.\s*\n\s*APPEND VALUE #\( new = lv_new")
@@ -143,6 +165,41 @@ need('the required-field line does not say that the new sales area / company cod
      r"\{ lv_rnew \} is new for this record and cannot be added without it\. \|")
 need('the required-field line drops SAP\'s own message', SM,
      r"cannot be added without it\. \| \) &&\s*\n\s*\|SAP: \{ is_ret-message \}\{ lv_no \}\| \)\.\s*\n\s*RETURN\.")
+
+# ---- no COPY_FROM and no data for the new sales area (22.12.2026: "system should tell me which field I missed
+# to add in Excel"): the record is not posted, and SAP's check alone is asked what the new one needs.
+PR = body('probe')
+need('a new sales area without data is refused without asking SAP which fields it needs (PROBE not called)', RUN,
+     r"IF ls_o-err = abap_true AND ls_o-probe = abap_true\.\s*\n\s*"
+     r"probe\( is_obj = ls_o iv_obj = lv_obj \)\.\s*\n\s*ENDIF\.\s*\n\s*IF ls_o-err = abap_true\.")
+if len(re.findall(r'\bprobe\( is_obj', UL)) != 1:
+    fail.append('PROBE is called from more than one place - it is for a record that is passed over, and only there')
+need('SAP is asked for a record that has other errors as well, or for a new record - its values are not fit to be '
+     'sent', NV,
+     r"^\s*DATA\(lv_what\)[^\n]*\n(?:\s*\"[^\n]*\n)*\s*DATA\(lv_clean\) = xsdbool\( cs_obj-err = abap_false AND "
+     r"cs_obj-exists = abap_true \)\.")
+if len(re.findall(r"IF lv_clean = abap_true\.\s*\n\s*cs_obj-probe = abap_true\.\s*\n\s*ENDIF\.", NV)) < 2:
+    fail.append('SAP is not asked for the required fields of a new company code as well as of a new sales area / '
+                'purchasing organisation (22.12.2026: "same for other extension like company code")')
+if re.search(r"cs_obj-probe = abap_true", NV.replace('IF lv_clean = abap_true.', '', 2)) and \
+        len(re.findall(r"cs_obj-probe = abap_true", NV)) != len(re.findall(r"IF lv_clean = abap_true\.", NV)):
+    fail.append('NEED_VALUES sets the probe without looking whether the record is clean')
+need('PROBE does not ask SAP\'s check (VALIDATE_SINGLE)', PR,
+     r"cl_md_bp_maintain=>validate_single\( EXPORTING i_data\s+= ls_ext\s*\n\s*IMPORTING et_return_map = lt_map \)\.")
+if re.search(r'cl_md_bp_maintain=>maintain\b|BAPI_TRANSACTION_COMMIT|COMMIT WORK', PR):
+    fail.append('PROBE posts - it may only ask SAP\'s check; the record has an error and is not to be saved')
+if len(re.findall(r'\bdiscard\( \)\.', PR)) < 2:
+    fail.append('PROBE does not discard what the check left in SAP\'s buffers on every way out (after the check and '
+                'in CATCH) - it would come up at the next record\'s COMMIT')
+need('PROBE swallows a check that could not be made', PR,
+     r"CATCH cx_root INTO DATA\(lx\)\.\s*\n\s*discard\( \)\.\s*\n\s*mo_log->add\(.*?iv_type = 'W'.*?lx->get_text\( \)")
+need('PROBE does not hand SAP\'s messages to SAP_MSG - the required fields are not said as columns', PR,
+     r"LOOP AT lt_map INTO DATA\(ls_map\) WHERE type CA 'EAX'\.\s*\n\s*sap_msg\( is_obj\s+= is_obj")
+need('PROBE keeps the request or the messages of the record before', PR,
+     r"CLEAR: ls_ext, lv_guid, lt_map, lv_n\.")
+need('"Mandatory partner role is missing" [CMD_API 100] comes without what to do', body('hint'),
+     r"WHEN is_ret-id = 'CMD_API' AND is_ret-number = '100'\s*\n\s*THEN ` - a new sales area needs its mandatory "
+     r"partner functions")
 
 # no table of SAP is written for the copy: it goes the way of every other value
 if re.search(r'^\s*(INSERT|UPDATE|MODIFY)\s+(knvv|knvp|lfm1|wyt3)\b', CA, re.I | re.M):

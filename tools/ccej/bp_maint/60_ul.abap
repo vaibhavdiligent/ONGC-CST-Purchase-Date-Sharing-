@@ -42,6 +42,10 @@ CLASS lcl_ul DEFINITION FINAL.
              row    TYPE i,
              exists TYPE abap_bool,
              err    TYPE abap_bool,
+             " A company code, sales area or purchasing organisation new for
+             " the record that lacks what it needs, and nothing else wrong:
+             " SAP is asked - without posting - which fields it needs (PROBE).
+             probe  TYPE abap_bool,
              rows   TYPE tt_row,
              chg    TYPE tt_chg,
              ent    TYPE tt_ent,
@@ -249,6 +253,14 @@ CLASS lcl_ul DEFINITION FINAL.
       IMPORTING is_ext    TYPE cvis_ei_extern
                 is_obj    TYPE ty_obj
       RETURNING VALUE(rv) TYPE abap_bool.
+    "! Asks SAP's own check which fields a company code, sales area or
+    "! purchasing organisation new for the record needs, for a record that is NOT
+    "! posted: VALIDATE_SINGLE only, never MAINTAIN, and what the check
+    "! leaves in SAP's buffers is discarded. Each required field comes out
+    "! as the column to add (SAP_MSG).
+    CLASS-METHODS probe
+      IMPORTING is_obj TYPE ty_obj
+                iv_obj TYPE string.
     CLASS-METHODS reset_bp.
     "! Undo what is not committed and refresh the partner's buffers.
     CLASS-METHODS discard.
@@ -2455,12 +2467,17 @@ CLASS lcl_ul IMPLEMENTATION.
       lv_ref  = row_key( is_row = ls_fake iv_grp = lv_ag ).
       lv_refx = replace( val = lv_ref sub = `|` with = `/` occ = 0 ).
       lv_newx = replace( val = lv_new sub = `|` with = `/` occ = 0 ).
+      " ---- a row as the download wrote it: COPY_FROM is its own sales
+      " area. Nothing to copy - the row is a change of that one, or no
+      " change at all. Only a NEW one cannot be its own source.
       IF lv_ref = lv_new.
-        mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_part = ls_ag-text iv_field = gc_copy
-                     iv_new = lv_from iv_type = 'E'
-                     iv_msg = |{ gc_copy } names the { lv_what } of the row itself ({ lv_refx }). | &&
-                              |Give the one to copy from| ).
-        cs_obj-err = abap_true.
+        IF line_exists( cs_obj-ent[ grp = lv_ag key = lv_new task = gc_ins ] ).
+          mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_part = ls_ag-text iv_field = gc_copy
+                       iv_new = lv_from iv_type = 'E'
+                       iv_msg = |{ gc_copy } names the { lv_what } of the row itself ({ lv_refx }). | &&
+                                |Give the one to copy from| ).
+          cs_obj-err = abap_true.
+        ENDIF.
         CONTINUE.
       ENDIF.
       " ---- once per new one; two rows that copy it from different ones
@@ -2485,7 +2502,7 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
       IF ls_ae-task <> gc_ins.
         mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_part = ls_ag-text iv_field = gc_copy
-                     iv_new = lv_from iv_type = 'W'
+                     iv_new = lv_from iv_type = 'I'
                      iv_msg = |The record has { lv_what } { lv_newx } already - nothing is copied to it from { lv_refx }| ).
         CLEAR ls_ae.
         CONTINUE.
@@ -2772,6 +2789,10 @@ CLASS lcl_ul IMPLEMENTATION.
 
   METHOD need_values.
     DATA(lv_what) = COND string( WHEN gc_side = 'C' THEN `customer` ELSE `supplier` ).
+    " Nothing wrong with the record so far: where a company code, sales
+    " area or purchasing organisation new for it lacks what it needs, SAP
+    " is asked - without posting - for the whole list (see PROBE).
+    DATA(lv_clean) = xsdbool( cs_obj-err = abap_false AND cs_obj-exists = abap_true ).
     " ---- a new record: its name and its country. A column the file does
     " not have at all is said by CHECK_COLS; here it is the empty cell.
     IF cs_obj-exists = abap_false AND p_crt = abap_true.
@@ -2819,6 +2840,9 @@ CLASS lcl_ul IMPLEMENTATION.
                      ELSE |{ lv_ak } is empty - company code { ls_e-key } of a new { lv_what } needs its | &&
                           |reconciliation account| ) ).
       cs_obj-err = abap_true.
+      IF lv_clean = abap_true.
+        cs_obj-probe = abap_true.
+      ENDIF.
     ENDLOOP.
 
     " ---- a sales area / purchasing organisation an existing record does
@@ -2831,6 +2855,11 @@ CLASS lcl_ul IMPLEMENTATION.
         CONTINUE.
       ENDIF.
       DATA(lv_awhat) = to_lower( lcl_cat=>grp( lv_ag )-text ).
+      " Nothing else wrong with the record: SAP is asked what the new one
+      " needs, and the list names each field to add (see PROBE).
+      IF lv_clean = abap_true.
+        cs_obj-probe = abap_true.
+      ENDIF.
       mo_log->add( iv_row = ls_ae-row iv_obj = cs_obj-tag iv_part = lcl_cat=>grp( lv_ag )-text
                    iv_field = replace( val = ls_ae-key sub = `|` with = `/` occ = 0 ) iv_type = 'E'
                    iv_msg = |This { lv_awhat } is new for this { lv_what } and the row gives no data for it. | &&
@@ -5089,6 +5118,49 @@ CLASS lcl_ul IMPLEMENTATION.
     ENDIF.
   ENDMETHOD.
 
+  METHOD probe.
+    DATA ls_ext  TYPE cvis_ei_extern.
+    DATA lv_guid TYPE bu_partner_guid.
+    DATA lt_map  TYPE mdg_bs_bp_msgmap_t.
+    DATA lv_n    TYPE i.
+    CLEAR: ls_ext, lv_guid, lt_map, lv_n.
+    " What is new on the record: "Company code 1000, Sales area 0803/Z1/Z0".
+    DATA lv_what TYPE string.
+    CLEAR lv_what.
+    LOOP AT is_obj-ent INTO DATA(ls_ne) WHERE task = gc_ins.
+      IF ls_ne-grp <> 'COMP' AND ls_ne-grp <> 'SALE' AND ls_ne-grp <> 'PURC'.
+        CONTINUE.
+      ENDIF.
+      DATA(lv_nk)  = replace( val = ls_ne-key sub = `|` with = `/` occ = 0 ).
+      DATA(lv_one) = |{ lcl_cat=>grp( ls_ne-grp )-text } { lv_nk }|.
+      lv_what = COND #( WHEN lv_what IS INITIAL THEN lv_one ELSE |{ lv_what }, { lv_one }| ).
+    ENDLOOP.
+    TRY.
+        build( EXPORTING is_obj = is_obj IMPORTING es_ext = ls_ext ev_guid = lv_guid ).
+        cl_md_bp_maintain=>validate_single( EXPORTING i_data        = ls_ext
+                                            IMPORTING et_return_map = lt_map ).
+      CATCH cx_root INTO DATA(lx).
+        discard( ).
+        mo_log->add( iv_row = is_obj-row iv_obj = iv_obj iv_type = 'W'
+                     iv_msg = |SAP could not be asked which fields { lv_what } needs: { lx->get_text( ) }| ).
+        RETURN.
+    ENDTRY.
+    " Nothing of the check stays in SAP's buffers.
+    discard( ).
+    LOOP AT lt_map INTO DATA(ls_map) WHERE type CA 'EAX'.
+      sap_msg( is_obj   = is_obj
+               iv_obj   = iv_obj
+               is_ret   = VALUE #( type = 'E' id = ls_map-id number = ls_map-number message = ls_map-message )
+               iv_field = COND string( WHEN ls_map-bapifldnm IS NOT INITIAL
+                                       THEN |{ ls_map-bapistrucname }-{ ls_map-bapifldnm }| ) ).
+      lv_n = lv_n + 1.
+    ENDLOOP.
+    IF lv_n = 0.
+      mo_log->add( iv_row = is_obj-row iv_obj = iv_obj iv_type = 'I'
+                   iv_msg = |SAP's check names no further required field for { lv_what }| ).
+    ENDIF.
+  ENDMETHOD.
+
   METHOD reset_bp.
     " The business partner keeps a global memory for the unit of work just
     " closed - the save mode included - and a COMMIT does not clear it.
@@ -5135,6 +5207,11 @@ CLASS lcl_ul IMPLEMENTATION.
       THEN ` - the field is a required entry in the field status of the account group (or of the company ` &&
            `code / the activity). A required indicator must be X in the file; if it may stay empty, as on ` &&
            `existing records, the field status has to be set to optional`
+      " A new sales area sent without its partner functions: the interface
+      " does not add the mandatory ones itself, as the BP screen does.
+      WHEN is_ret-id = 'CMD_API' AND is_ret-number = '100'
+      THEN ` - a new sales area needs its mandatory partner functions: add them to the file ` &&
+           `(KNVP-PARVW with KNVP-PARTNER), or copy the sales area with column COPY_FROM`
       WHEN is_ret-id = 'V2' AND is_ret-number = '860'
       THEN ` - with Incoterms (INCO1) SAP needs "Incoterms location 1": fill INCO2_L (or INCO2) in the ` &&
            `same row, or leave the Incoterms empty`
@@ -5463,6 +5540,12 @@ CLASS lcl_ul IMPLEMENTATION.
     DATA lv_part TYPE i.
     LOOP AT lt_obj INTO ls_o.
       DATA(lv_obj) = COND string( WHEN ls_o-num IS NOT INITIAL THEN ls_o-num ELSE |new (row { ls_o-row })| ).
+      " A new company code, sales area or purchasing organisation that
+      " lacks what it needs: which fields, from SAP's own check. Nothing
+      " is posted - the record has its error and is passed over below.
+      IF ls_o-err = abap_true AND ls_o-probe = abap_true.
+        probe( is_obj = ls_o iv_obj = lv_obj ).
+      ENDIF.
       IF ls_o-err = abap_true.
         " One line that says what the errors above mean for the record.
         mo_log->add( iv_row = ls_o-row iv_obj = lv_obj iv_type = 'E'
