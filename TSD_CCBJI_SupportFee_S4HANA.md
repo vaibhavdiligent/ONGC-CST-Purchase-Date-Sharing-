@@ -325,7 +325,7 @@ Languages: English (original) and Japanese. Japanese texts for the program, mess
 | O-36 | Review of the Japanese texts (`SUPPORTFEE_JAPANESE_TEXTS.md`) | CCBJI key user | Go-live |
 | O-37 | Account 0405904030 has only an FI row in `/CCBJI/T_DOC_TYP` and `/CCBJI/T_MAP_GL`, so GH moves to COPA (e.g. GH 0100763230 → GP 0100763229, 9,192) stay in the FI flow. Intended, or should COPA rows be added (settings only)? | Kundan | Go-live |
 | O-38 | Run log 2025/012: lines on mapped accounts 0830101000 (7), 0885101206 (4), 0885101271 (48), 0885101272 (1) are not assigned to FI and have no segment, so they are not selected; 4 segments with differing CE4JP00 rows; GH 0136947931/2025 without valid original. Compare with BW in R4R | Dev / Kundan | Comparison test |
-| O-39 | Posting monitor and analysis app (§15.1): scope approval as a change request together with the posting phase; users (finance team / management); history choice (from go-live, back-fill from 2026/001, or BW load) | Kundan / Arun | Posting phase |
+| O-39 | **On hold until posting is approved (22.12.2026).** Posting monitor and analysis app (§15.1): scope approval as a change request together with the posting phase; users (finance team / management); history choice (from go-live, back-fill from 2026/001, or BW load) | Kundan / Arun | Posting phase |
 | O-40 | Fiori Launchpad set-up: embedded S/4 Launchpad (no licence) or SAP Build Work Zone on BTP (entitlement); OData V4 publishing available; abapGit standalone version supports DDLS / DCLS / SRVD / SRVB / SAJC / SAJT | Basis | Before the app build |
 
 Closed since v1.4: O-16 routing (confirmed), O-17 first test period (Q4R 2026/001; production period validated in R4R), O-18 G* types and cost center, O-19 GH / SC / SD added, KG excluded, O-20 tax code (existing logic kept; posting phase), O-21 sign (from S/4 data), O-22 BAdI (posting phase), O-23 KAM rep / sales office from the line, O-24 three billing accounts (not added), O-25 Account P/L owner (posting phase), O-26 test data (Q4R 2026/001).
@@ -366,7 +366,7 @@ Kept from v1.4 for the later phase, subject to Kundan's posting decisions:
 
 ### 15.1 Posting monitor and analysis app (Fiori Launchpad) — design only
 
-**Status: design only. Development starts only on request (Vaibhav), after the posting phase and this app are approved by CCBJI (O-39).**
+**Status: design only, on hold. The app is not raised with CCBJI until the posting phase is approved (22.12.2026). Development starts only on request (Vaibhav), after both are approved (O-39).**
 
 Goal: while the background posting job runs, users and management see its status, progress and values in the Fiori Launchpad. A refresh shows newly posted documents. The same app shows the current month, earlier months and year-on-year analysis.
 
