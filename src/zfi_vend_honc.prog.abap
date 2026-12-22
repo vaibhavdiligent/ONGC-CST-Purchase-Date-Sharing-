@@ -1645,10 +1645,20 @@ CLASS lcl_honc_bp IMPLEMENTATION.
           ENDIF.
           DATA lv_whave TYPE abap_bool.
           CLEAR lv_whave.
-          IF iv_change = abap_true.
+          " Compared through a field of the column's own type: a value
+          " longer than the column is no type the vendor can have, and handed
+          " to the database as it is it stops the program (SAPSQL_DATA_LOSS).
+          DATA lv_wkey TYPE lfbw-witht.
+          CLEAR lv_wkey.
+          DESCRIBE FIELD lv_wkey LENGTH DATA(lv_wlen) IN CHARACTER MODE.
+          IF iv_change = abap_true AND strlen( lv_witht ) <= lv_wlen.
+            lv_wkey = lv_witht.
             SELECT SINGLE @abap_true FROM lfbw
-              WHERE lifnr = @lv_lifnr AND bukrs = @lv_bukrs AND witht = @lv_witht
+              WHERE lifnr = @lv_lifnr AND bukrs = @lv_bukrs AND witht = @lv_wkey
               INTO @lv_whave.
+            IF sy-subrc <> 0.
+              CLEAR lv_whave.
+            ENDIF.
           ENDIF.
           DATA ls_wtx TYPE vmds_ei_wtax_type.
           CLEAR ls_wtx.

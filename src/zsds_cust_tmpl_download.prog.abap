@@ -39,6 +39,18 @@
 *& and QCIL get check rule Z05 as well; every customer gets risk class
 *& 001.
 *&
+*& 22.12.2026 - short dump SAPSQL_DATA_LOSS "Data was lost while copying
+*& a value" on the credit limit template (CRS, customer 147357, file
+*& CREDIT_LIMIT.xlsx): the cell "Z1 Interest Indicator & Interest cycle"
+*& held ADD, and the check of that value against its check table handed
+*& SAP three characters for a field of two. A value longer than its field
+*& is now answered "does not exist" without asking the database, and what
+*& the database refuses of such a check is caught. ADD in that cell is
+*& read as what the heading says: set interest indicator Z1.
+*& The credit limit 1 of a new customer's credit view is written as an
+*& authorised change: without that SAP kept it as a limit request and the
+*& segment showed 0 (CRS, 22.12.2026).
+*&
 *& 18.12.2026 - "General data change", telephone / mobile / e-mail of a
 *& partner that has numbers already (Cipla, 17.12.2026: BP 1000669723,
 *& AM 605 "Assignment of usage AD_DEFAULT / AD_MBDEFAU to communication
@@ -4662,12 +4674,21 @@ CLASS lcl_cfg IMPLEMENTATION.
       rv = |{ lv_t ALPHA = IN WIDTH = 4 }|.
       RETURN.
     ENDIF.
+    " Compared through a field of the column's own type: a text of the file
+    " that is longer than the column is no title, and handed to the
+    " database as it is it stops the program (SAPSQL_DATA_LOSS).
+    DATA lv_tm TYPE tsad3t-title_medi.
+    CLEAR lv_tm.
+    IF strlen( lv_t ) > lcl_util=>char_len( lv_tm ).
+      RETURN.
+    ENDIF.
+    lv_tm = lv_t.
     SELECT SINGLE title FROM tsad3t
-      WHERE langu = @sy-langu AND title_medi = @lv_t
+      WHERE langu = @sy-langu AND title_medi = @lv_tm
       INTO @rv.
     IF sy-subrc <> 0.
       SELECT SINGLE title FROM tsad3t
-        WHERE title_medi = @lv_t
+        WHERE title_medi = @lv_tm
         INTO @rv.
     ENDIF.
   ENDMETHOD.
@@ -4768,7 +4789,10 @@ CLASS lcl_cfg IMPLEMENTATION.
         dfies_wa   = ls_dfies
       EXCEPTIONS
         OTHERS     = 1.
-    IF sy-subrc = 0 AND ls_dfies-checktable IS NOT INITIAL AND ls_dfies-checktable <> '*'.
+    " A value longer than the field is in no check table, and the database
+    " does not answer such a comparison - it stops the program (see VALUE_OK).
+    IF sy-subrc = 0 AND ls_dfies-checktable IS NOT INITIAL AND ls_dfies-checktable <> '*'
+       AND strlen( iv_val ) <= CONV i( ls_dfies-leng ) AND strlen( lv_pad ) <= CONV i( ls_dfies-leng ).
       DATA(lv_ct) = CONV string( ls_dfies-checktable ).
       " Digits only, checked above - safe to write as literals.
       DATA(lv_w_raw) = |{ lv_fld } = '{ iv_val }'|.
@@ -4784,6 +4808,8 @@ CLASS lcl_cfg IMPLEMENTATION.
             ENDIF.
           ENDIF.
         CATCH cx_sy_dynamic_osql_error.
+          rv = iv_val.
+        CATCH cx_sy_open_sql_error.
           rv = iv_val.
       ENDTRY.
     ENDIF.
@@ -4873,6 +4899,14 @@ CLASS lcl_cfg IMPLEMENTATION.
     IF sy-subrc <> 0 OR ls_dfies-checktable IS INITIAL OR ls_dfies-checktable = '*'.
       RETURN.
     ENDIF.
+    " A value longer than its field cannot be in the check table. Handed to
+    " the database all the same, it is not answered "no" but stops the
+    " program: SAPSQL_DATA_LOSS "Data was lost while copying a value" (CRS,
+    " 22.12.2026 - interest indicator "ADD" against T056-VZSKZ, two long).
+    IF strlen( iv_val ) > CONV i( ls_dfies-leng ).
+      rv = abap_false.
+      RETURN.
+    ENDIF.
     DATA(lv_ct) = CONV string( ls_dfies-checktable ).
     DATA(lv_v) = iv_val.
     REPLACE ALL OCCURRENCES OF `'` IN lv_v WITH `''`.
@@ -4885,6 +4919,10 @@ CLASS lcl_cfg IMPLEMENTATION.
         SELECT SINGLE @abap_true FROM (lv_ct) WHERE (lv_w) INTO @lv_hit.
         rv = lv_hit.
       CATCH cx_sy_dynamic_osql_error.
+        rv = abap_true.
+      CATCH cx_sy_open_sql_error.
+        " The database refused the comparison itself: the value is left
+        " for the API to judge, as for a table that cannot be read.
         rv = abap_true.
     ENDTRY.
   ENDMETHOD.
@@ -5775,7 +5813,12 @@ CLASS lcl_credit_view IMPLEMENTATION.
           IF ls_sgm-credit_limit IS INITIAL.
             ls_sgm-credit_limit   = gc_limit.
             ls_sgm-limit_chg_date = sy-datum.
-            lo_account->set_bp_cms_sgm( is_bp_cms_sgm = ls_sgm ).
+            " As an authorised change: without the flag SAP treats a limit
+            " set by a program as a request that waits for approval, and the
+            " segment keeps 0 (CRS, customer 147357, 22.12.2026). The default
+            " of 1 is what the MDM team asked for on every new customer.
+            lo_account->set_bp_cms_sgm( is_bp_cms_sgm   = ls_sgm
+                                        i_is_authorized = abap_true ).
             lv_set = abap_true.
           ENDIF.
         ENDIF.
@@ -7886,6 +7929,15 @@ CLASS lcl_credit IMPLEMENTATION.
       REPLACE ALL OCCURRENCES OF `-` IN lv_int WITH ` `.
       CONDENSE lv_int.
       SPLIT lv_int AT ` ` INTO lv_ind lv_cyc.
+      " The column is headed "Z1 Interest Indicator & Interest cycle", and
+      " the MDM team writes ADD into it: set the indicator the heading
+      " names. "ADD 3" sets the cycle with it; ADD alone leaves the cycle.
+      IF to_upper( lv_ind ) = 'ADD'.
+        lv_ind = 'Z1'.
+        mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'I' iv_struc = 'KNB1' iv_fld = 'VZSKZ'
+                     iv_text = |"ADD" in the interest column is read as interest indicator Z1| &&
+                               COND string( WHEN lv_cyc IS INITIAL THEN ` - the interest cycle is left as it is` ) ).
+      ENDIF.
     ENDIF.
 
     DATA lv_bad TYPE abap_bool.

@@ -1559,10 +1559,20 @@ CLASS lcl_cimmra_bp IMPLEMENTATION.
           ENDIF.
           DATA lv_whave TYPE abap_bool.
           CLEAR lv_whave.
-          IF iv_change = abap_true.
+          " Compared through a field of the column's own type: a value
+          " longer than the column is no type the vendor can have, and handed
+          " to the database as it is it stops the program (SAPSQL_DATA_LOSS).
+          DATA lv_wkey TYPE lfbw-witht.
+          CLEAR lv_wkey.
+          DESCRIBE FIELD lv_wkey LENGTH DATA(lv_wlen) IN CHARACTER MODE.
+          IF iv_change = abap_true AND strlen( lv_witht ) <= lv_wlen.
+            lv_wkey = lv_witht.
             SELECT SINGLE @abap_true FROM lfbw
-              WHERE lifnr = @lv_lifnr AND bukrs = @lv_bukrs AND witht = @lv_witht
+              WHERE lifnr = @lv_lifnr AND bukrs = @lv_bukrs AND witht = @lv_wkey
               INTO @lv_whave.
+            IF sy-subrc <> 0.
+              CLEAR lv_whave.
+            ENDIF.
           ENDIF.
           " An exemption period needs both dates, the end not before the start.
           " Without this check SAP refused the whole supplier with "Enter a
@@ -1704,8 +1714,17 @@ CLASS lcl_cimmra_bp IMPLEMENTATION.
           ENDIF.
           DATA ls_lfbw TYPE lfbw.
           CLEAR ls_lfbw.
-          SELECT SINGLE * FROM lfbw
-            WHERE lifnr = @lv_new AND bukrs = @lv_bukrs AND witht = @lv_wtc INTO @ls_lfbw.
+          DATA lv_wkc TYPE lfbw-witht.
+          CLEAR lv_wkc.
+          DESCRIBE FIELD lv_wkc LENGTH DATA(lv_wlc) IN CHARACTER MODE.
+          IF strlen( lv_wtc ) <= lv_wlc.
+            lv_wkc = lv_wtc.
+            SELECT SINGLE * FROM lfbw
+              WHERE lifnr = @lv_new AND bukrs = @lv_bukrs AND witht = @lv_wkc INTO @ls_lfbw.
+            IF sy-subrc <> 0.
+              CLEAR ls_lfbw.
+            ENDIF.
+          ENDIF.
           differ( EXPORTING is_src = <ls_wtc> is_sap = ls_lfbw iv_tab = |LFBW({ lv_wtc })|
                             iv_skip = `WITHT`
                   CHANGING  ct_diff = lt_diff ).
