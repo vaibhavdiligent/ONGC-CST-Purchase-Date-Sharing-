@@ -19,6 +19,13 @@
     <TCODE>/CCBJI/SUPPFEE_REP</TCODE>
     <TTEXT>Accounts PL support fee calculation</TTEXT>
    </TSTCT>
+   <I18N_TPOOL>
+    <item>
+     <SPRSL>J</SPRSL>
+     <TCODE>/CCBJI/SUPPFEE_REP</TCODE>
+     <TTEXT>アカウントPL サポートフィー計算</TTEXT>
+    </item>
+   </I18N_TPOOL>
   </asx:values>
  </asx:abap>
 </abapGit>

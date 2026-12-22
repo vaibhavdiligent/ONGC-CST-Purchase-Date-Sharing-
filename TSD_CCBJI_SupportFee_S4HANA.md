@@ -265,7 +265,7 @@ Targets (volume test on 2026/009): Summary / Monthly / Audit under 1 minute; Det
 
 ## 10. Reports and run log
 
-Summary, Detail, Monthly and Audit keep the legacy content and the legacy sign handling (BW `F_PROCESS_DATA`, `F_MONREP`, `F_JCREP`; fee and cost × −1 where BW did), shown with `CL_SALV_TABLE`. Detail shows "n of m rows" when capped; FB03 hotspot on the document number. Rule texts = BW text symbols 026 `FI-GL`, 027 `RPP Category-GL`, 028 `BAC & Channel`, 029 `Channel`, 030 `COPA-GL`, 048 `FI-GL-CC`, 049 `COPA-GL-CC`. Run log as a second ALV when entries exist.
+Summary, Detail, Monthly and Audit keep the legacy content and the legacy sign handling (BW `F_PROCESS_DATA`, `F_MONREP`, `F_JCREP`; fee and cost × −1 where BW did), shown with `CL_SALV_TABLE`. Detail shows "n of m rows" when capped; FB03 hotspot on the document number. Rule texts = BW text symbols 026 `FI-GL`, 027 `RPP Category-GL`, 028 `BAC & Channel`, 029 `Channel`, 030 `COPA-GL`, 048 `FI-GL-CC`, 049 `COPA-GL-CC`. Run log as a second ALV when entries exist; with no entries the status bar shows message 016. Columns that are hidden by default get the structure field description as heading, so they have a name when a user shows them through the layout.
 
 ### 10.1 Source of the report fields
 
@@ -295,7 +295,9 @@ Summary, Detail, Monthly and Audit keep the legacy content and the legacy sign h
 SKU is CHAR 40 in S/4 (BW: CHAR 18).
 
 ## 11. Messages
-`/CCBJI/MC_SUPFEE`: period invalid, company code invalid, no authorization, document type list missing, account not mapped, nothing selected, detail capped, GH without original, conflicting segment rows, duplicate mapping row.
+`/CCBJI/MC_SUPFEE`: period invalid, company code invalid, no authorization, document type list missing, account not mapped, nothing selected, detail capped, GH without original, conflicting segment rows, duplicate mapping row, run log empty (016).
+
+Languages: English (original) and Japanese. Japanese texts for the program, messages, transaction, data element, domain and structure descriptions are delivered in the ZIP; list for review in `SUPPORTFEE_JAPANESE_TEXTS.md`. RPP channel texts (domain fixed values) are read in the logon language, falling back to English.
 
 ## 12. Testing
 
@@ -318,6 +320,7 @@ SKU is CHAR 40 in S/4 (BW: CHAR 18).
 | O-33 | Known difference to BW: the BW program uses only the first row per (FI document, reference document, COPA document), and the BW view join multiplies FI lines with COPA rows. S/4 counts each journal line once. Same result when a COPA document has one line per account; to be measured in the comparison | Dev / Kundan | Comparison test |
 | O-34 | ~~Text symbols of the BW program~~ **CLOSED 21.12.2026**: complete list 001–051, E01, E02 received and stored in `bw_sources/TEXT_SYMBOLS_ZBW_RUFIGLR_REPORTING_SUPP.txt`; ALV headings are taken from it | — | Closed |
 | O-35 | ~~Rounding detail~~ **CLOSED 21.12.2026**: test program in the system showed `1 * ( 49.99 / 100 )` → text field `0.4999` → fee `0`. ABAP keeps the full precision in the text field, so BW rounds once. The build (one rounding, half away from zero) matches | — | Closed |
+| O-36 | Review of the Japanese texts (`SUPPORTFEE_JAPANESE_TEXTS.md`) | CCBJI key user | Go-live |
 
 Closed since v1.4: O-16 routing (confirmed), O-17 first test period (Q4R 2026/001; production period validated in R4R), O-18 G* types and cost center, O-19 GH / SC / SD added, KG excluded, O-20 tax code (existing logic kept; posting phase), O-21 sign (from S/4 data), O-22 BAdI (posting phase), O-23 KAM rep / sales office from the line, O-24 three billing accounts (not added), O-25 Account P/L owner (posting phase), O-26 test data (Q4R 2026/001).
 
@@ -339,6 +342,8 @@ D-21 to D-30 of v1.4 stay valid except where replaced below.
 * D-42 Channel and bottler account texts in English, other texts in logon language (as BW).
 * D-44 GH lines of the FI flow take the item text of the original line (same document, account, cost center), so that the offset lands in the same detail row; RBELN of a GH line shows the GH document number.
 * D-45 Program, includes and transaction renamed (21.12.2026): the names first planned (`/CCBJI/RUFIGLR_REPORTING_SUPP`, `/CCBJI/RUFIGLI_REP_*`, transaction `/CCBJI/RURGL_REPSUPP`) already exist in the system for another CCBJI program. New names: program `/CCBJI/RUFIGLR_SUPPFEE_REP`, transaction `/CCBJI/SUPPFEE_REP`. The include names `/CCBJI/RUFIGLI_SUPPFEE_TOP` / `_SEL` / `_FORM` also already existed in the system, so the program has no includes: all code is in the one main program.
+* D-46 Q4R test 2026/012 (22.12.2026): GP account 0405801030 showed the same cost (18,182) in the COPA and FI flows. The check of the documents showed no double count. COPA = GP 0100763207 + 0100763212, both moved by GH documents in period 12. FI = GP 0100763195 + 0100763216 + reversal 0100757290. The GH document of 0100763195 (0100763196) is posted in period 1/2026, so the move counts in period 1, as designed (§5.3). Changes from the test: message 016 when the run log is empty; headings for hidden columns.
+* D-47 Japanese texts added (22.12.2026, user request). Translated by the developer from the English/BW terms. To be reviewed by a Japanese key user (O-36).
 * D-43 Build details (21.12.2026): profit-center-from-cost-center rule applies to the COPA flow only; `/CCBJI/RTR_CC_BLART` falls back to GA GB GC GD GP GR GS GH when not maintained (message 014); `CE4JP00` row per segment = active row first, then highest sub-number; Summary drops rows with cost 0 (as BW), Monthly and Audit keep them (as BW).
 
 ## 15. Posting phase (deferred) — design kept

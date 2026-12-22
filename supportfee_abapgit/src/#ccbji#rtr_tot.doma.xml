@@ -11,6 +11,15 @@
     <SIGNFLAG>X</SIGNFLAG>
     <DDTEXT>Support fee total amount (whole currency units)</DDTEXT>
    </DD01V>
+   <I18N_LANGS>
+    <item>J</item>
+   </I18N_LANGS>
+   <DD01_TEXTS>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <DDTEXT>サポートフィー合計金額（通貨単位の整数）</DDTEXT>
+    </item>
+   </DD01_TEXTS>
   </asx:values>
  </asx:abap>
 </abapGit>

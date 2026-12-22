@@ -15,7 +15,7 @@ Design: `TSD_CCBJI_SupportFee_S4HANA.md` v1.6. Scope: **reporting only** (Lift p
 | `/CCBJI/S_SUPFEE_RESULT` | Structure | Summary / Detail line (51 fields, as BW `ZSRTR_RESULT`) |
 | `/CCBJI/S_SUPFEE_MONTH` | Structure | Monthly report line (as BW `ZSRTR_MONTHRES`) |
 | `/CCBJI/S_SUPFEE_AUDIT` | Structure | JC audit report line (as BW `ZSRTR_AUDITRES`) |
-| `/CCBJI/MC_SUPFEE` | Message class | Messages 000–015 |
+| `/CCBJI/MC_SUPFEE` | Message class | Messages 000–016 |
 | `/CCBJI/CL_SUPFEE_DATA` | Class (AMDP) | Database procedures `GET_DATA` and `CALC_RATES`, with ABAP Unit tests |
 | `/CCBJI/RUFIGLR_SUPPFEE_REP` | Program | Main report (one program, no includes): selection screen, local class `LCL_APP` (logic, texts, ALV), text symbols and selection texts |
 | `/CCBJI/SUPPFEE_REP` | Transaction | Starts the report |
@@ -55,6 +55,22 @@ MARA, KNA1, T001, TKA02, TCURX, T003, TVARVC, SKAT, CEPCT, DD07T.
 10. **Unit tests**: SE24 → `/CCBJI/CL_SUPFEE_DATA` → *Class → Run → Unit Tests* (Ctrl+Shift+F10). All 10 tests must be green. They check the % lookup order, the 0 % stop, negative rates, rows without rate and the rounding (half away from zero, per row).
 11. **First run** in Q4R: company code 7827, year 2026, period 001, Summary. Then Detail, Monthly and Audit.
 
+## Japanese texts
+
+The ZIP contains Japanese translations (language J) for:
+* the program title, text symbols (ALV headings, run log) and selection texts;
+* messages 000–016;
+* the transaction text;
+* the data element, the domain and the three structure descriptions.
+
+The full list, with English next to Japanese, is in `SUPPORTFEE_JAPANESE_TEXTS.md`.
+
+12. **Check after import:** log on in Japanese (language JA) and start `/CCBJI/SUPPFEE_REP`. The selection screen and the ALV headings must be in Japanese.
+    If they are still in English, the abapGit version did not import the translations. Enter them with SE63, using the object types listed in `SUPPORTFEE_JAPANESE_TEXTS.md`.
+13. **Review:** a Japanese key user reviews the wording before go-live. Corrections go directly into SE63, or back to the developer for the ZIP.
+
+The calculation rule values (FI-GL, COPA-GL, …) stay the same in every language, as in BW. Master data texts (G/L account, profit center, RPP category, bottler account, RPP channel) come from the system in the logon language.
+
 ## If activation reports errors
 
 Send the error list (SE80 → *Inactive objects* → activate → *Display log*, or a screenshot) and they will be fixed.
@@ -67,7 +83,8 @@ The SQLScript in `/CCBJI/CL_SUPFEE_DATA` is checked by the system only at activa
 * **Modes**: Summary (default), Detail, Monthly, JC audit — same columns and headings as the BW report.
 * **Calculation** runs in HANA in one statement per run (`/CCBJI/CL_SUPFEE_DATA=>GET_DATA`); only the result is sent to the program.
 * **Detail** is limited by *Maximum records* (default 20,000); totals are never cut. Message 007 shows "n of m rows".
-* **Run log** (checkbox, default on): popup with GH documents without original, segments with several CE4JP00 rows, accounts without mapping row or without flow assignment.
+* **Run log** (checkbox, default on): popup with GH documents without original, segments with several CE4JP00 rows, accounts without mapping row or without flow assignment. The popup appears only when there are entries; otherwise the status bar shows message 016 *Run log has no entries*.
+* **Languages**: English and Japanese. Program texts, selection texts, ALV headings, messages and the transaction text follow the logon language (see below).
 * **FI document**: click on the document number (Detail, Audit) opens FB03.
 * **Authorization**: `F_BKPF_BUK`, activity 03, for the company code.
 * Not in this build: Simulation, Posting, COPA result table (posting phase).

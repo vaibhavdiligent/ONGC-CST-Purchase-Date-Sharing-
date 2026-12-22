@@ -17,6 +17,10 @@
 * Date       Author                 Description                        *
 * 2026-12-21 Diligent Consulting    Initial version (Lift: reporting)  *
 * 2026-12-21 Diligent Consulting    Single program, no includes        *
+* 2026-12-22 Diligent Consulting    Q4R test: message for empty run    *
+*                                   log, headings of hidden columns,   *
+*                                   Japanese texts, channel texts in   *
+*                                   logon language                     *
 *----------------------------------------------------------------------*
 REPORT /ccbji/rufiglr_suppfee_rep MESSAGE-ID /ccbji/mc_supfee.
 
@@ -165,7 +169,8 @@ CLASS lcl_app DEFINITION FINAL.
       CHANGING  cv_pos     TYPE i
       RAISING   cx_salv_not_found.
     METHODS hide_all
-      IMPORTING io_columns TYPE REF TO cl_salv_columns_table.
+      IMPORTING io_columns TYPE REF TO cl_salv_columns_table
+                iv_struct  TYPE ddobjname.
     METHODS on_link_click FOR EVENT link_click OF cl_salv_events_table
       IMPORTING row column.
     CLASS-METHODS rule_text
@@ -365,6 +370,9 @@ CLASS lcl_app IMPLEMENTATION.
         DATA(lv_log_lines) = lines( mt_log ).
         MESSAGE s013 WITH lv_log_lines.
       ENDIF.
+    ELSEIF p_log = abap_true.
+      " The run log is shown only when it has entries
+      MESSAGE s016.
     ENDIF.
 
     IF mt_row IS INITIAL.
@@ -533,13 +541,17 @@ CLASS lcl_app IMPLEMENTATION.
       ENDLOOP.
     ENDIF.
 
-    " RPP channel texts: fixed values of the domain, English (as BW)
-    SELECT domvalue_l, ddtext FROM dd07t
+    " RPP channel texts: fixed values of the domain, logon language, else English
+    SELECT ddlanguage, domvalue_l, ddtext FROM dd07t
       WHERE domname    = @gc_channel_dom
-        AND ddlanguage = 'E'
+        AND ddlanguage IN ( @sy-langu, 'E' )
         AND as4local   = 'A'
       INTO TABLE @DATA(lt_dd07t).
-    LOOP AT lt_dd07t ASSIGNING FIELD-SYMBOL(<ls_dd07t>).
+    LOOP AT lt_dd07t ASSIGNING FIELD-SYMBOL(<ls_dd07t>) WHERE ddlanguage = sy-langu.
+      INSERT VALUE #( id = <ls_dd07t>-domvalue_l text = <ls_dd07t>-ddtext ) INTO TABLE mt_chntxt.
+    ENDLOOP.
+    LOOP AT lt_dd07t ASSIGNING <ls_dd07t> WHERE ddlanguage <> sy-langu.
+      " English text only for values without a text in the logon language
       INSERT VALUE #( id = <ls_dd07t>-domvalue_l text = <ls_dd07t>-ddtext ) INTO TABLE mt_chntxt.
     ENDLOOP.
 
@@ -747,7 +759,7 @@ CLASS lcl_app IMPLEMENTATION.
                                 CHANGING  t_table      = mt_result ).
         prepare_salv( io_salv = lo_salv iv_handle = CONV #( mv_level ) ).
         DATA(lo_columns) = lo_salv->get_columns( ).
-        hide_all( lo_columns ).
+        hide_all( io_columns = lo_columns iv_struct = '/CCBJI/S_SUPFEE_RESULT' ).
         DATA(lv_detail) = xsdbool( mv_level = /ccbji/cl_supfee_data=>gc_level-detail ).
         DATA(lv_pos) = 0.
 
@@ -810,7 +822,7 @@ CLASS lcl_app IMPLEMENTATION.
                                 CHANGING  t_table      = mt_month ).
         prepare_salv( io_salv = lo_salv iv_handle = CONV #( mv_level ) ).
         DATA(lo_columns) = lo_salv->get_columns( ).
-        hide_all( lo_columns ).
+        hide_all( io_columns = lo_columns iv_struct = '/CCBJI/S_SUPFEE_MONTH' ).
         DATA(lv_pos) = 0.
 
         " Column order and headings as BW F_ALV_MONTHLY
@@ -848,7 +860,7 @@ CLASS lcl_app IMPLEMENTATION.
                                 CHANGING  t_table      = mt_audit ).
         prepare_salv( io_salv = lo_salv iv_handle = CONV #( mv_level ) ).
         DATA(lo_columns) = lo_salv->get_columns( ).
-        hide_all( lo_columns ).
+        hide_all( io_columns = lo_columns iv_struct = '/CCBJI/S_SUPFEE_AUDIT' ).
         DATA(lv_pos) = 0.
 
         " Column order and headings as BW F_ALV_AUDIT
@@ -900,10 +912,64 @@ CLASS lcl_app IMPLEMENTATION.
 
 
   METHOD hide_all.
-    " Columns not shown by BW stay available in the layout settings
+    " Columns not shown by BW stay available in the layout settings.
+    " Columns without a data element get the field description of the
+    " structure as heading (logon language, else English), so they have
+    " a name when a user shows them.
+    DATA: lt_dfies   TYPE STANDARD TABLE OF dfies WITH EMPTY KEY,
+          lt_dfies_e TYPE STANDARD TABLE OF dfies WITH EMPTY KEY,
+          lv_text    TYPE dfies-fieldtext.
+
+    CALL FUNCTION 'DDIF_FIELDINFO_GET'
+      EXPORTING
+        tabname   = iv_struct
+        langu     = sy-langu
+      TABLES
+        dfies_tab = lt_dfies
+      EXCEPTIONS
+        OTHERS    = 1.
+    IF sy-subrc <> 0.
+      CLEAR lt_dfies.
+    ENDIF.
+
+    IF sy-langu <> 'E'.
+      CALL FUNCTION 'DDIF_FIELDINFO_GET'
+        EXPORTING
+          tabname   = iv_struct
+          langu     = 'E'
+        TABLES
+          dfies_tab = lt_dfies_e
+        EXCEPTIONS
+          OTHERS    = 1.
+      IF sy-subrc <> 0.
+        CLEAR lt_dfies_e.
+      ENDIF.
+    ENDIF.
+
     DATA(lt_columns) = io_columns->get( ).
     LOOP AT lt_columns ASSIGNING FIELD-SYMBOL(<ls_column>).
       <ls_column>-r_column->set_visible( abap_false ).
+      IF <ls_column>-r_column->get_long_text( ) IS NOT INITIAL.
+        CONTINUE.
+      ENDIF.
+      CLEAR lv_text.
+      READ TABLE lt_dfies ASSIGNING FIELD-SYMBOL(<ls_dfies>)
+           WITH KEY fieldname = <ls_column>-columnname.
+      IF sy-subrc = 0.
+        lv_text = <ls_dfies>-fieldtext.
+      ENDIF.
+      IF lv_text IS INITIAL.
+        READ TABLE lt_dfies_e ASSIGNING <ls_dfies>
+             WITH KEY fieldname = <ls_column>-columnname.
+        IF sy-subrc = 0.
+          lv_text = <ls_dfies>-fieldtext.
+        ENDIF.
+      ENDIF.
+      IF lv_text IS NOT INITIAL.
+        <ls_column>-r_column->set_long_text( CONV #( lv_text ) ).
+        <ls_column>-r_column->set_medium_text( CONV #( lv_text ) ).
+        <ls_column>-r_column->set_short_text( CONV #( lv_text ) ).
+      ENDIF.
     ENDLOOP.
   ENDMETHOD.
 
