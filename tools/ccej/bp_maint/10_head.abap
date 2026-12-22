@@ -149,6 +149,23 @@
 *&     17.12.2026): a screenshot then says which version of the program
 *&     a system runs. CCBJI reported twice from M4R what the version of
 *&     16.12.2026 no longer does - the system still ran the one before.
+*&   - A @@WHAT1@@ is given a further sales area / purchasing
+*&     organisation by a change file that names the new one in its key
+*&     columns and, in column COPY_FROM, the one to copy from (0801/Z1/Z0)
+*&     - 22.12.2026. Its fields and its partner functions are taken from
+*&     that one, as XD01 / XK01 "with reference" do; what the row gives
+*&     itself stays; texts are not copied. CCBJI uploaded a file of
+*&     customer and sales area only, to extend three customers, and was
+*&     told "The file has key columns only" - that message now says how a
+*&     sales area is added, and a new one a row gives no data for is
+*&     refused with the same advice instead of being sent empty.
+*&   - A required field the file gives no value for is said as the column
+*&     of the file (22.12.2026): "Required field KNVV-KALKS (...) is not
+*&     in the file - add the column and fill it", or "... is empty", and
+*&     that the sales area / company code / purchasing organisation new
+*&     for the record cannot be added without it. Which fields are
+*&     required is SAP's answer (CVI_API 003, FSBP_GENERIC 008 - the field
+*&     status of the account group), in a test run as in a posting.
 *&   - Customer: the driver's transportation planning point of SAP
 *&     Direct Store Delivery (/DSD/RP_DRVTPLST-TPLST; LSMW object
 *&     XD02_CCEJ_TPPT, column TPLST_01) is offered (14.12.2026). It is no
@@ -366,7 +383,7 @@ TYPES: BEGIN OF ty_log,
 " to the program (see the notes in the header), with /2, /3 ... for a
 " further change on that day. tools/ccej/audit_bp_lessons.py holds it to
 " the newest date of those notes.
-CONSTANTS gc_version TYPE string VALUE '17.12.2026'.
+CONSTANTS gc_version TYPE string VALUE '22.12.2026'.
 
 CONSTANTS:
   " An empty cell leaves the field as it is - in every file. A cell
@@ -379,6 +396,9 @@ CONSTANTS:
   gc_clear  TYPE string VALUE '#BLANK#',
   " Column that says what to do with a repeating entry: I, U or D.
   gc_action TYPE string VALUE 'ACTION',
+  " Column of a change file that names the sales area (VKORG/VTWEG/SPART)
+  " or purchasing organisation the row's new one is copied from.
+  gc_copy   TYPE string VALUE 'COPY_FROM',
   " In an entry's key: the row does not say which entry of the record it
   " means (see LCL_UL=>ROW_KEY, partner functions without their counter).
   gc_which  TYPE string VALUE '<?>',

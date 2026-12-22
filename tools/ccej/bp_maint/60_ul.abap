@@ -90,6 +90,9 @@ CLASS lcl_ul DEFINITION FINAL.
     " UPD_KNVP / UPD_KNVP_3): it says which entry of the partner function
     " the row means; the new partner stands in KTONR2. 0: no such column.
     CLASS-DATA mv_old  TYPE i.
+    " The column that names the sales area / purchasing organisation a new
+    " one is copied from (GC_COPY, change only). 0: no such column.
+    CLASS-DATA mv_copy TYPE i.
     CLASS-DATA mv_rep  TYPE ty_grp.
     CLASS-DATA mo_db   TYPE REF TO lcl_db.
     CLASS-DATA mt_line TYPE HASHED TABLE OF ty_line WITH UNIQUE KEY key.
@@ -226,6 +229,13 @@ CLASS lcl_ul DEFINITION FINAL.
     CLASS-METHODS add_chg
       IMPORTING is_chg TYPE ty_chg
       CHANGING  cs_obj TYPE ty_obj.
+    "! A sales area / purchasing organisation that is new for the record
+    "! and whose row names one to copy from (column GC_COPY): its fields
+    "! and its partner functions are taken from that one, as XD01 / XK01
+    "! "with reference" do. What the row gives itself stays. Nothing is
+    "! copied to one the record has already, and one that is not there to
+    "! copy from leaves the record with an error.
+    CLASS-METHODS copy_area CHANGING cs_obj TYPE ty_obj.
     CLASS-METHODS validate CHANGING cs_obj TYPE ty_obj.
     "! What a new record, or a company code new to a record, cannot be
     "! saved without - said here with row and column, before SAP refuses
@@ -376,6 +386,14 @@ CLASS lcl_ul DEFINITION FINAL.
                 iv_obj   TYPE string
                 is_ret   TYPE bapiret2
                 iv_field TYPE clike OPTIONAL.
+    "! The field of the file a message of SAP about a required field means
+    "! (CVI_API 003 "Cust.pric.procedure (KNVV-KALKS) is a required entry
+    "! field", FSBP_GENERIC 008 "... field KALKS in table KNVV"): read from
+    "! the message, taken only when the program has a field of that name.
+    "! Initial for every other message.
+    CLASS-METHODS required_field
+      IMPORTING is_ret    TYPE bapiret2
+      RETURNING VALUE(rs) TYPE ty_fld.
 
     " ---- generic access to the API structure
     CLASS-METHODS sub
@@ -1365,6 +1383,7 @@ CLASS lcl_ul IMPLEMENTATION.
     CLEAR: mt_col, mv_act, mv_old, mt_empty.
     CLEAR mt_zero.
     CLEAR mt_zsame.
+    CLEAR mv_copy.
     TYPES: BEGIN OF ty_pend,
              idx  TYPE i,
              head TYPE string,
@@ -1392,6 +1411,19 @@ CLASS lcl_ul IMPLEMENTATION.
       ENDIF.
       IF to_upper( lv_hc ) = gc_action.
         mv_act = lv_i.
+        CONTINUE.
+      ENDIF.
+      " The sales area / purchasing organisation a new one is copied from
+      " (CCBJI, 22.12.2026: a file of customer and sales area only, to
+      " extend customers to another sales area). No field of the record:
+      " COPY_AREA reads it.
+      IF to_upper( lv_hc ) = gc_copy.
+        IF col_empty( it_rows = it_rows iv_idx = lv_i ) = abap_true.
+          mo_log->add( iv_field = lv_hc iv_type = 'I'
+                       iv_msg = |Column { lcl_util=>col_letter( lv_i ) } "{ lv_hc }" has no value in any row - ignored| ).
+        ELSE.
+          mv_copy = lv_i.
+        ENDIF.
         CONTINUE.
       ENDIF.
       " The partner to be replaced. The LSMW objects UPD_KNVP / UPD_KNVP_3
@@ -1646,13 +1678,41 @@ CLASS lcl_ul IMPLEMENTATION.
                             |a value every row shares under "Fixed values" on the selection screen (FIELD=VALUE, as | &&
                             |the LSMW recording held it), or take a file written by "Download a file" - it has them| ).
     ENDIF.
+    " ---- a new sales area / purchasing organisation as the copy of one
+    " the record has (column COPY_FROM): a change only, and the new one
+    " has to be named by its key columns.
+    DATA(lv_cg) = COND ty_grp( WHEN gc_side = 'C' THEN 'SALE' ELSE 'PURC' ).
+    DATA(lv_cwhat) = to_lower( lcl_cat=>grp( lv_cg )-text ).
+    IF mv_copy > 0.
+      IF p_crt = abap_true.
+        mo_log->add( iv_field = gc_copy iv_type = 'E'
+                     iv_msg = |Column { gc_copy } is for a change only - remove the column. | &&
+                              |It copies a { lv_cwhat } the record has to a new one| ).
+        rv = abap_false.
+      ENDIF.
+      LOOP AT lcl_cat=>key_names( lv_cg ) INTO DATA(lv_ck).
+        IF col_of( lv_ck ) = 0.
+          mo_log->add( iv_field = gc_copy iv_type = 'E'
+                       iv_msg = |Column { gc_copy } needs the key column { lv_ck } of the new { lv_cwhat }| ).
+          rv = abap_false.
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
     " A change with key columns only has nothing to change. Not said while
-    " a heading is unknown: that column may be the one to change.
+    " a heading is unknown: that column may be the one to change. With
+    " COPY_FROM the key columns are the request: the new sales area.
+    " Said with the way to add a sales area (CCBJI, 22.12.2026: a file of
+    " customer and sales area, meant to extend the customers to it).
     IF p_chg = abap_true AND lt_names IS INITIAL AND rv = abap_true AND iv_known = abap_true
        AND mt_cp IS INITIAL.
-      mo_log->add( iv_type = 'E'
-                   iv_msg = 'The file has key columns only - add the columns of the fields to change' ).
-      rv = abap_false.
+      IF mv_copy = 0.
+        mo_log->add( iv_type = 'E'
+                     iv_msg = |The file has key columns only - there is nothing to change. | &&
+                              |Add the columns of the fields to change. | &&
+                              |To add a { lv_cwhat } to a record: name the new one in the key columns. | &&
+                              |Then add column { gc_copy } with the one to copy from, or the columns of its fields| ).
+        rv = abap_false.
+      ENDIF.
     ENDIF.
     IF mv_rep IS INITIAL AND mv_act > 0.
       mo_log->add( iv_field = gc_action iv_type = 'W'
@@ -2320,6 +2380,198 @@ CLASS lcl_ul IMPLEMENTATION.
     ENDLOOP.
   ENDMETHOD.
 
+  METHOD copy_area.
+    IF mv_copy = 0 OR mo_db IS NOT BOUND OR cs_obj-exists = abap_false.
+      RETURN.
+    ENDIF.
+    DATA(lv_ag)   = COND ty_grp( WHEN gc_side = 'C' THEN 'SALE' ELSE 'PURC' ).
+    DATA(ls_ag)   = lcl_cat=>grp( lv_ag ).
+    DATA(lv_what) = to_lower( ls_ag-text ).
+    DATA(lt_kn)   = lcl_cat=>key_names( lv_ag ).
+    DATA(lv_keys) = concat_lines_of( table = lt_kn sep = `/` ).
+    " The copies of this record so far: new key and the key copied from.
+    TYPES: BEGIN OF ty_done,
+             new TYPE string,
+             ref TYPE string,
+             row TYPE i,
+           END OF ty_done.
+    DATA lt_done TYPE STANDARD TABLE OF ty_done WITH EMPTY KEY.
+    DATA ls_fake TYPE ty_row.
+    DATA lt_part TYPE string_table.
+    DATA lv_from TYPE string.
+    DATA lv_ref  TYPE string.
+    DATA lv_new  TYPE string.
+    DATA lv_refx TYPE string.
+    DATA lv_newx TYPE string.
+    DATA lv_have TYPE string.
+    DATA lv_nf   TYPE i.
+    DATA lv_np   TYPE i.
+    LOOP AT cs_obj-rows INTO DATA(ls_r).
+      " Nothing of one row reaches the next.
+      CLEAR: ls_fake, lt_part, lv_from, lv_ref, lv_new, lv_refx, lv_newx, lv_have, lv_nf, lv_np.
+      lv_from = condense( cell( is_row = ls_r iv_idx = mv_copy ) ).
+      IF lv_from IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      " ---- the new one: the row's own key columns
+      lv_new = row_key( is_row = ls_r iv_grp = lv_ag ).
+      IF lv_new CO '|'.
+        mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_part = ls_ag-text iv_field = gc_copy
+                     iv_new = lv_from iv_type = 'E'
+                     iv_msg = |{ gc_copy } says { lv_from }, but the row does not name the new { lv_what }. | &&
+                              |Fill { lv_keys }| ).
+        cs_obj-err = abap_true.
+        CONTINUE.
+      ENDIF.
+      " ---- the one to copy from, read as a key cell of the file is read
+      " (0801/Z1/Z0; a part Excel shortened gets its zeros back)
+      SPLIT lv_from AT `/` INTO TABLE lt_part.
+      IF lines( lt_part ) <> lines( lt_kn ).
+        mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_part = ls_ag-text iv_field = gc_copy
+                     iv_new = lv_from iv_type = 'E'
+                     iv_msg = |{ gc_copy } "{ lv_from }" does not name a { lv_what }. | &&
+                              |Give its key as { lv_keys }| ).
+        cs_obj-err = abap_true.
+        CONTINUE.
+      ENDIF.
+      ls_fake = ls_r.
+      LOOP AT lt_kn INTO DATA(lv_kn).
+        DATA(lv_kx) = sy-tabix.
+        DATA(lv_ci) = col_of( lv_kn ).
+        IF lv_ci = 0.
+          " said by CHECK_COLS; the file is not read without the column
+          CONTINUE.
+        ENDIF.
+        WHILE lines( ls_fake-cells ) < lv_ci.
+          APPEND `` TO ls_fake-cells.
+        ENDWHILE.
+        READ TABLE lt_part INTO DATA(lv_part) INDEX lv_kx.
+        IF sy-subrc = 0.
+          lv_part = condense( lv_part ).
+          MODIFY ls_fake-cells FROM lv_part INDEX lv_ci.
+        ENDIF.
+        CLEAR lv_part.
+      ENDLOOP.
+      lv_ref  = row_key( is_row = ls_fake iv_grp = lv_ag ).
+      lv_refx = replace( val = lv_ref sub = `|` with = `/` occ = 0 ).
+      lv_newx = replace( val = lv_new sub = `|` with = `/` occ = 0 ).
+      IF lv_ref = lv_new.
+        mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_part = ls_ag-text iv_field = gc_copy
+                     iv_new = lv_from iv_type = 'E'
+                     iv_msg = |{ gc_copy } names the { lv_what } of the row itself ({ lv_refx }). | &&
+                              |Give the one to copy from| ).
+        cs_obj-err = abap_true.
+        CONTINUE.
+      ENDIF.
+      " ---- once per new one; two rows that copy it from different ones
+      " contradict each other
+      READ TABLE lt_done INTO DATA(ls_done) WITH KEY new = lv_new.
+      IF sy-subrc = 0.
+        IF ls_done-ref <> lv_ref.
+          mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_part = ls_ag-text iv_field = gc_copy
+                       iv_new = lv_from iv_type = 'E'
+                       iv_msg = |Row { ls_done-row } copies { lv_newx } from another { lv_what } than this row ({ lv_refx })| ).
+          cs_obj-err = abap_true.
+        ENDIF.
+        CLEAR ls_done.
+        CONTINUE.
+      ENDIF.
+      CLEAR ls_done.
+      " ---- the new one has to be new, the other one there
+      READ TABLE cs_obj-ent INTO DATA(ls_ae) WITH KEY grp = lv_ag key = lv_new.
+      IF sy-subrc <> 0.
+        " the row's key was refused by COMPARE, with its reason
+        CONTINUE.
+      ENDIF.
+      IF ls_ae-task <> gc_ins.
+        mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_part = ls_ag-text iv_field = gc_copy
+                     iv_new = lv_from iv_type = 'W'
+                     iv_msg = |The record has { lv_what } { lv_newx } already - nothing is copied to it from { lv_refx }| ).
+        CLEAR ls_ae.
+        CONTINUE.
+      ENDIF.
+      CLEAR ls_ae.
+      IF mo_db->rec( iv_grp = lv_ag iv_num = cs_obj-num iv_key = lv_ref ) IS NOT BOUND.
+        LOOP AT mo_db->records( iv_grp = lv_ag iv_num = cs_obj-num ) INTO DATA(ls_hr).
+          DATA(lv_hk) = replace( val = ls_hr-key sub = `|` with = `/` occ = 0 ).
+          lv_have = COND #( WHEN lv_have IS INITIAL THEN lv_hk ELSE |{ lv_have }, { lv_hk }| ).
+        ENDLOOP.
+        mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_part = ls_ag-text iv_field = gc_copy
+                     iv_new = lv_from iv_type = 'E'
+                     iv_msg = |The record has no { lv_what } { lv_refx } to copy from - { lv_newx } is not created. | &&
+                              |The record has: { lv_have }| ).
+        cs_obj-err = abap_true.
+        CONTINUE.
+      ENDIF.
+      APPEND VALUE #( new = lv_new ref = lv_ref row = ls_r-row ) TO lt_done.
+
+      " ---- its fields. What the row gives for the new one stays; the
+      " deletion flag is not copied.
+      LOOP AT lcl_cat=>all( ) INTO DATA(ls_f) WHERE grp = lv_ag AND key = abap_false.
+        IF ls_f-fld = 'LOEVM'
+           OR line_exists( cs_obj-chg[ grp = lv_ag key = lv_new fld-name = ls_f-name ] ).
+          CONTINUE.
+        ENDIF.
+        DATA(lr_v) = mo_db->value( is_f = ls_f iv_num = cs_obj-num iv_key = lv_ref ).
+        IF lr_v IS NOT BOUND.
+          CONTINUE.
+        ENDIF.
+        ASSIGN lr_v->* TO FIELD-SYMBOL(<lv_v>).
+        IF <lv_v> IS INITIAL.
+          CONTINUE.
+        ENDIF.
+        add_chg( EXPORTING is_chg = VALUE #( row = ls_r-row grp = lv_ag key = lv_new fld = ls_f new = lr_v
+                                             newx = lcl_val=>amount_ext(
+                                                      is_f = ls_f iv_val = <lv_v>
+                                                      iv_waers = mo_db->currency( is_f = ls_f iv_num = cs_obj-num
+                                                                                  iv_key = lv_ref ) ) )
+                 CHANGING  cs_obj = cs_obj ).
+        lv_nf = lv_nf + 1.
+      ENDLOOP.
+
+      " ---- its partner functions: SAP's interface does not add the
+      " mandatory ones itself (CMD_API 100 "Mandatory partner role is
+      " missing for sales area"). One the file names for the new sales
+      " area stays as the file has it.
+      LOOP AT mo_db->records( iv_grp = 'PART' iv_num = cs_obj-num ) INTO DATA(ls_pr).
+        " of the one copied from: its keys come first in the entry's key
+        IF strlen( ls_pr-key ) <= strlen( lv_ref ) + 1.
+          CONTINUE.
+        ENDIF.
+        IF substring( val = ls_pr-key len = strlen( lv_ref ) + 1 ) <> |{ lv_ref }\||.
+          CONTINUE.
+        ENDIF.
+        DATA(lv_pk) = lv_new && substring( val = ls_pr-key off = strlen( lv_ref ) ).
+        IF line_exists( cs_obj-ent[ grp = 'PART' key = lv_pk ] ).
+          CONTINUE.
+        ENDIF.
+        APPEND VALUE #( grp = 'PART' key = lv_pk task = gc_ins row = ls_r-row ) TO cs_obj-ent.
+        LOOP AT lcl_cat=>all( ) INTO ls_f WHERE grp = 'PART' AND key = abap_false.
+          DATA(lr_pv) = mo_db->value( is_f = ls_f iv_num = cs_obj-num iv_key = ls_pr-key ).
+          IF lr_pv IS NOT BOUND.
+            CONTINUE.
+          ENDIF.
+          ASSIGN lr_pv->* TO FIELD-SYMBOL(<lv_pv>).
+          IF <lv_pv> IS INITIAL.
+            CONTINUE.
+          ENDIF.
+          add_chg( EXPORTING is_chg = VALUE #( row = ls_r-row grp = 'PART' key = lv_pk fld = ls_f new = lr_pv
+                                               newx = lcl_val=>to_ext( is_f = ls_f iv_val = <lv_pv> ) )
+                   CHANGING  cs_obj = cs_obj ).
+        ENDLOOP.
+        lv_np = lv_np + 1.
+      ENDLOOP.
+
+      mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_part = ls_ag-text iv_field = gc_copy
+                   iv_new = lv_from iv_type = 'I'
+                   iv_msg = |{ lv_newx } is new for this record: it is created as a copy of { lv_refx }. | &&
+                            |Copied: { lv_nf } field(s) and { lv_np } partner function(s); texts are not copied. | &&
+                            |A value that does not fit the new { lv_what } is named below. | &&
+                            |Give the right one in a column of its own| ).
+      CLEAR: ls_fake, lt_part, lv_from, lv_ref, lv_new, lv_refx, lv_newx, lv_have, lv_nf, lv_np.
+    ENDLOOP.
+  ENDMETHOD.
+
   METHOD validate.
     " Every value that goes to SAP is checked against its check table and
     " fixed values, with the other fields of the same record as context.
@@ -2566,6 +2818,24 @@ CLASS lcl_ul IMPLEMENTATION.
                           |reconciliation account ({ lv_ak }). If the company code is a typing error, correct it|
                      ELSE |{ lv_ak } is empty - company code { ls_e-key } of a new { lv_what } needs its | &&
                           |reconciliation account| ) ).
+      cs_obj-err = abap_true.
+    ENDLOOP.
+
+    " ---- a sales area / purchasing organisation an existing record does
+    " not have yet, and nothing for it in the row: sent so, SAP would be
+    " asked for an empty one. It needs its data - copied (COPY_FROM) or in
+    " columns of the file. A typing error in a key shows here as well.
+    DATA(lv_ag) = COND ty_grp( WHEN gc_side = 'C' THEN 'SALE' ELSE 'PURC' ).
+    LOOP AT cs_obj-ent INTO DATA(ls_ae) WHERE grp = lv_ag AND task = gc_ins.
+      IF cs_obj-exists = abap_false OR line_exists( cs_obj-chg[ grp = lv_ag key = ls_ae-key ] ).
+        CONTINUE.
+      ENDIF.
+      DATA(lv_awhat) = to_lower( lcl_cat=>grp( lv_ag )-text ).
+      mo_log->add( iv_row = ls_ae-row iv_obj = cs_obj-tag iv_part = lcl_cat=>grp( lv_ag )-text
+                   iv_field = replace( val = ls_ae-key sub = `|` with = `/` occ = 0 ) iv_type = 'E'
+                   iv_msg = |This { lv_awhat } is new for this { lv_what } and the row gives no data for it. | &&
+                            |To add it: name the { lv_awhat } to copy from in column { gc_copy }, or add the columns of its fields. | &&
+                            |If it is a typing error, correct it| ).
       cs_obj-err = abap_true.
     ENDLOOP.
   ENDMETHOD.
@@ -3664,6 +3934,38 @@ CLASS lcl_ul IMPLEMENTATION.
     ENDIF.
     DATA(lv_no) = COND string( WHEN is_ret-id IS NOT INITIAL THEN | [{ is_ret-id } { is_ret-number }]| ).
     DATA(lv_ty) = COND ty_msgty( WHEN is_ret-type = 'W' THEN 'W' ELSE 'E' ).
+    " ---- a required field the record is refused for, and the file gives
+    " no value for it: said as the column of the file - whether the column
+    " is missing or its cell is empty, and that a sales area, company code
+    " or purchasing organisation new for the record cannot be added without
+    " it (CCBJI, 22.12.2026: "system should tell this field is not
+    " selected"). Which fields are required is SAP's own answer, from the
+    " field status of the account group - the program does not guess it.
+    " A column that is in the file with no value in any row is "empty",
+    " not "not in the file".
+    DATA(ls_req) = required_field( is_ret ).
+    IF ls_req-name IS NOT INITIAL AND NOT line_exists( is_obj-chg[ fld-name = ls_req-name ] ).
+      DATA(lv_rg)   = lcl_cat=>root_of( ls_req-grp ).
+      DATA(lv_rrow) = is_obj-row.
+      DATA(lv_rnew) = ``.
+      LOOP AT is_obj-ent INTO DATA(ls_re) WHERE grp = lv_rg AND task = gc_ins.
+        lv_rrow = ls_re-row.
+        lv_rnew = replace( val = ls_re-key sub = `|` with = `/` occ = 0 ).
+        EXIT.
+      ENDLOOP.
+      mo_log->add( iv_row = lv_rrow iv_obj = iv_obj iv_part = lcl_cat=>grp( ls_req-grp )-text
+                   iv_field = ls_req-name iv_type = lv_ty
+                   iv_msg = COND string(
+                              WHEN col_of( ls_req-name ) = 0
+                               AND NOT line_exists( mt_empty[ table_line = ls_req-name ] )
+                              THEN |Required field { ls_req-name } ({ ls_req-text }) is not in the file - add the column and fill it. |
+                              ELSE |Required field { ls_req-name } ({ ls_req-text }) is empty - fill it. | ) &&
+                            COND string(
+                              WHEN lv_rnew IS NOT INITIAL AND is_obj-exists = abap_true
+                              THEN |{ lcl_cat=>grp( lv_rg )-text } { lv_rnew } is new for this record and cannot be added without it. | ) &&
+                            |SAP: { is_ret-message }{ lv_no }| ).
+      RETURN.
+    ENDIF.
     IF lv_hits = 1.
       mo_log->add( iv_row = ls_hit-row iv_obj = iv_obj iv_part = lcl_cat=>grp( ls_hit-grp )-text
                    iv_field = ls_hit-fld-name iv_old = ls_hit-oldx iv_new = ls_hit-newx iv_type = lv_ty
@@ -3672,6 +3974,41 @@ CLASS lcl_ul IMPLEMENTATION.
       mo_log->add( iv_row = is_obj-row iv_obj = iv_obj iv_field = iv_field iv_type = lv_ty
                    iv_msg = |SAP: { is_ret-message }{ lv_no }{ hint( is_ret ) }| ).
     ENDIF.
+  ENDMETHOD.
+
+  METHOD required_field.
+    IF NOT ( ( is_ret-id = 'CVI_API' AND is_ret-number = '003' )
+          OR ( is_ret-id = 'FSBP_GENERIC' AND is_ret-number = '008' ) ).
+      RETURN.
+    ENDIF.
+    DATA(lv_m) = to_upper( CONV string( is_ret-message ) ).
+    " TABLE-FIELD, as CVI_API 003 writes it: "... (KNVV-KALKS) is a ..."
+    FIND ALL OCCURRENCES OF PCRE `[A-Z/][A-Z0-9_/]*-[A-Z/][A-Z0-9_/]*` IN lv_m RESULTS DATA(lt_m).
+    LOOP AT lt_m INTO DATA(ls_m).
+      rs = lcl_cat=>by_name( substring( val = lv_m off = ls_m-offset len = ls_m-length ) ).
+      IF rs-name IS NOT INITIAL.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+    " "... field KALKS in table KNVV": two words of the message that are,
+    " together, a field the program has.
+    DATA lt_tok TYPE string_table.
+    FIND ALL OCCURRENCES OF PCRE `[A-Z/][A-Z0-9_/]+` IN lv_m RESULTS DATA(lt_w).
+    LOOP AT lt_w INTO DATA(ls_w).
+      APPEND substring( val = lv_m off = ls_w-offset len = ls_w-length ) TO lt_tok.
+    ENDLOOP.
+    LOOP AT lt_tok INTO DATA(lv_a).
+      LOOP AT lt_tok INTO DATA(lv_b).
+        IF lv_a = lv_b.
+          CONTINUE.
+        ENDIF.
+        rs = lcl_cat=>by_name( |{ lv_a }-{ lv_b }| ).
+        IF rs-name IS NOT INITIAL.
+          RETURN.
+        ENDIF.
+      ENDLOOP.
+    ENDLOOP.
+    CLEAR rs.
   ENDMETHOD.
 
   METHOD line_of.
@@ -5060,6 +5397,11 @@ CLASS lcl_ul IMPLEMENTATION.
     IF NOT line_exists( lt_g[ table_line = `CENT` ] ).
       APPEND `CENT` TO lt_g.
     ENDIF.
+    " A copy reads the partner functions of the sales area / purchasing
+    " organisation it copies from - and, after the save, the new ones.
+    IF mv_copy > 0 AND NOT line_exists( lt_g[ table_line = `PART` ] ).
+      APPEND `PART` TO lt_g.
+    ENDIF.
     mt_grp = lt_g.
     IF lt_num IS NOT INITIAL.
       mo_db = NEW lcl_db( it_num = lt_num it_grp = lt_g ).
@@ -5097,6 +5439,7 @@ CLASS lcl_ul IMPLEMENTATION.
         CONTINUE.
       ENDIF.
       compare( CHANGING cs_obj = <ls_o> ).
+      copy_area( CHANGING cs_obj = <ls_o> ).
       validate( CHANGING cs_obj = <ls_o> ).
       need_values( CHANGING cs_obj = <ls_o> ).
     ENDLOOP.

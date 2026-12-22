@@ -130,7 +130,7 @@ function build(side) {
     [[['What it maintains', 'b']], `The ${c.whol} master in SAP S/4HANA: the business partner with the ${c.whol} roles ${c.roles}.`],
     [[['Audience', 'b']], 'Functional consultant / key user testing the program'],
     [[['Date', 'b']], '22.12.2026 (first issued 01.12.2026)'],
-    [[['Program version', 'b']], [['17.12.2026', 'c'], ' - shown at the bottom of the selection screen']],
+    [[['Program version', 'b']], [['22.12.2026', 'c'], ' - shown at the bottom of the selection screen']],
   ]));
   body.push(new Paragraph({ children: [new PageBreak()] }));
   body.push(new Paragraph({ children: [b('Contents', { size: 28, color: ACCENT })], spacing: { after: 120 } }));
@@ -142,10 +142,13 @@ function build(side) {
   body.push(H1('What is new since the guide of 07.12.2026'));
   body.push(P('The way of working is the same: choose fields, download, edit, upload. The points below were added or changed after tests at CCBJI. Each names the test scenario of section 10 that covers it.'));
   body.push(box('Check first', [
-    [['The selection screen shows ', ''], ['Program version 17.12.2026', 'c'], [' below the File block.', '']],
+    [['The selection screen shows ', ''], ['Program version 22.12.2026', 'c'], [' below the File block.', '']],
     'If the line is missing or shows an older date, the system still runs an earlier version: have the current one imported before testing (T50).',
   ]));
   const NEW = [
+    [side === 'C' ? 'Change: a further sales area for a customer (COPY_FROM)' : 'Change: a further purchasing organisation for a supplier (COPY_FROM)',
+      [`A change file that names the new ${c.area} in its key columns and, in column `, ['COPY_FROM', 'c'], `, the ${c.area} to copy from creates the new one with the data and partner functions of the other. See section 5.1.`], 'T51'],
+    ['Required field that the file does not give', `A required field of the account group that is missing is named as its column: "Required field ... is not in the file - add the column and fill it" - also for a new company code or ${c.area}.`, 'T52'],
     ['Program version on the selection screen', 'A screenshot now shows which version a system runs.', 'T50'],
     ['Change: download with several repeating parts', 'Bank details, partner functions, contact persons ... may be chosen together, also all fields. The file has one row per entry. Before, the download was refused with "Fields of one repeating part per file only".', 'T49'],
     ['Create: several repeating parts in one file', 'A template or sample for new records may hold every field - one entry of each part per row.', 'T18'],
@@ -187,7 +190,7 @@ function build(side) {
   body.push(new Paragraph({ children: [new PageBreak()] }));
   body.push(H1('2. The selection screen'));
   body.push(P('The screen has seven blocks. Each is explained below with its own picture.'));
-  body.push(P([['Below the last block the screen shows the version of the program, for example ', ''], ['Program version 17.12.2026', 'c'], ['. It is the date of the last change. Include this line in every screenshot you send with a question.', '']]));
+  body.push(P([['Below the last block the screen shows the version of the program, for example ', ''], ['Program version 22.12.2026', 'c'], ['. It is the date of the last change. Include this line in every screenshot you send with a question.', '']]));
   body.push(img(`${c.pre}_annot.png`));
   body.push(cap(`Selection screen of ${c.prog} - the numbers refer to the sections 2.1 to 2.7.`));
   body.push(table([700, 2600, W - 3300], ['No.', 'Block', 'Used for'], [
@@ -386,6 +389,34 @@ function build(side) {
     `Rows are grouped by number. A new ${c.whol} without a number is one row = one ${c.whol}. With internal numbering, create the ${c.whol} with one company code / ${c.area}, then add the others with "Change existing records" (one row each, the number filled).`,
   ]));
 
+  // ---- 5.1 a further sales area / purchasing organisation
+  body.push(H2(`5.1 A further ${c.area} for an existing ${c.whol} (COPY_FROM)`));
+  body.push(P(`To extend existing ${c.whol}s to another ${c.area}, the file needs three things per row: the number, the new ${c.area} in the key columns, and where its data comes from.`));
+  if (side === 'C') {
+    body.push(sheet(['KNA1-KUNNR', 'KNVV-VKORG', 'KNVV-VTWEG', 'KNVV-SPART', 'COPY_FROM'], [
+      ['1000045', '0803', 'Z1', 'Z0', '0801/Z1/Z0'],
+      ['1000046', '0803', 'Z1', 'Z0', '0801/Z1/Z0'],
+    ]));
+  } else {
+    body.push(sheet(['LFA1-LIFNR', 'LFM1-EKORG', 'COPY_FROM'], [
+      ['2000010', '0803', '0801'],
+      ['2000011', '0803', '0801'],
+    ]));
+  }
+  body.push(...steps([
+    [['COPY_FROM', 'c'], ` is typed as a heading in row 1 by hand - it is not a field of "Choose fields". Its cell names a ${c.area} the ${c.whol} has already${side === 'C' ? ', as sales organization/distribution channel/division' : ''}.`],
+    ['Block 1: ', ['Change existing records', 'b'], '. Block 2: ', ['Upload a filled file', 'b'], '. Test run first.'],
+    `The list shows one line "... is new for this record: it is created as a copy of ..." with the number of fields and partner functions copied, and a line per value. Then post without Test run and check the new ${c.area} in BP.`,
+  ]));
+  body.push(BUL(`Copied are the fields of the ${c.area} (not its deletion flag) and its partner functions. Texts are not copied.`));
+  body.push(BUL(`A column of the file wins over the copy: to give the new ${c.area} another value, add the column (for example ${side === 'C' ? 'KNVV-VKBUR' : 'LFM1-ZTERM'}) and fill it; ${'#CLEAR'} leaves the field empty.`));
+  body.push(BUL(`A copied value that does not exist for the new ${c.area} (${side === 'C' ? 'sales office, delivering plant' : 'a purchasing group'} ...) is shown in red with its field - give the right value in a column of its own.`));
+  body.push(BUL(`Nothing is copied to a ${c.area} the ${c.whol} has already (yellow line), and a ${c.area} named in COPY_FROM that the ${c.whol} does not have is an error - the list then shows which ones it has.`));
+  body.push(BUL(`Without COPY_FROM the new ${c.area} needs its fields as columns of the file. A file of key columns only is refused, and so is a new ${c.area} a row gives no data for.`));
+  body.push(box('Required fields', [
+    `Which fields a new ${c.area} or company code needs is decided by the field status of the account group in SAP. When one is missing, the list names it: "Required field <TABLE-FIELD> (...) is not in the file - add the column and fill it", or "... is empty - fill it". The test run shows this already; nothing is posted for that record.`,
+  ]));
+
   // ---- 6 repeating example
   if (side === 'C') {
     body.push(H1('6. Example - partner functions'));
@@ -550,7 +581,9 @@ function build(side) {
     ['T47', 'List in Japanese', 'Log on in Japanese (JA) and run an upload in test mode with a file that has errors and changes; then the same logged on in English.', 'Logged on in Japanese the part names (column 区分), the row label of a new record (新規 (行 2)), the title line and every message of the list are Japanese; lines starting "SAP:" carry SAP\'s own text in Japanese followed by the program\'s hint in Japanese. Logged on in English everything is English as before. The Japanese wording is listed in CCBJI_List_Texts_EN_JA.xlsx for review. Since 15.12.2026; before, only the selection screen and the column headings were Japanese.'],
     ['T48', 'Data line fields taken out', `Open Choose fields and look for ADRC-EXTENSION1, ADRC-EXTENSION2 and the fields DATLT / TELTX of the ${c.whol}. Then upload a file that still has a column ADRC-EXTENSION1 - once empty in every row, once with a value.`, 'The four fields are not offered. A saved variant that had them writes its file without them. The empty column is ignored (information line); with a value the file is refused and the line says "... is not maintained by this program any more. The \"data line\" fields of the old address screen are discontinued in S/4HANA ...". Taken out on CCBJI\'s decision of 16.12.2026.'],
     ['T49', 'Change: download with several repeating parts', `Change > Download for two or three ${c.whol}s with fields of bank details and of partner functions chosen together (and once with all fields). Upload the file unchanged in test mode; then change one bank field and one partner in it and upload productively.`, 'The file is written - no message "Fields of one repeating part per file only". It has one row per entry: a row with a bank account has the partner function cells empty and the other way round; the status line ends "- one row per entry ...". It has no ACTION column. The unchanged file gives "No change - the file matches SAP" for every record; the changed cells are posted and nothing else. To delete an entry, download that one part alone (file with ACTION column). Since 16.12.2026.'],
-    ['T50', 'Program version', 'Start the transaction and look below the File block.', 'The line "Program version 17.12.2026" is shown (Japanese logon: the same line in Japanese). If it is missing or older, stop: the system runs an earlier version of the program.'],
+    ['T51', `Further ${c.area} with COPY_FROM`, `Section 5.1: a change file of number, new ${c.area} and COPY_FROM for two ${c.whol}s. Test run, then post. Then: (a) the same file again; (b) COPY_FROM naming a ${c.area} the ${c.whol} does not have; (c) the file without the COPY_FROM column.`, `Test run and posting show "... is created as a copy of ..." and "Saved"; the new ${c.area} is in BP with the data and partner functions of the other. (a) yellow "... already - nothing is copied", nothing changes. (b) red line with the ${c.area}s the record has. (c) "The file has key columns only ..." with the way to add a ${c.area}.`],
+    ['T52', 'Required field not in the file', `Change > Upload a row that adds a new company code or ${c.area} with some of its fields but without one the account group requires${side === 'C' ? '' : ' (company code: with the reconciliation account)'}. Test run.`, 'Red line on the field: "Required field <TABLE-FIELD> (...) is not in the file - add the column and fill it", followed by SAP\'s own message. Nothing is posted. With the column added and filled the row goes through.'],
+    ['T50', 'Program version', 'Start the transaction and look below the File block.', 'The line "Program version 22.12.2026" is shown (Japanese logon: the same line in Japanese). If it is missing or older, stop: the system runs an earlier version of the program.'],
   ];
   body.push(table([700, 2000, 3300, W - 6000], ['ID', 'Scenario', 'Steps', 'Expected result'], S));
 
@@ -560,7 +593,7 @@ function build(side) {
   body.push(BUL('Bank keys used in the file exist in the bank master (FI01 / FI03).'));
   body.push(BUL(`Industry keys: CVI customising "Assign Industries" assigns a business partner industry to each industry key used.`));
   body.push(BUL(`Authorisation to maintain business partners with the ${c.whol} roles in the company codes and organisations used.`));
-  body.push(BUL([['The current version of the program is active in the test system: the selection screen shows ', ''], ['Program version 17.12.2026', 'c'], ['.', '']]));
+  body.push(BUL([['The current version of the program is active in the test system: the selection screen shows ', ''], ['Program version 22.12.2026', 'c'], ['.', '']]));
   return body;
 }
 

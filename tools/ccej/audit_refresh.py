@@ -150,6 +150,10 @@ if not m or not kept <= {x.strip().lower() for x in m.group(1).split(',')}:
 # what MAP_COLS keeps of a file is emptied when the next file's headings are read
 if not re.match(r'\s*rv = abap_true\.\s*\n\s*CLEAR: mt_col, mv_act, mv_old, mt_empty\.', body('map_cols')):
     fail.append('MAP_COLS does not start by clearing MT_COL, MV_ACT, MV_OLD and MT_EMPTY - the columns of the file before stay')
+# the COPY_FROM column of one file is not the next file's (22.12.2026)
+if not re.search(r'\n\s*CLEAR mv_copy\.\s*\n', body('map_cols').split('LOOP AT it_head')[0]):
+    fail.append('MAP_COLS does not clear MV_COPY before the headings are read - the COPY_FROM column of the file before '
+                'would be read in a file that has none')
 # the contact persons of a file are emptied when the next file is read
 if not re.match(r'\s*rv = abap_true\.\s*\n\s*CLEAR: mt_cp, mv_cpgrp\.', body('take_contacts')):
     fail.append('TAKE_CONTACTS does not start by clearing MT_CP and MV_CPGRP - the contact persons of the file before stay')
@@ -180,8 +184,8 @@ if not re.search(r'CLEAR lv_have\.\s*\n\s*SELECT SINGLE parnr FROM knvk', ac):
 # class data of LCL_UL that BUILD or the row loop must reset
 for cd in re.findall(r'CLASS-DATA\s+(\w+)\s+TYPE', re.search(r'CLASS lcl_ul DEFINITION.*?ENDCLASS\.', SRC, re.S).group(0)):
     cd = cd.lower()
-    if cd in ('mo_log', 'mo_db', 'mt_col', 'mv_act', 'mv_old', 'mv_rep', 'mt_grp', 'mt_empty', 'mt_cp', 'mv_cpgrp',
-              'mt_zero', 'mt_zsame'):
+    if cd in ('mo_log', 'mo_db', 'mt_col', 'mv_act', 'mv_old', 'mv_copy', 'mv_rep', 'mt_grp', 'mt_empty', 'mt_cp',
+              'mv_cpgrp', 'mt_zero', 'mt_zsame'):
         continue                      # one per run: set in RUN / MAP_COLS / CHECK_COLS / TAKE_CONTACTS before the row loop
     if cd not in kept:
         fail.append(f'LCL_UL class data {cd.upper()} is neither per run nor cleared at the start of BUILD')
