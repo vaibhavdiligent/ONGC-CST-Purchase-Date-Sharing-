@@ -168,6 +168,8 @@ CLASS lcl_app DEFINITION FINAL.
                 iv_hotspot TYPE abap_bool DEFAULT abap_false
       CHANGING  cv_pos     TYPE i
       RAISING   cx_salv_not_found.
+    METHODS fit_columns
+      IMPORTING io_columns TYPE REF TO cl_salv_columns_table.
     METHODS hide_all
       IMPORTING io_columns TYPE REF TO cl_salv_columns_table
                 iv_struct  TYPE ddobjname.
@@ -668,7 +670,7 @@ CLASS lcl_app IMPLEMENTATION.
         channel      = <ls_row>-channel
         channel_desc = text_of( it_text = mt_chntxt iv_id = <ls_row>-channel )
         cal_rules    = rule_text( <ls_row>-cal_rule )
-        incident_per = <ls_row>-incident_per
+        incident_per = |{ <ls_row>-incident_per NUMBER = USER }|  " user decimal format, as Summary
         credit_gl    = <ls_row>-credit_gl
         creditgl_txt = text_of( it_text = mt_gltxt  iv_id = <ls_row>-credit_gl )
         acc_code     = ls_jc-acc_code
@@ -700,7 +702,7 @@ CLASS lcl_app IMPLEMENTATION.
         channel      = <ls_row>-channel
         channel_desc = text_of( it_text = mt_chntxt iv_id = <ls_row>-channel )
         cal_rules    = rule_text( <ls_row>-cal_rule )
-        incident_per = <ls_row>-incident_per
+        incident_per = |{ <ls_row>-incident_per NUMBER = USER }|  " user decimal format, as Summary
         credit_gl    = <ls_row>-credit_gl
         creditgl_txt = text_of( it_text = mt_gltxt  iv_id = <ls_row>-credit_gl )
         acc_code     = ls_jc-acc_code
@@ -809,6 +811,7 @@ CLASS lcl_app IMPLEMENTATION.
                       CHANGING cv_pos = lv_pos ).
         ENDIF.
 
+        fit_columns( lo_salv->get_columns( ) ).
         lo_salv->display( ).
       CATCH cx_salv_msg cx_salv_not_found.
         MESSAGE s008 DISPLAY LIKE 'E'.
@@ -847,6 +850,7 @@ CLASS lcl_app IMPLEMENTATION.
         set_column( EXPORTING io_columns = lo_columns iv_name = 'SUPPORT_FEE'  iv_text = TEXT-025 iv_amount = abap_true
                     CHANGING cv_pos = lv_pos ).
 
+        fit_columns( lo_salv->get_columns( ) ).
         lo_salv->display( ).
       CATCH cx_salv_msg cx_salv_not_found.
         MESSAGE s008 DISPLAY LIKE 'E'.
@@ -887,6 +891,7 @@ CLASS lcl_app IMPLEMENTATION.
         set_column( EXPORTING io_columns = lo_columns iv_name = 'SUPPORT_FEE'  iv_text = TEXT-025 iv_amount = abap_true
                     CHANGING cv_pos = lv_pos ).
 
+        fit_columns( lo_salv->get_columns( ) ).
         lo_salv->display( ).
       CATCH cx_salv_msg cx_salv_not_found.
         MESSAGE s008 DISPLAY LIKE 'E'.
@@ -904,10 +909,34 @@ CLASS lcl_app IMPLEMENTATION.
     lo_layout->set_save_restriction( if_salv_c_layout=>restrict_none ).
     lo_layout->set_default( abap_true ).
 
-    io_salv->get_columns( )->set_optimize( abap_true ).
+    " Column widths: fit_columns (headings are never cut); no optimisation,
+    " which sized columns by their data and cut the headings
 
     DATA(lo_events) = io_salv->get_event( ).
     SET HANDLER on_link_click FOR lo_events.
+  ENDMETHOD.
+
+
+  METHOD fit_columns.
+    " Width of each shown column: at least the width of its heading (Japanese
+    " characters count double), else the field length - texts at most 50,
+    " amounts and percentages 15
+    DATA lv_width TYPE i.
+
+    DATA(lt_columns) = io_columns->get( ).
+    LOOP AT lt_columns ASSIGNING FIELD-SYMBOL(<ls_column>).
+      DATA(lo_column) = <ls_column>-r_column.
+      IF lo_column->is_visible( ) = abap_false.
+        CONTINUE.
+      ENDIF.
+      IF lo_column->get_ddic_inttype( ) = 'P'.
+        lv_width = 15.
+      ELSE.
+        lv_width = nmin( val1 = CONV i( lo_column->get_output_length( ) ) val2 = 50 ).
+      ENDIF.
+      DATA(lv_head) = cl_abap_list_utilities=>dynamic_output_length( lo_column->get_long_text( ) ).
+      lo_column->set_output_length( CONV #( nmax( val1 = lv_width val2 = lv_head ) ) ).
+    ENDLOOP.
   ENDMETHOD.
 
 
@@ -970,6 +999,23 @@ CLASS lcl_app IMPLEMENTATION.
         <ls_column>-r_column->set_medium_text( CONV #( lv_text ) ).
         <ls_column>-r_column->set_short_text( CONV #( lv_text ) ).
       ENDIF.
+    ENDLOOP.
+
+    " Columns with the same heading (amount fields of one data element) get the
+    " column name added, so they can be told apart; shown columns get their own
+    " heading afterwards in set_column
+    DATA lt_heads TYPE SORTED TABLE OF scrtext_l WITH NON-UNIQUE DEFAULT KEY.
+    LOOP AT lt_columns ASSIGNING <ls_column>.
+      INSERT <ls_column>-r_column->get_long_text( ) INTO TABLE lt_heads.
+    ENDLOOP.
+    LOOP AT lt_columns ASSIGNING <ls_column>.
+      DATA(lv_head) = <ls_column>-r_column->get_long_text( ).
+      IF lv_head IS INITIAL OR lines( FILTER #( lt_heads WHERE table_line = lv_head ) ) < 2.
+        CONTINUE.
+      ENDIF.
+      <ls_column>-r_column->set_long_text( CONV #( |{ lv_head } ({ <ls_column>-columnname })| ) ).
+      <ls_column>-r_column->set_medium_text( CONV #( <ls_column>-columnname ) ).
+      <ls_column>-r_column->set_short_text( CONV #( <ls_column>-columnname ) ).
     ENDLOOP.
   ENDMETHOD.
 

@@ -256,9 +256,7 @@ CLASS /ccbji/cl_supfee_data IMPLEMENTATION.
         LEFT OUTER JOIN :lt_ghmap AS m
                      ON l.blart    = 'GH'
                     AND m.gh_belnr = l.belnr
-                    AND m.gh_gjahr = l.gjahr
-       -- selected document types, checked on the original type of GH lines
-       WHERE COALESCE( m.orig_blart, l.blart ) IN ( SELECT blart FROM :it_sel_blart );
+                    AND m.gh_gjahr = l.gjahr;
 
     /* ------------------------------------------------------------------
        3. Flow of a line (TSD 5.2): line with profitability segment
@@ -460,6 +458,8 @@ CLASS /ccbji/cl_supfee_data IMPLEMENTATION.
        INNER JOIN :lt_map AS p
                ON p.ref_gl_account = d.expense_gl
               AND p.source         = d.source
+       -- selected document types (GH lines: type of the original document)
+       WHERE d.blart IN ( SELECT blart FROM :it_sel_blart )
        GROUP BY d.blart, d.source, d.expense_gl, d.belnr, d.gjahr, d.rbeln, d.prctr,
                 d.kostl, d.rppcat, d.ww214, d.channel, d.ww207, d.customer, d.matnr,
                 d.werks, d.vkorg, d.vtweg, d.spart, d.ww233, d.ww237, d.sgtxt,
@@ -544,55 +544,10 @@ CLASS /ccbji/cl_supfee_data IMPLEMENTATION.
            A: document type, document, item text, account, RPP category, channel, rule, %, credit account
            D: detail rows
        ------------------------------------------------------------------ */
-    lt_lvl =
-      SELECT CASE WHEN :iv_level = 'M' THEN '' ELSE blart END AS blart,
-             CASE WHEN :iv_level IN ( 'M', 'A' ) THEN '' ELSE source END AS source,
-             expense_gl,
-             CASE WHEN :iv_level IN ( 'D', 'A' ) THEN fi_docnr ELSE '' END AS fi_docnr,
-             CASE WHEN :iv_level IN ( 'D', 'A' ) THEN gjahr ELSE '' END AS gjahr,
-             CASE WHEN :iv_level = 'D' THEN rbeln ELSE '' END AS rbeln,
-             CASE WHEN :iv_level = 'D' THEN prctr ELSE '' END AS prctr,
-             CASE WHEN :iv_level = 'D' THEN kostl ELSE '' END AS kostl,
-             rppcat,
-             CASE WHEN :iv_level IN ( 'D', 'M' ) THEN bac ELSE '' END AS bac,
-             channel,
-             CASE WHEN :iv_level = 'D' THEN dealer ELSE '' END AS dealer,
-             CASE WHEN :iv_level = 'D' THEN customer ELSE '' END AS customer,
-             CASE WHEN :iv_level = 'D' THEN sku ELSE '' END AS sku,
-             CASE WHEN :iv_level = 'D' THEN werks ELSE '' END AS werks,
-             CASE WHEN :iv_level = 'D' THEN vkorg ELSE '' END AS vkorg,
-             CASE WHEN :iv_level = 'D' THEN vtweg ELSE '' END AS vtweg,
-             CASE WHEN :iv_level = 'D' THEN spart ELSE '' END AS spart,
-             CASE WHEN :iv_level = 'D' THEN ww233 ELSE '' END AS ww233,
-             CASE WHEN :iv_level = 'D' THEN ww237 ELSE '' END AS ww237,
-             CASE WHEN :iv_level IN ( 'D', 'A' ) THEN postxt ELSE '' END AS postxt,
-             CASE WHEN :iv_level = 'D' THEN debit_gl ELSE '' END AS debit_gl,
-             credit_gl,
-             CASE WHEN :iv_level = 'D' THEN value_field ELSE '' END AS value_field,
-             CASE WHEN :iv_level = 'D' THEN tax_code ELSE '' END AS tax_code,
-             cal_rule, incident_per, cost, copa_cost, support_fee, line_cnt
-        FROM :lt_calc;
-
-    lt_out =
-      SELECT blart, source, expense_gl, fi_docnr, gjahr, rbeln, prctr, kostl, rppcat,
-             bac, channel, dealer, customer, sku, werks, vkorg, vtweg, spart, ww233,
-             ww237, postxt, debit_gl, credit_gl, value_field, tax_code, cal_rule,
-             incident_per,
-             SUM( cost )        AS cost,
-             SUM( copa_cost )   AS copa_cost,
-             SUM( support_fee ) AS support_fee,
-             SUM( line_cnt )    AS line_cnt
-        FROM :lt_lvl
-       GROUP BY blart, source, expense_gl, fi_docnr, gjahr, rbeln, prctr, kostl, rppcat,
-                bac, channel, dealer, customer, sku, werks, vkorg, vtweg, spart, ww233,
-                ww237, postxt, debit_gl, credit_gl, value_field, tax_code, cal_rule,
-                incident_per;
-
-    SELECT COUNT(*) INTO ev_total FROM :lt_out;
-
-    /* Detail: only the first rows in key order are sent to ABAP (top-k sort,
-       no numbering of all rows); the other levels are sent completely, unsorted */
     IF :iv_level = 'D' THEN
+      /* Detail: the rows of LT_CALC are already unique per detail key, so no
+         further grouping; only the first rows in key order go to ABAP (top-k) */
+      SELECT COUNT(*) INTO ev_total FROM :lt_calc;
       et_row =
         SELECT CAST( blart        AS NVARCHAR(2) )  AS blart,
                CAST( source       AS NVARCHAR(10) ) AS source,
@@ -625,13 +580,58 @@ CLASS /ccbji/cl_supfee_data IMPLEMENTATION.
                CAST( copa_cost    AS DECIMAL(15,0) ) AS copa_cost,
                CAST( support_fee  AS DECIMAL(15,0) ) AS support_fee,
                CAST( line_cnt     AS INTEGER )      AS line_cnt
-          FROM :lt_out
+          FROM :lt_calc
          ORDER BY blart, source, expense_gl, fi_docnr, gjahr, rbeln, prctr, kostl, rppcat,
                   bac, channel, dealer, customer, sku, werks, vkorg, vtweg, spart, ww233,
                   ww237, postxt, debit_gl, credit_gl, value_field, tax_code, cal_rule,
                   incident_per
          LIMIT :iv_maxrec;
     ELSE
+      lt_lvl =
+        SELECT CASE WHEN :iv_level = 'M' THEN '' ELSE blart END AS blart,
+               CASE WHEN :iv_level IN ( 'M', 'A' ) THEN '' ELSE source END AS source,
+               expense_gl,
+               CASE WHEN :iv_level IN ( 'D', 'A' ) THEN fi_docnr ELSE '' END AS fi_docnr,
+               CASE WHEN :iv_level IN ( 'D', 'A' ) THEN gjahr ELSE '' END AS gjahr,
+               CASE WHEN :iv_level = 'D' THEN rbeln ELSE '' END AS rbeln,
+               CASE WHEN :iv_level = 'D' THEN prctr ELSE '' END AS prctr,
+               CASE WHEN :iv_level = 'D' THEN kostl ELSE '' END AS kostl,
+               rppcat,
+               CASE WHEN :iv_level IN ( 'D', 'M' ) THEN bac ELSE '' END AS bac,
+               channel,
+               CASE WHEN :iv_level = 'D' THEN dealer ELSE '' END AS dealer,
+               CASE WHEN :iv_level = 'D' THEN customer ELSE '' END AS customer,
+               CASE WHEN :iv_level = 'D' THEN sku ELSE '' END AS sku,
+               CASE WHEN :iv_level = 'D' THEN werks ELSE '' END AS werks,
+               CASE WHEN :iv_level = 'D' THEN vkorg ELSE '' END AS vkorg,
+               CASE WHEN :iv_level = 'D' THEN vtweg ELSE '' END AS vtweg,
+               CASE WHEN :iv_level = 'D' THEN spart ELSE '' END AS spart,
+               CASE WHEN :iv_level = 'D' THEN ww233 ELSE '' END AS ww233,
+               CASE WHEN :iv_level = 'D' THEN ww237 ELSE '' END AS ww237,
+               CASE WHEN :iv_level IN ( 'D', 'A' ) THEN postxt ELSE '' END AS postxt,
+               CASE WHEN :iv_level = 'D' THEN debit_gl ELSE '' END AS debit_gl,
+               credit_gl,
+               CASE WHEN :iv_level = 'D' THEN value_field ELSE '' END AS value_field,
+               CASE WHEN :iv_level = 'D' THEN tax_code ELSE '' END AS tax_code,
+               cal_rule, incident_per, cost, copa_cost, support_fee, line_cnt
+          FROM :lt_calc;
+
+      lt_out =
+        SELECT blart, source, expense_gl, fi_docnr, gjahr, rbeln, prctr, kostl, rppcat,
+               bac, channel, dealer, customer, sku, werks, vkorg, vtweg, spart, ww233,
+               ww237, postxt, debit_gl, credit_gl, value_field, tax_code, cal_rule,
+               incident_per,
+               SUM( cost )        AS cost,
+               SUM( copa_cost )   AS copa_cost,
+               SUM( support_fee ) AS support_fee,
+               SUM( line_cnt )    AS line_cnt
+          FROM :lt_lvl
+         GROUP BY blart, source, expense_gl, fi_docnr, gjahr, rbeln, prctr, kostl, rppcat,
+                  bac, channel, dealer, customer, sku, werks, vkorg, vtweg, spart, ww233,
+                  ww237, postxt, debit_gl, credit_gl, value_field, tax_code, cal_rule,
+                  incident_per;
+      SELECT COUNT(*) INTO ev_total FROM :lt_out;
+
       et_row =
         SELECT CAST( blart        AS NVARCHAR(2) )  AS blart,
                CAST( source       AS NVARCHAR(10) ) AS source,
