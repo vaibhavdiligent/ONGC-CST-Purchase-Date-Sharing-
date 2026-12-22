@@ -93,7 +93,9 @@ If the selection screen does not offer a field, use SE16N → *Settings / techni
 
 ## Return to the user
 
-Write a markdown file named `SUPPORTFEE_Q4R_RESULT_GP_0405801030.md` with these sections:
+Save everything in the user's **Downloads** folder (on Windows `C:\Users\<user>\Downloads`, on a Mac `~/Downloads`).
+
+Write a markdown file named `SUPPORTFEE_Q4R_RESULT_GP_0405801030.md` in that folder, with these sections:
 
 1. The run log rows (step 1).
 2. The Detail rows (step 1).
@@ -107,6 +109,10 @@ Write a markdown file named `SUPPORTFEE_Q4R_RESULT_GP_0405801030.md` with these 
    * Is its `XREF2_HD` 10 or 18 characters long?
    * Is its cost-center credit line on the same account and the same cost center as the original GP line?
 
-Also save screenshots of the Detail list and the run log popup.
+Also save screenshots of the Detail list and the run log popup in the same Downloads folder:
+* `SUPPORTFEE_Q4R_DETAIL_GP_0405801030.png`
+* `SUPPORTFEE_Q4R_RUNLOG_GP_0405801030.png`
+
+When finished, tell the user the full paths of the saved files.
 
 Write values exactly as shown in SAP. Do not round them or convert their format. If a step is not possible, write down why and continue with the next step.
