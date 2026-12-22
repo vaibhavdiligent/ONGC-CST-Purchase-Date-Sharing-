@@ -129,12 +129,42 @@ function build(side) {
     [[['Transaction', 'b']], [[c.tcode, 'c'], ' (if created in the system)']],
     [[['What it maintains', 'b']], `The ${c.whol} master in SAP S/4HANA: the business partner with the ${c.whol} roles ${c.roles}.`],
     [[['Audience', 'b']], 'Functional consultant / key user testing the program'],
-    [[['Date', 'b']], '14.12.2026 (first issued 01.12.2026)'],
+    [[['Date', 'b']], '22.12.2026 (first issued 01.12.2026)'],
+    [[['Program version', 'b']], [['17.12.2026', 'c'], ' - shown at the bottom of the selection screen']],
   ]));
   body.push(new Paragraph({ children: [new PageBreak()] }));
   body.push(new Paragraph({ children: [b('Contents', { size: 28, color: ACCENT })], spacing: { after: 120 } }));
   body.push(new TableOfContents('Contents', { hyperlink: true, headingStyleRange: '1-2' }));
   body.push(P([['If the page numbers are empty: right-click the table of contents and choose "Update Field".', 'i']]));
+  body.push(new Paragraph({ children: [new PageBreak()] }));
+
+  // ---- what is new
+  body.push(H1('What is new since the guide of 07.12.2026'));
+  body.push(P('The way of working is the same: choose fields, download, edit, upload. The points below were added or changed after tests at CCBJI. Each names the test scenario of section 10 that covers it.'));
+  body.push(box('Check first', [
+    [['The selection screen shows ', ''], ['Program version 17.12.2026', 'c'], [' below the File block.', '']],
+    'If the line is missing or shows an older date, the system still runs an earlier version: have the current one imported before testing (T50).',
+  ]));
+  const NEW = [
+    ['Program version on the selection screen', 'A screenshot now shows which version a system runs.', 'T50'],
+    ['Change: download with several repeating parts', 'Bank details, partner functions, contact persons ... may be chosen together, also all fields. The file has one row per entry. Before, the download was refused with "Fields of one repeating part per file only".', 'T49'],
+    ['Create: several repeating parts in one file', 'A template or sample for new records may hold every field - one entry of each part per row.', 'T18'],
+    ['"Data line" fields taken out', [['ADRC-EXTENSION1', 'c'], ', ', ['ADRC-EXTENSION2', 'c'], ' and DATLT / TELTX are no longer offered: they are discontinued in S/4HANA.'], 'T48'],
+    ['Leading zeros', 'Bank key, account number, postal code, telephone number and codes that lost their zeros in Excel are read as SAP has them, for Create and Change. Downloaded files have these columns as text.', 'T11, T43 - T46'],
+    ['List in Japanese', 'Logged on in Japanese, the screen texts, part names, row labels and every message of the list are Japanese.', 'T47'],
+    ['New contact persons and their names', 'Contact persons can be created from the file; names of existing ones can be changed.', 'T41'],
+    ['Communication details', 'Country and "do not use" flag of telephone, fax and e-mail; notes on address and numbers.', 'T36'],
+    ['Old LSMW files', 'A file in the layout of an LSMW object is read as it is, without a switch; fixed values for key columns the file lacks.', 'T31 - T35'],
+    ['Minimum file and missing columns', 'Create > Download without a choice writes the columns a new record needs; a file of your own is told every missing column and unknown heading in one list.', 'T26 - T28, T37'],
+    ...(side === 'C' ? [
+      ['Driver planning point (SAP DSD)', [['/DSD/RP_DRVTPLST-TPLST', 'c'], ' can be maintained.'], 'T39'],
+      ['Risk class (SAP Credit Management)', [['UKMBP_CMS-RISK_CLASS', 'c'], ' can be maintained; the file of UPD_RSK_CLS is read as it is.'], 'T40'],
+      ['Invoice summary (Japan, IS-JP)', 'The invoice summary fields can be downloaded and changed.', 'T42'],
+    ] : []),
+    ['Messages', '"does not exist" says where the program looked; nothing fails without a line in the list; the short dump of 09.12.2026 (function module not found) is corrected.', 'T10, T19'],
+  ];
+  body.push(gap());
+  body.push(table([2600, W - 3900, 1300], ['Change', 'What it means for the tester', 'Scenario'], NEW));
   body.push(new Paragraph({ children: [new PageBreak()] }));
 
   // ---- 1
@@ -157,6 +187,7 @@ function build(side) {
   body.push(new Paragraph({ children: [new PageBreak()] }));
   body.push(H1('2. The selection screen'));
   body.push(P('The screen has seven blocks. Each is explained below with its own picture.'));
+  body.push(P([['Below the last block the screen shows the version of the program, for example ', ''], ['Program version 17.12.2026', 'c'], ['. It is the date of the last change. Include this line in every screenshot you send with a question.', '']]));
   body.push(img(`${c.pre}_annot.png`));
   body.push(cap(`Selection screen of ${c.prog} - the numbers refer to the sections 2.1 to 2.7.`));
   body.push(table([700, 2600, W - 3300], ['No.', 'Block', 'Used for'], [
@@ -250,7 +281,7 @@ function build(side) {
     [[['D', 'b']], 'Delete - remove the entry.'],
     [[['empty', 'b']], 'Update if the entry exists, otherwise insert.'],
   ]));
-  body.push(P([['Change: one repeating part per file', 'b'], ' - for example bank details and partner functions of existing records are uploaded in two files. The program says so if the choice mixes them.']));
+  body.push(P([['Change: several repeating parts may be in one file', 'b'], ' (since 16.12.2026) - for example bank details and partner functions of existing records. The download then writes one row per entry: a row with a bank account has the partner function cells empty, and the other way round. Such a file has no ACTION column: entries are changed or added. To delete an entry, download that one part alone - that file has the ACTION column.']));
   body.push(P([[`Create: several repeating parts may be in one file`, 'b'], ` (since 10.12.2026) - one bank account, one partner function, one contact person ... per row, next to company code and ${side === 'C' ? 'sales' : 'purchasing'} data. Such a file has no ACTION column. Downloaded without numbers it is an empty template; with a number (since 11.12.2026) it is a sample that shows the first entry of each repeating part of that record, and the message after the download says so.`]));
   body.push(H2('3.4 What Excel does to values'));
   body.push(BUL(`Excel drops leading zeros (0008 becomes 8, 01 becomes 1). The program reads such a value as SAP has it when exactly one SAP value matches. To be safe, format key columns as Text in Excel.`));
@@ -487,7 +518,7 @@ function build(side) {
     ['T15', 'Industry key', [`Change `, [`${c.gen}-BRSCH`, 'c'], '.'], `Information line about the standard industry; new key in ${c.disp}. If SAP refuses with CVI_MAPPING 002, the industry is not assigned in CVI customising (Assign Industries).`],
     ['T16', 'Tax number', [`Change `, [`${c.gen}-STCD1`, 'c'], ' (or another tax number).'], 'Shown in BP > Identification > Tax Numbers.'],
     ['T17', 'Long text', 'Change a text, several lines in one cell.', `All lines in BP / ${c.disp}.`],
-    ['T18', 'Two repeating parts', 'Choose bank and partner function fields together. (a) Change > Download. (b) Create > Download without numbers. (c) Create > Download with a number.', '(a) Message: one repeating part per file. (b) Template written, no ACTION column. (c) File written, one row per company code / organisation with the first entry of each part; message "... sample: the first entry of each repeating part".'],
+    ['T18', 'Two repeating parts', 'Choose bank and partner function fields together. (a) Change > Download. (b) Create > Download without numbers. (c) Create > Download with a number.', '(a) File written with one row per entry, no ACTION column (see T49). (b) Template written, no ACTION column. (c) File written, one row per company code / organisation with the first entry of each part; message "... sample: the first entry of each repeating part".'],
     ['T19', 'Good and bad records mixed', '10 records, 2 with errors.', '8 posted, 2 "NOT POSTED" with reasons; totals in the list title.'],
     ['T20', 'Text file', 'Save as Unicode Text (.txt), choose "Text", upload.', 'Same result as .xlsx.'],
     ['T21', 'BP general data', 'Section 8.1.', 'Legal form and partner type changed in BP; "Changed" and "Saved".'],
@@ -507,7 +538,7 @@ function build(side) {
     ['T35', 'Fixed value twice', 'Give a fixed value for a column the file has (filled).', 'Red line "the file has the column ... already - remove the fixed value or the column". Nothing posted.'],
     ['T36', 'Communication details', [`Change > Upload `, ['ADR2-TEL_NUMBER', 'c'], ', ', ['ADR2-COUNTRY', 'c'], ' and ', ['ADR2-FLG_NOUSE', 'c'], ` for a ${c.whol}; then a row with `, ['ADR3-COUNTRY', 'c'], ' only, for a record without a fax number.'], 'First: number, country and flag changed (check in BP). Second: red line "belongs to a number the record does not have", NOT POSTED.'],
     ['T37', 'Required column without values', 'Create > Upload a file whose column ADRC-NAME1 is there but empty in every row.', 'Red line "Column ADRC-NAME1 ... has no value in any row - a new record needs it". Nothing posted.'],
-    ...(side === 'V' ? [['T38', 'Data line / telebox', [`Create and change with `, ['ADRC-EXTENSION1', 'c'], ' / ', ['ADRC-EXTENSION2', 'c'], ' filled.'], 'Written to the address after the save (SE16N ADRC, fields EXTENSION1 / EXTENSION2). No "NOT taken over" line. Since 11.12.2026; before, the value was dropped with "NOT taken over - SAP shows \"\"".']] : []),
+    // T38 (data line / telebox written) was withdrawn on 16.12.2026: the fields are taken out, see T48
     ...(side === 'C' ? [['T39', 'Driver planning point (SAP DSD)', [`Change a driver with `, ['/DSD/RP_DRVTPLST-TPLST', 'c'], ' (or the LSMW column ', ['TPLST_01', 'c'], ') = an existing planning point; then #CLEAR.'], 'Written after the save (XD02 > DSD route planning; SE16N /DSD/RP_DRVTPLST). A driver with other planning points keeps only the file\'s; the list says which were replaced. #CLEAR removes them. Since 14.12.2026.']] : []),
     ...(side === 'C' ? [['T40', 'Risk class (SAP Credit Management)', [`Change a customer that has credit data (role UKM000) with `, ['UKMBP_CMS-RISK_CLASS', 'c'], ' (or the LSMW column ', ['RISK_CLASS', 'c'], ') = an existing risk class; download first to see the present one. Then a customer without credit data. Then the old LSMW file of UPD_RSK_CLS as it is (columns BP and RISK_CLASS).'], 'Written after the save (BP, role UKM000, tab Credit Profile; SE16N UKMBP_CMS). The list says the risk class was set by hand. For the customer without credit data: "NOT written - business partner ... has no credit management data", nothing else of the record is affected. The old file: the list says column BP was read as the customer; a business partner without a customer stops the file. Since 14.12.2026.']] : []),
     ['T41', 'Contact person names', [`Download with `, ['KNVK-PARNR', 'c'], ', ', ['KNVK-NAME1', 'c'], ' and ', ['KNVK-NAMEV', 'c'], ' chosen; change the last or first name of one contact in the file and upload. Then a file with two contacts of one record, both renamed.'], 'The fields are in Choose fields and the download shows the names. The name is changed on the contact\'s own business partner (BP), and KNVK shows it (SE16N). A row with a name and no contact number in such a file is refused; new contact persons stay a file of their own. Since 14.12.2026.'],
@@ -519,6 +550,7 @@ function build(side) {
     ['T47', 'List in Japanese', 'Log on in Japanese (JA) and run an upload in test mode with a file that has errors and changes; then the same logged on in English.', 'Logged on in Japanese the part names (column 区分), the row label of a new record (新規 (行 2)), the title line and every message of the list are Japanese; lines starting "SAP:" carry SAP\'s own text in Japanese followed by the program\'s hint in Japanese. Logged on in English everything is English as before. The Japanese wording is listed in CCBJI_List_Texts_EN_JA.xlsx for review. Since 15.12.2026; before, only the selection screen and the column headings were Japanese.'],
     ['T48', 'Data line fields taken out', `Open Choose fields and look for ADRC-EXTENSION1, ADRC-EXTENSION2 and the fields DATLT / TELTX of the ${c.whol}. Then upload a file that still has a column ADRC-EXTENSION1 - once empty in every row, once with a value.`, 'The four fields are not offered. A saved variant that had them writes its file without them. The empty column is ignored (information line); with a value the file is refused and the line says "... is not maintained by this program any more. The \"data line\" fields of the old address screen are discontinued in S/4HANA ...". Taken out on CCBJI\'s decision of 16.12.2026.'],
     ['T49', 'Change: download with several repeating parts', `Change > Download for two or three ${c.whol}s with fields of bank details and of partner functions chosen together (and once with all fields). Upload the file unchanged in test mode; then change one bank field and one partner in it and upload productively.`, 'The file is written - no message "Fields of one repeating part per file only". It has one row per entry: a row with a bank account has the partner function cells empty and the other way round; the status line ends "- one row per entry ...". It has no ACTION column. The unchanged file gives "No change - the file matches SAP" for every record; the changed cells are posted and nothing else. To delete an entry, download that one part alone (file with ACTION column). Since 16.12.2026.'],
+    ['T50', 'Program version', 'Start the transaction and look below the File block.', 'The line "Program version 17.12.2026" is shown (Japanese logon: the same line in Japanese). If it is missing or older, stop: the system runs an earlier version of the program.'],
   ];
   body.push(table([700, 2000, 3300, W - 6000], ['ID', 'Scenario', 'Steps', 'Expected result'], S));
 
@@ -528,6 +560,7 @@ function build(side) {
   body.push(BUL('Bank keys used in the file exist in the bank master (FI01 / FI03).'));
   body.push(BUL(`Industry keys: CVI customising "Assign Industries" assigns a business partner industry to each industry key used.`));
   body.push(BUL(`Authorisation to maintain business partners with the ${c.whol} roles in the company codes and organisations used.`));
+  body.push(BUL([['The current version of the program is active in the test system: the selection screen shows ', ''], ['Program version 17.12.2026', 'c'], ['.', '']]));
   return body;
 }
 
