@@ -325,6 +325,8 @@ Languages: English (original) and Japanese. Japanese texts for the program, mess
 | O-36 | Review of the Japanese texts (`SUPPORTFEE_JAPANESE_TEXTS.md`) | CCBJI key user | Go-live |
 | O-37 | Account 0405904030 has only an FI row in `/CCBJI/T_DOC_TYP` and `/CCBJI/T_MAP_GL`, so GH moves to COPA (e.g. GH 0100763230 → GP 0100763229, 9,192) stay in the FI flow. Intended, or should COPA rows be added (settings only)? | Kundan | Go-live |
 | O-38 | Run log 2025/012: lines on mapped accounts 0830101000 (7), 0885101206 (4), 0885101271 (48), 0885101272 (1) are not assigned to FI and have no segment, so they are not selected; 4 segments with differing CE4JP00 rows; GH 0136947931/2025 without valid original. Compare with BW in R4R | Dev / Kundan | Comparison test |
+| O-39 | Posting monitor and analysis app (§15.1): scope approval as a change request together with the posting phase; users (finance team / management); history choice (from go-live, back-fill from 2026/001, or BW load) | Kundan / Arun | Posting phase |
+| O-40 | Fiori Launchpad set-up: embedded S/4 Launchpad (no licence) or SAP Build Work Zone on BTP (entitlement); OData V4 publishing available; abapGit standalone version supports DDLS / DCLS / SRVD / SRVB / SAJC / SAJT | Basis | Before the app build |
 
 Closed since v1.4: O-16 routing (confirmed), O-17 first test period (Q4R 2026/001; production period validated in R4R), O-18 G* types and cost center, O-19 GH / SC / SD added, KG excluded, O-20 tax code (existing logic kept; posting phase), O-21 sign (from S/4 data), O-22 BAdI (posting phase), O-23 KAM rep / sales office from the line, O-24 three billing accounts (not added), O-25 Account P/L owner (posting phase), O-26 test data (Q4R 2026/001).
 
@@ -350,6 +352,7 @@ D-21 to D-30 of v1.4 stay valid except where replaced below.
 * D-47 Japanese texts added (22.12.2026, user request). Translated by the developer from the English/BW terms. To be reviewed by a Japanese key user (O-36).
 * D-48 Performance (22.12.2026, ST05 trace in Q4R: run 36 s, of which 31.6 s in the database procedure, within the §9 targets). Changes: ACDOCA also read with GJAHR = fiscal year (key field, partition pruning; check that GJAHR = RYEAR in ledger 0L); selected document types applied in the journal read (GH lines kept and checked on the original type); Detail cap with ORDER BY … LIMIT instead of ROW_NUMBER over all rows, no sort for the other levels; CE4JP00 conflict check with COUNT(DISTINCT) instead of string comparisons. Results unchanged. Measurement steps in `SUPPORTFEE_PERF_CHECK.md`.
 * D-49 Q4R test of 22.12.2026 (2025/012, 886,568 detail rows): results correct in all modes, but GET_DATA 34.3–35.0 s against 31.6 s before. The journal read became faster (11.8 → 4.1 s), but other steps became slower. ACDOCA has 17.3 billion rows in 18 even partitions (probably hash), so the GJAHR filter hardly prunes. Round 2: the document type filter is back in the detail step (LT_FLOW had doubled after the move); Detail skips the level grouping (rows are already unique per detail key); Monthly/Audit show the rate in the user's number format; the report lists size each column to at least its heading; hidden amount columns with the same heading get the column name added.
+* D-50 Posting monitor and analysis app designed (§15.1, 22.12.2026): Fiori Launchpad, embedded analytics, no new licence. Design only; development on request after approval.
 * D-43 Build details (21.12.2026): profit-center-from-cost-center rule applies to the COPA flow only; `/CCBJI/RTR_CC_BLART` falls back to GA GB GC GD GP GR GS GH when not maintained (message 014); `CE4JP00` row per segment = active row first, then highest sub-number; Summary drops rows with cost 0 (as BW), Monthly and Audit keep them (as BW).
 
 ## 15. Posting phase (deferred) — design kept
@@ -360,6 +363,75 @@ Kept from v1.4 for the later phase, subject to Kundan's posting decisions:
 * Posting lines grouped as legacy (FI: debit/credit account, profit center, channel, cost center; COPA: debit/credit account, profit center, channel); tax code as legacy unless changed later.
 * Worklist tables `/CCBJI/T_SF_DOC` / `_ITM`, lock object `/CCBJI/E_SFRUN`, atomic status update, restart from the worklist, re-post only after reversal.
 * COPA result table `/CCBJI/T_SF_COPA` (33 fields of `ZJ_SUPP_COPA`), written set-based in the database.
+
+### 15.1 Posting monitor and analysis app (Fiori Launchpad) — design only
+
+**Status: design only. Development starts only on request (Vaibhav), after the posting phase and this app are approved by CCBJI (O-39).**
+
+Goal: while the background posting job runs, users and management see its status, progress and values in the Fiori Launchpad. A refresh shows newly posted documents. The same app shows the current month, earlier months and year-on-year analysis.
+
+Platform: S/4HANA embedded analytics and Fiori elements, served from the S/4 Fiori Launchpad. No SAC, no BTP and no new licence. If CCBJI's Launchpad runs in SAP Build Work Zone on BTP, that needs a BTP entitlement (O-40).
+
+**How the job makes progress visible**
+1. The job calculates (`/CCBJI/CL_SUPFEE_DATA`) and first writes the complete worklist, every document to be posted with its amounts, with status *Planned*, and commits. The planned total is visible at once.
+2. It posts document by document (in parallel tasks for volume). After each document it writes *Posted* with the FI document number, or *Error* with the message, and commits. Each refresh in the app shows the new state.
+3. A run header row per run holds the status (Running / Finished / Finished with errors / Cancelled), start and end time, documents total / posted / failed, and planned / posted amount. The header is updated with each commit.
+4. Restart: a new run for the same period posts only open and failed documents. A period is posted again only after reversal.
+5. Optional daily simulation run during the month: stores a preview with run type *Simulation*, without posting.
+
+**Tables** (in addition to the §15 worklist; names to be confirmed at build)
+
+| Table | Content |
+|---|---|
+| `/CCBJI/T_SF_RUN` | Run header: run ID, company code, fiscal year, period, run type (simulation / posting), status, user, start / end, counters, planned and posted amount |
+| `/CCBJI/T_SF_DOC` / `_ITM` | Worklist documents and lines (§15) plus run ID, status, FI document number, message |
+| `/CCBJI/T_SF_SUM` | Monthly result at summary level per run: account, flow (FI / COPA), channel, RPP category, bottler account, profit center, rule, rate, cost, fee. A few thousand rows per month, so years of history stay small |
+| `/CCBJI/T_SF_LOG` | Run log entries per run (today a popup only) |
+
+The full detail (about 886,000 rows per month) stays in the report and is not stored for the app.
+
+**CDS and service**
+* Interface views on the four tables, with an access control (DCL) on company code, matching `F_BKPF_BUK`.
+* An analytical cube on `/CCBJI/T_SF_SUM` (dimensions fiscal year, period, account, flow, channel, RPP category, bottler account, profit center, rule; measures cost, fee). An analytical query on top, with restricted measures for current month, previous month, same month last year and year-to-date.
+* Consumption views with UI annotations for the monitor (runs, documents, errors).
+* An OData V4 service definition and binding.
+
+**What the user sees**
+
+| Part | Content |
+|---|---|
+| KPI tiles (standard app *Manage KPIs and Reports*, configuration only) | Status of the last run; progress (documents posted / total); planned and posted amount; errors; fee this month against last month. Tiles refresh automatically every few minutes |
+| Monitor (Fiori elements list report / object page) | Runs per period → documents with a status icon (posted / planned / error), amount, and the FI document number linked to the journal entry; error messages. Refresh shows the latest state |
+| Analysis (Fiori elements analytical list page) | Chart and table: month trend (12 / 24 months), month on month, year on year, year-to-date; drill-down year → month → account → channel → RPP category → bottler account; Excel export |
+| Job | Standard app *Application Jobs* with an application job template for the posting program: schedule, watch and read the job log |
+
+Default filter: the current period. Changing the period shows earlier months.
+
+The app reads only these small tables, never ACDOCA, so a refresh takes about a second even while the job posts.
+
+**History (decision O-39)**
+* From go-live: year-on-year comparison works after 12 months.
+* Back-fill with the new program (simulation, stored, not posted): possible from 2026/001. Earlier journal lines carry no bottler account, channel or RPP category.
+* One-time load of the BW results (`ZJ_SUPP_COPA`): full year-on-year from day one; needs an extract and a load program.
+
+**Delivery with `ZABAPGIT_STANDALONE`**
+
+| Object | abapGit type | In the ZIP |
+|---|---|---|
+| Tables, data elements, domains, structures | TABL, DTEL, DOMA | Yes |
+| Lock object, number range object | ENQU, NROB | Yes |
+| Classes, programs, function group (parallel posting), transaction, message class | CLAS, PROG, FUGR, TRAN, MSAG | Yes |
+| CDS views, access controls, metadata extensions | DDLS, DCLS, DDLX | Yes, with a recent abapGit version |
+| Service definition / binding | SRVD, SRVB | Yes, with a recent abapGit version. Publishing the service is manual (`/IWFND/V4_ADMIN`, or *Publish* in the binding) |
+| Application job catalog entry / template | SAJC, SAJT | Yes, with a recent abapGit version |
+| Fiori UI app (generated Fiori elements app) | WAPA (BSP) | Possible, but the standard program `/UI5/UI5_REPOSITORY_LOAD` (upload of the app ZIP) is the safer route. Then run `/UI5/APP_INDEX_CALCULATE` |
+| Launchpad catalog, space, page, tiles | — | Manual (Launchpad designer / *Manage Launchpad Spaces*) or transport |
+| KPI tiles (*Manage KPIs and Reports*) | — | Manual in the app, transported with its own request |
+| PFCG roles, job schedule, TVARVC entries | — | Manual |
+
+Before the build: check the abapGit standalone version in the CCBJI system. CDS, service, job and Fiori objects need a recent version.
+
+**Rough effort** (estimate, on top of the posting build): tables, run status and commits in the job 2–3 days; CDS, service and authorization 2–3 days; monitor and analysis app 3–4 days; KPI tiles, Launchpad content and job template 1–2 days. Total about 8–12 days, plus testing.
 
 ## 16. Delivery plan (reporting)
 
