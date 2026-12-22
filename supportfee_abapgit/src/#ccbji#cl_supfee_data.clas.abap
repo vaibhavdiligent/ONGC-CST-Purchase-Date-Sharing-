@@ -187,9 +187,13 @@ CLASS /ccbji/cl_supfee_data IMPLEMENTATION.
        WHERE a.rclnt  = :iv_mandt
          AND a.rldnr  = '0L'
          AND a.rbukrs = :iv_bukrs
+         AND a.gjahr  = :iv_ryear    -- = RYEAR in ledger 0L; key field, allows partition pruning
          AND a.ryear  = :iv_ryear
          AND a.poper  = :iv_poper
          AND a.blart IN ( SELECT blart FROM :it_blart )
+         -- selected document types; GH lines are kept and checked on the original type below
+         AND ( a.blart = 'GH'
+            OR a.blart IN ( SELECT blart FROM :it_sel_blart ) )
          AND a.racct IN ( SELECT ref_gl_account
                             FROM "/CCBJI/T_MAP_GL"
                            WHERE mandt = :iv_mandt );
@@ -252,7 +256,9 @@ CLASS /ccbji/cl_supfee_data IMPLEMENTATION.
         LEFT OUTER JOIN :lt_ghmap AS m
                      ON l.blart    = 'GH'
                     AND m.gh_belnr = l.belnr
-                    AND m.gh_gjahr = l.gjahr;
+                    AND m.gh_gjahr = l.gjahr
+       -- selected document types, checked on the original type of GH lines
+       WHERE COALESCE( m.orig_blart, l.blart ) IN ( SELECT blart FROM :it_sel_blart );
 
     /* ------------------------------------------------------------------
        3. Flow of a line (TSD 5.2): line with profitability segment
@@ -320,13 +326,7 @@ CLASS /ccbji/cl_supfee_data IMPLEMENTATION.
       SELECT c.paobjnr, c.kndnr, c.artnr, c.werks, c.vkorg, c.vtweg, c.spart,
              c.prctr, c.kunwe, c.ww207, c.ww214, c.ww220, c.ww223, c.ww233, c.ww237,
              ROW_NUMBER() OVER ( PARTITION BY c.paobjnr
-                                 ORDER BY c.aktbo DESC, c.pasubnr DESC ) AS rn,
-             COUNT(*) OVER ( PARTITION BY c.paobjnr ) AS cnt,
-             CASE WHEN MIN( c.ww214 || '|' || c.ww220 || '|' || c.ww223 || '|' || c.kunwe || '|' || c.artnr )
-                         OVER ( PARTITION BY c.paobjnr )
-                    <> MAX( c.ww214 || '|' || c.ww220 || '|' || c.ww223 || '|' || c.kunwe || '|' || c.artnr )
-                         OVER ( PARTITION BY c.paobjnr )
-                  THEN 1 ELSE 0 END AS conflict
+                                 ORDER BY c.aktbo DESC, c.pasubnr DESC ) AS rn
         FROM ce4jp00 AS c
        WHERE c.mandt = :iv_mandt
          AND c.paobjnr IN ( SELECT DISTINCT paobjnr
@@ -339,6 +339,17 @@ CLASS /ccbji/cl_supfee_data IMPLEMENTATION.
              ww207, ww214, ww220, ww223, ww233, ww237
         FROM :lt_seg_all
        WHERE rn = 1;
+
+    /* Segments with several rows that differ in the characteristics used (run log) */
+    lt_seg_chk =
+      SELECT paobjnr, COUNT(*) AS cnt
+        FROM :lt_seg_all
+       GROUP BY paobjnr
+      HAVING COUNT( DISTINCT ww214 ) > 1
+          OR COUNT( DISTINCT ww220 ) > 1
+          OR COUNT( DISTINCT ww223 ) > 1
+          OR COUNT( DISTINCT kunwe ) > 1
+          OR COUNT( DISTINCT artnr ) > 1;
 
     /* ------------------------------------------------------------------
        6. Characteristics: EO from the journal line, AO from the segment,
@@ -449,7 +460,6 @@ CLASS /ccbji/cl_supfee_data IMPLEMENTATION.
        INNER JOIN :lt_map AS p
                ON p.ref_gl_account = d.expense_gl
               AND p.source         = d.source
-       WHERE d.blart IN ( SELECT blart FROM :it_sel_blart )
        GROUP BY d.blart, d.source, d.expense_gl, d.belnr, d.gjahr, d.rbeln, d.prctr,
                 d.kostl, d.rppcat, d.ww214, d.channel, d.ww207, d.customer, d.matnr,
                 d.werks, d.vkorg, d.vtweg, d.spart, d.ww233, d.ww237, d.sgtxt,
@@ -580,49 +590,82 @@ CLASS /ccbji/cl_supfee_data IMPLEMENTATION.
 
     SELECT COUNT(*) INTO ev_total FROM :lt_out;
 
-    et_row =
-      SELECT CAST( blart       AS NVARCHAR(2) )  AS blart,
-             CAST( source      AS NVARCHAR(10) ) AS source,
-             CAST( expense_gl  AS NVARCHAR(10) ) AS expense_gl,
-             CAST( fi_docnr    AS NVARCHAR(10) ) AS fi_docnr,
-             CAST( gjahr       AS NVARCHAR(4) )  AS gjahr,
-             CAST( rbeln       AS NVARCHAR(10) ) AS rbeln,
-             CAST( prctr       AS NVARCHAR(10) ) AS prctr,
-             CAST( kostl       AS NVARCHAR(10) ) AS kostl,
-             CAST( rppcat      AS NVARCHAR(3) )  AS rppcat,
-             CAST( bac         AS NVARCHAR(7) )  AS bac,
-             CAST( channel     AS NVARCHAR(3) )  AS channel,
-             CAST( dealer      AS NVARCHAR(10) ) AS dealer,
-             CAST( customer    AS NVARCHAR(10) ) AS customer,
-             CAST( sku         AS NVARCHAR(40) ) AS sku,
-             CAST( werks       AS NVARCHAR(4) )  AS werks,
-             CAST( vkorg       AS NVARCHAR(4) )  AS vkorg,
-             CAST( vtweg       AS NVARCHAR(2) )  AS vtweg,
-             CAST( spart       AS NVARCHAR(2) )  AS spart,
-             CAST( ww233       AS NVARCHAR(3) )  AS ww233,
-             CAST( ww237       AS NVARCHAR(3) )  AS ww237,
-             CAST( postxt      AS NVARCHAR(50) ) AS postxt,
-             CAST( debit_gl    AS NVARCHAR(10) ) AS debit_gl,
-             CAST( credit_gl   AS NVARCHAR(10) ) AS credit_gl,
-             CAST( value_field AS NVARCHAR(30) ) AS value_field,
-             CAST( tax_code    AS NVARCHAR(2) )  AS tax_code,
-             CAST( cal_rule    AS NVARCHAR(3) )  AS cal_rule,
-             CAST( incident_per AS DECIMAL(8,2) ) AS incident_per,
-             CAST( cost        AS DECIMAL(15,0) ) AS cost,
-             CAST( copa_cost   AS DECIMAL(15,0) ) AS copa_cost,
-             CAST( support_fee AS DECIMAL(15,0) ) AS support_fee,
-             CAST( line_cnt    AS INTEGER )       AS line_cnt
-        FROM ( SELECT o.*,
-                      ROW_NUMBER() OVER ( ORDER BY o.blart, o.source, o.expense_gl, o.fi_docnr,
-                                                   o.gjahr, o.rbeln, o.prctr, o.kostl, o.rppcat,
-                                                   o.bac, o.channel, o.dealer, o.customer, o.sku,
-                                                   o.werks, o.vkorg, o.vtweg, o.spart, o.ww233,
-                                                   o.ww237, o.postxt, o.debit_gl, o.credit_gl,
-                                                   o.value_field, o.tax_code, o.cal_rule,
-                                                   o.incident_per ) AS rn
-                 FROM :lt_out AS o ) AS t
-       WHERE :iv_level <> 'D'
-          OR t.rn <= :iv_maxrec;
+    /* Detail: only the first rows in key order are sent to ABAP (top-k sort,
+       no numbering of all rows); the other levels are sent completely, unsorted */
+    IF :iv_level = 'D' THEN
+      et_row =
+        SELECT CAST( blart        AS NVARCHAR(2) )  AS blart,
+               CAST( source       AS NVARCHAR(10) ) AS source,
+               CAST( expense_gl   AS NVARCHAR(10) ) AS expense_gl,
+               CAST( fi_docnr     AS NVARCHAR(10) ) AS fi_docnr,
+               CAST( gjahr        AS NVARCHAR(4) )  AS gjahr,
+               CAST( rbeln        AS NVARCHAR(10) ) AS rbeln,
+               CAST( prctr        AS NVARCHAR(10) ) AS prctr,
+               CAST( kostl        AS NVARCHAR(10) ) AS kostl,
+               CAST( rppcat       AS NVARCHAR(3) )  AS rppcat,
+               CAST( bac          AS NVARCHAR(7) )  AS bac,
+               CAST( channel      AS NVARCHAR(3) )  AS channel,
+               CAST( dealer       AS NVARCHAR(10) ) AS dealer,
+               CAST( customer     AS NVARCHAR(10) ) AS customer,
+               CAST( sku          AS NVARCHAR(40) ) AS sku,
+               CAST( werks        AS NVARCHAR(4) )  AS werks,
+               CAST( vkorg        AS NVARCHAR(4) )  AS vkorg,
+               CAST( vtweg        AS NVARCHAR(2) )  AS vtweg,
+               CAST( spart        AS NVARCHAR(2) )  AS spart,
+               CAST( ww233        AS NVARCHAR(3) )  AS ww233,
+               CAST( ww237        AS NVARCHAR(3) )  AS ww237,
+               CAST( postxt       AS NVARCHAR(50) ) AS postxt,
+               CAST( debit_gl     AS NVARCHAR(10) ) AS debit_gl,
+               CAST( credit_gl    AS NVARCHAR(10) ) AS credit_gl,
+               CAST( value_field  AS NVARCHAR(30) ) AS value_field,
+               CAST( tax_code     AS NVARCHAR(2) )  AS tax_code,
+               CAST( cal_rule     AS NVARCHAR(3) )  AS cal_rule,
+               CAST( incident_per AS DECIMAL(8,2) ) AS incident_per,
+               CAST( cost         AS DECIMAL(15,0) ) AS cost,
+               CAST( copa_cost    AS DECIMAL(15,0) ) AS copa_cost,
+               CAST( support_fee  AS DECIMAL(15,0) ) AS support_fee,
+               CAST( line_cnt     AS INTEGER )      AS line_cnt
+          FROM :lt_out
+         ORDER BY blart, source, expense_gl, fi_docnr, gjahr, rbeln, prctr, kostl, rppcat,
+                  bac, channel, dealer, customer, sku, werks, vkorg, vtweg, spart, ww233,
+                  ww237, postxt, debit_gl, credit_gl, value_field, tax_code, cal_rule,
+                  incident_per
+         LIMIT :iv_maxrec;
+    ELSE
+      et_row =
+        SELECT CAST( blart        AS NVARCHAR(2) )  AS blart,
+               CAST( source       AS NVARCHAR(10) ) AS source,
+               CAST( expense_gl   AS NVARCHAR(10) ) AS expense_gl,
+               CAST( fi_docnr     AS NVARCHAR(10) ) AS fi_docnr,
+               CAST( gjahr        AS NVARCHAR(4) )  AS gjahr,
+               CAST( rbeln        AS NVARCHAR(10) ) AS rbeln,
+               CAST( prctr        AS NVARCHAR(10) ) AS prctr,
+               CAST( kostl        AS NVARCHAR(10) ) AS kostl,
+               CAST( rppcat       AS NVARCHAR(3) )  AS rppcat,
+               CAST( bac          AS NVARCHAR(7) )  AS bac,
+               CAST( channel      AS NVARCHAR(3) )  AS channel,
+               CAST( dealer       AS NVARCHAR(10) ) AS dealer,
+               CAST( customer     AS NVARCHAR(10) ) AS customer,
+               CAST( sku          AS NVARCHAR(40) ) AS sku,
+               CAST( werks        AS NVARCHAR(4) )  AS werks,
+               CAST( vkorg        AS NVARCHAR(4) )  AS vkorg,
+               CAST( vtweg        AS NVARCHAR(2) )  AS vtweg,
+               CAST( spart        AS NVARCHAR(2) )  AS spart,
+               CAST( ww233        AS NVARCHAR(3) )  AS ww233,
+               CAST( ww237        AS NVARCHAR(3) )  AS ww237,
+               CAST( postxt       AS NVARCHAR(50) ) AS postxt,
+               CAST( debit_gl     AS NVARCHAR(10) ) AS debit_gl,
+               CAST( credit_gl    AS NVARCHAR(10) ) AS credit_gl,
+               CAST( value_field  AS NVARCHAR(30) ) AS value_field,
+               CAST( tax_code     AS NVARCHAR(2) )  AS tax_code,
+               CAST( cal_rule     AS NVARCHAR(3) )  AS cal_rule,
+               CAST( incident_per AS DECIMAL(8,2) ) AS incident_per,
+               CAST( cost         AS DECIMAL(15,0) ) AS cost,
+               CAST( copa_cost    AS DECIMAL(15,0) ) AS copa_cost,
+               CAST( support_fee  AS DECIMAL(15,0) ) AS support_fee,
+               CAST( line_cnt     AS INTEGER )      AS line_cnt
+          FROM :lt_out;
+    END IF;
 
     /* ------------------------------------------------------------------
        12. Run log
@@ -641,9 +684,7 @@ CLASS /ccbji/cl_supfee_data IMPLEMENTATION.
              CAST( paobjnr AS NVARCHAR(20) ),
              CAST( '' AS NVARCHAR(20) ),
              CAST( cnt AS INTEGER )
-        FROM :lt_seg_all
-       WHERE rn = 1
-         AND conflict = 1
+        FROM :lt_seg_chk
       UNION ALL
       SELECT CAST( 'MAP' AS NVARCHAR(5) ),
              CAST( ref_gl_account AS NVARCHAR(20) ),

@@ -261,6 +261,8 @@ Document types used on in-scope accounts in 2025–2026 (Q4R): all of the list e
 
 ABAP parallel sessions are not used for reporting: the work is one database statement. They come with posting (§15).
 
+Measured in Q4R (22.12.2026, Detail with 20,000 rows): 36 s in total, 31.6 s of it in the database procedure, 0.5 s result transfer, about 3 s ALV display. Tuning: D-48.
+
 Targets (volume test on 2026/009): Summary / Monthly / Audit under 1 minute; Detail with 20,000 rows under 2 minutes; application-server memory under 500 MB.
 
 ## 10. Reports and run log
@@ -344,6 +346,7 @@ D-21 to D-30 of v1.4 stay valid except where replaced below.
 * D-45 Program, includes and transaction renamed (21.12.2026): the names first planned (`/CCBJI/RUFIGLR_REPORTING_SUPP`, `/CCBJI/RUFIGLI_REP_*`, transaction `/CCBJI/RURGL_REPSUPP`) already exist in the system for another CCBJI program. New names: program `/CCBJI/RUFIGLR_SUPPFEE_REP`, transaction `/CCBJI/SUPPFEE_REP`. The include names `/CCBJI/RUFIGLI_SUPPFEE_TOP` / `_SEL` / `_FORM` also already existed in the system, so the program has no includes: all code is in the one main program.
 * D-46 Q4R test 2026/012 (22.12.2026): GP account 0405801030 showed the same cost (18,182) in the COPA and FI flows. The check of the documents showed no double count. COPA = GP 0100763207 + 0100763212, both moved by GH documents in period 12. FI = GP 0100763195 + 0100763216 + reversal 0100757290. The GH document of 0100763195 (0100763196) is posted in period 1/2026, so the move counts in period 1, as designed (§5.3). Changes from the test: message 016 when the run log is empty; headings for hidden columns.
 * D-47 Japanese texts added (22.12.2026, user request). Translated by the developer from the English/BW terms. To be reviewed by a Japanese key user (O-36).
+* D-48 Performance (22.12.2026, ST05 trace in Q4R: run 36 s, of which 31.6 s in the database procedure, within the §9 targets). Changes: ACDOCA also read with GJAHR = fiscal year (key field, partition pruning; check that GJAHR = RYEAR in ledger 0L); selected document types applied in the journal read (GH lines kept and checked on the original type); Detail cap with ORDER BY … LIMIT instead of ROW_NUMBER over all rows, no sort for the other levels; CE4JP00 conflict check with COUNT(DISTINCT) instead of string comparisons. Results unchanged. Measurement steps in `SUPPORTFEE_PERF_CHECK.md`.
 * D-43 Build details (21.12.2026): profit-center-from-cost-center rule applies to the COPA flow only; `/CCBJI/RTR_CC_BLART` falls back to GA GB GC GD GP GR GS GH when not maintained (message 014); `CE4JP00` row per segment = active row first, then highest sub-number; Summary drops rows with cost 0 (as BW), Monthly and Audit keep them (as BW).
 
 ## 15. Posting phase (deferred) — design kept
