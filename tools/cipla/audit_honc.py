@@ -277,8 +277,8 @@ def nneed(what, pat, text=None):
 
 
 nneed('a new vendor is created without asking whether its BP grouping wants a number',
-      r"IF iv_change = abap_false AND lv_lifnr IS INITIAL\.(?:(?!ENDIF\.\s*\n\s*ls_data-partner-header-object_task).)*"
-      r"next_number\( EXPORTING iv_ktokk\s*= is_central-data-ktokk", MAIN)
+      r"IF iv_change = abap_false\.(?:(?!ENDIF\.\s*\n\s*ls_data-partner-header-object_task).)*"
+      r"next_number\( EXPORTING iv_ktokk\s*= is_central-data-ktokk\s*\n\s*iv_given\s*= lv_lifnr", MAIN)
 nneed('a grouping that wants a number and gets none is posted all the same - SAP refuses it without saying why',
       r"IF lv_need = abap_true AND lv_newno IS INITIAL\.\s*\n\s*add\( EXPORTING iv_text = \|No number for the new "
       r"vendor: \{ lv_nowhy \}\|\s*\n\s*CHANGING\s+ct\s+= et_error \)\.\s*\n\s*RETURN\.", MAIN)
@@ -308,6 +308,28 @@ nneed('a number beyond the interval of the vendor number range is taken',
 nneed('no free number is not said', r"IF ev_lifnr IS INITIAL\.\s*\n\s*ev_why = .*?RETURN\.")
 nneed('a number outside the interval of the BP grouping is handed back',
       r"IF ev_lifnr < lv_blo OR ev_lifnr > lv_bhi\.\s*\n\s*ev_why = .*?CLEAR ev_lifnr\.")
+# ---- the number the file brings (23.12.2026: "the file which is coming will have vendor no - can't we assign
+# the same to the BP")
+nneed('the vendor number of the file is not handed to the creation - the new vendor gets another number', 
+      r"IF wa_data-vendor IS NOT INITIAL\.\s*\n\s*lv_given = \|\{ wa_data-vendor ALPHA = IN \}\|\.\s*\n\s*ENDIF\.\s*\n"
+      r"\s*lcl_honc_bp=>create\(\s*\n\s*EXPORTING iv_lifnr\s*= lv_given", FD)
+nneed('the number of the vendor before is handed to the next creation (LV_GIVEN not cleared)',
+      r"DATA lv_given TYPE lfa1-lifnr\.\s*\n\s*CLEAR lv_given\.", FD)
+nneed('a number of the file that a vendor holds already is taken for the new vendor',
+      r"IF iv_given IS NOT INITIAL\.\s*\n\s*CLEAR lv_there\.\s*\n\s*SELECT SINGLE @abap_true FROM lfa1 WHERE lifnr = "
+      r"@iv_given INTO @lv_there\.\s*\n\s*IF sy-subrc = 0\.\s*\n\s*ev_why = .*?RETURN\.")
+nneed('a number of the file that a business partner holds already is taken for the new vendor',
+      r"SELECT SINGLE @abap_true FROM but000 WHERE partner = @iv_given INTO @lv_there\.\s*\n\s*IF sy-subrc = 0\.\s*\n"
+      r"\s*ev_why = .*?RETURN\.")
+nneed('a number of the file outside the interval of the vendor number range is taken',
+      r"IF iv_given CO '0123456789' AND \( iv_given < lv_lo OR iv_given > lv_hi \)\.\s*\n\s*ev_why = .*?RETURN\.")
+nneed('the program counts a number although the file brings one',
+      r"ev_lifnr = iv_given\.\s*\n\s*ENDIF\.\s*\n\s*IF ev_lifnr IS INITIAL\.\s*\n\s*SELECT MAX\( lifnr \) FROM lfa1")
+nneed('a number of the file is handed to SAP although the BP grouping assigns its own numbers',
+      r"IF lv_lifnr IS NOT INITIAL\.\s*\n\s*APPEND VALUE bapiret2\(\s*\n\s*type\s*= 'W'\s*\n\s*message = \|Number "
+      r"\{ lv_lifnr ALPHA = OUT \} of the file is NOT used.*?CLEAR lv_lifnr\.", MAIN)
+nneed('the log does not say whether the number is the file\'s or the program\'s',
+      r"WHEN lv_lifnr IS NOT INITIAL\s*\n\s*THEN \|Number \{ lv_newno ALPHA = OUT \} of the file is used", MAIN)
 if re.search(r'\b(INSERT|UPDATE|MODIFY)\s+(nriv|tb001|t077k)\b', NN, re.I):
     fail.append('NEXT_NUMBER writes a number range table')
 

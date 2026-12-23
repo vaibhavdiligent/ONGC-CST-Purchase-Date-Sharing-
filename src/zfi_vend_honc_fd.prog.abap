@@ -1157,8 +1157,19 @@ FORM create_vendor .
                     CHANGING ls_central ls_postal ls_cin ls_comp
                              lt_tel lt_fax lt_mail lt_bank lt_wtax.
 
+    " The vendor number the file brings for the new vendor (second
+    " column): business partner and vendor are created with it. A row
+    " without one gets its number from SAP, or - where the BP grouping
+    " takes its numbers from outside - from the program (23.12.2026).
+    DATA lv_given TYPE lfa1-lifnr.
+    CLEAR lv_given.
+    IF wa_data-vendor IS NOT INITIAL.
+      lv_given = |{ wa_data-vendor ALPHA = IN }|.
+    ENDIF.
+
     lcl_honc_bp=>create(
-      EXPORTING is_central  = ls_central
+      EXPORTING iv_lifnr    = lv_given
+                is_central  = ls_central
                 is_postal   = ls_postal
                 is_company  = ls_comp
                 is_cin      = ls_cin

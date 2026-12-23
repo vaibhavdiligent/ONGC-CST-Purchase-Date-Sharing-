@@ -124,8 +124,14 @@
 *                       highest vendor of the account group, the next one
 *                       that neither a vendor nor a business partner
 *                       holds. Partner and vendor get the same number.
+*                     - The vendor number the file brings for a new
+*                       vendor (second column) is that number: partner
+*                       and vendor are created with it, when it is free
+*                       and inside both number ranges. Only a row
+*                       without one gets the number the program counts.
 *                     - Where the grouping gives the number itself,
-*                       nothing changes.
+*                       nothing changes; a number of the file is then
+*                       not used, and the log says so.
 *                     - No number can be chosen (the vendor account group
 *                       assigns its own numbers, the interval is used up,
 *                       ...): the record is refused with the reason.
@@ -165,7 +171,8 @@ CLASS lcl_honc_bp DEFINITION FINAL.
     "! A new vendor. IV_LIFNR only for an account group with external
     "! numbering; the business partner then gets the same number. Without
     "! it, a BP grouping that takes its numbers from outside gets the
-    "! number the program chooses (NEXT_NUMBER, 23.12.2026).
+    "! number the program chooses (NEXT_NUMBER, 23.12.2026). IV_LIFNR is
+    "! the number the HONC file brings for the new vendor.
     "! Options of CREATE and CHANGE:
     "! IV_INDUSTRY     - the industry key of the file (ECC LFA1-BRSCH). It
     "!                   goes to the supplier as BRSCH when T016 has it and to
@@ -294,8 +301,12 @@ CLASS lcl_honc_bp DEFINITION FINAL.
     "! highest vendor of the account group, the next that neither a vendor
     "! nor a business partner holds; EV_WHY says why there is none. Where
     "! the grouping gives the number itself, EV_NEEDED is false.
+    "! IV_GIVEN is the number the file brings: it is the number, when no
+    "! vendor and no business partner holds it and it lies inside both
+    "! intervals - nothing is counted then.
     CLASS-METHODS next_number
       IMPORTING iv_ktokk  TYPE ktokk
+                iv_given  TYPE lifnr OPTIONAL
       EXPORTING ev_needed TYPE abap_bool
                 ev_lifnr  TYPE lifnr
                 ev_why    TYPE string.
@@ -500,54 +511,78 @@ CLASS lcl_honc_bp IMPLEMENTATION.
       lv_lo = '0000000001'.
       lv_hi = '9999999999'.
     ENDIF.
-    SELECT MAX( lifnr ) FROM lfa1
-      WHERE ktokk = @iv_ktokk AND lifnr BETWEEN @lv_lo AND @lv_hi
-      INTO @lv_max.
-    IF sy-subrc <> 0.
-      CLEAR lv_max.
-    ENDIF.
-    IF lv_max IS INITIAL.
-      " the first vendor of the account group: the interval's first number
-      lv_num = lv_lo.
-    ELSEIF lv_max CN '0123456789'.
-      ev_why = |the highest vendor number of account group { iv_ktokk }, { lv_max }, is not a number - | &&
-               |the next one cannot be counted on from it|.
-      RETURN.
-    ELSEIF lv_max >= lv_hi.
-      ev_why = |number range { lv_nk } of vendor account group { iv_ktokk } is used up - its highest | &&
-               |vendor is { lv_max ALPHA = OUT }|.
-      RETURN.
-    ELSE.
-      lv_num = lv_max.
-      lv_num = lv_num + 1.
-    ENDIF.
-
-    " ---- the next number nobody holds: neither a vendor nor a partner
-    DO 200 TIMES.
-      lv_cand = lv_num.
-      IF lv_cand > lv_hi.
-        EXIT.
+    " ---- the number the file brings is the number, when nobody holds it
+    IF iv_given IS NOT INITIAL.
+      CLEAR lv_there.
+      SELECT SINGLE @abap_true FROM lfa1 WHERE lifnr = @iv_given INTO @lv_there.
+      IF sy-subrc = 0.
+        ev_why = |number { iv_given ALPHA = OUT } of the file is a vendor already|.
+        RETURN.
       ENDIF.
       CLEAR lv_there.
-      SELECT SINGLE @abap_true FROM lfa1 WHERE lifnr = @lv_cand INTO @lv_there.
+      SELECT SINGLE @abap_true FROM but000 WHERE partner = @iv_given INTO @lv_there.
+      IF sy-subrc = 0.
+        ev_why = |number { iv_given ALPHA = OUT } of the file is a business partner already|.
+        RETURN.
+      ENDIF.
+      IF iv_given CO '0123456789' AND ( iv_given < lv_lo OR iv_given > lv_hi ).
+        ev_why = |number { iv_given ALPHA = OUT } of the file is outside number range { lv_nk } of vendor | &&
+                 |account group { iv_ktokk } ({ lv_lo ALPHA = OUT } to { lv_hi ALPHA = OUT })|.
+        RETURN.
+      ENDIF.
+      ev_lifnr = iv_given.
+    ENDIF.
+
+    IF ev_lifnr IS INITIAL.
+      SELECT MAX( lifnr ) FROM lfa1
+        WHERE ktokk = @iv_ktokk AND lifnr BETWEEN @lv_lo AND @lv_hi
+        INTO @lv_max.
       IF sy-subrc <> 0.
-        CLEAR lv_there.
-        SELECT SINGLE @abap_true FROM but000 WHERE partner = @lv_cand INTO @lv_there.
-        IF sy-subrc <> 0.
-          ev_lifnr = lv_cand.
+        CLEAR lv_max.
+      ENDIF.
+      IF lv_max IS INITIAL.
+        " the first vendor of the account group: the interval's first number
+        lv_num = lv_lo.
+      ELSEIF lv_max CN '0123456789'.
+        ev_why = |the highest vendor number of account group { iv_ktokk }, { lv_max }, is not a number - | &&
+                 |the next one cannot be counted on from it|.
+        RETURN.
+      ELSEIF lv_max >= lv_hi.
+        ev_why = |number range { lv_nk } of vendor account group { iv_ktokk } is used up - its highest | &&
+                 |vendor is { lv_max ALPHA = OUT }|.
+        RETURN.
+      ELSE.
+        lv_num = lv_max.
+        lv_num = lv_num + 1.
+      ENDIF.
+
+      " ---- the next number nobody holds: neither a vendor nor a partner
+      DO 200 TIMES.
+        lv_cand = lv_num.
+        IF lv_cand > lv_hi.
           EXIT.
         ENDIF.
+        CLEAR lv_there.
+        SELECT SINGLE @abap_true FROM lfa1 WHERE lifnr = @lv_cand INTO @lv_there.
+        IF sy-subrc <> 0.
+          CLEAR lv_there.
+          SELECT SINGLE @abap_true FROM but000 WHERE partner = @lv_cand INTO @lv_there.
+          IF sy-subrc <> 0.
+            ev_lifnr = lv_cand.
+            EXIT.
+          ENDIF.
+        ENDIF.
+        IF lv_num = '9999999999'.
+          EXIT.
+        ENDIF.
+        lv_num = lv_num + 1.
+      ENDDO.
+      IF ev_lifnr IS INITIAL.
+        ev_why = |no free number after { lv_max ALPHA = OUT } in number range { lv_nk } of vendor account | &&
+                 |group { iv_ktokk } - vendors or business partners hold the numbers that follow, or the | &&
+                 |interval is used up|.
+        RETURN.
       ENDIF.
-      IF lv_num = '9999999999'.
-        EXIT.
-      ENDIF.
-      lv_num = lv_num + 1.
-    ENDDO.
-    IF ev_lifnr IS INITIAL.
-      ev_why = |no free number after { lv_max ALPHA = OUT } in number range { lv_nk } of vendor account | &&
-               |group { iv_ktokk } - vendors or business partners hold the numbers that follow, or the | &&
-               |interval is used up|.
-      RETURN.
     ENDIF.
 
     " ---- it has to lie in the grouping's own interval too
@@ -563,7 +598,7 @@ CLASS lcl_honc_bp IMPLEMENTATION.
       lv_num = lv_bt.
       lv_bhi = lv_num.
       IF ev_lifnr < lv_blo OR ev_lifnr > lv_bhi.
-        ev_why = |the next vendor number { ev_lifnr ALPHA = OUT } is outside number range { lv_nr } of BP | &&
+        ev_why = |vendor number { ev_lifnr ALPHA = OUT } is outside number range { lv_nr } of BP | &&
                  |grouping { lv_grp } ({ lv_blo ALPHA = OUT } to { lv_bhi ALPHA = OUT })|.
         CLEAR ev_lifnr.
         RETURN.
@@ -1154,12 +1189,14 @@ CLASS lcl_honc_bp IMPLEMENTATION.
     " ---- a new vendor of a grouping that takes its numbers from outside:
     " the program chooses the number (PAN DRZPP8574F, 23.12.2026: "Grouping
     " Z001 has external number assignment. Please enter a valid number").
-    IF iv_change = abap_false AND lv_lifnr IS INITIAL.
+    IF iv_change = abap_false.
       DATA: lv_need  TYPE abap_bool,
             lv_newno TYPE lifnr,
             lv_nowhy TYPE string.
       CLEAR: lv_need, lv_newno, lv_nowhy.
+      " LV_LIFNR here is the number the file brings, if it brings one.
       next_number( EXPORTING iv_ktokk  = is_central-data-ktokk
+                             iv_given  = lv_lifnr
                    IMPORTING ev_needed = lv_need
                              ev_lifnr  = lv_newno
                              ev_why    = lv_nowhy ).
@@ -1169,13 +1206,29 @@ CLASS lcl_honc_bp IMPLEMENTATION.
         RETURN.
       ENDIF.
       IF lv_need = abap_true.
-        lv_lifnr = lv_newno.
         APPEND VALUE bapiret2(
           type    = 'S'
-          message = |Number { lv_newno ALPHA = OUT } was chosen by the program: the BP grouping of account | &&
-                    |group { is_central-data-ktokk } takes its numbers from outside| ) TO lt_note.
-      ELSEIF lv_nowhy IS NOT INITIAL.
-        APPEND VALUE bapiret2( type = 'W' message = lv_nowhy ) TO lt_note.
+          message = COND string(
+                      WHEN lv_lifnr IS NOT INITIAL
+                      THEN |Number { lv_newno ALPHA = OUT } of the file is used for the business partner and | &&
+                           |the vendor|
+                      ELSE |Number { lv_newno ALPHA = OUT } was chosen by the program: the file brings none, | &&
+                           |and the BP grouping of account group { is_central-data-ktokk } takes its | &&
+                           |numbers from outside| ) ) TO lt_note.
+        lv_lifnr = lv_newno.
+      ELSE.
+        " The grouping gives the number itself: one of the file has no
+        " place, and SAP is not handed it.
+        IF lv_lifnr IS NOT INITIAL.
+          APPEND VALUE bapiret2(
+            type    = 'W'
+            message = |Number { lv_lifnr ALPHA = OUT } of the file is NOT used: the BP grouping of account | &&
+                      |group { is_central-data-ktokk } assigns its own numbers| ) TO lt_note.
+          CLEAR lv_lifnr.
+        ENDIF.
+        IF lv_nowhy IS NOT INITIAL.
+          APPEND VALUE bapiret2( type = 'W' message = lv_nowhy ) TO lt_note.
+        ENDIF.
       ENDIF.
     ENDIF.
 
