@@ -44,10 +44,51 @@ if 'stored_limit( EXPORTING' not in SRC or SRC.count('stored_limit( EXPORTING') 
     fail.append('the limit is not read back after the save - a limit kept back for approval would '
                 'be reported as changed')
 
+# ---- 22.12.2026 (CRS, customer 147357, file "credit mass.xlsx"): limit and risk class saved, but "Payment terms /
+# interest not written - the customer is in 0 company code(s) of credit control area 1000". The company code had
+# to be one whose own credit control area (T001-KKBER) is the row's; the area is also assigned by sales area, a
+# customer with one company code needs no choice, and one without company code has its payment terms in the
+# sales area.
+pm = re.search(r'METHOD post_master\.(.*?)\n  ENDMETHOD\.', SRC, re.S)
+PM = pm.group(1) if pm else ''
+
+
+def need(what, pat):
+    if not re.search(pat, PM, re.S):
+        fail.append(what)
+
+
+need('a customer with one company code does not get its payment terms there unless the company code\'s own credit '
+     'control area is the row\'s', r"IF lines\( lt_b \) = 1\.\s*\n\s*lv_bukrs = lt_b\[ 1 \]\.\s*\n\s*"
+     r"ELSEIF lines\( lt_n \) = 1\.\s*\n\s*lv_bukrs = lt_n\[ 1 \]\.")
+need('the credit control area of the sales areas (TVTA) is not asked for the company code of the row',
+     r"SELECT SINGLE kkber FROM tvta\s*\n\s*WHERE vkorg = @ls_sa-vkorg AND vtweg = @ls_sa-vtweg AND spart = "
+     r"@ls_sa-spart\s*\n\s*INTO @lv_sakk\.\s*\n\s*IF sy-subrc <> 0\.\s*\n\s*CLEAR lv_sakk\.")
+need('the sales area of one row of the loop is judged with the credit control area read for the one before',
+     r"CLEAR: lv_sakk, lv_sabk\.")
+need('between two company codes of the customer one is taken without the credit control area deciding it',
+     r"ELSE\.\s*\n\s*mo_log->add\([^.]*iv_type = 'E'[^.]*\n[^.]*the customer is in company codes")
+need('a customer without company code loses the payment terms of the file - they belong to its sales area',
+     r"ELSEIF lt_b IS INITIAL\.(?:(?!ENDIF).)*lv_zsale = xsdbool\( lv_zterm IS NOT INITIAL \)\.")
+need('payment terms written to the sales area are not said in the result list',
+     r"IF lv_zsale = abap_true\.\s*\n\s*ls_sale-data-zterm\s*= lv_zterm\.\s*\n\s*ls_sale-datax-zterm = abap_true\.\s*\n"
+     r"\s*mo_log->add\(")
+need('payment terms go to the sales area although the customer has a company code',
+     r"lv_zsale = xsdbool\( lv_zterm IS NOT INITIAL \)")
+if len(re.findall(r'^\s*lv_zsale\s*=', PM, re.M)) != 1:
+    fail.append('LV_ZSALE is set in more than one place - the sales area\'s payment terms are for a customer without '
+                'company code only')
+need('customer group 3 is written to a sales area chosen between several without the credit control area deciding',
+     r"IF lines\( lt_s \) = 1\.\s*\n\s*ls_area = lt_s\[ 1 \]\.\s*\n\s*ELSEIF lines\( lt_sk \) = 1\.\s*\n\s*"
+     r"ls_area = lt_sk\[ 1 \]\.")
+need('the company code / sales area line of the customer before is used again (work areas not cleared)',
+     r"DATA ls_comp TYPE cmds_ei_company\.\s*\n\s*CLEAR ls_comp\..*?DATA ls_sale TYPE cmds_ei_sales\.\s*\n\s*CLEAR ls_sale\.")
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:
         print('  -', f)
     sys.exit(1)
 print('clean - the partner comes from the CVI link, KLIMG must be an amount, NO CHANGE changes '
-      'nothing, and the limit is read back after the save')
+      'nothing, the limit is read back after the save, and payment terms / interest / customer group 3 go to '
+      'the customer\'s company code and sales area - the only one, or the one of the credit control area')

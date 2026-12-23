@@ -1213,6 +1213,14 @@ CASES = [
      [('tools/ccej/bp_maint/60_ul.abap', '      CLEAR: lv_fits, lv_list, lv_chk, lv_n.\n', '')]),
     ("CCBJI extend: 'Office ... is not defined for sales area' [F2 712] shown without the column to correct", 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_copy_area.py',
      [('tools/ccej/bp_maint/60_ul.abap', "      WHEN is_ret-id = 'F2' AND is_ret-number = '712'\n", "      WHEN is_ret-id = 'F2' AND is_ret-number = '999'\n")]),
+    ("Credit: payment terms not written - 'the customer is in 0 company code(s) of credit control area 1000' (CRS 147357): only company codes with T001-KKBER of the row taken", 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', '    IF lines( lt_b ) = 1.\n      lv_bukrs = lt_b[ 1 ].\n    ELSEIF lines( lt_n ) = 1.\n', '    IF lines( lt_n ) = 1.\n')]),
+    ('Credit: customer without company code loses the payment terms of the file', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', '        lv_zsale = xsdbool( lv_zterm IS NOT INITIAL ).\n', '')]),
+    ('Credit: credit control area of the sales area before used for the next sales area', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', '      CLEAR: lv_sakk, lv_sabk.\n', '')]),
+    ('Credit: customer group 3 refused for a customer with several sales areas although one belongs to the credit control area', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', '    ELSEIF lines( lt_sk ) = 1.\n      ls_area = lt_sk[ 1 ].\n', '')]),
 ]
 
 
