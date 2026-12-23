@@ -84,6 +84,23 @@ need('customer group 3 is written to a sales area chosen between several without
 need('the company code / sales area line of the customer before is used again (work areas not cleared)',
      r"DATA ls_comp TYPE cmds_ei_company\.\s*\n\s*CLEAR ls_comp\..*?DATA ls_sale TYPE cmds_ei_sales\.\s*\n\s*CLEAR ls_sale\.")
 
+# ---- 23.12.2026 (CRS, customer 147357): REMOVE in the interest column - "we get requests to remove Z1 interest
+# indicator & interest cycle as well" - was looked up as an indicator: "Interest indicator REMOVE does not
+# exist", and the row's payment terms and customer group 3 were not written either.
+need('REMOVE in the interest column is not read as "empty the interest indicator and cycle"',
+     r"IF to_upper\( lv_ind \) = 'REMOVE' OR to_upper\( lv_ind \) = 'DELETE'\.\s*\n\s*lv_rem = abap_true\.\s*\n\s*"
+     r"CLEAR: lv_ind, lv_cyc\.")
+need('a removal of the row before is repeated for this row (LV_REM not cleared)', r"CLEAR: lv_ind, lv_cyc, lv_rem\.")
+need('a row that only removes the interest indicator sends nothing to the company code',
+     r"IF lv_zterm IS NOT INITIAL OR lv_ind IS NOT INITIAL OR lv_rem = abap_true\.")
+need('the removal does not empty both the interest indicator and the interest cycle with their change flags',
+     r"IF lv_rem = abap_true\.\s*\n(?:\s*\"[^\n]*\n)*\s*CLEAR: ls_comp-data-vzskz, ls_comp-data-zinrt\.\s*\n\s*"
+     r"ls_comp-datax-vzskz = abap_true\.\s*\n\s*ls_comp-datax-zinrt = abap_true\.")
+need('"removed" is not checked against what SAP holds after the save',
+     r"IF lv_posted = abap_true AND p_test = abap_false AND lv_rem = abap_true AND lv_bukrs IS NOT INITIAL\.(?:(?!ENDMETHOD).)*"
+     r"SELECT SINGLE vzskz FROM knb1 WHERE kunnr = @iv_kunnr AND bukrs = @lv_bukrs INTO @lv_vnow\.\s*\n\s*"
+     r"IF sy-subrc = 0 AND lv_vnow IS NOT INITIAL\.")
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:

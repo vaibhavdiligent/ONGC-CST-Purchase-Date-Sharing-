@@ -8016,7 +8016,9 @@ CLASS lcl_credit IMPLEMENTATION.
 
     " "Z1 3", "Z1/3": the indicator, then the interest cycle (KNB1-ZINRT).
     DATA: lv_ind TYPE string,
-          lv_cyc TYPE string.
+          lv_cyc TYPE string,
+          lv_rem TYPE abap_bool.
+    CLEAR: lv_ind, lv_cyc, lv_rem.
     IF lv_int IS NOT INITIAL.
       REPLACE ALL OCCURRENCES OF `/` IN lv_int WITH ` `.
       REPLACE ALL OCCURRENCES OF `-` IN lv_int WITH ` `.
@@ -8030,6 +8032,15 @@ CLASS lcl_credit IMPLEMENTATION.
         mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'I' iv_struc = 'KNB1' iv_fld = 'VZSKZ'
                      iv_text = |"ADD" in the interest column is read as interest indicator Z1| &&
                                COND string( WHEN lv_cyc IS INITIAL THEN ` - the interest cycle is left as it is` ) ).
+      ENDIF.
+      " REMOVE (the MDM team's word; DELETE is read the same): the customer
+      " is taken out of interest calculation - indicator and cycle are
+      " emptied. Until 23.12.2026 the word was looked up as an indicator:
+      " "Interest indicator REMOVE does not exist", and nothing of the row's
+      " payment terms / customer group 3 was written (CRS, customer 147357).
+      IF to_upper( lv_ind ) = 'REMOVE' OR to_upper( lv_ind ) = 'DELETE'.
+        lv_rem = abap_true.
+        CLEAR: lv_ind, lv_cyc.
       ENDIF.
     ENDIF.
 
@@ -8130,7 +8141,7 @@ CLASS lcl_credit IMPLEMENTATION.
     " ---- the company code: payment terms and interest
     DATA lv_zsale TYPE abap_bool.
     CLEAR lv_zsale.
-    IF lv_zterm IS NOT INITIAL OR lv_ind IS NOT INITIAL.
+    IF lv_zterm IS NOT INITIAL OR lv_ind IS NOT INITIAL OR lv_rem = abap_true.
       IF lv_bukrs IS NOT INITIAL.
         DATA ls_comp TYPE cmds_ei_company.
         CLEAR ls_comp.
@@ -8148,6 +8159,12 @@ CLASS lcl_credit IMPLEMENTATION.
             ls_comp-datax-zinrt = abap_true.
           ENDIF.
         ENDIF.
+        IF lv_rem = abap_true.
+          " both emptied: the change flag with an empty value
+          CLEAR: ls_comp-data-vzskz, ls_comp-data-zinrt.
+          ls_comp-datax-vzskz = abap_true.
+          ls_comp-datax-zinrt = abap_true.
+        ENDIF.
         APPEND ls_comp TO ls_cust-company_data-company.
       ELSEIF lt_b IS INITIAL.
         " A customer without company code data (ship-to, doctor ...): the
@@ -8158,6 +8175,11 @@ CLASS lcl_credit IMPLEMENTATION.
           mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'KNB1' iv_fld = 'VZSKZ'
                        iv_text = |Interest indicator { lv_ind } not written - the customer is not set up in any | &&
                                  |company code (KNB1), and the indicator is a company code field| ).
+        ENDIF.
+        IF lv_rem = abap_true.
+          mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'I' iv_struc = 'KNB1' iv_fld = 'VZSKZ'
+                       iv_text = |REMOVE in the interest column: the customer is not set up in any company code | &&
+                                 |(KNB1) - there is no interest indicator to remove| ).
         ENDIF.
       ELSE.
         mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'E' iv_struc = 'KNB1'
@@ -8204,6 +8226,12 @@ CLASS lcl_credit IMPLEMENTATION.
       ENDIF.
     ENDIF.
     " What went where, for the result list.
+    IF lv_bukrs IS NOT INITIAL AND lv_rem = abap_true.
+      mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_bukrs = lv_bukrs iv_type = 'I' iv_struc = 'KNB1'
+                   iv_fld = 'VZSKZ'
+                   iv_text = |REMOVE in the interest column: interest indicator and interest cycle are emptied in | &&
+                             |company code { lv_bukrs }| ).
+    ENDIF.
     IF lv_bukrs IS NOT INITIAL AND ( lv_zterm IS NOT INITIAL OR lv_ind IS NOT INITIAL ).
       mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_bukrs = lv_bukrs iv_type = 'I' iv_struc = 'KNB1'
                    iv_text = |{ COND string( WHEN lv_zterm IS NOT INITIAL AND lv_ind IS NOT INITIAL
@@ -8220,7 +8248,19 @@ CLASS lcl_credit IMPLEMENTATION.
     ls_cvis-partner-header-object_task                  = gc_u.
     ls_cvis-partner-header-object_instance-bpartnerguid = mo_cfg->cust_guid( iv_kunnr ).
     ls_cvis-customer = ls_cust.
-    mo_cvis->post( is_data = ls_cvis iv_row = iv_row iv_kunnr = iv_kunnr ).
+    DATA(lv_posted) = mo_cvis->post( is_data = ls_cvis iv_row = iv_row iv_kunnr = iv_kunnr ).
+    " "Removed" is what SAP holds after the save, not what was sent.
+    IF lv_posted = abap_true AND p_test = abap_false AND lv_rem = abap_true AND lv_bukrs IS NOT INITIAL.
+      DATA lv_vnow TYPE knb1-vzskz.
+      CLEAR lv_vnow.
+      SELECT SINGLE vzskz FROM knb1 WHERE kunnr = @iv_kunnr AND bukrs = @lv_bukrs INTO @lv_vnow.
+      IF sy-subrc = 0 AND lv_vnow IS NOT INITIAL.
+        mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_bukrs = lv_bukrs iv_type = 'W' iv_struc = 'KNB1'
+                     iv_fld = 'VZSKZ'
+                     iv_text = |Interest indicator NOT removed - company code { lv_bukrs } still holds | &&
+                               |{ lv_vnow } after the save. Remove it in BP| ).
+      ENDIF.
+    ENDIF.
   ENDMETHOD.
 
 ENDCLASS.

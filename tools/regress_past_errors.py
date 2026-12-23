@@ -1221,6 +1221,14 @@ CASES = [
      [('src/zsds_cust_tmpl_download.prog.abap', '      CLEAR: lv_sakk, lv_sabk.\n', '')]),
     ('Credit: customer group 3 refused for a customer with several sales areas although one belongs to the credit control area', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
      [('src/zsds_cust_tmpl_download.prog.abap', '    ELSEIF lines( lt_sk ) = 1.\n      ls_area = lt_sk[ 1 ].\n', '')]),
+    ("Credit: 'Interest indicator REMOVE does not exist' - removal of the interest indicator not built (CRS 147357, 23.12.2026)", 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', "      IF to_upper( lv_ind ) = 'REMOVE' OR to_upper( lv_ind ) = 'DELETE'.\n        lv_rem = abap_true.\n        CLEAR: lv_ind, lv_cyc.\n      ENDIF.\n", '')]),
+    ('Credit: removal of the interest indicator leaves the interest cycle', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', '          CLEAR: ls_comp-data-vzskz, ls_comp-data-zinrt.\n          ls_comp-datax-vzskz = abap_true.\n          ls_comp-datax-zinrt = abap_true.\n', '          CLEAR: ls_comp-data-vzskz.\n          ls_comp-datax-vzskz = abap_true.\n')]),
+    ('Credit: removal of one row repeated for the next row (LV_REM not cleared)', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', '    CLEAR: lv_ind, lv_cyc, lv_rem.\n', '    CLEAR: lv_ind, lv_cyc.\n')]),
+    ("Credit: 'removed' reported without reading the interest indicator again", 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', '      IF sy-subrc = 0 AND lv_vnow IS NOT INITIAL.\n', '      IF 1 = 2.\n')]),
 ]
 
 
