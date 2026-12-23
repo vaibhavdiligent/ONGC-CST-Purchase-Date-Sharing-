@@ -1218,7 +1218,7 @@ CASES = [
     ('Credit: payment terms updated in company data but not in sales data (CRS 147357, 23.12.2026)', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
      [('src/zsds_cust_tmpl_download.prog.abap', '    lv_zsale = xsdbool( lv_zterm IS NOT INITIAL ).\n', '')]),
     ('Credit: customer without a sales area refused its payment terms although the company code takes them', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
-     [('src/zsds_cust_tmpl_download.prog.abap', '        IF lv_zsale = abap_true AND lv_bukrs IS INITIAL.\n', '        IF lv_zsale = abap_true.\n')]),
+     [('src/zsds_cust_tmpl_download.prog.abap', '      ELSEIF lt_s IS INITIAL AND lv_bukrs IS INITIAL.\n', '      ELSEIF lt_s IS INITIAL.\n')]),
     ('Credit: credit control area of the sales area before used for the next sales area', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
      [('src/zsds_cust_tmpl_download.prog.abap', '      CLEAR: lv_sakk, lv_sabk.\n', '')]),
     ('Credit: customer group 3 refused for a customer with several sales areas although one belongs to the credit control area', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
@@ -1255,6 +1255,12 @@ CASES = [
      [('src/zfi_vend_honc.prog.abap', '                      |group { is_central-data-ktokk } assigns its own numbers| ) TO lt_note.\n          CLEAR lv_lifnr.\n', '                      |group { is_central-data-ktokk } assigns its own numbers| ) TO lt_note.\n')]),
     ('HONC create: number of the vendor before handed to the next creation (LV_GIVEN not cleared)', 'src/zfi_vend_honc_fd.prog.abap', 'cipla/audit_honc.py',
      [('src/zfi_vend_honc_fd.prog.abap', '    DATA lv_given TYPE lfa1-lifnr.\n    CLEAR lv_given.\n', '    DATA lv_given TYPE lfa1-lifnr.\n')]),
+    ('Credit: payment terms written to one sales area only - not to all sales areas of the credit control area (P. Sharma, 23.12.2026)', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', '      LOOP AT lt_sk INTO ls_sa.\n        CLEAR ls_sale.\n', '      LOOP AT lt_sk INTO ls_sa TO 1.\n        CLEAR ls_sale.\n')]),
+    ("Credit: sales area judged by the sales area's credit control area although the customer has its own (KNVV-KKBER)", 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', '      IF lv_sakk IS INITIAL.\n        SELECT SINGLE kkber FROM tvta\n', '      IF 1 = 1.\n        SELECT SINGLE kkber FROM tvta\n')]),
+    ('Credit: sales lines of the customer before sent again with the next customer', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', '    CLEAR: lt_sale, ls_sale, lv_zdone.\n', '')]),
 ]
 
 

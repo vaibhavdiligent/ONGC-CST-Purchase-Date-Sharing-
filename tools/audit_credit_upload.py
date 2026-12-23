@@ -74,22 +74,40 @@ need('between two company codes of the customer one is taken without the credit 
 need('the payment terms of the sheet are written to the company code only - the sales data keep the old terms',
      r"CLEAR lv_zsale\.\s*\n\s*lv_zsale = xsdbool\( lv_zterm IS NOT INITIAL \)\.\s*\n\s*"
      r"IF lv_zterm IS NOT INITIAL OR lv_ind IS NOT INITIAL OR lv_rem = abap_true\.")
-need('payment terms written to the sales area are not said in the result list',
-     r"IF lv_zsale = abap_true\.\s*\n\s*ls_sale-data-zterm\s*= lv_zterm\.\s*\n\s*ls_sale-datax-zterm = abap_true\.\s*\n"
-     r"\s*mo_log->add\(")
+# P. Sharma, 23.12.2026: "The payment terms must be updated across all already extended customer sales areas that
+# belong to the Credit Control Area specified in the upload file."
+need('the payment terms do not go to every sales area of the credit control area of the row',
+     r"IF lv_zsale = abap_true\.\s*\n\s*LOOP AT lt_sk INTO ls_sa\.\s*\n\s*CLEAR ls_sale\..*?"
+     r"ls_sale-data-zterm\s*= lv_zterm\.\s*\n\s*ls_sale-datax-zterm\s*= abap_true\.\s*\n\s*APPEND ls_sale TO lt_sale\.")
+need('payment terms written to the sales data are not said in the result list',
+     r"IF lt_sk IS NOT INITIAL\.\s*\n\s*mo_log->add\([^.]*Payment terms \{ lv_zterm \} go to \{ lines\( lt_sk \) \} "
+     r"sales area\(s\)")
 if len(re.findall(r'^\s*lv_zsale\s*=', PM, re.M)) != 1:
     fail.append('LV_ZSALE is set in more than one place')
-need('a customer with several sales areas gets its payment terms / customer group 3 in one that is guessed',
-     r"ELSEIF lt_s IS INITIAL\..*?ELSE\.\s*\n(?:\s*\"[^\n]*\n)*\s*mo_log->add\([^.]*iv_type = 'E'[^.]*\n[^.]*"
-     r"not written to the sales data")
+need('which credit control area a sales area belongs to is not read as SAP reads it for an order: the customer\'s own '
+     '(KNVV), the sales area\'s (TVTA), the company code\'s (T001)',
+     r"SELECT SINGLE kkber FROM knvv\s*\n\s*WHERE kunnr = @iv_kunnr AND vkorg = @ls_sa-vkorg AND vtweg = @ls_sa-vtweg "
+     r"AND spart = @ls_sa-spart\s*\n\s*INTO @lv_sakk\..*?IF lv_sakk IS INITIAL\.\s*\n\s*SELECT SINGLE kkber FROM tvta"
+     r".*?IF lv_sakk IS INITIAL AND lv_sabk IS NOT INITIAL\.\s*\n\s*SELECT SINGLE kkber FROM t001 WHERE bukrs = @lv_sabk "
+     r"INTO @lv_sakk\.")
+if len(re.findall(r"INTO @lv_sakk\.\s*\n\s*IF sy-subrc <> 0\.\s*\n\s*CLEAR lv_sakk\.", PM)) < 3:
+    fail.append('a read of the credit control area that finds nothing leaves the one read before in LV_SAKK')
+need('a sales area of another credit control area gets the payment terms, or nothing is said when none belongs',
+     r"ELSE\.\s*\n(?:\s*\"[^\n]*\n)*\s*mo_log->add\([^.]*\n[^.]*\n[^.]*not written to the sales data - none of the "
+     r"customer's\s*\| &&\s*\n\s*\|sales areas belongs to credit control area")
 need('a customer without a sales area is refused its payment terms although the company code takes them',
-     r"IF lv_zsale = abap_true AND lv_bukrs IS INITIAL\.\s*\n\s*mo_log->add\([^.]*iv_type = 'E'.*?"
-     r"ELSEIF lv_zsale = abap_true\.\s*\n\s*mo_log->add\([^.]*iv_type = 'I'")
+     r"ELSEIF lt_s IS INITIAL AND lv_bukrs IS INITIAL\.\s*\n\s*mo_log->add\([^.]*iv_type = 'E'.*?"
+     r"ELSEIF lt_s IS INITIAL\.\s*\n\s*mo_log->add\([^.]*iv_type = 'I'")
+need('customer group 3 is written to a sales area that is guessed between several',
+     r"IF lv_kvgr3 IS NOT INITIAL\.\s*\n\s*IF ls_area-vkorg IS NOT INITIAL\..*?ELSEIF lt_s IS INITIAL\..*?ELSE\.\s*\n"
+     r"(?:\s*\"[^\n]*\n)*\s*mo_log->add\([^.]*iv_type = 'E'")
+need('the sales lines of the customer before are sent again (LT_SALE / LS_SALE not cleared)',
+     r"CLEAR: lt_sale, ls_sale, lv_zdone\.")
 need('customer group 3 is written to a sales area chosen between several without the credit control area deciding',
      r"IF lines\( lt_s \) = 1\.\s*\n\s*ls_area = lt_s\[ 1 \]\.\s*\n\s*ELSEIF lines\( lt_sk \) = 1\.\s*\n\s*"
      r"ls_area = lt_sk\[ 1 \]\.")
-need('the company code / sales area line of the customer before is used again (work areas not cleared)',
-     r"DATA ls_comp TYPE cmds_ei_company\.\s*\n\s*CLEAR ls_comp\..*?DATA ls_sale TYPE cmds_ei_sales\.\s*\n\s*CLEAR ls_sale\.")
+need('the company code line of the customer before is used again (work area not cleared)',
+     r"DATA ls_comp TYPE cmds_ei_company\.\s*\n\s*CLEAR ls_comp\.")
 
 # ---- 23.12.2026 (CRS, customer 147357): REMOVE in the interest column - "we get requests to remove Z1 interest
 # indicator & interest cycle as well" - was looked up as an indicator: "Interest indicator REMOVE does not
