@@ -1271,6 +1271,18 @@ CASES = [
      [('src/zsd_mms_doc_upld.prog.abap', "            MESSAGE lv_ukm_err TYPE 'S'.\n", '')]),
     ("MMS doctors: failed credit update leaves its attempt in the partner's memory for the next customer", 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py',
      [('src/zsd_mms_doc_upld.prog.abap', '            lcl_doc_bp=>fresh_start( iv_undo = abap_true ).\n', '')]),
+    ("MMS doctors: a record does not start with the partner's memory emptied (CRQ, 23.12.2026)", 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_doc_upld.prog.abap', '    CLEAR: et_mess, mv_addr_kept.\n    " Every record starts with the partner\'s memory emptied, whatever the\n    " step before it left there (CRQ 23.12.2026, "Parameter IV_X_SAVE").\n    reset_bp( ).\n', '    CLEAR: et_mess, mv_addr_kept.\n')]),
+    ("MMS employees: a record does not start with the partner's memory emptied", 'src/zsd_mms_succ_fact_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_succ_fact_upld.prog.abap', '    " step before it left there (ZSD_MMS_DOC_UPLD, CRQ 23.12.2026).\n    reset_bp( ).\n', '    " step before it left there (ZSD_MMS_DOC_UPLD, CRQ 23.12.2026).\n')]),
+    ('MMS employees: licence row of a new employee committed with a bare COMMIT WORK', 'src/zsd_mms_succ_fact_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_succ_fact_upld.prog.abap', "        CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'\n          EXPORTING wait   = abap_true\n          IMPORTING return = ls_lic_ret.\n        lcl_doc_bp=>fresh_start( ).\n", '        COMMIT WORK AND WAIT.\n        lcl_doc_bp=>fresh_start( ).\n')]),
+    ('MMS employees: no clean start for the next employee after the licence row', 'src/zsd_mms_succ_fact_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_succ_fact_upld.prog.abap', "        lcl_doc_bp=>fresh_start( ).\n        IF ls_lic_ret-type CA 'EAX'.\n", "        IF ls_lic_ret-type CA 'EAX'.\n")]),
+    ('MMS employees: licence row that was not written is not said', 'src/zsd_mms_succ_fact_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_succ_fact_upld.prog.abap', "        MESSAGE |Customer { ls_crt-msgv1 }: appointment date / plant not written to ZSD_LICENSE_CHK| TYPE 'S'.\n", '')]),
+    ('MMS employees: licence work area of the employee before not cleared at the end of the pass', 'src/zsd_mms_succ_fact_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_succ_fact_upld.prog.abap', '      ENDIF.\n      CLEAR: ls_lic, lv_lic_kunnr.\n    ENDIF.\n', '      ENDIF.\n    ENDIF.\n')]),
 ]
 
 

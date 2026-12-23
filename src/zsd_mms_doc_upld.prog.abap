@@ -334,6 +334,8 @@ AT SELECTION-SCREEN OUTPUT.
 * BAPI_TRANSACTION_COMMIT (WAIT) and gives the next record a clean start
 * (LCL_DOC_BP=>FRESH_START); a failure of the credit update is said in the
 * job log instead of being swallowed.
+* And every record starts with the partner's memory emptied (POST), so a
+* leftover of any other step between two records cannot refuse the next.
 *----------------------------------------------------------------------*
 CLASS lcl_doc_bp DEFINITION FINAL.
   PUBLIC SECTION.
@@ -493,6 +495,9 @@ CLASS lcl_doc_bp IMPLEMENTATION.
 
   METHOD post.
     CLEAR: et_mess, mv_addr_kept.
+    " Every record starts with the partner's memory emptied, whatever the
+    " step before it left there (CRQ 23.12.2026, "Parameter IV_X_SAVE").
+    reset_bp( ).
     DATA: ls_data TYPE cvis_ei_extern,
           lv_guid TYPE bu_partner_guid,
           lv_bp   TYPE bu_partner,

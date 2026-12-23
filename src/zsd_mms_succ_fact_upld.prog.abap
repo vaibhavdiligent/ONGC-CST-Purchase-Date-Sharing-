@@ -124,6 +124,19 @@
 *     be a character-like data object" at activation, corrected the same
 *     day.
 *----------------------------------------------------------------------*
+* Date            : 23.12.2026
+* Description     : ZSD_MMS_DOC_UPLD, CRQ: every second new doctor was
+*                   refused with "Parameter IV_X_SAVE is ' ' for FM
+*                   BUPA_CREATE_FROM_DATA. It should be 'A'" - a step
+*                   between two records had left the business partner's
+*                   memory of its unit of work. This program has no credit
+*                   step, but the same two places are closed here:
+*   - every employee starts with the partner's memory emptied, whatever
+*     the step before left;
+*   - the licence row of a new employee (ZSD_LICENSE_CHK) is committed
+*     with BAPI_TRANSACTION_COMMIT (WAIT) and followed by a clean start;
+*     a row or a commit that did not go through is said in the job log.
+*----------------------------------------------------------------------*
 REPORT zsd_mms_succ_fact_upld.
 
 *----------------------------------------------------------------------*
@@ -423,6 +436,14 @@ CLASS lcl_doc_bp DEFINITION FINAL.
     CLASS-METHODS change
       IMPORTING is_doc  TYPE ty_file2
       EXPORTING et_mess TYPE tab_bdcmsgcoll.
+    "! A clean start for the next record after something outside this class
+    "! has closed a unit of work - the licence row of a new employee (form
+    "! RUN_BDC_XD01). IV_UNDO: what is not committed is rolled back first.
+    "! A partner memory left behind refuses the next customer with
+    "! "Parameter IV_X_SAVE is ' ' for FM BUPA_CREATE_FROM_DATA"
+    "! (ZSD_MMS_DOC_UPLD, CRQ 23.12.2026).
+    CLASS-METHODS fresh_start
+      IMPORTING iv_undo TYPE abap_bool DEFAULT abap_false.
   PRIVATE SECTION.
     CONSTANTS: c_ins    TYPE c LENGTH 1 VALUE 'I',
                c_upd    TYPE c LENGTH 1 VALUE 'U',
@@ -586,6 +607,9 @@ CLASS lcl_doc_bp IMPLEMENTATION.
 
   METHOD post.
     CLEAR: et_mess, mv_addr_kept.
+    " Every record starts with the partner's memory emptied, whatever the
+    " step before it left there (ZSD_MMS_DOC_UPLD, CRQ 23.12.2026).
+    reset_bp( ).
     DATA: ls_data TYPE cvis_ei_extern,
           lv_guid TYPE bu_partner_guid,
           lv_bp   TYPE bu_partner,
@@ -1281,6 +1305,14 @@ CLASS lcl_doc_bp IMPLEMENTATION.
       RETURN.
     ENDIF.
     rv = abap_true.
+  ENDMETHOD.
+
+  METHOD fresh_start.
+    IF iv_undo = abap_true.
+      discard( ).
+    ELSE.
+      reset_bp( ).
+    ENDIF.
   ENDMETHOD.
 
   METHOD discard.
@@ -2223,7 +2255,26 @@ FORM run_bdc_xd01 .
         ls_lic-appoint_dt = |{ wa_xd01-appoint_date+6(4) }{ wa_xd01-appoint_date+3(2) }{ wa_xd01-appoint_date(2) }|.
       ENDIF.
       MODIFY zsd_license_chk FROM ls_lic.
-      COMMIT WORK AND WAIT.
+      IF sy-subrc <> 0.
+        " Nothing of this record is left for the next one.
+        lcl_doc_bp=>fresh_start( iv_undo = abap_true ).
+        MESSAGE |Customer { ls_crt-msgv1 }: appointment date / plant not written to ZSD_LICENSE_CHK| TYPE 'S'.
+      ELSE.
+        " Not a bare COMMIT WORK: the next employee starts with a clean
+        " partner memory (ZSD_MMS_DOC_UPLD, CRQ 23.12.2026 - "Parameter
+        " IV_X_SAVE is ' ' for FM BUPA_CREATE_FROM_DATA").
+        DATA ls_lic_ret TYPE bapiret2.
+        CLEAR ls_lic_ret.
+        CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'
+          EXPORTING wait   = abap_true
+          IMPORTING return = ls_lic_ret.
+        lcl_doc_bp=>fresh_start( ).
+        IF ls_lic_ret-type CA 'EAX'.
+          MESSAGE |Customer { ls_crt-msgv1 }: appointment date / plant not saved in ZSD_LICENSE_CHK - | &&
+                  |{ ls_lic_ret-message }| TYPE 'S'.
+        ENDIF.
+      ENDIF.
+      CLEAR: ls_lic, lv_lic_kunnr.
     ENDIF.
 
     PERFORM message_log USING wa_xd01.

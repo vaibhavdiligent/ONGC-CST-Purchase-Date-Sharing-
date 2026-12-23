@@ -202,3 +202,25 @@ if 'cl_ukm_facade=>create' in SRC:
     if re.search(r"CATCH cx_root\.\s*\n\s*ENDTRY\.", SRC):
         fail.append(f'{PROG}: an exception is caught and nothing is said (CATCH cx_root. ENDTRY.)')
 
+# ---- 23.12.2026 (2): the same message must not depend on finding every step that leaves the partner's memory.
+# Every record starts with that memory emptied, and no unit of work between two records is closed with a bare
+# COMMIT WORK (ZSD_MMS_SUCC_FACT_UPLD: the licence row of a new employee).
+need('a record does not start with the business partner\'s memory emptied - what a step before it left refuses it '
+     '("Parameter IV_X_SAVE is \' \' for FM BUPA_CREATE_FROM_DATA")',
+     r"METHOD post\.\s*\n\s*CLEAR: et_mess, mv_addr_kept\.\s*\n\s*reset_bp\( \)\.")
+need('FRESH_START is not there, does not roll back before it resets, or does not reset',
+     r"METHOD fresh_start\.\s*\n\s*IF iv_undo = abap_true\.\s*\n\s*discard\( \)\.\s*\n\s*ELSE\.\s*\n\s*"
+     r"reset_bp\( \)\.")
+if re.search(r"^\s*COMMIT WORK\b", SRC, re.M):
+    fail.append(f'{PROG}: a unit of work is closed with a bare COMMIT WORK - the next record does not get a clean '
+                'start (BAPI_TRANSACTION_COMMIT with WAIT, then LCL_DOC_BP=>FRESH_START)')
+if PROG == 'ZSD_MMS_SUCC_FACT_UPLD':
+    need('after the licence row of a new employee the next record does not get a clean start',
+         r"MODIFY zsd_license_chk FROM ls_lic\..*?CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'\s*\n\s*EXPORTING wait\s*= "
+         r"abap_true\s*\n\s*IMPORTING return = ls_lic_ret\.\s*\n\s*lcl_doc_bp=>fresh_start\( \)\.")
+    need('a licence row that was not written, or a commit of it that did not go through, is not said',
+         r"MODIFY zsd_license_chk FROM ls_lic\.\s*\n\s*IF sy-subrc <> 0\.\s*\n\s*lcl_doc_bp=>fresh_start\( iv_undo = "
+         r"abap_true \)\.\s*\n\s*MESSAGE .*?IF ls_lic_ret-type CA 'EAX'\.\s*\n\s*MESSAGE ")
+    need('the licence row of the employee before stays in the work area for the next one',
+         r"ENDIF\.\s*\n\s*ENDIF\.\s*\n\s*CLEAR: ls_lic, lv_lic_kunnr\.\s*\n\s*ENDIF\.")
+
