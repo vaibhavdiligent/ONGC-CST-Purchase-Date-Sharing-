@@ -104,7 +104,6 @@ CLASS /ccbji/cl_supfee_data DEFINITION
     "! @parameter iv_poper        | Posting period
     "! @parameter iv_factor       | Factor ACDOCA amount -&gt; whole currency units (100 for JPY)
     "! @parameter iv_level        | D = Detail, S = Summary, M = Monthly, A = Audit
-    "! @parameter iv_maxrec       | Maximum rows returned for level D
     "! @parameter it_blart        | Document types read (TVARVC /CCBJI/RTR_DOC_TYPE)
     "! @parameter it_sel_blart    | Document types reported (it_blart within S_BLART)
     "! @parameter it_cc_blart     | Document types with profit center = cost center (COPA flow)
@@ -112,7 +111,6 @@ CLASS /ccbji/cl_supfee_data DEFINITION
     "! @parameter iv_row_filter   | Filter on CHANNEL, RPPCAT and BAC (CL_SHDB_SELTAB)
     "! @parameter et_row          | Result rows
     "! @parameter et_log          | Run log
-    "! @parameter ev_total        | Number of result rows before the level D cap
     CLASS-METHODS get_data
       IMPORTING
         VALUE(iv_mandt)        TYPE mandt
@@ -121,7 +119,6 @@ CLASS /ccbji/cl_supfee_data DEFINITION
         VALUE(iv_poper)        TYPE poper
         VALUE(iv_factor)       TYPE ty_factor
         VALUE(iv_level)        TYPE char1
-        VALUE(iv_maxrec)       TYPE i
         VALUE(it_blart)        TYPE tt_blart
         VALUE(it_sel_blart)    TYPE tt_blart
         VALUE(it_cc_blart)     TYPE tt_blart
@@ -130,7 +127,6 @@ CLASS /ccbji/cl_supfee_data DEFINITION
       EXPORTING
         VALUE(et_row)          TYPE tt_row
         VALUE(et_log)          TYPE tt_log
-        VALUE(ev_total)        TYPE i
       RAISING
         cx_amdp_error.
 
@@ -546,8 +542,7 @@ CLASS /ccbji/cl_supfee_data IMPLEMENTATION.
        ------------------------------------------------------------------ */
     IF :iv_level = 'D' THEN
       /* Detail: the rows of LT_CALC are already unique per detail key, so no
-         further grouping; only the first rows in key order go to ABAP (top-k) */
-      SELECT COUNT(*) INTO ev_total FROM :lt_calc;
+         further grouping; all rows go to ABAP (no limit, no sort - ABAP sorts) */
       et_row =
         SELECT CAST( blart        AS NVARCHAR(2) )  AS blart,
                CAST( source       AS NVARCHAR(10) ) AS source,
@@ -580,12 +575,7 @@ CLASS /ccbji/cl_supfee_data IMPLEMENTATION.
                CAST( copa_cost    AS DECIMAL(15,0) ) AS copa_cost,
                CAST( support_fee  AS DECIMAL(15,0) ) AS support_fee,
                CAST( line_cnt     AS INTEGER )      AS line_cnt
-          FROM :lt_calc
-         ORDER BY blart, source, expense_gl, fi_docnr, gjahr, rbeln, prctr, kostl, rppcat,
-                  bac, channel, dealer, customer, sku, werks, vkorg, vtweg, spart, ww233,
-                  ww237, postxt, debit_gl, credit_gl, value_field, tax_code, cal_rule,
-                  incident_per
-         LIMIT :iv_maxrec;
+          FROM :lt_calc;
     ELSE
       lt_lvl =
         SELECT CASE WHEN :iv_level = 'M' THEN '' ELSE blart END AS blart,
@@ -630,8 +620,6 @@ CLASS /ccbji/cl_supfee_data IMPLEMENTATION.
                   bac, channel, dealer, customer, sku, werks, vkorg, vtweg, spart, ww233,
                   ww237, postxt, debit_gl, credit_gl, value_field, tax_code, cal_rule,
                   incident_per;
-      SELECT COUNT(*) INTO ev_total FROM :lt_out;
-
       et_row =
         SELECT CAST( blart        AS NVARCHAR(2) )  AS blart,
                CAST( source       AS NVARCHAR(10) ) AS source,

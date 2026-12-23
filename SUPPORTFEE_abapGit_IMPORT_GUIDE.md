@@ -51,7 +51,7 @@ MARA, KNA1, T001, TKA02, TCURX, T003, TVARVC, SKAT, CEPCT, DD07T.
 
 ## Checks after the import
 
-9. **Selection texts**: SE38 → program → *Goto → Text elements → Selection texts*. If a text looks cut off or empty, enter it there (Fiscal Year, Posting Period, Company Code, Document Type, G/L Account, Cost Center, RPP Channel, RPP Category, Bottler Account Code, Summary, Detail, Monthly report, JC audit report, Maximum records (Detail), Show run log).
+9. **Selection texts**: SE38 → program → *Goto → Text elements → Selection texts*. If a text looks cut off or empty, enter it there (Fiscal Year, Posting Period, Company Code, Document Type, G/L Account, Cost Center, RPP Channel, RPP Category, Bottler Account Code, Summary, Detail, Monthly report, JC audit report, Show run log).
 10. **Unit tests**: SE24 → `/CCBJI/CL_SUPFEE_DATA` → *Class → Run → Unit Tests* (Ctrl+Shift+F10). All 10 tests must be green. They check the % lookup order, the 0 % stop, negative rates, rows without rate and the rounding (half away from zero, per row).
 11. **First run** in Q4R: company code 7827, year 2026, period 001, Summary. Then Detail, Monthly and Audit.
 
@@ -82,7 +82,7 @@ The SQLScript in `/CCBJI/CL_SUPFEE_DATA` is checked by the system only at activa
 
 * **Modes**: Summary (default), Detail, Monthly, JC audit — same columns and headings as the BW report.
 * **Calculation** runs in HANA in one statement per run (`/CCBJI/CL_SUPFEE_DATA=>GET_DATA`); only the result is sent to the program.
-* **Detail** is limited by *Maximum records* (default 20,000); totals are never cut. Message 007 shows "n of m rows".
+* **Detail** always shows all rows (no limit). A full month can have about 900,000 rows and needs about 1.6–2 GB of memory in the session; if a dialog run stops for memory or time, run it in background (F9) or ask Basis to raise the dialog memory limit.
 * **Run log** (checkbox, default on): popup with GH documents without original, segments with several CE4JP00 rows, accounts without mapping row or without flow assignment. The popup appears only when there are entries; otherwise the status bar shows message 016 *Run log has no entries*.
 * **Filters on RPP channel, RPP category, bottler account**: a value without master data (for example channel 999) gives notice 017 / 018 / 019, and the filter is still applied. Only a G/L account outside the mapping table is refused (005).
 * **Languages**: English and Japanese. Program texts, selection texts, ALV headings, messages and the transaction text follow the logon language (see below).

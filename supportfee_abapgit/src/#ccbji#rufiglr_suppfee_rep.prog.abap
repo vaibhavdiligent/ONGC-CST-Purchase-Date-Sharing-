@@ -17,6 +17,8 @@
 * Date       Author                 Description                        *
 * 2026-12-21 Diligent Consulting    Initial version (Lift: reporting)  *
 * 2026-12-21 Diligent Consulting    Single program, no includes        *
+* 2026-12-23 Diligent Consulting    Maximum records removed: Detail    *
+*                                   always shows all rows              *
 * 2026-12-22 Diligent Consulting    Q4R test: message for empty run    *
 *                                   log, headings of hidden columns,   *
 *                                   Japanese texts, channel texts in   *
@@ -77,8 +79,7 @@ PARAMETERS: rb_summ RADIOBUTTON GROUP sel DEFAULT 'X', " Summary
 SELECTION-SCREEN END OF BLOCK b2.
 
 SELECTION-SCREEN BEGIN OF BLOCK b3 WITH FRAME TITLE TEXT-t01.
-PARAMETERS: p_maxrec TYPE i DEFAULT 20000,             " Maximum records (Detail)
-            p_log    AS CHECKBOX DEFAULT 'X'.          " Show run log
+PARAMETERS: p_log AS CHECKBOX DEFAULT 'X'.             " Show run log
 SELECTION-SCREEN END OF BLOCK b3.
 
 *----------------------------------------------------------------------*
@@ -128,7 +129,6 @@ CLASS lcl_app DEFINITION FINAL.
       mv_level  TYPE c LENGTH 1,
       mt_row    TYPE /ccbji/cl_supfee_data=>tt_row,
       mt_log    TYPE /ccbji/cl_supfee_data=>tt_log,
-      mv_total  TYPE i,
       mt_result TYPE tt_result,
       mt_month  TYPE tt_month,
       mt_audit  TYPE tt_audit,
@@ -206,10 +206,6 @@ CLASS lcl_app IMPLEMENTATION.
       ID 'ACTVT' FIELD gc_actvt_disp.
     IF sy-subrc <> 0.
       MESSAGE e003 WITH p_bukrs.
-    ENDIF.
-
-    IF p_maxrec <= 0.
-      MESSAGE e015.
     ENDIF.
 
     " Single values entered: G/L account must be in the mapping table (error);
@@ -355,7 +351,6 @@ CLASS lcl_app IMPLEMENTATION.
             iv_poper        = p_poper
             iv_factor       = lv_factor
             iv_level        = mv_level
-            iv_maxrec       = p_maxrec
             it_blart        = lt_blart
             it_sel_blart    = lt_sel_blart
             it_cc_blart     = lt_cc_blart
@@ -363,8 +358,7 @@ CLASS lcl_app IMPLEMENTATION.
             iv_row_filter   = lv_row_filter
           IMPORTING
             et_row          = mt_row
-            et_log          = mt_log
-            ev_total        = mv_total ).
+            et_log          = mt_log ).
       CATCH cx_amdp_error INTO DATA(lx_amdp).
         MESSAGE lx_amdp TYPE 'S' DISPLAY LIKE 'E'.
         RETURN.
@@ -398,10 +392,9 @@ CLASS lcl_app IMPLEMENTATION.
         display_audit( ).
       WHEN OTHERS.
         build_result( ).
-        IF mv_level = /ccbji/cl_supfee_data=>gc_level-detail AND mv_total > lines( mt_row ).
-          DATA(lv_shown) = lines( mt_row ).
-          MESSAGE s007 WITH lv_shown mv_total.
-        ENDIF.
+        " Summary / Detail show all rows (Detail of a large month: about 900,000).
+        " The raw result is not needed any more: free it to halve the memory
+        FREE mt_row.
         display_result( ).
     ENDCASE.
   ENDMETHOD.

@@ -385,12 +385,6 @@
     </item>
     <item>
      <ID>S</ID>
-     <KEY>P_MAXREC</KEY>
-     <ENTRY>Maximum records (Detail)</ENTRY>
-     <LENGTH>32</LENGTH>
-    </item>
-    <item>
-     <ID>S</ID>
      <KEY>P_LOG</KEY>
      <ENTRY>Show run log</ENTRY>
      <LENGTH>20</LENGTH>
@@ -770,12 +764,6 @@
        <KEY>RB_AUD</KEY>
        <ENTRY>JC監査レポート</ENTRY>
        <LENGTH>23</LENGTH>
-      </item>
-      <item>
-       <ID>S</ID>
-       <KEY>P_MAXREC</KEY>
-       <ENTRY>最大件数（明細）</ENTRY>
-       <LENGTH>32</LENGTH>
       </item>
       <item>
        <ID>S</ID>

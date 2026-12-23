@@ -26,7 +26,7 @@ Not translated on purpose: the calculation rule values (FI-GL, FI-GL-CC, COPA-GL
 | Text symbol | 004 | FI Document Number | FI伝票番号 |
 | Text symbol | 005 | COPA Document Number | COPA伝票番号 |
 | Text symbol | 006 | Cost | 費用 |
-| Text symbol | 007 | Account code | 勘定コード |
+| Text symbol | 007 (not used since 23.12.2026) | Account code | 勘定コード |
 | Text symbol | 008 | Account code name | 勘定コード名 |
 | Text symbol | 009 | Profit center | 利益センタ |
 | Text symbol | 010 | Profit center name | 利益センタ名 |
@@ -34,7 +34,7 @@ Not translated on purpose: the calculation rule values (FI-GL, FI-GL-CC, COPA-GL
 | Text symbol | 012 | RPP Category name | RPPカテゴリ名 |
 | Text symbol | 013 | Bottler Account C | ボトラーアカウントコード |
 | Text symbol | 014 | Bottler Account name | ボトラーアカウント名 |
-| Text symbol | 015 | RPP Channel | RPPチャネル |
+| Text symbol | 015 (not used since 23.12.2026) | RPP Channel | RPPチャネル |
 | Text symbol | 016 | RPP Channel name | RPPチャネル名 |
 | Text symbol | 017 | Calculation rules | 計算ルール |
 | Text symbol | 018 | Application Incidence% | 適用率(%) |
@@ -81,7 +81,6 @@ Not translated on purpose: the calculation rule values (FI-GL, FI-GL-CC, COPA-GL
 | Selection text | RB_DET | Detail | 明細 |
 | Selection text | RB_MON | Monthly report | 月次レポート |
 | Selection text | RB_AUD | JC audit report | JC監査レポート |
-| Selection text | P_MAXREC | Maximum records (Detail) | 最大件数（明細） |
 | Selection text | P_LOG | Show run log | 実行ログを表示 |
 
 ## Message class `/CCBJI/MC_SUPFEE`

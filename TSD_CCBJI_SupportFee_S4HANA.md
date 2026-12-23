@@ -127,7 +127,7 @@ Block 1 — data:
 
 Block 2 — mode: Summary (default) / Detail / Monthly / Audit.
 
-Block 3 — technical: P_MAXREC, maximum rows in Detail (default 20,000). The cap is applied in the database; totals are never cut.
+Block 3 — technical: P_LOG, show the run log (default on). P_MAXREC was removed on 23.12.2026 (D-53): Detail always shows all rows.
 
 Checks: period 001–012; company code in T001; `AUTHORITY-CHECK F_BKPF_BUK` BUKRS = P_BUKRS, ACTVT 03; S_RACCT values exist in `/CCBJI/T_MAP_GL`; TVARVC `/CCBJI/RTR_DOC_TYPE` maintained (error if empty).
 
@@ -187,7 +187,7 @@ From `/CCBJI/T_MAP_GL` by account and source: debit account (`ACCURAL_GL_ACC`), 
 |---|---|---|
 | Summary | Totals by document type, source, account, RPP category, channel, rule text, %, credit account | hundreds of rows |
 | Monthly, Audit | Totals at the grouping fields of the legacy reports | thousands of rows |
-| Detail | First P_MAXREC rows in a fixed sort order + total row count | ≤ P_MAXREC |
+| Detail | All detail rows (no limit since D-53); sorted in ABAP by document | all (about 900,000 for a large month) |
 | Run log | GH without original, conflicting segments, duplicate mapping rows | small |
 
 ## 6. Calculation
@@ -359,6 +359,7 @@ D-21 to D-30 of v1.4 stay valid except where replaced below.
 * D-50 Posting monitor and analysis app designed (§15.1, 22.12.2026): Fiori Launchpad, embedded analytics, no new licence. Design only; development on request after approval.
 * D-51 Q4R re-test V3 (22.12.2026): all tests passed; results unchanged (2026/012 total fee 20,372-; 2025/012 still 886,568 detail rows and the same run log). GET_DATA on 2025/012: Detail 25.1–25.4 s (V1 31.6 s, V2 34–35 s), Summary 23.6 s, Monthly 23.0 s, all within the §9 targets. Further tuning has small returns and is stopped. Follow-up: text columns are sized by their values, not by their field length (V3 lists were about 4 screens wide), and duplicate hidden headings start with the column name. FICOST_ALV / COPACOST_ALV stay empty, as in BW (§10.1).
 * D-52 Q4R full check V5 (23.12.2026, Japanese logon): 24 steps passed, 2 failed (B1/B2: new display version not yet imported), 2 info. All 7 rate rules verified: 20,000 of 20,000 Detail rows and 35,209 of 35,209 Monthly rows have the right rule, rate and fee. Derivations (KNA1 channel, MARA category, CE4JP00 segment, profit center = cost center) verified. Cost per account equals a direct ACDOCA total for 2025/012 and 2026/012. Reference totals 2025/012 for the BW comparison: 1,436 Summary rows, cost 8,694,668,399, support fee 2,557,014,663- (COPA 1,239,511,361-, FI 1,317,503,302-). Changes: channel / category / bottler account filters without master data give a notice (017–019) instead of an error (channel 999 is posted but not a domain value; 33 RPP categories have no name); amount columns 18 wide for the totals row.
+* D-53 Maximum records removed (23.12.2026, Vaibhav: the customer always needs all data). Detail returns all rows; no sort or limit in the database; the raw result is freed after the Summary / Detail list is built. Estimate for 2025/012 (886,568 rows): about 1.6 GB while the list is open, about 2 GB peak while it is built. To be measured in Q4R; if a dialog run is stopped for memory or time, run Detail in background or raise the dialog memory limit for these users. Messages 007 and 015 are no longer used.
 * D-43 Build details (21.12.2026): profit-center-from-cost-center rule applies to the COPA flow only; `/CCBJI/RTR_CC_BLART` falls back to GA GB GC GD GP GR GS GH when not maintained (message 014); `CE4JP00` row per segment = active row first, then highest sub-number; Summary drops rows with cost 0 (as BW), Monthly and Audit keep them (as BW).
 
 ## 15. Posting phase (deferred) — design kept

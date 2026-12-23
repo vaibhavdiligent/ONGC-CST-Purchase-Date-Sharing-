@@ -11,7 +11,7 @@ Save `SUPPORTFEE_Q4R_TEST_RESULT_V6.md` and the screenshots `SUPPORTFEE_V6_<step
 
 ## Z0 – New version is in the system
 
-SE38 → `/CCBJI/RUFIGLR_SUPPFEE_REP` → display. Check the modification log at the top: it must have the line *2026-12-22 … Q4R test: message for empty run log*. Also check that the method `fit_columns` contains `val2 = 18`: use *Find* (Ctrl+F) for `val2 = 18`.
+SE38 → `/CCBJI/RUFIGLR_SUPPFEE_REP` → display. Check the modification log at the top: it must have the line *2026-12-23 … Maximum records removed*. The selection screen must no longer show *Maximum records*. Also check that the method `fit_columns` contains `val2 = 18`: use *Find* (Ctrl+F) for `val2 = 18`.
 
 If this is not the case, the new ZIP has not been imported. Stop and tell the user.
 
@@ -51,6 +51,24 @@ Run Summary 2025 / 012 / 7827 three times, with:
 **Passed** when each run shows its notice (017 / 018 / 019) and then the message *No data found for the selection* (or 選択条件に該当するデータがありません), with no list.
 
 G/L Account = 0000000001 must still be **refused** with message 005.
+
+## Z6 – Full Detail for a large month (2025 / 012 / 7827)
+
+Detail now always shows all rows. This is the main check of this version.
+
+1. ST05 → activate the SQL trace (own user).
+2. Run **Detail** 2025 / 012 / 7827 and start a stopwatch. Wait until the list appears.
+3. While the list is shown, open a **second session** → **SM04** → select your own user → *Memory* (or *Goto → Memory*). Record the memory of the session.
+4. Deactivate the trace and display it. Record the total duration and the duration of `CALL "/CCBJI/CL_SUPFEE_DATA=>GET_DATA…"`.
+
+Record:
+* the time until the list appeared;
+* the number of rows (the list title or *Settings → Display variant*, or scroll to the end);
+* the session memory;
+* whether the support fee total equals the C1 reference: **2.557.014.663-** (FI and COPA fee columns together);
+* whether the list can be scrolled, sorted and filtered without long waits.
+
+**Passed** when all **886.568** rows appear, the total equals the reference, and there is no dump. If the run stops with a dump (for example TSV_TNEW_PAGE_ALLOC_FAILED or TIME_OUT), record the dump name from ST22 (display only) and continue.
 
 ## Result file
 
