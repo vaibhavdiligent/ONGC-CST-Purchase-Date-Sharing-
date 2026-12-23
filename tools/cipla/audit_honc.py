@@ -261,6 +261,56 @@ if re.search(r"task\s*= c_delete", INC):
     fail.append('LCL_HONC_BP deletes a bank detail - with time-dependent bank details the old one stays '
                 'and the partner shows two accounts (CRS, 20.11.2026); overwrite line 1 instead')
 
+# ---- 23.12.2026, PAN DRZPP8574F: "Grouping Z001 has external number assignment. Please enter a valid number."
+# BP grouping Z001 was set to take its numbers from outside; the partner was created without a number, as FK01
+# created the vendor. Where the grouping wants a number, the program chooses it.
+nn = re.search(r'METHOD next_number\.(.*?)\n\s*ENDMETHOD\.', MAIN, re.S)
+NN = nn.group(1) if nn else ''
+if not NN:
+    fail.append('LCL_HONC_BP has no NEXT_NUMBER - a new vendor of a BP grouping with external numbers is refused '
+                '("Grouping Z001 has external number assignment")')
+
+
+def nneed(what, pat, text=None):
+    if not re.search(pat, NN if text is None else text, re.S):
+        fail.append(what)
+
+
+nneed('a new vendor is created without asking whether its BP grouping wants a number',
+      r"IF iv_change = abap_false AND lv_lifnr IS INITIAL\.(?:(?!ENDIF\.\s*\n\s*ls_data-partner-header-object_task).)*"
+      r"next_number\( EXPORTING iv_ktokk\s*= is_central-data-ktokk", MAIN)
+nneed('a grouping that wants a number and gets none is posted all the same - SAP refuses it without saying why',
+      r"IF lv_need = abap_true AND lv_newno IS INITIAL\.\s*\n\s*add\( EXPORTING iv_text = \|No number for the new "
+      r"vendor: \{ lv_nowhy \}\|\s*\n\s*CHANGING\s+ct\s+= et_error \)\.\s*\n\s*RETURN\.", MAIN)
+nneed('the number the program chose is not said in the log', r"Number \{ lv_newno ALPHA = OUT \} was chosen by the "
+      r"program", MAIN)
+nneed('the number of the record before is used again (LV_NEED / LV_NEWNO / LV_NOWHY not cleared)',
+      r"CLEAR: lv_need, lv_newno, lv_nowhy\.", MAIN)
+nneed('a grouping that gives the number itself gets one from the program',
+      r"IF lv_bext = abap_false\.\s*\n\s*RETURN\.\s*\n\s*ENDIF\.\s*\n\s*ev_needed = abap_true\.")
+nneed('the number range of the grouping is read without its failure being said',
+      r"TRY\.\s*\n\s*SELECT SINGLE \('NRRNG'\) FROM tb001 WHERE bu_group = @lv_grp INTO @lv_nr\.\s*\n\s*"
+      r"IF sy-subrc <> 0\.\s*\n\s*ev_why = .*?RETURN\..*?CATCH cx_sy_open_sql_error "
+      r"INTO DATA\(lx_nr\)\.\s*\n\s*ev_why = ")
+nneed('a number is chosen although the vendor account group assigns its own - partner and vendor would differ',
+      r"IF lv_vext = abap_false\.\s*\n\s*ev_why = .*?RETURN\.")
+nneed('the next number is not counted on from the highest vendor of the account group',
+      r"SELECT MAX\( lifnr \) FROM lfa1\s*\n\s*WHERE ktokk = @iv_ktokk AND lifnr BETWEEN @lv_lo AND @lv_hi\s*\n\s*"
+      r"INTO @lv_max\.")
+nneed('a highest vendor number that is not a number is counted on from',
+      r"ELSEIF lv_max CN '0123456789'\.\s*\n\s*ev_why = .*?RETURN\.")
+nneed('a number a vendor or a business partner holds already is taken',
+      r"SELECT SINGLE @abap_true FROM lfa1 WHERE lifnr = @lv_cand INTO @lv_there\.\s*\n\s*IF sy-subrc <> 0\.\s*\n"
+      r"\s*CLEAR lv_there\.\s*\n\s*SELECT SINGLE @abap_true FROM but000 WHERE partner = @lv_cand INTO @lv_there\."
+      r"\s*\n\s*IF sy-subrc <> 0\.\s*\n\s*ev_lifnr = lv_cand\.")
+nneed('a number beyond the interval of the vendor number range is taken',
+      r"IF lv_cand > lv_hi\.\s*\n\s*EXIT\.")
+nneed('no free number is not said', r"IF ev_lifnr IS INITIAL\.\s*\n\s*ev_why = .*?RETURN\.")
+nneed('a number outside the interval of the BP grouping is handed back',
+      r"IF ev_lifnr < lv_blo OR ev_lifnr > lv_bhi\.\s*\n\s*ev_why = .*?CLEAR ev_lifnr\.")
+if re.search(r'\b(INSERT|UPDATE|MODIFY)\s+(nriv|tb001|t077k)\b', NN, re.I):
+    fail.append('NEXT_NUMBER writes a number range table')
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:

@@ -110,6 +110,26 @@
 *                       which step: ZFI_HONC_VEND-MESSAGE cut the former
 *                       text off before the reason.
 *-----------------------------------------------------------------------*
+******Modification log
+* Change Date       : 23.12.2026
+* Transaction       : ZFI_VEND_HONC
+* Description       : PAN DRZPP8574F: the new vendor was refused with
+*                     "Grouping Z001 has external number assignment.
+*                     Please enter a valid number". BP grouping Z001 was
+*                     set to take its numbers from outside; the program
+*                     created the partner without a number, as FK01 did.
+*                     - Where the grouping takes its numbers from outside
+*                       (TB001 / NRIV), the program chooses the number of
+*                       the new vendor itself: the number after the
+*                       highest vendor of the account group, the next one
+*                       that neither a vendor nor a business partner
+*                       holds. Partner and vendor get the same number.
+*                     - Where the grouping gives the number itself,
+*                       nothing changes.
+*                     - No number can be chosen (the vendor account group
+*                       assigns its own numbers, the interval is used up,
+*                       ...): the record is refused with the reason.
+*-----------------------------------------------------------------------*
 
 REPORT zfi_vend_honc.
 
@@ -143,7 +163,9 @@ INCLUDE zfi_vend_honc_ss.
 CLASS lcl_honc_bp DEFINITION FINAL.
   PUBLIC SECTION.
     "! A new vendor. IV_LIFNR only for an account group with external
-    "! numbering; the business partner then gets the same number.
+    "! numbering; the business partner then gets the same number. Without
+    "! it, a BP grouping that takes its numbers from outside gets the
+    "! number the program chooses (NEXT_NUMBER, 23.12.2026).
     "! Options of CREATE and CHANGE:
     "! IV_INDUSTRY     - the industry key of the file (ECC LFA1-BRSCH). It
     "!                   goes to the supplier as BRSCH when T016 has it and to
@@ -266,6 +288,18 @@ CLASS lcl_honc_bp DEFINITION FINAL.
                 iv_text TYPE clike
       CHANGING  ct      TYPE bapiret2_t.
 
+    "! The number of a new vendor whose BP grouping takes its numbers from
+    "! outside (TB001 number range, NRIV EXTERNIND). EV_NEEDED says that
+    "! the grouping wants one; EV_LIFNR is the number - the one after the
+    "! highest vendor of the account group, the next that neither a vendor
+    "! nor a business partner holds; EV_WHY says why there is none. Where
+    "! the grouping gives the number itself, EV_NEEDED is false.
+    CLASS-METHODS next_number
+      IMPORTING iv_ktokk  TYPE ktokk
+      EXPORTING ev_needed TYPE abap_bool
+                ev_lifnr  TYPE lifnr
+                ev_why    TYPE string.
+
     "! BUP_MEMORY_CENTRAL_INIT: the partner keeps its memory of the LUW
     "! just closed, and the next vendor is refused without a fresh start.
     CLASS-METHODS reset_bp.
@@ -375,6 +409,166 @@ CLASS lcl_honc_bp IMPLEMENTATION.
 
   METHOD add.
     APPEND VALUE bapiret2( type = iv_type message = iv_text ) TO ct.
+  ENDMETHOD.
+
+  METHOD next_number.
+    CLEAR: ev_needed, ev_lifnr, ev_why.
+    DATA: lv_grp   TYPE bu_group,
+          lv_nr    TYPE nrnr,
+          lv_nk    TYPE t077k-numkr,
+          lv_bfrom TYPE nriv-fromnumber,
+          lv_bto   TYPE nriv-tonumber,
+          lv_bext  TYPE nriv-externind,
+          lv_vfrom TYPE nriv-fromnumber,
+          lv_vto   TYPE nriv-tonumber,
+          lv_vext  TYPE nriv-externind,
+          lv_lo    TYPE lifnr,
+          lv_hi    TYPE lifnr,
+          lv_max   TYPE lifnr,
+          lv_num   TYPE n LENGTH 10,
+          lv_cand  TYPE lifnr,
+          lv_there TYPE abap_bool.
+    CLEAR: lv_grp, lv_nr, lv_nk, lv_bfrom, lv_bto, lv_bext, lv_vfrom, lv_vto, lv_vext,
+           lv_lo, lv_hi, lv_max, lv_num, lv_cand, lv_there.
+
+    " ---- does the grouping of the account group want a number?
+    SELECT SINGLE grouping FROM cvic_vend_to_bp1
+      WHERE account_group = @iv_ktokk INTO @lv_grp.
+    IF sy-subrc <> 0 OR lv_grp IS INITIAL.
+      " said by the caller: the account group has no BP grouping
+      RETURN.
+    ENDIF.
+    " The number range of the grouping, by the field's name at run time: a
+    " release that names it otherwise is said, and SAP decides as before.
+    TRY.
+        SELECT SINGLE ('NRRNG') FROM tb001 WHERE bu_group = @lv_grp INTO @lv_nr.
+        IF sy-subrc <> 0.
+          ev_why = |BP grouping { lv_grp } is not in TB001 - no number is chosen for the new vendor|.
+          RETURN.
+        ENDIF.
+      CATCH cx_sy_open_sql_error INTO DATA(lx_nr).
+        ev_why = |The number range of BP grouping { lv_grp } could not be read ({ lx_nr->get_text( ) }) - | &&
+                 |no number is chosen for the new vendor|.
+        RETURN.
+    ENDTRY.
+    SELECT SINGLE fromnumber, tonumber, externind FROM nriv
+      WHERE object = 'BU_PARTNER' AND nrrangenr = @lv_nr
+      INTO (@lv_bfrom, @lv_bto, @lv_bext).
+    IF sy-subrc <> 0.
+      ev_why = |Number range { lv_nr } of BP grouping { lv_grp } is not defined (NRIV, BU_PARTNER) - | &&
+               |no number is chosen for the new vendor|.
+      RETURN.
+    ENDIF.
+    IF lv_bext = abap_false.
+      " The grouping gives the number itself - as before.
+      RETURN.
+    ENDIF.
+    ev_needed = abap_true.
+
+    " ---- the vendor account group has to take the same number
+    SELECT SINGLE numkr FROM t077k WHERE ktokk = @iv_ktokk INTO @lv_nk.
+    IF sy-subrc <> 0 OR lv_nk IS INITIAL.
+      ev_why = |vendor account group { iv_ktokk } has no number range (T077K)|.
+      RETURN.
+    ENDIF.
+    SELECT SINGLE fromnumber, tonumber, externind FROM nriv
+      WHERE object = 'KREDITOR' AND nrrangenr = @lv_nk
+      INTO (@lv_vfrom, @lv_vto, @lv_vext).
+    IF sy-subrc <> 0.
+      ev_why = |number range { lv_nk } of vendor account group { iv_ktokk } is not defined (NRIV, KREDITOR)|.
+      RETURN.
+    ENDIF.
+    IF lv_vext = abap_false.
+      ev_why = |BP grouping { lv_grp } takes its numbers from outside, but vendor account group { iv_ktokk } | &&
+               |assigns its own (number range { lv_nk }) - partner and vendor cannot get the same number. | &&
+               |Make the vendor number range external, or the grouping internal|.
+      RETURN.
+    ENDIF.
+
+    " ---- the series: the vendors of this account group, inside the
+    " interval of its number range where that is numeric
+    DATA(lv_f) = condense( CONV string( lv_vfrom ) ).
+    DATA(lv_t) = condense( CONV string( lv_vto ) ).
+    IF lv_f IS NOT INITIAL AND lv_t IS NOT INITIAL
+       AND lv_f CO '0123456789' AND lv_t CO '0123456789'
+       AND strlen( lv_f ) <= 10 AND strlen( lv_t ) <= 10.
+      lv_num = lv_f.
+      lv_lo  = lv_num.
+      lv_num = lv_t.
+      lv_hi  = lv_num.
+    ELSE.
+      lv_lo = '0000000001'.
+      lv_hi = '9999999999'.
+    ENDIF.
+    SELECT MAX( lifnr ) FROM lfa1
+      WHERE ktokk = @iv_ktokk AND lifnr BETWEEN @lv_lo AND @lv_hi
+      INTO @lv_max.
+    IF sy-subrc <> 0.
+      CLEAR lv_max.
+    ENDIF.
+    IF lv_max IS INITIAL.
+      " the first vendor of the account group: the interval's first number
+      lv_num = lv_lo.
+    ELSEIF lv_max CN '0123456789'.
+      ev_why = |the highest vendor number of account group { iv_ktokk }, { lv_max }, is not a number - | &&
+               |the next one cannot be counted on from it|.
+      RETURN.
+    ELSEIF lv_max >= lv_hi.
+      ev_why = |number range { lv_nk } of vendor account group { iv_ktokk } is used up - its highest | &&
+               |vendor is { lv_max ALPHA = OUT }|.
+      RETURN.
+    ELSE.
+      lv_num = lv_max.
+      lv_num = lv_num + 1.
+    ENDIF.
+
+    " ---- the next number nobody holds: neither a vendor nor a partner
+    DO 200 TIMES.
+      lv_cand = lv_num.
+      IF lv_cand > lv_hi.
+        EXIT.
+      ENDIF.
+      CLEAR lv_there.
+      SELECT SINGLE @abap_true FROM lfa1 WHERE lifnr = @lv_cand INTO @lv_there.
+      IF sy-subrc <> 0.
+        CLEAR lv_there.
+        SELECT SINGLE @abap_true FROM but000 WHERE partner = @lv_cand INTO @lv_there.
+        IF sy-subrc <> 0.
+          ev_lifnr = lv_cand.
+          EXIT.
+        ENDIF.
+      ENDIF.
+      IF lv_num = '9999999999'.
+        EXIT.
+      ENDIF.
+      lv_num = lv_num + 1.
+    ENDDO.
+    IF ev_lifnr IS INITIAL.
+      ev_why = |no free number after { lv_max ALPHA = OUT } in number range { lv_nk } of vendor account | &&
+               |group { iv_ktokk } - vendors or business partners hold the numbers that follow, or the | &&
+               |interval is used up|.
+      RETURN.
+    ENDIF.
+
+    " ---- it has to lie in the grouping's own interval too
+    DATA(lv_bf) = condense( CONV string( lv_bfrom ) ).
+    DATA(lv_bt) = condense( CONV string( lv_bto ) ).
+    IF lv_bf IS NOT INITIAL AND lv_bt IS NOT INITIAL
+       AND lv_bf CO '0123456789' AND lv_bt CO '0123456789'
+       AND strlen( lv_bf ) <= 10 AND strlen( lv_bt ) <= 10.
+      DATA: lv_blo TYPE lifnr,
+            lv_bhi TYPE lifnr.
+      lv_num = lv_bf.
+      lv_blo = lv_num.
+      lv_num = lv_bt.
+      lv_bhi = lv_num.
+      IF ev_lifnr < lv_blo OR ev_lifnr > lv_bhi.
+        ev_why = |the next vendor number { ev_lifnr ALPHA = OUT } is outside number range { lv_nr } of BP | &&
+                 |grouping { lv_grp } ({ lv_blo ALPHA = OUT } to { lv_bhi ALPHA = OUT })|.
+        CLEAR ev_lifnr.
+        RETURN.
+      ENDIF.
+    ENDIF.
   ENDMETHOD.
 
   METHOD reset_bp.
@@ -955,6 +1149,34 @@ CLASS lcl_honc_bp IMPLEMENTATION.
     ENDIF.
     IF is_postal-data-country IS NOT INITIAL.
       lv_land = is_postal-data-country.
+    ENDIF.
+
+    " ---- a new vendor of a grouping that takes its numbers from outside:
+    " the program chooses the number (PAN DRZPP8574F, 23.12.2026: "Grouping
+    " Z001 has external number assignment. Please enter a valid number").
+    IF iv_change = abap_false AND lv_lifnr IS INITIAL.
+      DATA: lv_need  TYPE abap_bool,
+            lv_newno TYPE lifnr,
+            lv_nowhy TYPE string.
+      CLEAR: lv_need, lv_newno, lv_nowhy.
+      next_number( EXPORTING iv_ktokk  = is_central-data-ktokk
+                   IMPORTING ev_needed = lv_need
+                             ev_lifnr  = lv_newno
+                             ev_why    = lv_nowhy ).
+      IF lv_need = abap_true AND lv_newno IS INITIAL.
+        add( EXPORTING iv_text = |No number for the new vendor: { lv_nowhy }|
+             CHANGING  ct      = et_error ).
+        RETURN.
+      ENDIF.
+      IF lv_need = abap_true.
+        lv_lifnr = lv_newno.
+        APPEND VALUE bapiret2(
+          type    = 'S'
+          message = |Number { lv_newno ALPHA = OUT } was chosen by the program: the BP grouping of account | &&
+                    |group { is_central-data-ktokk } takes its numbers from outside| ) TO lt_note.
+      ELSEIF lv_nowhy IS NOT INITIAL.
+        APPEND VALUE bapiret2( type = 'W' message = lv_nowhy ) TO lt_note.
+      ENDIF.
     ENDIF.
 
     ls_data-partner-header-object_task                  = lv_task.

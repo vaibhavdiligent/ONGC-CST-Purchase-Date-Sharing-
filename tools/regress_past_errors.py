@@ -1229,6 +1229,20 @@ CASES = [
      [('src/zsds_cust_tmpl_download.prog.abap', '    CLEAR: lv_ind, lv_cyc, lv_rem.\n', '    CLEAR: lv_ind, lv_cyc.\n')]),
     ("Credit: 'removed' reported without reading the interest indicator again", 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
      [('src/zsds_cust_tmpl_download.prog.abap', '      IF sy-subrc = 0 AND lv_vnow IS NOT INITIAL.\n', '      IF 1 = 2.\n')]),
+    ("HONC create: 'Grouping Z001 has external number assignment. Please enter a valid number' (PAN DRZPP8574F, 23.12.2026) - partner created without a number", 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py',
+     [('src/zfi_vend_honc.prog.abap', '      next_number( EXPORTING iv_ktokk  = is_central-data-ktokk\n                   IMPORTING ev_needed = lv_need\n                             ev_lifnr  = lv_newno\n                             ev_why    = lv_nowhy ).\n', '')]),
+    ('HONC create: grouping wants a number, none could be chosen, record posted all the same', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py',
+     [('src/zfi_vend_honc.prog.abap', '        add( EXPORTING iv_text = |No number for the new vendor: { lv_nowhy }|\n             CHANGING  ct      = et_error ).\n        RETURN.\n', '')]),
+    ('HONC create: number of the vendor before used for the next vendor', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py',
+     [('src/zfi_vend_honc.prog.abap', '      CLEAR: lv_need, lv_newno, lv_nowhy.\n', '')]),
+    ('HONC create: program chooses a number although the BP grouping gives its own', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py',
+     [('src/zfi_vend_honc.prog.abap', '    IF lv_bext = abap_false.\n      " The grouping gives the number itself - as before.\n      RETURN.\n    ENDIF.\n', '')]),
+    ('HONC create: number chosen although the vendor account group assigns its own - partner and vendor differ', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py',
+     [('src/zfi_vend_honc.prog.abap', '    IF lv_vext = abap_false.\n', '    IF 1 = 2.\n')]),
+    ('HONC create: number a business partner already holds taken for the new vendor', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py',
+     [('src/zfi_vend_honc.prog.abap', '        CLEAR lv_there.\n        SELECT SINGLE @abap_true FROM but000 WHERE partner = @lv_cand INTO @lv_there.\n        IF sy-subrc <> 0.\n          ev_lifnr = lv_cand.\n          EXIT.\n        ENDIF.\n', '        ev_lifnr = lv_cand.\n        EXIT.\n')]),
+    ('HONC create: number outside the interval of the BP grouping handed to SAP', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py',
+     [('src/zfi_vend_honc.prog.abap', '      IF ev_lifnr < lv_blo OR ev_lifnr > lv_bhi.\n', '      IF 1 = 2.\n')]),
 ]
 
 
