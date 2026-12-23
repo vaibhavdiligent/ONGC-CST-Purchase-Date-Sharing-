@@ -76,12 +76,13 @@ need('the payment terms of the sheet are written to the company code only - the 
      r"IF lv_zterm IS NOT INITIAL OR lv_ind IS NOT INITIAL OR lv_rem = abap_true\.")
 # P. Sharma, 23.12.2026: "The payment terms must be updated across all already extended customer sales areas that
 # belong to the Credit Control Area specified in the upload file."
-need('the payment terms do not go to every sales area of the credit control area of the row',
-     r"IF lv_zsale = abap_true\.\s*\n\s*LOOP AT lt_sk INTO ls_sa\.\s*\n\s*CLEAR ls_sale\..*?"
-     r"ls_sale-data-zterm\s*= lv_zterm\.\s*\n\s*ls_sale-datax-zterm\s*= abap_true\.\s*\n\s*APPEND ls_sale TO lt_sale\.")
-need('payment terms written to the sales data are not said in the result list',
-     r"IF lt_sk IS NOT INITIAL\.\s*\n\s*mo_log->add\([^.]*Payment terms \{ lv_zterm \} go to \{ lines\( lt_sk \) \} "
-     r"sales area\(s\)")
+need('payment terms and customer group 3 do not go to every sales area of the credit control area of the row',
+     r"IF lv_zsale = abap_true OR lv_kvgr3 IS NOT INITIAL\..*?LOOP AT lt_sk INTO ls_sa\.\s*\n\s*CLEAR ls_sale\..*?"
+     r"IF lv_zsale = abap_true\.\s*\n\s*ls_sale-data-zterm\s*= lv_zterm\.\s*\n\s*ls_sale-datax-zterm = abap_true\.\s*\n"
+     r"\s*ENDIF\.\s*\n\s*IF lv_kvgr3 IS NOT INITIAL\.\s*\n\s*ls_sale-data-kvgr3\s*= lv_kvgr3\.\s*\n\s*"
+     r"ls_sale-datax-kvgr3 = abap_true\.\s*\n\s*ENDIF\.\s*\n\s*APPEND ls_sale TO lt_sale\.")
+need('what was written to the sales data is not said in the result list',
+     r"IF lt_sk IS NOT INITIAL\.\s*\n\s*mo_log->add\([^.]*\{ lv_swhat \} go to \{ lines\( lt_sk \) \} sales area\(s\)")
 if len(re.findall(r'^\s*lv_zsale\s*=', PM, re.M)) != 1:
     fail.append('LV_ZSALE is set in more than one place')
 need('which credit control area a sales area belongs to is not read as SAP reads it for an order: the customer\'s own '
@@ -92,20 +93,21 @@ need('which credit control area a sales area belongs to is not read as SAP reads
      r"INTO @lv_sakk\.")
 if len(re.findall(r"INTO @lv_sakk\.\s*\n\s*IF sy-subrc <> 0\.\s*\n\s*CLEAR lv_sakk\.", PM)) < 3:
     fail.append('a read of the credit control area that finds nothing leaves the one read before in LV_SAKK')
-need('a sales area of another credit control area gets the payment terms, or nothing is said when none belongs',
+need('a sales area that has a credit control area of its own, another one, is taken for the row\'s; or the only '
+     'sales area without any is refused',
+     r"IF lt_sk IS INITIAL AND lines\( lt_s \) = 1 AND lv_nokk = 1\.\s*\n\s*lt_sk\s*= lt_s\.\s*\n\s*lv_taken = abap_true\.")
+need('a sales area taken without a credit control area is not said to be',
+     r"WHEN lv_taken = abap_true\s*\n\s*THEN ` - the customer's only sales area")
+need('nothing is said when none of the sales areas belongs to the credit control area',
      r"ELSE\.\s*\n(?:\s*\"[^\n]*\n)*\s*mo_log->add\([^.]*\n[^.]*\n[^.]*not written to the sales data - none of the "
      r"customer's\s*\| &&\s*\n\s*\|sales areas belongs to credit control area")
 need('a customer without a sales area is refused its payment terms although the company code takes them',
-     r"ELSEIF lt_s IS INITIAL AND lv_bukrs IS INITIAL\.\s*\n\s*mo_log->add\([^.]*iv_type = 'E'.*?"
-     r"ELSEIF lt_s IS INITIAL\.\s*\n\s*mo_log->add\([^.]*iv_type = 'I'")
-need('customer group 3 is written to a sales area that is guessed between several',
-     r"IF lv_kvgr3 IS NOT INITIAL\.\s*\n\s*IF ls_area-vkorg IS NOT INITIAL\..*?ELSEIF lt_s IS INITIAL\..*?ELSE\.\s*\n"
-     r"(?:\s*\"[^\n]*\n)*\s*mo_log->add\([^.]*iv_type = 'E'")
+     r"IF lv_zsale = abap_true AND lv_bukrs IS INITIAL\.\s*\n\s*mo_log->add\([^.]*iv_type = 'E'.*?"
+     r"ELSEIF lv_zsale = abap_true\.\s*\n\s*mo_log->add\([^.]*iv_type = 'I'")
 need('the sales lines of the customer before are sent again (LT_SALE / LS_SALE not cleared)',
      r"CLEAR: lt_sale, ls_sale, lv_zdone\.")
-need('customer group 3 is written to a sales area chosen between several without the credit control area deciding',
-     r"IF lines\( lt_s \) = 1\.\s*\n\s*ls_area = lt_s\[ 1 \]\.\s*\n\s*ELSEIF lines\( lt_sk \) = 1\.\s*\n\s*"
-     r"ls_area = lt_sk\[ 1 \]\.")
+need('the count of sales areas without credit control area is carried over from the customer before',
+     r"DATA lv_nokk TYPE i\.\s*\n\s*CLEAR lv_nokk\.")
 need('the company code line of the customer before is used again (work area not cleared)',
      r"DATA ls_comp TYPE cmds_ei_company\.\s*\n\s*CLEAR ls_comp\.")
 
