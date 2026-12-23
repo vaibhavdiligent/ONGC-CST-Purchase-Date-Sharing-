@@ -82,7 +82,7 @@ The SQLScript in `/CCBJI/CL_SUPFEE_DATA` is checked by the system only at activa
 
 * **Modes**: Summary (default), Detail, Monthly, JC audit — same columns and headings as the BW report.
 * **Calculation** runs in HANA in one statement per run (`/CCBJI/CL_SUPFEE_DATA=>GET_DATA`); only the result is sent to the program.
-* **Detail** always shows all rows (no limit). A full month can have about 900,000 rows and needs about 1.6–2 GB of memory in the session; if a dialog run stops for memory or time, run it in background (F9) or ask Basis to raise the dialog memory limit.
+* **Detail** always shows all rows (no limit). A full month can have about 900,000 rows (2025/012: 886,568; about 1.6 GB measured before the text tuning, about 0.7 GB expected after it); if a dialog run stops for memory or time, run it in background (F9) or ask Basis to raise the dialog memory limit.
 * **Run log** (checkbox, default on): popup with GH documents without original, segments with several CE4JP00 rows, accounts without mapping row or without flow assignment. The popup appears only when there are entries; otherwise the status bar shows message 016 *Run log has no entries*.
 * **Filters on RPP channel, RPP category, bottler account**: a value without master data (for example channel 999) gives notice 017 / 018 / 019, and the filter is still applied. Only a G/L account outside the mapping table is refused (005).
 * **Languages**: English and Japanese. Program texts, selection texts, ALV headings, messages and the transaction text follow the logon language (see below).

@@ -51,11 +51,10 @@
      <FIELDNAME>EXPGL_TXT</FIELDNAME>
      <POSITION>0004</POSITION>
      <ADMINFIELD>0</ADMINFIELD>
-     <INTTYPE>C</INTTYPE>
-     <INTLEN>000100</INTLEN>
-     <DATATYPE>CHAR</DATATYPE>
-     <LENG>000050</LENG>
-     <MASK>  CHAR</MASK>
+     <INTTYPE>g</INTTYPE>
+     <INTLEN>000008</INTLEN>
+     <DATATYPE>STRG</DATATYPE>
+     <MASK>  STRG</MASK>
      <DDTEXT>Expense G/L account text</DDTEXT>
     </DD03P>
     <DD03P>
@@ -75,11 +74,10 @@
      <FIELDNAME>RPPCAT_DESC</FIELDNAME>
      <POSITION>0006</POSITION>
      <ADMINFIELD>0</ADMINFIELD>
-     <INTTYPE>C</INTTYPE>
-     <INTLEN>000200</INTLEN>
-     <DATATYPE>CHAR</DATATYPE>
-     <LENG>000100</LENG>
-     <MASK>  CHAR</MASK>
+     <INTTYPE>g</INTTYPE>
+     <INTLEN>000008</INTLEN>
+     <DATATYPE>STRG</DATATYPE>
+     <MASK>  STRG</MASK>
      <DDTEXT>RPP category description</DDTEXT>
     </DD03P>
     <DD03P>
@@ -99,11 +97,10 @@
      <FIELDNAME>CHANNEL_DESC</FIELDNAME>
      <POSITION>0008</POSITION>
      <ADMINFIELD>0</ADMINFIELD>
-     <INTTYPE>C</INTTYPE>
-     <INTLEN>000120</INTLEN>
-     <DATATYPE>CHAR</DATATYPE>
-     <LENG>000060</LENG>
-     <MASK>  CHAR</MASK>
+     <INTTYPE>g</INTTYPE>
+     <INTLEN>000008</INTLEN>
+     <DATATYPE>STRG</DATATYPE>
+     <MASK>  STRG</MASK>
      <DDTEXT>RPP channel description</DDTEXT>
     </DD03P>
     <DD03P>
@@ -111,11 +108,10 @@
      <FIELDNAME>CAL_RULES</FIELDNAME>
      <POSITION>0009</POSITION>
      <ADMINFIELD>0</ADMINFIELD>
-     <INTTYPE>C</INTTYPE>
-     <INTLEN>000100</INTLEN>
-     <DATATYPE>CHAR</DATATYPE>
-     <LENG>000050</LENG>
-     <MASK>  CHAR</MASK>
+     <INTTYPE>g</INTTYPE>
+     <INTLEN>000008</INTLEN>
+     <DATATYPE>STRG</DATATYPE>
+     <MASK>  STRG</MASK>
      <DDTEXT>Calculation rule</DDTEXT>
     </DD03P>
     <DD03P>
@@ -143,11 +139,10 @@
      <FIELDNAME>CREDITGL_TXT</FIELDNAME>
      <POSITION>0012</POSITION>
      <ADMINFIELD>0</ADMINFIELD>
-     <INTTYPE>C</INTTYPE>
-     <INTLEN>000100</INTLEN>
-     <DATATYPE>CHAR</DATATYPE>
-     <LENG>000050</LENG>
-     <MASK>  CHAR</MASK>
+     <INTTYPE>g</INTTYPE>
+     <INTLEN>000008</INTLEN>
+     <DATATYPE>STRG</DATATYPE>
+     <MASK>  STRG</MASK>
      <DDTEXT>Credit G/L account text</DDTEXT>
     </DD03P>
     <DD03P>
@@ -167,11 +162,10 @@
      <FIELDNAME>DEBIT_GL_TXT</FIELDNAME>
      <POSITION>0014</POSITION>
      <ADMINFIELD>0</ADMINFIELD>
-     <INTTYPE>C</INTTYPE>
-     <INTLEN>000120</INTLEN>
-     <DATATYPE>CHAR</DATATYPE>
-     <LENG>000060</LENG>
-     <MASK>  CHAR</MASK>
+     <INTTYPE>g</INTTYPE>
+     <INTLEN>000008</INTLEN>
+     <DATATYPE>STRG</DATATYPE>
+     <MASK>  STRG</MASK>
      <DDTEXT>Debit G/L account text</DDTEXT>
     </DD03P>
     <DD03P>
@@ -239,11 +233,10 @@
      <FIELDNAME>PRCTR_TXT</FIELDNAME>
      <POSITION>0021</POSITION>
      <ADMINFIELD>0</ADMINFIELD>
-     <INTTYPE>C</INTTYPE>
-     <INTLEN>000080</INTLEN>
-     <DATATYPE>CHAR</DATATYPE>
-     <LENG>000040</LENG>
-     <MASK>  CHAR</MASK>
+     <INTTYPE>g</INTTYPE>
+     <INTLEN>000008</INTLEN>
+     <DATATYPE>STRG</DATATYPE>
+     <MASK>  STRG</MASK>
      <DDTEXT>Profit center text</DDTEXT>
     </DD03P>
     <DD03P>
@@ -263,11 +256,10 @@
      <FIELDNAME>BAC_DESC</FIELDNAME>
      <POSITION>0023</POSITION>
      <ADMINFIELD>0</ADMINFIELD>
-     <INTTYPE>C</INTTYPE>
-     <INTLEN>000080</INTLEN>
-     <DATATYPE>CHAR</DATATYPE>
-     <LENG>000040</LENG>
-     <MASK>  CHAR</MASK>
+     <INTTYPE>g</INTTYPE>
+     <INTLEN>000008</INTLEN>
+     <DATATYPE>STRG</DATATYPE>
+     <MASK>  STRG</MASK>
      <DDTEXT>Bottler account name</DDTEXT>
     </DD03P>
     <DD03P>
@@ -287,11 +279,10 @@
      <FIELDNAME>ACCCODE_TXT</FIELDNAME>
      <POSITION>0025</POSITION>
      <ADMINFIELD>0</ADMINFIELD>
-     <INTTYPE>C</INTTYPE>
-     <INTLEN>000060</INTLEN>
-     <DATATYPE>CHAR</DATATYPE>
-     <LENG>000030</LENG>
-     <MASK>  CHAR</MASK>
+     <INTTYPE>g</INTTYPE>
+     <INTLEN>000008</INTLEN>
+     <DATATYPE>STRG</DATATYPE>
+     <MASK>  STRG</MASK>
      <DDTEXT>Account group code text</DDTEXT>
     </DD03P>
     <DD03P>
@@ -311,11 +302,10 @@
      <FIELDNAME>CCJCACC_TXT</FIELDNAME>
      <POSITION>0027</POSITION>
      <ADMINFIELD>0</ADMINFIELD>
-     <INTTYPE>C</INTTYPE>
-     <INTLEN>000100</INTLEN>
-     <DATATYPE>CHAR</DATATYPE>
-     <LENG>000050</LENG>
-     <MASK>  CHAR</MASK>
+     <INTTYPE>g</INTTYPE>
+     <INTLEN>000008</INTLEN>
+     <DATATYPE>STRG</DATATYPE>
+     <MASK>  STRG</MASK>
      <DDTEXT>CCJC account text</DDTEXT>
     </DD03P>
     <DD03P>
@@ -596,6 +586,218 @@
      <DDTEXT>サポートフィー結果行（サマリ／明細）</DDTEXT>
     </item>
    </DD02_TEXTS>
+   <DD03_TEXTS>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>BLART</FIELDNAME>
+     <DDTEXT>伝票タイプ</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>SOURCE</FIELDNAME>
+     <DDTEXT>データソース（FI／COPA）</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>EXPENSE_GL</FIELDNAME>
+     <DDTEXT>費用G/L勘定</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>EXPGL_TXT</FIELDNAME>
+     <DDTEXT>費用G/L勘定テキスト</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>RPPCAT</FIELDNAME>
+     <DDTEXT>RPPカテゴリ</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>RPPCAT_DESC</FIELDNAME>
+     <DDTEXT>RPPカテゴリ名</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>CHANNEL</FIELDNAME>
+     <DDTEXT>RPPチャネル</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>CHANNEL_DESC</FIELDNAME>
+     <DDTEXT>RPPチャネル名</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>CAL_RULES</FIELDNAME>
+     <DDTEXT>計算ルール</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>CREDIT_GL</FIELDNAME>
+     <DDTEXT>サポートフィー貸方G/L勘定</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>CREDITGL_TXT</FIELDNAME>
+     <DDTEXT>貸方G/L勘定テキスト</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>DEBIT_GL</FIELDNAME>
+     <DDTEXT>サポートフィー借方G/L勘定</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>DEBIT_GL_TXT</FIELDNAME>
+     <DDTEXT>借方G/L勘定テキスト</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>FI_DOCNR</FIELDNAME>
+     <DDTEXT>FI伝票番号</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>COPA_DOCNR</FIELDNAME>
+     <DDTEXT>COPA伝票番号</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>PRCTR</FIELDNAME>
+     <DDTEXT>利益センタ</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>PRCTR_TXT</FIELDNAME>
+     <DDTEXT>利益センタ名</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>BAC</FIELDNAME>
+     <DDTEXT>ボトラーアカウントコード</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>BAC_DESC</FIELDNAME>
+     <DDTEXT>ボトラーアカウント名</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>ACC_CODE</FIELDNAME>
+     <DDTEXT>勘定グループコード</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>ACCCODE_TXT</FIELDNAME>
+     <DDTEXT>勘定グループコードテキスト</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>CCJCACC</FIELDNAME>
+     <DDTEXT>CCJC勘定</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>CCJCACC_TXT</FIELDNAME>
+     <DDTEXT>CCJC勘定テキスト</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>RYEAR</FIELDNAME>
+     <DDTEXT>会計年度</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>KOSTL</FIELDNAME>
+     <DDTEXT>原価センタ</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>RBELN</FIELDNAME>
+     <DDTEXT>参照伝票</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>VKORG</FIELDNAME>
+     <DDTEXT>販売組織</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>VTWEG</FIELDNAME>
+     <DDTEXT>流通チャネル</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>SPART</FIELDNAME>
+     <DDTEXT>製品部門</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>DEALER</FIELDNAME>
+     <DDTEXT>ディーラー</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>WERKS</FIELDNAME>
+     <DDTEXT>プラント</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>SKU</FIELDNAME>
+     <DDTEXT>品目（SKU）</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>VALUE_FIELD</FIELDNAME>
+     <DDTEXT>値項目</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>REF_ITEMNO</FIELDNAME>
+     <DDTEXT>参照明細</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>CUSTOMER</FIELDNAME>
+     <DDTEXT>得意先</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>TAX_CODE</FIELDNAME>
+     <DDTEXT>税コード</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>POSTXT</FIELDNAME>
+     <DDTEXT>明細テキスト</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>PERIOD</FIELDNAME>
+     <DDTEXT>転記期間</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>BUKRS</FIELDNAME>
+     <DDTEXT>会社コード</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>ROW_NUM</FIELDNAME>
+     <DDTEXT>行番号</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>WW233</FIELDNAME>
+     <DDTEXT>DDISブランドコード</DDTEXT>
+    </item>
+    <item>
+     <DDLANGUAGE>J</DDLANGUAGE>
+     <FIELDNAME>WW237</FIELDNAME>
+     <DDTEXT>DDISブランドコード ACPL</DDTEXT>
+    </item>
+   </DD03_TEXTS>
   </asx:values>
  </asx:abap>
 </abapGit>

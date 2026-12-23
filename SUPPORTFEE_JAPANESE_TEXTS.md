@@ -13,7 +13,7 @@ If the abapGit version in the system does not import translations, enter these t
 | Domain | `DOMA` | `/CCBJI/RTR_TOT` |
 | Structures | `TABT` | `/CCBJI/S_SUPFEE_RESULT`, `_MONTH`, `_AUDIT` |
 
-Not translated on purpose: the calculation rule values (FI-GL, FI-GL-CC, COPA-GL, COPA-GL-CC, RPP Category-GL, BAC & Channel, Channel). They appear as values in the *Calculation rules* column and stay the same in every language, as in BW. The field descriptions of the structures are not translated either. They appear only as headings of columns that are hidden by default, and the program shows them in English when no Japanese text exists.
+Not translated on purpose: the calculation rule values (FI-GL, FI-GL-CC, COPA-GL, COPA-GL-CC, RPP Category-GL, BAC & Channel, Channel). They appear as values in the *Calculation rules* column and stay the same in every language, as in BW. The field descriptions of the structures are translated too (below). They are the headings of the columns that are hidden by default. abapGit may not import field-level translations; if hidden columns still show English names in a JA logon, enter these texts in SE63 (object type `TABT`, or *Translation → ABAP Objects → Short Texts → Dictionary → Table field texts*).
 
 ## Program `/CCBJI/RUFIGLR_SUPPFEE_REP`
 
@@ -121,3 +121,83 @@ Not translated on purpose: the calculation rule values (FI-GL, FI-GL-CC, COPA-GL
 | Structure `/CCBJI/S_SUPFEE_RESULT` | Description | Support fee result line (Summary / Detail) | サポートフィー結果行（サマリ／明細） |
 | Structure `/CCBJI/S_SUPFEE_MONTH` | Description | Support fee monthly report line | サポートフィー月次レポート行 |
 | Structure `/CCBJI/S_SUPFEE_AUDIT` | Description | Support fee JC audit report line | サポートフィーJC監査レポート行 |
+
+## Structure field descriptions (headings of hidden columns)
+
+| Structure | Field | English | Japanese |
+|---|---|---|---|
+| `/CCBJI/S_SUPFEE_RESULT` | BLART | Document type | 伝票タイプ |
+| `/CCBJI/S_SUPFEE_RESULT` | SOURCE | Data source (FI / COPA) | データソース（FI／COPA） |
+| `/CCBJI/S_SUPFEE_RESULT` | EXPENSE_GL | Expense G/L account | 費用G/L勘定 |
+| `/CCBJI/S_SUPFEE_RESULT` | EXPGL_TXT | Expense G/L account text | 費用G/L勘定テキスト |
+| `/CCBJI/S_SUPFEE_RESULT` | RPPCAT | RPP category | RPPカテゴリ |
+| `/CCBJI/S_SUPFEE_RESULT` | RPPCAT_DESC | RPP category description | RPPカテゴリ名 |
+| `/CCBJI/S_SUPFEE_RESULT` | CHANNEL | RPP channel | RPPチャネル |
+| `/CCBJI/S_SUPFEE_RESULT` | CHANNEL_DESC | RPP channel description | RPPチャネル名 |
+| `/CCBJI/S_SUPFEE_RESULT` | CAL_RULES | Calculation rule | 計算ルール |
+| `/CCBJI/S_SUPFEE_RESULT` | CREDIT_GL | Support fee credit G/L account | サポートフィー貸方G/L勘定 |
+| `/CCBJI/S_SUPFEE_RESULT` | CREDITGL_TXT | Credit G/L account text | 貸方G/L勘定テキスト |
+| `/CCBJI/S_SUPFEE_RESULT` | DEBIT_GL | Support fee debit G/L account | サポートフィー借方G/L勘定 |
+| `/CCBJI/S_SUPFEE_RESULT` | DEBIT_GL_TXT | Debit G/L account text | 借方G/L勘定テキスト |
+| `/CCBJI/S_SUPFEE_RESULT` | FI_DOCNR | FI document number | FI伝票番号 |
+| `/CCBJI/S_SUPFEE_RESULT` | COPA_DOCNR | COPA document number | COPA伝票番号 |
+| `/CCBJI/S_SUPFEE_RESULT` | PRCTR | Profit center | 利益センタ |
+| `/CCBJI/S_SUPFEE_RESULT` | PRCTR_TXT | Profit center text | 利益センタ名 |
+| `/CCBJI/S_SUPFEE_RESULT` | BAC | Bottler account code | ボトラーアカウントコード |
+| `/CCBJI/S_SUPFEE_RESULT` | BAC_DESC | Bottler account name | ボトラーアカウント名 |
+| `/CCBJI/S_SUPFEE_RESULT` | ACC_CODE | Account group code | 勘定グループコード |
+| `/CCBJI/S_SUPFEE_RESULT` | ACCCODE_TXT | Account group code text | 勘定グループコードテキスト |
+| `/CCBJI/S_SUPFEE_RESULT` | CCJCACC | CCJC account | CCJC勘定 |
+| `/CCBJI/S_SUPFEE_RESULT` | CCJCACC_TXT | CCJC account text | CCJC勘定テキスト |
+| `/CCBJI/S_SUPFEE_RESULT` | RYEAR | Fiscal year | 会計年度 |
+| `/CCBJI/S_SUPFEE_RESULT` | KOSTL | Cost center | 原価センタ |
+| `/CCBJI/S_SUPFEE_RESULT` | RBELN | Reference document | 参照伝票 |
+| `/CCBJI/S_SUPFEE_RESULT` | VKORG | Sales organization | 販売組織 |
+| `/CCBJI/S_SUPFEE_RESULT` | VTWEG | Distribution channel | 流通チャネル |
+| `/CCBJI/S_SUPFEE_RESULT` | SPART | Division | 製品部門 |
+| `/CCBJI/S_SUPFEE_RESULT` | DEALER | Dealer | ディーラー |
+| `/CCBJI/S_SUPFEE_RESULT` | WERKS | Plant | プラント |
+| `/CCBJI/S_SUPFEE_RESULT` | SKU | Material (SKU) | 品目（SKU） |
+| `/CCBJI/S_SUPFEE_RESULT` | VALUE_FIELD | Value field | 値項目 |
+| `/CCBJI/S_SUPFEE_RESULT` | REF_ITEMNO | Reference item | 参照明細 |
+| `/CCBJI/S_SUPFEE_RESULT` | CUSTOMER | Customer | 得意先 |
+| `/CCBJI/S_SUPFEE_RESULT` | TAX_CODE | Tax code | 税コード |
+| `/CCBJI/S_SUPFEE_RESULT` | POSTXT | Item text | 明細テキスト |
+| `/CCBJI/S_SUPFEE_RESULT` | PERIOD | Posting period | 転記期間 |
+| `/CCBJI/S_SUPFEE_RESULT` | BUKRS | Company code | 会社コード |
+| `/CCBJI/S_SUPFEE_RESULT` | ROW_NUM | Row number | 行番号 |
+| `/CCBJI/S_SUPFEE_RESULT` | WW233 | DDIS brand code | DDISブランドコード |
+| `/CCBJI/S_SUPFEE_RESULT` | WW237 | DDIS brand code ACPL | DDISブランドコード ACPL |
+| `/CCBJI/S_SUPFEE_MONTH` | EXPENSE_GL | Expense G/L account | 費用G/L勘定 |
+| `/CCBJI/S_SUPFEE_MONTH` | EXPGL_TXT | Expense G/L account text | 費用G/L勘定テキスト |
+| `/CCBJI/S_SUPFEE_MONTH` | RPPCAT | RPP category | RPPカテゴリ |
+| `/CCBJI/S_SUPFEE_MONTH` | RPPCAT_DESC | RPP category description | RPPカテゴリ名 |
+| `/CCBJI/S_SUPFEE_MONTH` | BAC | Bottler account code | ボトラーアカウントコード |
+| `/CCBJI/S_SUPFEE_MONTH` | BAC_DESC | Bottler account name | ボトラーアカウント名 |
+| `/CCBJI/S_SUPFEE_MONTH` | CHANNEL | RPP channel | RPPチャネル |
+| `/CCBJI/S_SUPFEE_MONTH` | CHANNEL_DESC | RPP channel description | RPPチャネル名 |
+| `/CCBJI/S_SUPFEE_MONTH` | CAL_RULES | Calculation rule | 計算ルール |
+| `/CCBJI/S_SUPFEE_MONTH` | INCIDENT_PER | Application incidence % | 適用率(%) |
+| `/CCBJI/S_SUPFEE_MONTH` | CREDIT_GL | Support fee credit G/L account | サポートフィー貸方G/L勘定 |
+| `/CCBJI/S_SUPFEE_MONTH` | CREDITGL_TXT | Credit G/L account text | 貸方G/L勘定テキスト |
+| `/CCBJI/S_SUPFEE_MONTH` | ACC_CODE | Account group code | 勘定グループコード |
+| `/CCBJI/S_SUPFEE_MONTH` | ACCCODE_TXT | Account group code text | 勘定グループコードテキスト |
+| `/CCBJI/S_SUPFEE_MONTH` | CCJCACC | CCJC account | CCJC勘定 |
+| `/CCBJI/S_SUPFEE_MONTH` | CCJCACC_TXT | CCJC account text | CCJC勘定テキスト |
+| `/CCBJI/S_SUPFEE_AUDIT` | BLART | Document type | 伝票タイプ |
+| `/CCBJI/S_SUPFEE_AUDIT` | FI_DOCNR | FI document number | FI伝票番号 |
+| `/CCBJI/S_SUPFEE_AUDIT` | POSTXT | Item text | 明細テキスト |
+| `/CCBJI/S_SUPFEE_AUDIT` | EXPENSE_GL | Expense G/L account | 費用G/L勘定 |
+| `/CCBJI/S_SUPFEE_AUDIT` | EXPGL_TXT | Expense G/L account text | 費用G/L勘定テキスト |
+| `/CCBJI/S_SUPFEE_AUDIT` | RPPCAT | RPP category | RPPカテゴリ |
+| `/CCBJI/S_SUPFEE_AUDIT` | RPPCAT_DESC | RPP category description | RPPカテゴリ名 |
+| `/CCBJI/S_SUPFEE_AUDIT` | CHANNEL | RPP channel | RPPチャネル |
+| `/CCBJI/S_SUPFEE_AUDIT` | CHANNEL_DESC | RPP channel description | RPPチャネル名 |
+| `/CCBJI/S_SUPFEE_AUDIT` | CAL_RULES | Calculation rule | 計算ルール |
+| `/CCBJI/S_SUPFEE_AUDIT` | INCIDENT_PER | Application incidence % | 適用率(%) |
+| `/CCBJI/S_SUPFEE_AUDIT` | CREDIT_GL | Support fee credit G/L account | サポートフィー貸方G/L勘定 |
+| `/CCBJI/S_SUPFEE_AUDIT` | CREDITGL_TXT | Credit G/L account text | 貸方G/L勘定テキスト |
+| `/CCBJI/S_SUPFEE_AUDIT` | ACC_CODE | Account group code | 勘定グループコード |
+| `/CCBJI/S_SUPFEE_AUDIT` | ACCCODE_TXT | Account group code text | 勘定グループコードテキスト |
+| `/CCBJI/S_SUPFEE_AUDIT` | CCJCACC | CCJC account | CCJC勘定 |
+| `/CCBJI/S_SUPFEE_AUDIT` | CCJCACC_TXT | CCJC account text | CCJC勘定テキスト |

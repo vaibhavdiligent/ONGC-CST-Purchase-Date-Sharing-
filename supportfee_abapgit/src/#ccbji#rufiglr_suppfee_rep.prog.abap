@@ -17,6 +17,8 @@
 * Date       Author                 Description                        *
 * 2026-12-21 Diligent Consulting    Initial version (Lift: reporting)  *
 * 2026-12-21 Diligent Consulting    Single program, no includes        *
+* 2026-12-23 Diligent Consulting    Memory: shared texts (STRING) in   *
+*                                   the result list; columns up to 100 *
 * 2026-12-23 Diligent Consulting    Maximum records removed: Detail    *
 *                                   always shows all rows              *
 * 2026-12-22 Diligent Consulting    Q4R test: message for empty run    *
@@ -100,17 +102,20 @@ CLASS lcl_app DEFINITION FINAL.
       " COLLECT needs the standard key (all character-like fields), as in BW
       tt_month  TYPE STANDARD TABLE OF /ccbji/s_supfee_month WITH DEFAULT KEY,
       tt_audit  TYPE STANDARD TABLE OF /ccbji/s_supfee_audit WITH DEFAULT KEY,
+      " Texts as STRING: a text is stored once and shared by every list row
+      " that shows it (ABAP string sharing) - a large Detail list repeats the
+      " same few hundred names in about 900,000 rows
       BEGIN OF ty_text,
         id   TYPE c LENGTH 10,
-        text TYPE c LENGTH 100,
+        text TYPE string,
       END OF ty_text,
       tt_text TYPE HASHED TABLE OF ty_text WITH UNIQUE KEY id,
       BEGIN OF ty_jc,
         hkont       TYPE c LENGTH 10,
         acc_code    TYPE c LENGTH 4,
-        acccode_txt TYPE c LENGTH 30,
+        acccode_txt TYPE string,
         ccjcacc     TYPE c LENGTH 10,
-        ccjcacc_txt TYPE c LENGTH 50,
+        ccjcacc_txt TYPE string,
       END OF ty_jc,
       tt_jc TYPE HASHED TABLE OF ty_jc WITH UNIQUE KEY hkont,
       BEGIN OF ty_logline,
@@ -917,8 +922,10 @@ CLASS lcl_app IMPLEMENTATION.
 
   METHOD fit_columns.
     " Width of each shown column: the widest of its heading and its values
-    " (Japanese characters count double), at most 50; amounts 18. Empty text
-    " columns stay as narrow as their heading
+    " (Japanese characters count double), at most 100 - so the item text (up
+    " to 50 characters, 100 columns in Japanese) always fits; amounts 18.
+    " Empty text columns stay as narrow as their heading
+    CONSTANTS lc_max TYPE i VALUE 100.
     DATA lv_width TYPE i.
     FIELD-SYMBOLS: <ls_row>   TYPE any,
                    <lv_value> TYPE any.
@@ -930,21 +937,28 @@ CLASS lcl_app IMPLEMENTATION.
         CONTINUE.
       ENDIF.
       lv_width = cl_abap_list_utilities=>dynamic_output_length( lo_column->get_long_text( ) ).
-      IF lo_column->get_ddic_inttype( ) = 'P'.
+      DATA(lv_inttype) = lo_column->get_ddic_inttype( ).
+      IF lv_inttype = 'P'.
         lv_width = nmax( val1 = lv_width val2 = 18 ).   " room for the totals row
-      ELSEIF CONV i( lo_column->get_output_length( ) ) > lv_width.
-        " The field can be wider than its heading: measure the values
+      ELSEIF lv_inttype = 'g' OR CONV i( lo_column->get_output_length( ) ) > lv_width.
+        " Text (STRING) or field wider than its heading: measure the values.
+        " A value can be at most twice its length wide, so most values are
+        " skipped with a quick length test
         LOOP AT it_data ASSIGNING <ls_row>.
           ASSIGN COMPONENT <ls_column>-columnname OF STRUCTURE <ls_row> TO <lv_value>.
-          IF sy-subrc = 0 AND <lv_value> IS NOT INITIAL.
-            lv_width = nmax( val1 = lv_width
-                             val2 = cl_abap_list_utilities=>dynamic_output_length( <lv_value> ) ).
-            IF lv_width >= 50.
-              EXIT.
-            ENDIF.
+          IF sy-subrc <> 0 OR <lv_value> IS INITIAL.
+            CONTINUE.
+          ENDIF.
+          IF 2 * strlen( <lv_value> ) <= lv_width.
+            CONTINUE.
+          ENDIF.
+          lv_width = nmax( val1 = lv_width
+                           val2 = cl_abap_list_utilities=>dynamic_output_length( <lv_value> ) ).
+          IF lv_width >= lc_max.
+            EXIT.
           ENDIF.
         ENDLOOP.
-        lv_width = nmin( val1 = lv_width val2 = 50 ).
+        lv_width = nmin( val1 = lv_width val2 = lc_max ).
       ENDIF.
       lo_column->set_output_length( CONV #( lv_width ) ).
     ENDLOOP.
@@ -1094,15 +1108,26 @@ CLASS lcl_app IMPLEMENTATION.
 
 
   METHOD rule_text.
-    " Calculation rule texts = BW text symbols
-    rv_text = SWITCH #( iv_rule
-                WHEN '026' THEN TEXT-026     " FI-GL
-                WHEN '027' THEN TEXT-027     " RPP Category-GL
-                WHEN '028' THEN TEXT-028     " BAC & Channel
-                WHEN '029' THEN TEXT-029     " Channel
-                WHEN '030' THEN TEXT-030     " COPA-GL
-                WHEN '048' THEN TEXT-048     " FI-GL-CC
-                WHEN '049' THEN TEXT-049 ).  " COPA-GL-CC
+    " Calculation rule texts = BW text symbols. Kept in a table of strings,
+    " so all list rows share the same seven texts
+    STATICS st_rule TYPE tt_text.
+    IF iv_rule IS INITIAL.
+      RETURN.
+    ENDIF.
+    READ TABLE st_rule ASSIGNING FIELD-SYMBOL(<ls_rule>) WITH TABLE KEY id = iv_rule.
+    IF sy-subrc <> 0.
+      INSERT VALUE #( id   = iv_rule
+                      text = SWITCH string( iv_rule
+                               WHEN '026' THEN TEXT-026     " FI-GL
+                               WHEN '027' THEN TEXT-027     " RPP Category-GL
+                               WHEN '028' THEN TEXT-028     " BAC & Channel
+                               WHEN '029' THEN TEXT-029     " Channel
+                               WHEN '030' THEN TEXT-030     " COPA-GL
+                               WHEN '048' THEN TEXT-048     " FI-GL-CC
+                               WHEN '049' THEN TEXT-049 ) ) " COPA-GL-CC
+             INTO TABLE st_rule ASSIGNING <ls_rule>.
+    ENDIF.
+    rv_text = <ls_rule>-text.
   ENDMETHOD.
 
 
