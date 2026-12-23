@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_TRAN" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <TSTC>
+    <TCODE>/CCBJI/SUPPFEE_REP</TCODE>
+    <PGMNA>/CCBJI/RUFIGLR_SUPPFEE_REP</PGMNA>
+    <DYPNO>1000</DYPNO>
+    <CINFO>gA==</CINFO>
+   </TSTC>
+   <TSTCC>
+    <TCODE>/CCBJI/SUPPFEE_REP</TCODE>
+    <S_WEBGUI>1</S_WEBGUI>
+    <S_PLATIN>X</S_PLATIN>
+    <S_WIN32>X</S_WIN32>
+   </TSTCC>
+   <TSTCT>
+    <SPRSL>E</SPRSL>
+    <TCODE>/CCBJI/SUPPFEE_REP</TCODE>
+    <TTEXT>Accounts PL support fee calculation</TTEXT>
+   </TSTCT>
+   <I18N_TPOOL>
+    <item>
+     <SPRSL>J</SPRSL>
+     <TCODE>/CCBJI/SUPPFEE_REP</TCODE>
+     <TTEXT>アカウントPL サポートフィー計算</TTEXT>
+    </item>
+   </I18N_TPOOL>
+  </asx:values>
+ </asx:abap>
+</abapGit>

@@ -1,0 +1,54 @@
+Text symbols of BW program ZBW_RUFIGLR_REPORTING_SUPP (printed 21.12.2026)
+001 Condition
+002 Slip type
+003 Data Source
+004 FI Document Number
+005 COPA Document Number
+006 Cost
+007 Account code
+008 Account code name
+009 Profit center
+010 Profit center name
+011 RPP Category
+012 RPP Category name
+013 Bottler Account C
+014 Bottler Account name
+015 RPP Channel
+016 RPP Channel name
+017 Calculation rules
+018 Application Incidence%
+019 Support G/L
+020 Support G/L Text
+021 MIRAI medium classification C
+022 MIRAI medium category
+023 MIRAI medium classification C
+024 MIRAI medium category
+025 Support fee
+026 FI-GL
+027 RPP Category-GL
+028 BAC & Channel
+029 Channel
+030 COPA-GL
+031 GL Account
+032 Fiscal Year
+033 Company Code
+034 Document no.
+035 Message
+036 Copa Cost
+037 COPA Support calculations
+038 File generated successfully
+039 Invalid Channel
+040 Invalid Bottler Account Code
+041 Invalid RPP Category
+042 Invalid period
+043 Support fee Cost
+044 Unable to create file
+045 Item Text
+046 File Name
+047 Error in generating ALV
+048 FI-GL-CC
+049 COPA-GL-CC
+050 FI Data Source
+051 COPA Data Source
+E01 Invalid period
+E02 Please provide the correct Source

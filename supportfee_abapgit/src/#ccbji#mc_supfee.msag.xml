@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_MSAG" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <T100A>
+    <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+    <MASTERLANG>E</MASTERLANG>
+    <STEXT>Support fee reporting</STEXT>
+   </T100A>
+   <T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>000</MSGNR>
+     <TEXT>&amp;1&amp;2&amp;3&amp;4</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>001</MSGNR>
+     <TEXT>Invalid period</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>002</MSGNR>
+     <TEXT>Company code &amp;1 does not exist</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>003</MSGNR>
+     <TEXT>No authorization for company code &amp;1</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>004</MSGNR>
+     <TEXT>TVARVC variable &amp;1 is not maintained</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>005</MSGNR>
+     <TEXT>G/L account &amp;1 is not in the support fee mapping table</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>006</MSGNR>
+     <TEXT>No data found for the selection</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>007</MSGNR>
+     <TEXT>Detail list shows &amp;1 of &amp;2 rows (increase Maximum records to see more)</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>008</MSGNR>
+     <TEXT>Error in generating ALV</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>009</MSGNR>
+     <TEXT>Invalid Channel &amp;1</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>010</MSGNR>
+     <TEXT>Invalid Bottler Account Code &amp;1</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>011</MSGNR>
+     <TEXT>Invalid RPP Category &amp;1</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>012</MSGNR>
+     <TEXT>Database procedure error: &amp;1&amp;2&amp;3&amp;4</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>013</MSGNR>
+     <TEXT>Run log has &amp;1 entries (see run log list)</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>014</MSGNR>
+     <TEXT>TVARVC &amp;1 not maintained - default document types used</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>015</MSGNR>
+     <TEXT>Maximum records must be greater than zero</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>016</MSGNR>
+     <TEXT>Run log has no entries</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>017</MSGNR>
+     <TEXT>RPP channel &amp;1 has no master data entry - filter is still applied</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>018</MSGNR>
+     <TEXT>RPP category &amp;1 has no master data entry - filter is still applied</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>019</MSGNR>
+     <TEXT>Bottler account code &amp;1 has no master data entry - filter still applied</TEXT>
+    </T100>
+   </T100>
+   <I18N_LANGS>
+    <item>J</item>
+   </I18N_LANGS>
+   <T100_TEXTS>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>000</MSGNR>
+     <TEXT>&amp;1&amp;2&amp;3&amp;4</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>001</MSGNR>
+     <TEXT>無効な期間です</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>002</MSGNR>
+     <TEXT>会社コード &amp;1 は存在しません</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>003</MSGNR>
+     <TEXT>会社コード &amp;1 の権限がありません</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>004</MSGNR>
+     <TEXT>TVARVC 変数 &amp;1 が保守されていません</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>005</MSGNR>
+     <TEXT>G/L勘定 &amp;1 はサポートフィーのマッピングテーブルにありません</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>006</MSGNR>
+     <TEXT>選択条件に該当するデータがありません</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>007</MSGNR>
+     <TEXT>明細リストは &amp;2 行中 &amp;1 行を表示しています（全件表示には最大件数を増やしてください）</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>008</MSGNR>
+     <TEXT>ALVの生成でエラーが発生しました</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>009</MSGNR>
+     <TEXT>無効なチャネル &amp;1</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>010</MSGNR>
+     <TEXT>無効なボトラーアカウントコード &amp;1</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>011</MSGNR>
+     <TEXT>無効なRPPカテゴリ &amp;1</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>012</MSGNR>
+     <TEXT>データベースプロシージャエラー: &amp;1&amp;2&amp;3&amp;4</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>013</MSGNR>
+     <TEXT>実行ログに &amp;1 件のエントリがあります（実行ログ一覧を参照）</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>014</MSGNR>
+     <TEXT>TVARVC &amp;1 が未保守のため、既定の伝票タイプを使用します</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>015</MSGNR>
+     <TEXT>最大件数には0より大きい値を指定してください</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>016</MSGNR>
+     <TEXT>実行ログにエントリはありません</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>017</MSGNR>
+     <TEXT>RPPチャネル &amp;1 はマスタデータにありません（フィルタは適用されます）</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>018</MSGNR>
+     <TEXT>RPPカテゴリ &amp;1 はマスタデータにありません（フィルタは適用されます）</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>019</MSGNR>
+     <TEXT>ボトラーアカウントコード &amp;1 はマスタデータにありません（フィルタは適用されます）</TEXT>
+    </item>
+   </T100_TEXTS>
+  </asx:values>
+ </asx:abap>
+</abapGit>
