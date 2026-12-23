@@ -324,6 +324,16 @@ AT SELECTION-SCREEN OUTPUT.
 * Messages go back in the batch input's format (BDCMSGCOLL), so the log
 * table ZSD_MMS_DOC_LOG and the credit limit update in MESSAGE_LOG work as
 * before: a new customer reports F2 170 with the customer number.
+*
+* 23.12.2026 (CRQ): every second new doctor was refused with "Parameter
+* IV_X_SAVE is ' ' for FM BUPA_CREATE_FROM_DATA. It should be 'A'". The
+* credit limit update in MESSAGE_LOG (CL_UKM_FACADE, remediation of
+* 10.07.2026) works on the business partner of the customer just created
+* and ended in a bare COMMIT WORK: the partner's memory of that unit of
+* work stayed, and the next customer met it. It now commits with
+* BAPI_TRANSACTION_COMMIT (WAIT) and gives the next record a clean start
+* (LCL_DOC_BP=>FRESH_START); a failure of the credit update is said in the
+* job log instead of being swallowed.
 *----------------------------------------------------------------------*
 CLASS lcl_doc_bp DEFINITION FINAL.
   PUBLIC SECTION.
@@ -333,6 +343,13 @@ CLASS lcl_doc_bp DEFINITION FINAL.
     CLASS-METHODS change
       IMPORTING is_doc  TYPE ty_file2
       EXPORTING et_mess TYPE tab_bdcmsgcoll.
+    "! A clean start for the next record after something outside this class
+    "! has worked on a business partner - the credit data of a new customer
+    "! (form MESSAGE_LOG, CL_UKM_FACADE). IV_UNDO: what is not committed is
+    "! rolled back first. Without it the next customer is refused with
+    "! "Parameter IV_X_SAVE is ' ' for FM BUPA_CREATE_FROM_DATA".
+    CLASS-METHODS fresh_start
+      IMPORTING iv_undo TYPE abap_bool DEFAULT abap_false.
   PRIVATE SECTION.
     CONSTANTS: c_ins    TYPE c LENGTH 1 VALUE 'I',
                c_upd    TYPE c LENGTH 1 VALUE 'U',
@@ -1117,6 +1134,14 @@ CLASS lcl_doc_bp IMPLEMENTATION.
       RETURN.
     ENDIF.
     rv = abap_true.
+  ENDMETHOD.
+
+  METHOD fresh_start.
+    IF iv_undo = abap_true.
+      discard( ).
+    ELSE.
+      reset_bp( ).
+    ENDIF.
   ENDMETHOD.
 
   METHOD discard.
@@ -2313,8 +2338,34 @@ FORM message_log USING u_wa_xd01 LIKE wa_xd01.
             lo_account->set_bp_cms_sgm( is_bp_cms_sgm = ls_sgm ).
             lo_bupa_factory->save_all( EXPORTING i_upd_task = abap_true
                                        RECEIVING et_return  = DATA(lt_ukm_return) ).
-            COMMIT WORK.
-          CATCH cx_root.
+            " S/4HANA, 23.12.2026 (CRQ, ZSD_MMS_DOC_LOG): every second new
+            " doctor was refused with "Parameter IV_X_SAVE is ' ' for FM
+            " BUPA_CREATE_FROM_DATA. It should be 'A'". The credit data of
+            " the customer just created are written here, on its business
+            " partner; a bare COMMIT WORK left the partner's memory of that
+            " unit of work in place, and the NEXT customer met it. The
+            " refusal emptied it, so the one after went through - created,
+            " refused, created, refused. Now: commit and wait, then a clean
+            " start for the next record, whatever the outcome.
+            DATA ls_ukm_ret TYPE bapiret2.
+            CLEAR ls_ukm_ret.
+            CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'
+              EXPORTING wait   = abap_true
+              IMPORTING return = ls_ukm_ret.
+            lcl_doc_bp=>fresh_start( ).
+            IF ls_ukm_ret-type CA 'EAX'.
+              DATA(lv_ukm_txt) = |Customer { lwa_mess-msgv1 }: credit limit / risk class not saved - | &&
+                                 |{ ls_ukm_ret-message }|.
+              MESSAGE lv_ukm_txt TYPE 'S'.
+            ENDIF.
+          CATCH cx_root INTO DATA(lx_ukm).
+            " Not swallowed: the customer is created, its credit data are
+            " not - said in the job log, and nothing of the attempt reaches
+            " the next customer.
+            lcl_doc_bp=>fresh_start( iv_undo = abap_true ).
+            DATA(lv_ukm_err) = |Customer { lwa_mess-msgv1 }: credit limit / risk class not set - | &&
+                               |{ lx_ukm->get_text( ) }|.
+            MESSAGE lv_ukm_err TYPE 'S'.
         ENDTRY.
 " Code Remediation changes S4 2025_A Conversion **END OF CHANGE BY ABAP7 10.07.2026 FOR ATC
 

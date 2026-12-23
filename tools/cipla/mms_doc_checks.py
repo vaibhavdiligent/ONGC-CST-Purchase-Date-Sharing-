@@ -180,3 +180,25 @@ need('a mobile number that is on the partner but not as its default one is not r
 need('SAP\'s address memory is not emptied with the partner\'s buffers',
      r"METHOD discard\.(?:(?!ENDMETHOD).)*CALL FUNCTION 'ADDR_MEMORY_CLEAR'\s*\n\s*EXPORTING\s+force\s*= abap_true")
 
+# ---- 23.12.2026 (CRQ, ZSD_MMS_DOC_LOG): every second new doctor refused with "Parameter IV_X_SAVE is ' ' for FM
+# BUPA_CREATE_FROM_DATA. It should be 'A'". The credit limit update of the customer just created (CL_UKM_FACADE)
+# ended in a bare COMMIT WORK and left the partner's memory for the next customer; its errors were swallowed.
+if 'cl_ukm_facade=>create' in SRC:
+    if re.search(r"save_all\([^.]*\)\.\s*\n\s*COMMIT WORK", SRC):
+        fail.append(f'{PROG}: the credit data of a new customer are committed with a bare COMMIT WORK - the business '
+                    'partner keeps its memory and the next customer is refused ("Parameter IV_X_SAVE")')
+    need('after the credit data of a new customer the next record does not get a clean start (BAPI_TRANSACTION_COMMIT '
+         'with WAIT, then LCL_DOC_BP=>FRESH_START)',
+         r"save_all\([^.]*\)\..*?CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'\s*\n\s*EXPORTING wait\s*= abap_true\s*\n\s*"
+         r"IMPORTING return = ls_ukm_ret\.\s*\n\s*lcl_doc_bp=>fresh_start\( \)\.")
+    need('a failed credit update of a new customer is swallowed, or leaves its attempt for the next customer',
+         r"CATCH cx_root INTO DATA\(lx_ukm\)\.\s*\n\s*lcl_doc_bp=>fresh_start\( iv_undo = abap_true \)\..*?"
+         r"MESSAGE lv_ukm_err TYPE 'S'\.")
+    need('a commit of the credit data that did not go through is not said',
+         r"IF ls_ukm_ret-type CA 'EAX'\.\s*\n.*?MESSAGE lv_ukm_txt TYPE 'S'\.")
+    need('FRESH_START does not roll back before it resets, or does not reset',
+         r"METHOD fresh_start\.\s*\n\s*IF iv_undo = abap_true\.\s*\n\s*discard\( \)\.\s*\n\s*ELSE\.\s*\n\s*"
+         r"reset_bp\( \)\.")
+    if re.search(r"CATCH cx_root\.\s*\n\s*ENDTRY\.", SRC):
+        fail.append(f'{PROG}: an exception is caught and nothing is said (CATCH cx_root. ENDTRY.)')
+

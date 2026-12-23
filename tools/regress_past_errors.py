@@ -1263,6 +1263,14 @@ CASES = [
      [('src/zsds_cust_tmpl_download.prog.abap', '      IF lv_sakk IS INITIAL.\n        SELECT SINGLE kkber FROM tvta\n', '      IF 1 = 1.\n        SELECT SINGLE kkber FROM tvta\n')]),
     ('Credit: sales lines of the customer before sent again with the next customer', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
      [('src/zsds_cust_tmpl_download.prog.abap', '    CLEAR: lt_sale, ls_sale, lv_zdone.\n', '')]),
+    ("MMS doctors: every second new doctor refused with 'Parameter IV_X_SAVE is ' ' for FM BUPA_CREATE_FROM_DATA' - credit update leaves the partner's memory (CRQ, 23.12.2026)", 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_doc_upld.prog.abap', "            lcl_doc_bp=>fresh_start( ).\n            IF ls_ukm_ret-type CA 'EAX'.\n", "            IF ls_ukm_ret-type CA 'EAX'.\n")]),
+    ('MMS doctors: credit data of a new customer committed with a bare COMMIT WORK', 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_doc_upld.prog.abap', "            CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'\n              EXPORTING wait   = abap_true\n              IMPORTING return = ls_ukm_ret.\n            lcl_doc_bp=>fresh_start( ).\n", '            COMMIT WORK.\n            lcl_doc_bp=>fresh_start( ).\n')]),
+    ('MMS doctors: failed credit update of a new customer swallowed (CATCH cx_root. ENDTRY.)', 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_doc_upld.prog.abap', "            MESSAGE lv_ukm_err TYPE 'S'.\n", '')]),
+    ("MMS doctors: failed credit update leaves its attempt in the partner's memory for the next customer", 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_doc_upld.prog.abap', '            lcl_doc_bp=>fresh_start( iv_undo = abap_true ).\n', '')]),
 ]
 
 
