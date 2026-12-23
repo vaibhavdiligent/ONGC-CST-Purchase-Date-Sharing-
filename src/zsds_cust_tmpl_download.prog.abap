@@ -8139,8 +8139,15 @@ CLASS lcl_credit IMPLEMENTATION.
     ENDLOOP.
 
     " ---- the company code: payment terms and interest
+    " The payment terms stand in the company code data AND in the sales
+    " data of a customer (BP, FI Customer > Payment Transactions and
+    " Customer > Billing); the sheet has one column, and both are written
+    " (MDM team, 23.12.2026: "payment terms exist in both company data
+    " and sales data ... updated in company data but not in sales data";
+    " there is one sales area under a credit control area).
     DATA lv_zsale TYPE abap_bool.
     CLEAR lv_zsale.
+    lv_zsale = xsdbool( lv_zterm IS NOT INITIAL ).
     IF lv_zterm IS NOT INITIAL OR lv_ind IS NOT INITIAL OR lv_rem = abap_true.
       IF lv_bukrs IS NOT INITIAL.
         DATA ls_comp TYPE cmds_ei_company.
@@ -8170,7 +8177,6 @@ CLASS lcl_credit IMPLEMENTATION.
         " A customer without company code data (ship-to, doctor ...): the
         " payment terms it has are those of its sales area; the interest
         " indicator is a company code field and has no place.
-        lv_zsale = xsdbool( lv_zterm IS NOT INITIAL ).
         IF lv_ind IS NOT INITIAL.
           mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'W' iv_struc = 'KNB1' iv_fld = 'VZSKZ'
                        iv_text = |Interest indicator { lv_ind } not written - the customer is not set up in any | &&
@@ -8189,21 +8195,9 @@ CLASS lcl_credit IMPLEMENTATION.
       ENDIF.
     ENDIF.
 
-    " ---- the sales area: customer group 3, and the payment terms of a
-    " customer that has no company code
+    " ---- the sales area: customer group 3 and the payment terms
     IF lv_kvgr3 IS NOT INITIAL OR lv_zsale = abap_true.
-      IF ls_area-vkorg IS INITIAL.
-        mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'E' iv_struc = 'KNVV'
-                     iv_text = COND string(
-                       WHEN lt_s IS INITIAL
-                       THEN |{ COND string( WHEN lv_zsale = abap_true THEN `Payment terms / customer group 3`
-                                            ELSE `Customer group 3` ) } not written - the customer has neither | &&
-                            |a company code nor a sales area|
-                       ELSE |{ COND string( WHEN lv_zsale = abap_true THEN `Payment terms / customer group 3`
-                                            ELSE `Customer group 3` ) } not written - the customer has sales | &&
-                            |areas { lv_areas }, and { lines( lt_sk ) } of them belong to credit control area | &&
-                            |{ iv_kkber }: the program cannot tell which one is meant| ) ).
-      ELSE.
+      IF ls_area-vkorg IS NOT INITIAL.
         DATA ls_sale TYPE cmds_ei_sales.
         CLEAR ls_sale.
         ls_sale-task           = gc_u.
@@ -8217,12 +8211,40 @@ CLASS lcl_credit IMPLEMENTATION.
         IF lv_zsale = abap_true.
           ls_sale-data-zterm  = lv_zterm.
           ls_sale-datax-zterm = abap_true.
-          mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'I' iv_struc = 'KNVV' iv_fld = 'ZTERM'
-                       iv_text = |The customer is not set up in any company code - payment terms { lv_zterm } | &&
-                                 |are written to its sales area { ls_area-vkorg }/{ ls_area-vtweg }/| &&
-                                 |{ ls_area-spart } (KNVV-ZTERM)| ).
+          mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_vkorg = ls_area-vkorg iv_type = 'I'
+                       iv_struc = 'KNVV' iv_fld = 'ZTERM'
+                       iv_text = |Payment terms { lv_zterm } go to sales area { ls_area-vkorg }/{ ls_area-vtweg }/| &&
+                                 |{ ls_area-spart }| &&
+                                 COND string( WHEN lt_b IS INITIAL
+                                              THEN ` - the customer is not set up in any company code` ) ).
         ENDIF.
         APPEND ls_sale TO ls_cust-sales_data-sales.
+      ELSEIF lt_s IS INITIAL.
+        " No sales area at all: customer group 3 has no place; the payment
+        " terms have the company code, when there is one.
+        IF lv_kvgr3 IS NOT INITIAL.
+          mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'E' iv_struc = 'KNVV' iv_fld = 'KVGR3'
+                       iv_text = |Customer group 3 not written - the customer has no sales area| ).
+        ENDIF.
+        IF lv_zsale = abap_true AND lv_bukrs IS INITIAL.
+          mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'E' iv_struc = 'KNVV' iv_fld = 'ZTERM'
+                       iv_text = |Payment terms { lv_zterm } not written - the customer has neither a company | &&
+                                 |code nor a sales area| ).
+        ELSEIF lv_zsale = abap_true.
+          mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'I' iv_struc = 'KNVV' iv_fld = 'ZTERM'
+                       iv_text = |The customer has no sales area - the payment terms are written to the company | &&
+                                 |code only| ).
+        ENDIF.
+      ELSE.
+        " Several sales areas and the credit control area does not single
+        " one out: none is guessed. The company code part still goes.
+        mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'E' iv_struc = 'KNVV'
+                     iv_text = |{ COND string( WHEN lv_zsale = abap_true AND lv_kvgr3 IS NOT INITIAL
+                                               THEN `Payment terms / customer group 3`
+                                               WHEN lv_zsale = abap_true THEN `Payment terms`
+                                               ELSE `Customer group 3` ) } not written to the sales data - the | &&
+                               |customer has sales areas { lv_areas }, and { lines( lt_sk ) } of them belong to | &&
+                               |credit control area { iv_kkber }: the program cannot tell which one is meant| ).
       ENDIF.
     ENDIF.
     " What went where, for the result list.

@@ -68,16 +68,23 @@ need('the sales area of one row of the loop is judged with the credit control ar
      r"CLEAR: lv_sakk, lv_sabk\.")
 need('between two company codes of the customer one is taken without the credit control area deciding it',
      r"ELSE\.\s*\n\s*mo_log->add\([^.]*iv_type = 'E'[^.]*\n[^.]*the customer is in company codes")
-need('a customer without company code loses the payment terms of the file - they belong to its sales area',
-     r"ELSEIF lt_b IS INITIAL\.(?:(?!ENDIF).)*lv_zsale = xsdbool\( lv_zterm IS NOT INITIAL \)\.")
+# 23.12.2026 (CRS, customer 147357): "payment terms exist in both company data and sales data ... updated in
+# company data but not in sales data" - Z175 in company code 1000, Z172 left in the sales area. Both are written;
+# finance confirmed one sales area under a credit control area.
+need('the payment terms of the sheet are written to the company code only - the sales data keep the old terms',
+     r"CLEAR lv_zsale\.\s*\n\s*lv_zsale = xsdbool\( lv_zterm IS NOT INITIAL \)\.\s*\n\s*"
+     r"IF lv_zterm IS NOT INITIAL OR lv_ind IS NOT INITIAL OR lv_rem = abap_true\.")
 need('payment terms written to the sales area are not said in the result list',
      r"IF lv_zsale = abap_true\.\s*\n\s*ls_sale-data-zterm\s*= lv_zterm\.\s*\n\s*ls_sale-datax-zterm = abap_true\.\s*\n"
      r"\s*mo_log->add\(")
-need('payment terms go to the sales area although the customer has a company code',
-     r"lv_zsale = xsdbool\( lv_zterm IS NOT INITIAL \)")
 if len(re.findall(r'^\s*lv_zsale\s*=', PM, re.M)) != 1:
-    fail.append('LV_ZSALE is set in more than one place - the sales area\'s payment terms are for a customer without '
-                'company code only')
+    fail.append('LV_ZSALE is set in more than one place')
+need('a customer with several sales areas gets its payment terms / customer group 3 in one that is guessed',
+     r"ELSEIF lt_s IS INITIAL\..*?ELSE\.\s*\n(?:\s*\"[^\n]*\n)*\s*mo_log->add\([^.]*iv_type = 'E'[^.]*\n[^.]*"
+     r"not written to the sales data")
+need('a customer without a sales area is refused its payment terms although the company code takes them',
+     r"IF lv_zsale = abap_true AND lv_bukrs IS INITIAL\.\s*\n\s*mo_log->add\([^.]*iv_type = 'E'.*?"
+     r"ELSEIF lv_zsale = abap_true\.\s*\n\s*mo_log->add\([^.]*iv_type = 'I'")
 need('customer group 3 is written to a sales area chosen between several without the credit control area deciding',
      r"IF lines\( lt_s \) = 1\.\s*\n\s*ls_area = lt_s\[ 1 \]\.\s*\n\s*ELSEIF lines\( lt_sk \) = 1\.\s*\n\s*"
      r"ls_area = lt_sk\[ 1 \]\.")
