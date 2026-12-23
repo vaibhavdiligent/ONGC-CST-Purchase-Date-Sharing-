@@ -72,4 +72,4 @@ Record:
 
 ## Result file
 
-A table with columns Step | Result | Note for Z0–Z5, followed by the recorded values.
+A table with columns Step | Result | Note for Z0–Z6, followed by the recorded values.
