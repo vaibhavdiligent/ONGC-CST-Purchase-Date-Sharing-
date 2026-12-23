@@ -110,6 +110,24 @@
      <MSGNR>016</MSGNR>
      <TEXT>Run log has no entries</TEXT>
     </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>017</MSGNR>
+     <TEXT>RPP channel &amp;1 has no master data entry - filter is still applied</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>018</MSGNR>
+     <TEXT>RPP category &amp;1 has no master data entry - filter is still applied</TEXT>
+    </T100>
+    <T100>
+     <SPRSL>E</SPRSL>
+     <ARBGB>/CCBJI/MC_SUPFEE</ARBGB>
+     <MSGNR>019</MSGNR>
+     <TEXT>Bottler account code &amp;1 has no master data entry - filter still applied</TEXT>
+    </T100>
    </T100>
    <I18N_LANGS>
     <item>J</item>
@@ -199,6 +217,21 @@
      <SPRSL>J</SPRSL>
      <MSGNR>016</MSGNR>
      <TEXT>実行ログにエントリはありません</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>017</MSGNR>
+     <TEXT>RPPチャネル &amp;1 はマスタデータにありません（フィルタは適用されます）</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>018</MSGNR>
+     <TEXT>RPPカテゴリ &amp;1 はマスタデータにありません（フィルタは適用されます）</TEXT>
+    </item>
+    <item>
+     <SPRSL>J</SPRSL>
+     <MSGNR>019</MSGNR>
+     <TEXT>ボトラーアカウントコード &amp;1 はマスタデータにありません（フィルタは適用されます）</TEXT>
     </item>
    </T100_TEXTS>
   </asx:values>

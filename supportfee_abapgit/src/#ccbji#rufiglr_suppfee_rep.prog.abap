@@ -212,7 +212,9 @@ CLASS lcl_app IMPLEMENTATION.
       MESSAGE e015.
     ENDIF.
 
-    " Single values entered must exist
+    " Single values entered: G/L account must be in the mapping table (error);
+    " channel, bottler account and RPP category are checked against master
+    " data, which is incomplete, so an unknown value is only a notice
     LOOP AT s_racct ASSIGNING FIELD-SYMBOL(<ls_racct>) WHERE sign = 'I' AND option = 'EQ'.
       SELECT SINGLE @abap_true FROM /ccbji/t_map_gl
         WHERE ref_gl_account = @<ls_racct>-low
@@ -229,7 +231,9 @@ CLASS lcl_app IMPLEMENTATION.
           AND domvalue_l = @<ls_channl>-low
         INTO @lv_exists.
       IF sy-subrc <> 0.
-        MESSAGE e009 WITH <ls_channl>-low.
+        " Master data is not complete (e.g. channel 999 is posted but not a
+        " domain value): notice only, the filter is still applied
+        MESSAGE s017 WITH <ls_channl>-low DISPLAY LIKE 'W'.
       ENDIF.
     ENDLOOP.
 
@@ -238,7 +242,7 @@ CLASS lcl_app IMPLEMENTATION.
         WHERE zkzbotacct = @<ls_bac>-low
         INTO @lv_exists.
       IF sy-subrc <> 0.
-        MESSAGE e010 WITH <ls_bac>-low.
+        MESSAGE s019 WITH <ls_bac>-low DISPLAY LIKE 'W'.
       ENDIF.
     ENDLOOP.
 
@@ -247,7 +251,7 @@ CLASS lcl_app IMPLEMENTATION.
         WHERE /ccej/rppcat = @<ls_rppcat>-low
         INTO @lv_exists.
       IF sy-subrc <> 0.
-        MESSAGE e011 WITH <ls_rppcat>-low.
+        MESSAGE s018 WITH <ls_rppcat>-low DISPLAY LIKE 'W'.
       ENDIF.
     ENDLOOP.
   ENDMETHOD.
@@ -920,7 +924,7 @@ CLASS lcl_app IMPLEMENTATION.
 
   METHOD fit_columns.
     " Width of each shown column: the widest of its heading and its values
-    " (Japanese characters count double), at most 50; amounts 15. Empty text
+    " (Japanese characters count double), at most 50; amounts 18. Empty text
     " columns stay as narrow as their heading
     DATA lv_width TYPE i.
     FIELD-SYMBOLS: <ls_row>   TYPE any,
@@ -934,7 +938,7 @@ CLASS lcl_app IMPLEMENTATION.
       ENDIF.
       lv_width = cl_abap_list_utilities=>dynamic_output_length( lo_column->get_long_text( ) ).
       IF lo_column->get_ddic_inttype( ) = 'P'.
-        lv_width = nmax( val1 = lv_width val2 = 15 ).
+        lv_width = nmax( val1 = lv_width val2 = 18 ).   " room for the totals row
       ELSEIF CONV i( lo_column->get_output_length( ) ) > lv_width.
         " The field can be wider than its heading: measure the values
         LOOP AT it_data ASSIGNING <ls_row>.

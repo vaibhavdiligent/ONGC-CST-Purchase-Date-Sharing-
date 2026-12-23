@@ -105,6 +105,9 @@ Not translated on purpose: the calculation rule values (FI-GL, FI-GL-CC, COPA-GL
 | 014 | TVARVC &1 not maintained - default document types used | TVARVC &1 が未保守のため、既定の伝票タイプを使用します |
 | 015 | Maximum records must be greater than zero | 最大件数には0より大きい値を指定してください |
 | 016 | Run log has no entries | 実行ログにエントリはありません |
+| 017 | RPP channel &1 has no master data entry - filter is still applied | RPPチャネル &1 はマスタデータにありません（フィルタは適用されます） |
+| 018 | RPP category &1 has no master data entry - filter is still applied | RPPカテゴリ &1 はマスタデータにありません（フィルタは適用されます） |
+| 019 | Bottler account code &1 has no master data entry - filter still applied | ボトラーアカウントコード &1 はマスタデータにありません（フィルタは適用されます） |
 
 ## Dictionary and transaction
 

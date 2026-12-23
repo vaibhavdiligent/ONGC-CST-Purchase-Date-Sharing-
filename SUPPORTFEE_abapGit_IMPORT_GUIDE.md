@@ -15,7 +15,7 @@ Design: `TSD_CCBJI_SupportFee_S4HANA.md` v1.6. Scope: **reporting only** (Lift p
 | `/CCBJI/S_SUPFEE_RESULT` | Structure | Summary / Detail line (51 fields, as BW `ZSRTR_RESULT`) |
 | `/CCBJI/S_SUPFEE_MONTH` | Structure | Monthly report line (as BW `ZSRTR_MONTHRES`) |
 | `/CCBJI/S_SUPFEE_AUDIT` | Structure | JC audit report line (as BW `ZSRTR_AUDITRES`) |
-| `/CCBJI/MC_SUPFEE` | Message class | Messages 000–016 |
+| `/CCBJI/MC_SUPFEE` | Message class | Messages 000–019 |
 | `/CCBJI/CL_SUPFEE_DATA` | Class (AMDP) | Database procedures `GET_DATA` and `CALC_RATES`, with ABAP Unit tests |
 | `/CCBJI/RUFIGLR_SUPPFEE_REP` | Program | Main report (one program, no includes): selection screen, local class `LCL_APP` (logic, texts, ALV), text symbols and selection texts |
 | `/CCBJI/SUPPFEE_REP` | Transaction | Starts the report |
@@ -59,7 +59,7 @@ MARA, KNA1, T001, TKA02, TCURX, T003, TVARVC, SKAT, CEPCT, DD07T.
 
 The ZIP contains Japanese translations (language J) for:
 * the program title, text symbols (ALV headings, run log) and selection texts;
-* messages 000–016;
+* messages 000–019;
 * the transaction text;
 * the data element, the domain and the three structure descriptions.
 
@@ -84,6 +84,7 @@ The SQLScript in `/CCBJI/CL_SUPFEE_DATA` is checked by the system only at activa
 * **Calculation** runs in HANA in one statement per run (`/CCBJI/CL_SUPFEE_DATA=>GET_DATA`); only the result is sent to the program.
 * **Detail** is limited by *Maximum records* (default 20,000); totals are never cut. Message 007 shows "n of m rows".
 * **Run log** (checkbox, default on): popup with GH documents without original, segments with several CE4JP00 rows, accounts without mapping row or without flow assignment. The popup appears only when there are entries; otherwise the status bar shows message 016 *Run log has no entries*.
+* **Filters on RPP channel, RPP category, bottler account**: a value without master data (for example channel 999) gives notice 017 / 018 / 019, and the filter is still applied. Only a G/L account outside the mapping table is refused (005).
 * **Languages**: English and Japanese. Program texts, selection texts, ALV headings, messages and the transaction text follow the logon language (see below).
 * **FI document**: click on the document number (Detail, Audit) opens FB03.
 * **Authorization**: `F_BKPF_BUK`, activity 03, for the company code.
