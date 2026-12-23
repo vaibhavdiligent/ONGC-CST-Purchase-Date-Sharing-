@@ -38,7 +38,11 @@ reference" do. This audit holds, in tools/ccej/bp_maint/*.abap:
     new sales area / company code cannot be added without it;
   - a new sales area without COPY_FROM and without data is not posted, but
     SAP's check is asked - VALIDATE_SINGLE only, buffers discarded - and
-    its required fields are listed as the columns to add.
+    its required fields are listed as the columns to add;
+  - sales office, sales group and delivering plant hang on organisational
+    units: the change download gives their columns, and a copied one that
+    is not assigned to the new sales area is an error on the row that names
+    the column and what is assigned - before SAP refuses the record.
 
     python3 tools/ccej/audit_copy_area.py
 """
@@ -200,6 +204,53 @@ need('PROBE keeps the request or the messages of the record before', PR,
 need('"Mandatory partner role is missing" [CMD_API 100] comes without what to do', body('hint'),
      r"WHEN is_ret-id = 'CMD_API' AND is_ret-number = '100'\s*\n\s*THEN ` - a new sales area needs its mandatory "
      r"partner functions")
+
+# ---- 23.12.2026 (M4R, first test of COPY_FROM, sales area 0801 -> 0803): "SAP: Office 2140 is not defined for
+# sales area 0803 Z1 Z0 [F2 712]" and "Sales Group, Sales Office: Plausibility check failed [CVI_API 007]". Sales
+# office, sales group and delivering plant hang on organisational units; "we need to have the feasibility to
+# change in template".
+CAT = open(os.path.join(P, '30_cat.abap'), encoding='utf-8').read()
+AF = body('area_fit')
+need('the fields that hang on an organisational unit are not named in one place (LCL_CAT=>ORG_FIELDS)', CAT,
+     r"METHOD org_fields\.\s*\n\s*IF gc_side = 'C'\.\s*\n\s*rt = VALUE #\( \( `KNVV-VKBUR` \) \( `KNVV-VKGRP` \) "
+     r"\( `KNVV-VWERK` \) \)\.")
+need('the change download does not give the columns of sales office, sales group and delivering plant next to the '
+     'sales area keys - the user cannot give the new ones', DL,
+     r"IF gc_side = 'C' AND p_chg = abap_true AND line_exists\( lt_fld\[ key = abap_true grp = 'SALE' \] \)\.\s*\n\s*"
+     r"LOOP AT lcl_cat=>org_fields\( \) INTO DATA\(lv_orgf\)\.\s*\n\s*DATA\(ls_orgf\) = lcl_cat=>by_name\( lv_orgf \)\."
+     r"\s*\n\s*IF ls_orgf-name IS NOT INITIAL AND NOT line_exists\( lt_fld\[ name = ls_orgf-name \] \)\.\s*\n\s*"
+     r"APPEND ls_orgf TO lt_fld\.")
+if DL.find('LOOP AT lcl_cat=>org_fields( )') > DL.find('" ---- headings') > 0:
+    fail.append('the download adds the three columns after the headings are built - they would not be in the file')
+need('a copied value is not marked as copied - it cannot be told from one the file gives', CA,
+     r"fld = ls_f new = lr_v\s*\n\s*copied = abap_true")
+need('what was copied is not held against the new sales area (AREA_FIT not called after the fields are copied)', CA,
+     r"lv_nf = lv_nf \+ 1\.\s*\n\s*ENDLOOP\.\s*\n(?:\s*\"[^\n]*\n)*\s*area_fit\( EXPORTING iv_row = ls_r-row "
+     r"iv_new = lv_new iv_ref = lv_ref\s*\n\s*CHANGING  cs_obj = cs_obj \)\.")
+need('AREA_FIT does not read what is assigned to the new sales area (TVKBZ, TVKWZ, TVBVK)', AF,
+     r"SELECT vkbur FROM tvkbz\s*\n\s*WHERE vkorg = @lv_vkorg AND vtweg = @lv_vtweg AND spart = @lv_spart.*?"
+     r"SELECT werks FROM tvkwz\s*\n\s*WHERE vkorg = @lv_vkorg AND vtweg = @lv_vtweg.*?"
+     r"SELECT vkgrp FROM tvbvk WHERE vkbur = @lv_off")
+need('AREA_FIT judges values the file gives - those are SAP\'s to judge; or it judges nothing', AF,
+     r"LOOP AT cs_obj-chg INTO DATA\(ls_c\) WHERE grp = 'SALE' AND key = iv_new AND copied = abap_true\.")
+need('a copied value that does not fit the new sales area does not stop the record', AF,
+     r"IF lv_fits = abap_true\.\s*\n\s*CONTINUE\.\s*\n\s*ENDIF\..*?iv_type = 'E'.*?cs_obj-err = abap_true\.")
+need('the line for a copied value that does not fit does not name the column and what is assigned', AF,
+     r"\|Give the value for \{ lv_newx \} in column \{ ls_c-fld-name \} \(assigned: \{ lv_list \}\), or \{ gc_wipe \} "
+     r"to leave it empty\|")
+need('a copied sales group passes although the copied sales office does not fit the new sales area', AF,
+     r"lv_fits = xsdbool\( lv_offok = abap_true AND line_exists\( lt_grp\[ table_line = CONV vkgrp\( lv_val \) \] \) \)\.")
+need('AREA_FIT keeps the verdict or the list of the field before', AF,
+     r"CLEAR: lv_fits, lv_list, lv_chk, lv_n\.")
+need('a key longer than its field is put into the comparison with the table', AF,
+     r"IF strlen\( lv_k1 \) > 4 OR strlen\( lv_k2 \) > 2 OR strlen\( lv_k3 \) > 2\.\s*\n\s*RETURN\.")
+if re.search(r'^\s*(INSERT|UPDATE|MODIFY|DELETE)\s+(tvkbz|tvbvk|tvkwz)\b', AF, re.I | re.M):
+    fail.append('AREA_FIT writes a customizing table')
+need('"Office ... is not defined for sales area" [F2 712] comes without the column to correct', body('hint'),
+     r"WHEN is_ret-id = 'F2' AND is_ret-number = '712'\s*\n\s*THEN ` - give a sales office that is assigned to this "
+     r"sales area in column KNVV-VKBUR`")
+need('"Sales Group, Sales Office: Plausibility check failed" [CVI_API 007] comes without the columns to check',
+     body('hint'), r"WHEN is_ret-id = 'CVI_API' AND is_ret-number = '007'\s*\n\s*THEN ` - the sales group has to belong")
 
 # no table of SAP is written for the copy: it goes the way of every other value
 if re.search(r'^\s*(INSERT|UPDATE|MODIFY)\s+(knvv|knvp|lfm1|wyt3)\b', CA, re.I | re.M):

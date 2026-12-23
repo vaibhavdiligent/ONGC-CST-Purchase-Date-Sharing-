@@ -94,6 +94,10 @@ KNOWN = {
     # transaction OVFL, maintenance view V_TVTA_KKB on TVTA - SAP Community threads read 22.12.2026):
     # where the credit segment of a customer row without company code data comes from
     'TVTA',
+    # ... and what a sales office, a sales group and a delivering plant are assigned to (se80.co.uk and leanx.eu
+    # table pages for TVKBZ and TVBVK, SAP note on "missing entry in TVKWZ", read 23.12.2026; CCBJI named the
+    # three tables with their customizing transactions OVXM, OVXJ, OVX6) - CCBJI customer program, AREA_FIT
+    'TVKBZ', 'TVBVK', 'TVKWZ',
     # dictionary metadata and text IDs read by the CCEJ dynamic programs
     'DD05S', 'DD07L', 'TTXID', 'TTXIT',
     # Cipla's own

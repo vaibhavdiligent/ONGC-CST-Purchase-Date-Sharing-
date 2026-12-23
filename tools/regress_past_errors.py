@@ -1080,7 +1080,7 @@ CASES = [
     ('HONC change: "added as default mobile" written to the log without reading the entry again', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py', [('src/zfi_vend_honc.prog.abap', "    IF lv_done = abap_true AND lv_r3now = '3'.\n", '    IF lv_done = abap_true.\n')]),
     # ---- CCBJI, 17.12.2026: the version on the selection screen ----
     ('CCBJI: selection screen does not show the program version - a fault of the version before reported as "still not resolved" (M4R, 17.12.2026)', 'tools/ccej/bp_maint/70_main.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/70_main.abap', '    cm_ver = lv_ver.\n', '')]),
-    ('CCBJI: program changed, version on the selection screen still that of the version before', 'tools/ccej/bp_maint/10_head.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/10_head.abap', "CONSTANTS gc_version TYPE string VALUE '22.12.2026'.\n", "CONSTANTS gc_version TYPE string VALUE '17.12.2026'.\n")]),
+    ('CCBJI: program changed, version on the selection screen still that of the version before', 'tools/ccej/bp_maint/10_head.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/10_head.abap', "CONSTANTS gc_version TYPE string VALUE '23.12.2026'.\n", "CONSTANTS gc_version TYPE string VALUE '22.12.2026'.\n")]),
     # ---- Cipla, 18.12.2026: General data change - numbers of a partner that has a default (AM 605) ----
     ('General data change: default taken from the entry that has it and given to a new number - AM 605 "Assignment of usage AD_MBDEFAU ... not unique", row refused (BP 1000669723, 17.12.2026)', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_general_data.py', [('src/zsds_cust_tmpl_download.prog.abap', '    IF lv_empty = abap_true.\n      LOOP AT lt_plan ASSIGNING FIELD-SYMBOL(<ls_o>) WHERE mob = abap_false.\n', '    IF lv_k >= 0.\n      LOOP AT lt_plan ASSIGNING FIELD-SYMBOL(<ls_o>) WHERE mob = abap_false.\n')]),
     ('General data change: number that stood in the default entry lost when "Mobile no 1" takes its place', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_general_data.py', [('src/zsds_cust_tmpl_download.prog.abap', '        APPEND VALUE #( val = lv_old mob = ls_w-mob new = abap_true kept = abap_true\n                        r3  = COND #( WHEN ls_w-mob = abap_true THEN gc_mob ) ) TO lt_plan.\n      ELSE.\n        " The first number of its kind.\n', '      ELSE.\n        " The first number of its kind.\n')]),
@@ -1199,6 +1199,20 @@ CASES = [
      [('src/zsds_cust_tmpl_download.prog.abap', '      IF cv_sgmnt IS NOT INITIAL.\n        cv_how = |credit control area { iv_kkber } of { iv_from }|.\n        RETURN.\n      ENDIF.\n', '      cv_how = |credit control area { iv_kkber } of { iv_from }|.\n      RETURN.\n')]),
     ('Credit view: view created without a limit does not say why no credit segment was found', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_view.py',
      [('src/zsds_cust_tmpl_download.prog.abap', 'WITHOUT a credit limit - no credit segment found: { lv_nosg }. Enter the limit | &&', 'without a credit limit. Enter the limit | &&')]),
+    ("CCBJI extend: sales office of the old sales organization copied to the new sales area - 'Office 2140 is not defined for sales area 0803 Z1 Z0' [F2 712] (M4R, 23.12.2026)", 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_copy_area.py',
+     [('tools/ccej/bp_maint/60_ul.abap', '      area_fit( EXPORTING iv_row = ls_r-row iv_new = lv_new iv_ref = lv_ref\n                CHANGING  cs_obj = cs_obj ).\n', '')]),
+    ('CCBJI extend: change download without the columns of sales office, sales group and delivering plant', 'tools/ccej/bp_maint/50_dl.abap', 'ccej/audit_copy_area.py',
+     [('tools/ccej/bp_maint/50_dl.abap', '        IF ls_orgf-name IS NOT INITIAL AND NOT line_exists( lt_fld[ name = ls_orgf-name ] ).\n          APPEND ls_orgf TO lt_fld.\n        ENDIF.\n', '')]),
+    ('CCBJI extend: copied sales group passes although the copied sales office does not fit', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_copy_area.py',
+     [('tools/ccej/bp_maint/60_ul.abap', '          lv_fits = xsdbool( lv_offok = abap_true AND line_exists( lt_grp[ table_line = CONV vkgrp( lv_val ) ] ) ).\n', '          lv_fits = abap_true.\n')]),
+    ('CCBJI extend: a value the file gives for the new sales area judged by the program instead of SAP', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_copy_area.py',
+     [('tools/ccej/bp_maint/60_ul.abap', "    LOOP AT cs_obj-chg INTO DATA(ls_c) WHERE grp = 'SALE' AND key = iv_new AND copied = abap_true.\n", "    LOOP AT cs_obj-chg INTO DATA(ls_c) WHERE grp = 'SALE' AND key = iv_new.\n")]),
+    ('CCBJI extend: copied value that does not fit the new sales area does not stop the record', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_copy_area.py',
+     [('tools/ccej/bp_maint/60_ul.abap', '                              ELSE |Give the value for { lv_newx } in column { ls_c-fld-name } (assigned: { lv_list }), or { gc_wipe } to leave it empty| ) ).\n      cs_obj-err = abap_true.\n', '                              ELSE |Give the value for { lv_newx } in column { ls_c-fld-name } (assigned: { lv_list }), or { gc_wipe } to leave it empty| ) ).\n')]),
+    ('CCBJI extend: verdict of the field before used for the next copied field', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_copy_area.py',
+     [('tools/ccej/bp_maint/60_ul.abap', '      CLEAR: lv_fits, lv_list, lv_chk, lv_n.\n', '')]),
+    ("CCBJI extend: 'Office ... is not defined for sales area' [F2 712] shown without the column to correct", 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_copy_area.py',
+     [('tools/ccej/bp_maint/60_ul.abap', "      WHEN is_ret-id = 'F2' AND is_ret-number = '712'\n", "      WHEN is_ret-id = 'F2' AND is_ret-number = '999'\n")]),
 ]
 
 

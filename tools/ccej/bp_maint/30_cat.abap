@@ -51,6 +51,12 @@ CLASS lcl_cat DEFINITION FINAL.
       RETURNING VALUE(rv) TYPE abap_bool.
     " The heading of a partner function's partner number.
     CLASS-METHODS partner_name RETURNING VALUE(rv) TYPE string.
+    "! The fields of a customer's sales area that hang on an organisational
+    "! unit: the sales office is assigned to the sales area (TVKBZ), the
+    "! sales group to the sales office (TVBVK), the delivering plant to
+    "! sales organization and distribution channel (TVKWZ). None for a
+    "! supplier.
+    CLASS-METHODS org_fields RETURNING VALUE(rt) TYPE string_table.
     " The headings that identify an entry of a group: its parent's keys
     " and its own (the number column is not included).
     CLASS-METHODS key_names
@@ -230,6 +236,12 @@ CLASS lcl_cat IMPLEMENTATION.
 
   METHOD num_name.
     rv = COND #( WHEN gc_side = 'C' THEN `KNA1-KUNNR` ELSE `LFA1-LIFNR` ).
+  ENDMETHOD.
+
+  METHOD org_fields.
+    IF gc_side = 'C'.
+      rt = VALUE #( ( `KNVV-VKBUR` ) ( `KNVV-VKGRP` ) ( `KNVV-VWERK` ) ).
+    ENDIF.
   ENDMETHOD.
 
   METHOD partner_name.

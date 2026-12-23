@@ -157,7 +157,13 @@
 *&     itself stays; texts are not copied. The change download writes
 *&     the column itself, as the last one, with the row's own sales area
 *&     in it: the user overwrites the key columns with the new sales area
-*&     and uploads the file. CCBJI uploaded a file of
+*&     and uploads the file. Sales office, sales group and delivering
+*&     plant hang on organisational units (TVKBZ, TVBVK, TVKWZ): the
+*&     download adds their three columns to such a file, and a copied one
+*&     that is not assigned to the new sales area is said on the row with
+*&     the column to give the new value in and what is assigned there
+*&     (23.12.2026; M4R: "Office 2140 is not defined for sales area 0803
+*&     Z1 Z0" [F2 712]). CCBJI uploaded a file of
 *&     customer and sales area only, to extend three customers, and was
 *&     told "The file has key columns only" - that message now says how a
 *&     sales area is added, and a new one a row gives no data for is
@@ -391,7 +397,7 @@ TYPES: BEGIN OF ty_log,
 " to the program (see the notes in the header), with /2, /3 ... for a
 " further change on that day. tools/ccej/audit_bp_lessons.py holds it to
 " the newest date of those notes.
-CONSTANTS gc_version TYPE string VALUE '22.12.2026'.
+CONSTANTS gc_version TYPE string VALUE '23.12.2026'.
 
 CONSTANTS:
   " An empty cell leaves the field as it is - in every file. A cell

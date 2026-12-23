@@ -484,6 +484,23 @@ CLASS lcl_dl IMPLEMENTATION.
       RETURN.
     ENDIF.
 
+    " ---- a change file with the keys of the sales area also gets the
+    " three fields that hang on an organisational unit: sales office
+    " (assigned to the sales area), sales group (to the sales office) and
+    " delivering plant (to sales organization and distribution channel).
+    " Copied to a sales area of another sales organization they do not fit;
+    " the user gives the new ones in these columns (CCBJI, M4R, 23.12.2026:
+    " "Office 2140 is not defined for sales area 0803 Z1 Z0" - "we need to
+    " have the feasibility to change in template").
+    IF gc_side = 'C' AND p_chg = abap_true AND line_exists( lt_fld[ key = abap_true grp = 'SALE' ] ).
+      LOOP AT lcl_cat=>org_fields( ) INTO DATA(lv_orgf).
+        DATA(ls_orgf) = lcl_cat=>by_name( lv_orgf ).
+        IF ls_orgf-name IS NOT INITIAL AND NOT line_exists( lt_fld[ name = ls_orgf-name ] ).
+          APPEND ls_orgf TO lt_fld.
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
+
     " ---- headings
     DATA lt_head TYPE tt_cell.
     DATA(lv_num) = lcl_cat=>num_name( ).

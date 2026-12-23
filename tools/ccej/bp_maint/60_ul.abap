@@ -26,6 +26,9 @@ CLASS lcl_ul DEFINITION FINAL.
              oldx  TYPE string,
              newx  TYPE string,
              clear TYPE abap_bool,
+             " taken from the sales area / purchasing organisation the row
+             " copies from (COPY_AREA), not given by the file
+             copied TYPE abap_bool,
            END OF ty_chg,
            tt_chg TYPE STANDARD TABLE OF ty_chg WITH EMPTY KEY.
     " One company code, sales area or repeating entry the record touches.
@@ -240,6 +243,17 @@ CLASS lcl_ul DEFINITION FINAL.
     "! copied to one the record has already, and one that is not there to
     "! copy from leaves the record with an error.
     CLASS-METHODS copy_area CHANGING cs_obj TYPE ty_obj.
+    "! A sales office, sales group or delivering plant copied to a new
+    "! sales area that is not assigned there (TVKBZ, TVBVK, TVKWZ): said on
+    "! the row with the column to give the new value in and what is
+    "! assigned, before SAP refuses the record for it ("Office ... is not
+    "! defined for sales area ..." [F2 712]). Copied values only - what the
+    "! file gives itself is SAP's to judge.
+    CLASS-METHODS area_fit
+      IMPORTING iv_row TYPE i
+                iv_new TYPE string
+                iv_ref TYPE string
+      CHANGING  cs_obj TYPE ty_obj.
     CLASS-METHODS validate CHANGING cs_obj TYPE ty_obj.
     "! What a new record, or a company code new to a record, cannot be
     "! saved without - said here with row and column, before SAP refuses
@@ -2538,6 +2552,7 @@ CLASS lcl_ul IMPLEMENTATION.
           CONTINUE.
         ENDIF.
         add_chg( EXPORTING is_chg = VALUE #( row = ls_r-row grp = lv_ag key = lv_new fld = ls_f new = lr_v
+                                             copied = abap_true
                                              newx = lcl_val=>amount_ext(
                                                       is_f = ls_f iv_val = <lv_v>
                                                       iv_waers = mo_db->currency( is_f = ls_f iv_num = cs_obj-num
@@ -2545,6 +2560,10 @@ CLASS lcl_ul IMPLEMENTATION.
                  CHANGING  cs_obj = cs_obj ).
         lv_nf = lv_nf + 1.
       ENDLOOP.
+      " What was copied and hangs on an organisational unit has to fit the
+      " new sales area.
+      area_fit( EXPORTING iv_row = ls_r-row iv_new = lv_new iv_ref = lv_ref
+                CHANGING  cs_obj = cs_obj ).
 
       " ---- its partner functions: SAP's interface does not add the
       " mandatory ones itself (CMD_API 100 "Mandatory partner role is
@@ -2586,6 +2605,112 @@ CLASS lcl_ul IMPLEMENTATION.
                             |A value that does not fit the new { lv_what } is named below. | &&
                             |Give the right one in a column of its own| ).
       CLEAR: ls_fake, lt_part, lv_from, lv_ref, lv_new, lv_refx, lv_newx, lv_have, lv_nf, lv_np.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD area_fit.
+    IF gc_side <> 'C'.
+      RETURN.
+    ENDIF.
+    DATA: lv_vkorg TYPE vkorg,
+          lv_vtweg TYPE vtweg,
+          lv_spart TYPE spart,
+          lv_off   TYPE vkbur,
+          lv_offc  TYPE abap_bool,
+          lv_offok TYPE abap_bool.
+    CLEAR: lv_vkorg, lv_vtweg, lv_spart, lv_off, lv_offc, lv_offok.
+    SPLIT iv_new AT `|` INTO DATA(lv_k1) DATA(lv_k2) DATA(lv_k3).
+    " A key that is longer than its field names no sales area SAP has:
+    " COMPARE and SAP say so; nothing to look up here.
+    IF strlen( lv_k1 ) > 4 OR strlen( lv_k2 ) > 2 OR strlen( lv_k3 ) > 2.
+      RETURN.
+    ENDIF.
+    lv_vkorg = lv_k1.
+    lv_vtweg = lv_k2.
+    lv_spart = lv_k3.
+    DATA(lv_newx) = replace( val = iv_new sub = `|` with = `/` occ = 0 ).
+    DATA(lv_refx) = replace( val = iv_ref sub = `|` with = `/` occ = 0 ).
+
+    " ---- what is assigned to the new sales area
+    DATA lt_off TYPE STANDARD TABLE OF vkbur WITH EMPTY KEY.
+    DATA lt_grp TYPE STANDARD TABLE OF vkgrp WITH EMPTY KEY.
+    DATA lt_wrk TYPE STANDARD TABLE OF werks_d WITH EMPTY KEY.
+    CLEAR: lt_off, lt_grp, lt_wrk.
+    SELECT vkbur FROM tvkbz
+      WHERE vkorg = @lv_vkorg AND vtweg = @lv_vtweg AND spart = @lv_spart
+      ORDER BY vkbur INTO TABLE @lt_off.
+    SELECT werks FROM tvkwz
+      WHERE vkorg = @lv_vkorg AND vtweg = @lv_vtweg
+      ORDER BY werks INTO TABLE @lt_wrk.
+
+    " ---- the sales office the new sales area will have: the file's or
+    " the copied one. The sales group hangs on it.
+    LOOP AT cs_obj-chg INTO DATA(ls_o) WHERE grp = 'SALE' AND key = iv_new AND clear = abap_false.
+      IF ls_o-fld-fld <> 'VKBUR'.
+        CONTINUE.
+      ENDIF.
+      ASSIGN ls_o-new->* TO FIELD-SYMBOL(<lv_o>).
+      IF strlen( condense( CONV string( <lv_o> ) ) ) <= 4.
+        lv_off = <lv_o>.
+      ENDIF.
+      lv_offc = ls_o-copied.
+    ENDLOOP.
+    " A copied office fits when it is assigned to the new sales area; one
+    " the file gives is SAP's to judge and taken as it is.
+    lv_offok = xsdbool( lv_offc = abap_false OR line_exists( lt_off[ table_line = lv_off ] ) ).
+    IF lv_off IS NOT INITIAL AND lv_offok = abap_true.
+      SELECT vkgrp FROM tvbvk WHERE vkbur = @lv_off ORDER BY vkgrp INTO TABLE @lt_grp.
+    ENDIF.
+
+    LOOP AT cs_obj-chg INTO DATA(ls_c) WHERE grp = 'SALE' AND key = iv_new AND copied = abap_true.
+      DATA: lv_fits TYPE abap_bool,
+            lv_list TYPE string,
+            lv_chk  TYPE string,
+            lv_n    TYPE i.
+      CLEAR: lv_fits, lv_list, lv_chk, lv_n.
+      ASSIGN ls_c-new->* TO FIELD-SYMBOL(<lv_v>).
+      DATA(lv_val) = condense( CONV string( <lv_v> ) ).
+      CASE ls_c-fld-fld.
+        WHEN 'VKBUR'.
+          lv_chk  = `TVKBZ`.
+          lv_fits = xsdbool( line_exists( lt_off[ table_line = CONV vkbur( lv_val ) ] ) ).
+          LOOP AT lt_off INTO DATA(lv_lo) TO 20.
+            lv_list = COND #( WHEN lv_list IS INITIAL THEN lv_lo ELSE |{ lv_list }, { lv_lo }| ).
+          ENDLOOP.
+          lv_n = lines( lt_off ).
+        WHEN 'VKGRP'.
+          lv_chk  = `TVBVK`.
+          lv_fits = xsdbool( lv_offok = abap_true AND line_exists( lt_grp[ table_line = CONV vkgrp( lv_val ) ] ) ).
+          LOOP AT lt_grp INTO DATA(lv_lg) TO 20.
+            lv_list = COND #( WHEN lv_list IS INITIAL THEN lv_lg ELSE |{ lv_list }, { lv_lg }| ).
+          ENDLOOP.
+          lv_n = lines( lt_grp ).
+        WHEN 'VWERK'.
+          lv_chk  = `TVKWZ`.
+          lv_fits = xsdbool( line_exists( lt_wrk[ table_line = CONV werks_d( lv_val ) ] ) ).
+          LOOP AT lt_wrk INTO DATA(lv_lw) TO 20.
+            lv_list = COND #( WHEN lv_list IS INITIAL THEN lv_lw ELSE |{ lv_list }, { lv_lw }| ).
+          ENDLOOP.
+          lv_n = lines( lt_wrk ).
+        WHEN OTHERS.
+          CONTINUE.
+      ENDCASE.
+      IF lv_fits = abap_true.
+        CONTINUE.
+      ENDIF.
+      IF lv_n > 20.
+        lv_list = |{ lv_list } ... ({ lv_n } in all)|.
+      ENDIF.
+      mo_log->add( iv_row = iv_row iv_obj = cs_obj-tag iv_part = lcl_cat=>grp( 'SALE' )-text
+                   iv_field = ls_c-fld-name iv_new = ls_c-newx iv_type = 'E'
+                   iv_msg = |Copied from { lv_refx }, "{ lv_val }" does not fit { lv_newx }: it is not assigned there (table { lv_chk }). | &&
+                            COND string(
+                              WHEN ls_c-fld-fld = 'VKGRP' AND ( lv_offok = abap_false OR lv_off IS INITIAL )
+                              THEN |Give the sales group of the new sales office in column { ls_c-fld-name }, or { gc_wipe } to leave it empty|
+                              WHEN lv_list IS INITIAL
+                              THEN |Give the value for { lv_newx } in column { ls_c-fld-name }, or { gc_wipe } to leave it empty - nothing is assigned yet|
+                              ELSE |Give the value for { lv_newx } in column { ls_c-fld-name } (assigned: { lv_list }), or { gc_wipe } to leave it empty| ) ).
+      cs_obj-err = abap_true.
     ENDLOOP.
   ENDMETHOD.
 
@@ -5212,6 +5337,13 @@ CLASS lcl_ul IMPLEMENTATION.
       WHEN is_ret-id = 'CMD_API' AND is_ret-number = '100'
       THEN ` - a new sales area needs its mandatory partner functions: add them to the file ` &&
            `(KNVP-PARVW with KNVP-PARTNER), or copy the sales area with column COPY_FROM`
+      " A sales office that is not assigned to the sales area, a sales
+      " group that is not assigned to the sales office (CCBJI, M4R,
+      " 23.12.2026 - a sales area copied to another sales organization).
+      WHEN is_ret-id = 'F2' AND is_ret-number = '712'
+      THEN ` - give a sales office that is assigned to this sales area in column KNVV-VKBUR`
+      WHEN is_ret-id = 'CVI_API' AND is_ret-number = '007'
+      THEN ` - the sales group has to belong to the sales office: check columns KNVV-VKBUR and KNVV-VKGRP`
       WHEN is_ret-id = 'V2' AND is_ret-number = '860'
       THEN ` - with Incoterms (INCO1) SAP needs "Incoterms location 1": fill INCO2_L (or INCO2) in the ` &&
            `same row, or leave the Incoterms empty`
