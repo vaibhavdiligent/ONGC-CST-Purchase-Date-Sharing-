@@ -484,11 +484,18 @@
   "SAP could not be asked which fields {1} needs: {2}": "{1} に必要な項目を SAP に照会できませんでした: {2}",
   "SAP's check names no further required field for {1}": "SAP のチェックでは {1} にほかの必須項目はありません",
   " - give a sales office that is assigned to this sales area in column KNVV-VKBUR": " - 列 KNVV-VKBUR にこの販売エリアに割り当てられた営業所を指定してください",
-  " - the sales group has to belong to the sales office: check columns KNVV-VKBUR and KNVV-VKGRP": " - 営業グループは営業所に属している必要があります: 列 KNVV-VKBUR と KNVV-VKGRP を確認してください",
   "Copied from {1}, \"{2}\" does not fit {3}: it is not assigned there (table {4}). ": "{1} からコピーした \"{2}\" は {3} に合いません: そこに割り当てられていません (テーブル {4})。",
   "Give the sales group of the new sales office in column {1}, or {2} to leave it empty": "新しい営業所の営業グループを列 {1} で指定するか、空のままにする場合は {2} を入力してください",
   "Give the value for {1} in column {2} (assigned: {3}), or {4} to leave it empty": "{1} 用の値を列 {2} で指定するか (割当済: {3})、空のままにする場合は {4} を入力してください",
   "Give the value for {1} in column {2}, or {3} to leave it empty - nothing is assigned yet": "{1} 用の値を列 {2} で指定するか、空のままにする場合は {3} を入力してください - まだ何も割り当てられていません",
-  "{1} ... ({2} in all)": "{1} ... (全 {2} 件)"
+  "{1} ... ({2} in all)": "{1} ... (全 {2} 件)",
+  "SAP could not be asked whether the copied partner functions fit: {1}": "コピーした取引先機能が有効かどうかを SAP に確認できませんでした: {1}",
+  "Partner function {1} with partner {2} is NOT copied to {3}: ": "取引先機能 {1} (取引先 {2}) は {3} にコピーしません: ",
+  "SAP does not take the partner there. ": "SAP がその取引先を受け付けません。",
+  "To add this partner function later: make the partner valid for {1}, then upload it in a row of its own": "この取引先機能を後で追加するには: 取引先を {1} で有効にしてから、単独の行でアップロードしてください",
+  ". A partner function that could not be copied is named in a line above": "。コピーできなかった取引先機能は上の行に表示されます",
+  " - a partner function names this customer, but it is not created in that sales area: ": " - 取引先機能がこの得意先を指定していますが、その販売エリアに登録されていません: ",
+  "create it there first, or name another partner": "先にその販売エリアに登録するか、別の取引先を指定してください",
+  "The copy goes on without it. ": "これを除いてコピーを続行します。"
  }
 }

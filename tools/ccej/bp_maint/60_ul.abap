@@ -275,6 +275,20 @@ CLASS lcl_ul DEFINITION FINAL.
     CLASS-METHODS probe
       IMPORTING is_obj TYPE ty_obj
                 iv_obj TYPE string.
+    "! Partner functions copied with a sales area / purchasing organisation
+    "! (COPY_AREA) whose partner SAP does not take for the new one - a
+    "! customer that is not created in the new sales area ("Customer ...
+    "! has not been created for sales area ..." [F2 672]), a personnel
+    "! number without master record [F2 653]: the whole record was refused
+    "! for them (CCBJI, M4R, 24.12.2026). SAP's own check is asked before
+    "! the posting - nothing is saved by it - and a copied partner function
+    "! whose partner a refusal names is left out and said on its row; the
+    "! rest of the copy is posted. Copied ones only: what the file names
+    "! itself is SAP's to judge, and the record is never taken away as its
+    "! own partner.
+    CLASS-METHODS fit_copied
+      IMPORTING iv_obj TYPE string
+      CHANGING  cs_obj TYPE ty_obj.
     CLASS-METHODS reset_bp.
     "! Undo what is not committed and refresh the partner's buffers.
     CLASS-METHODS discard.
@@ -2592,6 +2606,7 @@ CLASS lcl_ul IMPLEMENTATION.
             CONTINUE.
           ENDIF.
           add_chg( EXPORTING is_chg = VALUE #( row = ls_r-row grp = 'PART' key = lv_pk fld = ls_f new = lr_pv
+                                               copied = abap_true
                                                newx = lcl_val=>to_ext( is_f = ls_f iv_val = <lv_pv> ) )
                    CHANGING  cs_obj = cs_obj ).
         ENDLOOP.
@@ -5286,6 +5301,149 @@ CLASS lcl_ul IMPLEMENTATION.
     ENDIF.
   ENDMETHOD.
 
+  METHOD fit_copied.
+    DATA(lv_pn) = lcl_cat=>partner_name( ).
+    IF NOT line_exists( cs_obj-chg[ grp = 'PART' copied = abap_true ] ).
+      RETURN.
+    ENDIF.
+    DATA(ls_pg) = lcl_cat=>grp( 'PART' ).
+    " The keys a partner function has of its own (PARVW PARZA; a
+    " supplier's: LTSNR WERKS PARVW PARZA). What stands before them in the
+    " key of an entry is its sales area / purchasing organisation.
+    DATA lt_pk TYPE string_table.
+    CLEAR lt_pk.
+    DATA(lv_pkeys) = condense( CONV string( ls_pg-keys ) ).
+    SPLIT lv_pkeys AT ` ` INTO TABLE lt_pk.
+    DATA(lv_fx) = line_index( lt_pk[ table_line = `PARVW` ] ).
+    " The record itself is never taken away as its own partner.
+    DATA(lv_own) = condense( cs_obj-num ).
+    SHIFT lv_own LEFT DELETING LEADING '0'.
+
+    DATA ls_ext  TYPE cvis_ei_extern.
+    DATA lv_guid TYPE bu_partner_guid.
+    DATA lt_map  TYPE mdg_bs_bp_msgmap_t.
+    DATA lt_data TYPE cvis_ei_extern_t.
+    DATA lt_ret  TYPE bapiretm.
+    DATA lt_msg  TYPE STANDARD TABLE OF bapiret2 WITH EMPTY KEY.
+    DATA lt_drop TYPE string_table.
+    DATA lt_seg  TYPE string_table.
+    DATA ls_why  TYPE bapiret2.
+    DATA ls_r2   TYPE bapiret2.
+    DATA lv_num  TYPE string.
+    DATA lv_hit  TYPE abap_bool.
+    DATA lv_area TYPE string.
+    DATA lv_fn   TYPE string.
+    DATA lv_na   TYPE i.
+    FIELD-SYMBOLS: <lt_sub> TYPE ANY TABLE,
+                   <ls_sub> TYPE any.
+    " A partner left out can uncover the next refusal: asked again, a few
+    " times at most.
+    DO 3 TIMES.
+      CLEAR: ls_ext, lv_guid, lt_map, lt_data, lt_ret, lt_msg, lt_drop.
+      TRY.
+          build( EXPORTING is_obj = cs_obj IMPORTING es_ext = ls_ext ev_guid = lv_guid ).
+          IF lines( mt_skip ) > 0.
+            " A value that has no place in what goes to SAP: RUN builds the
+            " record again and says it.
+            RETURN.
+          ENDIF.
+          cl_md_bp_maintain=>validate_single( EXPORTING i_data        = ls_ext
+                                              IMPORTING et_return_map = lt_map ).
+          LOOP AT lt_map INTO DATA(ls_map) WHERE type CA 'EAX'.
+            APPEND VALUE #( id = ls_map-id number = ls_map-number message = ls_map-message ) TO lt_msg.
+          ENDLOOP.
+          IF lt_msg IS INITIAL.
+            " The check found nothing: what the posting itself would say -
+            " as a test run, nothing is saved.
+            discard( ).
+            APPEND ls_ext TO lt_data.
+            cl_md_bp_maintain=>maintain( EXPORTING i_data     = lt_data
+                                                   i_test_run = abap_true
+                                         IMPORTING e_return   = lt_ret ).
+            LOOP AT lt_ret ASSIGNING FIELD-SYMBOL(<ls_ret>).
+              ASSIGN COMPONENT 'OBJECT_MSG' OF STRUCTURE <ls_ret> TO <lt_sub>.
+              IF sy-subrc <> 0.
+                CONTINUE.
+              ENDIF.
+              LOOP AT <lt_sub> ASSIGNING <ls_sub>.
+                CLEAR ls_r2.
+                MOVE-CORRESPONDING <ls_sub> TO ls_r2.
+                IF ls_r2-type CA 'EAX'.
+                  APPEND ls_r2 TO lt_msg.
+                ENDIF.
+              ENDLOOP.
+            ENDLOOP.
+          ENDIF.
+        CATCH cx_root INTO DATA(lx).
+          discard( ).
+          mo_log->add( iv_row = cs_obj-row iv_obj = iv_obj iv_part = ls_pg-text iv_type = 'W'
+                       iv_msg = |SAP could not be asked whether the copied partner functions fit: { lx->get_text( ) }| ).
+          RETURN.
+      ENDTRY.
+      " Nothing of the check stays in SAP's buffers.
+      discard( ).
+      IF lt_msg IS INITIAL.
+        EXIT.
+      ENDIF.
+      LOOP AT cs_obj-chg INTO DATA(ls_c) WHERE grp = 'PART' AND copied = abap_true.
+        " Nothing of the entry before.
+        CLEAR: ls_why, lv_num, lv_hit, lv_area, lv_fn, lv_na, lt_seg.
+        IF ls_c-fld-name <> lv_pn.
+          CONTINUE.
+        ENDIF.
+        lv_num = condense( ls_c-newx ).
+        SHIFT lv_num LEFT DELETING LEADING '0'.
+        " A number too short to be told from another number in a message
+        " is not judged by it.
+        IF strlen( lv_num ) < 4 OR lv_num = lv_own.
+          CONTINUE.
+        ENDIF.
+        LOOP AT lt_msg INTO DATA(ls_m).
+          CLEAR lv_hit.
+          IF lv_num CO '0123456789'.
+            " the number as a whole, with or without its leading zeros
+            FIND PCRE |(?<![0-9])0*{ lv_num }(?![0-9])| IN ls_m-message.
+            lv_hit = xsdbool( sy-subrc = 0 ).
+          ELSE.
+            lv_hit = xsdbool( ls_m-message CS lv_num ).
+          ENDIF.
+          " SAP's own reason rather than the "plausibility check failed"
+          " [CVI_API] that follows every one of them.
+          IF lv_hit = abap_true AND ( ls_why IS INITIAL OR ls_m-id <> 'CVI_API' ).
+            ls_why = ls_m.
+          ENDIF.
+        ENDLOOP.
+        IF ls_why IS INITIAL.
+          CONTINUE.
+        ENDIF.
+        SPLIT ls_c-key AT `|` INTO TABLE lt_seg.
+        lv_na = lines( lt_seg ) - lines( lt_pk ).
+        LOOP AT lt_seg INTO DATA(lv_seg).
+          IF sy-tabix <= lv_na.
+            lv_area = COND #( WHEN lv_area IS INITIAL THEN lv_seg ELSE |{ lv_area }/{ lv_seg }| ).
+          ELSEIF sy-tabix = lv_na + lv_fx.
+            lv_fn = lv_seg.
+          ENDIF.
+        ENDLOOP.
+        mo_log->add( iv_row = ls_c-row iv_obj = iv_obj iv_part = ls_pg-text iv_field = lv_pn
+                     iv_new = ls_c-newx iv_type = 'W'
+                     iv_msg = |Partner function { lv_fn } with partner { ls_c-newx } is NOT copied to { lv_area }: | &&
+                              |SAP does not take the partner there. | &&
+                              |SAP: { ls_why-message } [{ ls_why-id } { ls_why-number }]. | &&
+                              |The copy goes on without it. | &&
+                              |To add this partner function later: make the partner valid for { lv_area }, then upload it in a row of its own| ).
+        APPEND ls_c-key TO lt_drop.
+      ENDLOOP.
+      IF lt_drop IS INITIAL.
+        EXIT.
+      ENDIF.
+      LOOP AT lt_drop INTO DATA(lv_dk).
+        DELETE cs_obj-chg WHERE grp = 'PART' AND key = lv_dk.
+        DELETE cs_obj-ent WHERE grp = 'PART' AND key = lv_dk.
+      ENDLOOP.
+    ENDDO.
+  ENDMETHOD.
+
   METHOD reset_bp.
     " The business partner keeps a global memory for the unit of work just
     " closed - the save mode included - and a COMMIT does not clear it.
@@ -5336,14 +5494,21 @@ CLASS lcl_ul IMPLEMENTATION.
       " does not add the mandatory ones itself, as the BP screen does.
       WHEN is_ret-id = 'CMD_API' AND is_ret-number = '100'
       THEN ` - a new sales area needs its mandatory partner functions: add them to the file ` &&
-           `(KNVP-PARVW with KNVP-PARTNER), or copy the sales area with column COPY_FROM`
+           `(KNVP-PARVW with KNVP-PARTNER), or copy the sales area with column COPY_FROM` &&
+           `. A partner function that could not be copied is named in a line above`
       " A sales office that is not assigned to the sales area, a sales
       " group that is not assigned to the sales office (CCBJI, M4R,
       " 23.12.2026 - a sales area copied to another sales organization).
       WHEN is_ret-id = 'F2' AND is_ret-number = '712'
       THEN ` - give a sales office that is assigned to this sales area in column KNVV-VKBUR`
-      WHEN is_ret-id = 'CVI_API' AND is_ret-number = '007'
-      THEN ` - the sales group has to belong to the sales office: check columns KNVV-VKBUR and KNVV-VKGRP`
+      " "...: Plausibility check failed" [CVI_API 007] gets no advice: it
+      " follows every refusal of a customer's / supplier's field, whatever
+      " the field. Until 24.12.2026 it said "the sales group has to belong
+      " to the sales office" - below refused partner functions and a
+      " personnel number as well (CCBJI, M4R).
+      WHEN is_ret-id = 'F2' AND is_ret-number = '672'
+      THEN ` - a partner function names this customer, but it is not created in that sales area: ` &&
+           `create it there first, or name another partner`
       WHEN is_ret-id = 'V2' AND is_ret-number = '860'
       THEN ` - with Incoterms (INCO1) SAP needs "Incoterms location 1": fill INCO2_L (or INCO2) in the ` &&
            `same row, or leave the Incoterms empty`
@@ -5713,6 +5878,9 @@ CLASS lcl_ul IMPLEMENTATION.
       DATA lv_posted TYPE abap_bool.
       DATA lv_saved  TYPE string.
       CLEAR: lv_posted, lv_saved.
+      " A partner function copied with a new sales area that SAP does not
+      " take there is left out, so the rest of the copy can be posted.
+      fit_copied( EXPORTING iv_obj = lv_obj CHANGING cs_obj = ls_o ).
       " One record that breaks stops nobody else: whatever goes wrong while
       " it is built, posted or read again is caught, said, and discarded.
       TRY.

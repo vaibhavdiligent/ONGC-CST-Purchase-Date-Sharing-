@@ -163,7 +163,13 @@
 *&     that is not assigned to the new sales area is said on the row with
 *&     the column to give the new value in and what is assigned there
 *&     (23.12.2026; M4R: "Office 2140 is not defined for sales area 0803
-*&     Z1 Z0" [F2 712]). CCBJI uploaded a file of
+*&     Z1 Z0" [F2 712]). A copied partner function whose partner SAP
+*&     does not take for the new sales area - a customer that is not
+*&     created there [F2 672], a personnel number without master record
+*&     [F2 653] - is left out with a line that names it, and the rest of
+*&     the copy is posted (24.12.2026; M4R: customer 500000185, sales
+*&     area 0803/Z1/Z0, refused as a whole for five ship-to customers and
+*&     a personnel number of sales area 0801). CCBJI uploaded a file of
 *&     customer and sales area only, to extend three customers, and was
 *&     told "The file has key columns only" - that message now says how a
 *&     sales area is added, and a new one a row gives no data for is
@@ -397,7 +403,7 @@ TYPES: BEGIN OF ty_log,
 " to the program (see the notes in the header), with /2, /3 ... for a
 " further change on that day. tools/ccej/audit_bp_lessons.py holds it to
 " the newest date of those notes.
-CONSTANTS gc_version TYPE string VALUE '23.12.2026'.
+CONSTANTS gc_version TYPE string VALUE '24.12.2026'.
 
 CONSTANTS:
   " An empty cell leaves the field as it is - in every file. A cell

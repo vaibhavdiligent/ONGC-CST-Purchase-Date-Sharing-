@@ -249,8 +249,56 @@ if re.search(r'^\s*(INSERT|UPDATE|MODIFY|DELETE)\s+(tvkbz|tvbvk|tvkwz)\b', AF, r
 need('"Office ... is not defined for sales area" [F2 712] comes without the column to correct', body('hint'),
      r"WHEN is_ret-id = 'F2' AND is_ret-number = '712'\s*\n\s*THEN ` - give a sales office that is assigned to this "
      r"sales area in column KNVV-VKBUR`")
-need('"Sales Group, Sales Office: Plausibility check failed" [CVI_API 007] comes without the columns to check',
-     body('hint'), r"WHEN is_ret-id = 'CVI_API' AND is_ret-number = '007'\s*\n\s*THEN ` - the sales group has to belong")
+# ---- 24.12.2026 (M4R, second test of COPY_FROM, customer 500000185, 0801/Z1/Z0 -> 0803/Z1/Z0): the copy was
+# refused as a whole. The partner functions of 0801 name five other customers that are not created in 0803
+# ("Customer 500000217 has not been created for sales area 0803 Z1 Z0" [F2 672]) and a personnel number without
+# master record [F2 653]. And under each of them stood "... Plausibility check failed [CVI_API 007] - the sales
+# group has to belong to the sales office": that message follows every refusal, whatever the field.
+FC = body('fit_copied')
+if not FC:
+    fail.append('LCL_UL has no method FIT_COPIED - a copied partner function SAP does not take for the new sales '
+                'area refuses the whole record')
+if re.search(r"WHEN is_ret-id = 'CVI_API' AND is_ret-number = '007'", body('hint')):
+    fail.append('"...: Plausibility check failed" [CVI_API 007] gets advice of its own - it follows every refusal, '
+                'and the advice for sales group / sales office stood below refused partner functions')
+need('"Customer ... has not been created for sales area" [F2 672] comes without what to do', body('hint'),
+     r"WHEN is_ret-id = 'F2' AND is_ret-number = '672'\s*\n\s*THEN ` - a partner function names this customer")
+need('a copied partner function is not marked as copied - one the file names itself would be left out as well', CA,
+     r"grp = 'PART' key = lv_pk fld = ls_f new = lr_pv\s*\n\s*copied = abap_true")
+need('the copied partner functions are not checked before the record is built and posted', RUN,
+     r"CLEAR: lv_posted, lv_saved\.\s*\n(?:\s*\".*\n)*\s*fit_copied\( EXPORTING iv_obj = lv_obj CHANGING cs_obj = ls_o \)\."
+     r".*?build\( EXPORTING is_obj = ls_o IMPORTING es_ext = ls_ext ev_guid = lv_guid \)\.")
+need('FIT_COPIED works on a record without a copied partner function', FC,
+     r"IF NOT line_exists\( cs_obj-chg\[ grp = 'PART' copied = abap_true \] \)\.\s*\n\s*RETURN\.")
+need('FIT_COPIED judges partner functions the file names itself', FC,
+     r"LOOP AT cs_obj-chg INTO DATA\(ls_c\) WHERE grp = 'PART' AND copied = abap_true\.")
+need('FIT_COPIED takes the record away as its own partner, or judges a number too short to be told from another', FC,
+     r"IF strlen\( lv_num \) < 4 OR lv_num = lv_own\.\s*\n\s*CONTINUE\.")
+need('FIT_COPIED finds a partner number inside a longer number of a message', FC,
+     r"FIND PCRE \|\(\?<!\[0-9\]\)0\*\{ lv_num \}\(\?!\[0-9\]\)\| IN ls_m-message\.")
+need('FIT_COPIED leaves what its check put into SAP\'s buffers for the posting', FC,
+     r"ENDTRY\.\s*\n(?:\s*\".*\n)*\s*discard\( \)\.\s*\n\s*IF lt_msg IS INITIAL\.\s*\n\s*EXIT\.")
+need('FIT_COPIED asks the posting itself other than as a test run', FC,
+     r"cl_md_bp_maintain=>maintain\( EXPORTING i_data\s+= lt_data\s*\n\s*i_test_run = abap_true")
+if re.search(r"BAPI_TRANSACTION_COMMIT|COMMIT WORK", FC):
+    fail.append('FIT_COPIED commits - it only asks')
+need('a check of the copied partner functions that could not be made is not said', FC,
+     r"CATCH cx_root INTO DATA\(lx\)\.\s*\n\s*discard\( \)\.\s*\n\s*mo_log->add\( iv_row = cs_obj-row iv_obj = iv_obj "
+     r"iv_part = ls_pg-text iv_type = 'W'")
+need('a partner function left out of the copy is not said on its row', FC,
+     r"mo_log->add\( iv_row = ls_c-row iv_obj = iv_obj iv_part = ls_pg-text iv_field = lv_pn\s*\n\s*"
+     r"iv_new = ls_c-newx iv_type = 'W'\s*\n\s*iv_msg = \|Partner function \{ lv_fn \} with partner \{ ls_c-newx \} "
+     r"is NOT copied to \{ lv_area \}: \|")
+need('a partner function left out of the copy is said without SAP\'s reason', FC,
+     r"\|SAP: \{ ls_why-message \} \[\{ ls_why-id \} \{ ls_why-number \}\]\. \|")
+need('a partner function left out keeps its entry or its values in what is posted', FC,
+     r"DELETE cs_obj-chg WHERE grp = 'PART' AND key = lv_dk\.\s*\n\s*DELETE cs_obj-ent WHERE grp = 'PART' AND key = lv_dk\.")
+need('FIT_COPIED keeps the reason, number or area of the entry before', FC,
+     r"CLEAR: ls_why, lv_num, lv_hit, lv_area, lv_fn, lv_na, lt_seg\.")
+need('FIT_COPIED keeps the request or the messages of the round before', FC,
+     r"CLEAR: ls_ext, lv_guid, lt_map, lt_data, lt_ret, lt_msg, lt_drop\.")
+need('"Mandatory partner role is missing" [CMD_API 100] does not point to the partner function that was left out',
+     body('hint'), r"`\. A partner function that could not be copied is named in a line above`")
 
 # no table of SAP is written for the copy: it goes the way of every other value
 if re.search(r'^\s*(INSERT|UPDATE|MODIFY)\s+(knvv|knvp|lfm1|wyt3)\b', CA, re.I | re.M):

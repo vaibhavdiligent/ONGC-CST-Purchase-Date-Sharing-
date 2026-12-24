@@ -1080,7 +1080,7 @@ CASES = [
     ('HONC change: "added as default mobile" written to the log without reading the entry again', 'src/zfi_vend_honc.prog.abap', 'cipla/audit_honc.py', [('src/zfi_vend_honc.prog.abap', "    IF lv_done = abap_true AND lv_r3now = '3'.\n", '    IF lv_done = abap_true.\n')]),
     # ---- CCBJI, 17.12.2026: the version on the selection screen ----
     ('CCBJI: selection screen does not show the program version - a fault of the version before reported as "still not resolved" (M4R, 17.12.2026)', 'tools/ccej/bp_maint/70_main.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/70_main.abap', '    cm_ver = lv_ver.\n', '')]),
-    ('CCBJI: program changed, version on the selection screen still that of the version before', 'tools/ccej/bp_maint/10_head.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/10_head.abap', "CONSTANTS gc_version TYPE string VALUE '23.12.2026'.\n", "CONSTANTS gc_version TYPE string VALUE '22.12.2026'.\n")]),
+    ('CCBJI: program changed, version on the selection screen still that of the version before', 'tools/ccej/bp_maint/10_head.abap', 'ccej/audit_bp_lessons.py', [('tools/ccej/bp_maint/10_head.abap', "CONSTANTS gc_version TYPE string VALUE '24.12.2026'.\n", "CONSTANTS gc_version TYPE string VALUE '23.12.2026'.\n")]),
     # ---- Cipla, 18.12.2026: General data change - numbers of a partner that has a default (AM 605) ----
     ('General data change: default taken from the entry that has it and given to a new number - AM 605 "Assignment of usage AD_MBDEFAU ... not unique", row refused (BP 1000669723, 17.12.2026)', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_general_data.py', [('src/zsds_cust_tmpl_download.prog.abap', '    IF lv_empty = abap_true.\n      LOOP AT lt_plan ASSIGNING FIELD-SYMBOL(<ls_o>) WHERE mob = abap_false.\n', '    IF lv_k >= 0.\n      LOOP AT lt_plan ASSIGNING FIELD-SYMBOL(<ls_o>) WHERE mob = abap_false.\n')]),
     ('General data change: number that stood in the default entry lost when "Mobile no 1" takes its place', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_general_data.py', [('src/zsds_cust_tmpl_download.prog.abap', '        APPEND VALUE #( val = lv_old mob = ls_w-mob new = abap_true kept = abap_true\n                        r3  = COND #( WHEN ls_w-mob = abap_true THEN gc_mob ) ) TO lt_plan.\n      ELSE.\n        " The first number of its kind.\n', '      ELSE.\n        " The first number of its kind.\n')]),
@@ -1283,6 +1283,22 @@ CASES = [
      [('src/zsd_mms_succ_fact_upld.prog.abap', "        MESSAGE |Customer { ls_crt-msgv1 }: appointment date / plant not written to ZSD_LICENSE_CHK| TYPE 'S'.\n", '')]),
     ('MMS employees: licence work area of the employee before not cleared at the end of the pass', 'src/zsd_mms_succ_fact_upld.prog.abap', 'cipla/audit_mms_doc.py',
      [('src/zsd_mms_succ_fact_upld.prog.abap', '      ENDIF.\n      CLEAR: ls_lic, lv_lic_kunnr.\n    ENDIF.\n', '      ENDIF.\n    ENDIF.\n')]),
+    ("CCBJI extend: copied sales area refused as a whole - 'Customer 500000217 has not been created for sales area 0803 Z1 Z0' [F2 672], partner functions of the old sales area (M4R, 24.12.2026)", 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_copy_area.py',
+     [('tools/ccej/bp_maint/60_ul.abap', '      fit_copied( EXPORTING iv_obj = lv_obj CHANGING cs_obj = ls_o ).\n', '')]),
+    ('CCBJI extend: copied partner function not marked as copied', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_copy_area.py',
+     [('tools/ccej/bp_maint/60_ul.abap', "          add_chg( EXPORTING is_chg = VALUE #( row = ls_r-row grp = 'PART' key = lv_pk fld = ls_f new = lr_pv\n                                               copied = abap_true\n", "          add_chg( EXPORTING is_chg = VALUE #( row = ls_r-row grp = 'PART' key = lv_pk fld = ls_f new = lr_pv\n")]),
+    ('CCBJI extend: partner function left out of the copy stays in what is posted', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_copy_area.py',
+     [('tools/ccej/bp_maint/60_ul.abap', "        DELETE cs_obj-ent WHERE grp = 'PART' AND key = lv_dk.\n", '')]),
+    ('CCBJI extend: the record itself taken away as its own partner (sold-to, bill-to, payer, ship-to)', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_copy_area.py',
+     [('tools/ccej/bp_maint/60_ul.abap', '        IF strlen( lv_num ) < 4 OR lv_num = lv_own.\n', '        IF strlen( lv_num ) < 4.\n')]),
+    ('CCBJI extend: partner functions the file names itself left out with the copied ones', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_copy_area.py',
+     [('tools/ccej/bp_maint/60_ul.abap', "      LOOP AT cs_obj-chg INTO DATA(ls_c) WHERE grp = 'PART' AND copied = abap_true.\n", "      LOOP AT cs_obj-chg INTO DATA(ls_c) WHERE grp = 'PART'.\n")]),
+    ("CCBJI extend: check of the copied partner functions left in SAP's buffers for the posting", 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_copy_area.py',
+     [('tools/ccej/bp_maint/60_ul.abap', '      " Nothing of the check stays in SAP\'s buffers.\n      discard( ).\n      IF lt_msg IS INITIAL.\n        EXIT.\n', '      IF lt_msg IS INITIAL.\n        EXIT.\n')]),
+    ('CCBJI extend: reason of the partner function before said for the next one', 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_copy_area.py',
+     [('tools/ccej/bp_maint/60_ul.abap', '        CLEAR: ls_why, lv_num, lv_hit, lv_area, lv_fn, lv_na, lt_seg.\n', '')]),
+    ("CCBJI: 'the sales group has to belong to the sales office' said below every CVI_API 007 - refused partner functions, personnel number (M4R, 24.12.2026)", 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_copy_area.py',
+     [('tools/ccej/bp_maint/60_ul.abap', "      WHEN is_ret-id = 'F2' AND is_ret-number = '672'\n", "      WHEN is_ret-id = 'CVI_API' AND is_ret-number = '007'\n      THEN ` - check KNVV-VKBUR and KNVV-VKGRP`\n      WHEN is_ret-id = 'F2' AND is_ret-number = '672'\n")]),
 ]
 
 

@@ -163,7 +163,13 @@
 *&     that is not assigned to the new sales area is said on the row with
 *&     the column to give the new value in and what is assigned there
 *&     (23.12.2026; M4R: "Office 2140 is not defined for sales area 0803
-*&     Z1 Z0" [F2 712]). CCBJI uploaded a file of
+*&     Z1 Z0" [F2 712]). A copied partner function whose partner SAP
+*&     does not take for the new sales area - a customer that is not
+*&     created there [F2 672], a personnel number without master record
+*&     [F2 653] - is left out with a line that names it, and the rest of
+*&     the copy is posted (24.12.2026; M4R: customer 500000185, sales
+*&     area 0803/Z1/Z0, refused as a whole for five ship-to customers and
+*&     a personnel number of sales area 0801). CCBJI uploaded a file of
 *&     customer and sales area only, to extend three customers, and was
 *&     told "The file has key columns only" - that message now says how a
 *&     sales area is added, and a new one a row gives no data for is
@@ -397,7 +403,7 @@ TYPES: BEGIN OF ty_log,
 " to the program (see the notes in the header), with /2, /3 ... for a
 " further change on that day. tools/ccej/audit_bp_lessons.py holds it to
 " the newest date of those notes.
-CONSTANTS gc_version TYPE string VALUE '23.12.2026'.
+CONSTANTS gc_version TYPE string VALUE '24.12.2026'.
 
 CONSTANTS:
   " An empty cell leaves the field as it is - in every file. A cell
@@ -573,7 +579,7 @@ CLASS lcl_t IMPLEMENTATION.
     load3( ).
     load4( ).
     load5( ).
-    IF lines( mt ) <> 659.
+    IF lines( mt ) <> 670.
       ja = abap_false.
     ENDIF.
   ENDMETHOD.
@@ -1228,6 +1234,16 @@ CLASS lcl_t IMPLEMENTATION.
     a( `20E381ABE5BF85E8A681E381AAE9A085E79BAEE382922053415020E381ABE785A7E4BC9AE381A7E3818DE381BEE3819BE38293E381A7E38197E3819F3A20` ).
     a( `53415020E381AEE38381E382A7E38383E382AFE381A7E381AF20` ).
     a( `20E381ABE381BBE3818BE381AEE5BF85E9A088E9A085E79BAEE381AFE38182E3828AE381BEE3819BE38293` ).
+    a( `E382B3E38394E383BCE38197E3819FE58F96E5BC95E58588E6A99FE883BDE3818CE69C89E58AB9E3818BE381A9E38186E3818BE382922053415020E381ABE7A2BAE8AA8DE381A7E3818DE381BEE3819BE38293E381A7E38197E3` &&
+       `819F3A20` ).
+    a( `E58F96E5BC95E58588E6A99FE883BD20` ).
+    a( `2028E58F96E5BC95E5858820` ).
+    a( `2920E381AF20` ).
+    a( `20E381ABE382B3E38394E383BCE38197E381BEE3819BE382933A20` ).
+    a( `53415020E3818CE3819DE381AEE58F96E5BC95E58588E38292E58F97E38191E4BB98E38191E381BEE3819BE38293E38082` ).
+    a( `E38193E3828CE38292E999A4E38184E381A6E382B3E38394E383BCE38292E7B69AE8A18CE38197E381BEE38199E38082` ).
+    a( `E38193E381AEE58F96E5BC95E58588E6A99FE883BDE38292E5BE8CE381A7E8BFBDE58AA0E38199E3828BE381ABE381AF3A20E58F96E5BC95E58588E3829220` ).
+    a( `20E381A7E69C89E58AB9E381ABE38197E381A6E3818BE38289E38081E58D98E78BACE381AEE8A18CE381A7E382A2E38383E38397E383ADE383BCE38389E38197E381A6E3818FE381A0E38195E38184` ).
     a( `E383ACE382B3E383BCE38389E99693E381A7E38393E382B8E3838DE382B9E38391E383BCE38388E3838AE381AEE383A1E383A2E383AAE38292E5889DE69C9FE58C96E381A7E3818DE381BEE3819BE38293E381A7E38197E3819F` &&
        `20284255505F4D454D4F52595F43454E5452414C5F494E49543A20` ).
     a( `29202D203220E4BBB6E79BAEE4BBA5E9998DE381AEE383ACE382B3E383BCE38389E3818CE68B92E590A6E38195E3828CE3828BE58FAFE883BDE680A7E3818CE38182E3828AE381BEE38199` ).
@@ -1250,13 +1266,18 @@ CLASS lcl_t IMPLEMENTATION.
        `BFBDE58AA0E38199E3828BE3818B20` ).
     a( `284B4E56502D504152565720E381A8204B4E56502D504152544E455229E38081E5889720434F50595F46524F4D20E381A7E8B2A9E5A3B2E382A8E383AAE382A2E38292E382B3E38394E383BCE38197E381A6E3818FE381A0E381` &&
        `95E38184` ).
+    a( `E38082E382B3E38394E383BCE381A7E3818DE381AAE3818BE381A3E3819FE58F96E5BC95E58588E6A99FE883BDE381AFE4B88AE381AEE8A18CE381ABE8A1A8E7A4BAE38195E3828CE381BEE38199` ).
     a( `202D20E58897204B4E56562D564B42555220E381ABE38193E381AEE8B2A9E5A3B2E382A8E383AAE382A2E381ABE589B2E3828AE5BD93E381A6E38289E3828CE3819FE596B6E6A5ADE68980E38292E68C87E5AE9AE38197E381A6` &&
        `E3818FE381A0E38195E38184` ).
-    a( `202D20E596B6E6A5ADE382B0E383ABE383BCE38397E381AFE596B6E6A5ADE68980E381ABE5B19EE38197E381A6E38184E3828BE5BF85E8A681E3818CE38182E3828AE381BEE381993A20E58897204B4E56562D564B42555220E3` &&
-       `81A8204B4E56562D564B47525020E38292E7A2BAE8AA8DE38197E381A6E3818FE381A0E38195E38184` ).
+    a( `202D20E58F96E5BC95E58588E6A99FE883BDE3818CE38193E381AEE5BE97E6848FE58588E38292E68C87E5AE9AE38197E381A6E38184E381BEE38199E3818CE38081E3819DE381AEE8B2A9E5A3B2E382A8E383AAE382A2E381AB` &&
+       `E799BBE98CB2E38195E3828CE381A6E38184E381BEE3819BE382933A20` ).
+    a( `E58588E381ABE3819DE381AEE8B2A9E5A3B2E382A8E383AAE382A2E381ABE799BBE98CB2E38199E3828BE3818BE38081E588A5E381AEE58F96E5BC95E58588E38292E68C87E5AE9AE38197E381A6E3818FE381A0E38195E38184` ).
     a( `202D20E382A4E383B3E382B3E382BFE383BCE383A0E382BA2028494E434F312920E38292E68C87E5AE9AE38199E3828BE5A0B4E59088E3808153415020E381A7E381AF2022E382A4E383B3E382B3E382BFE383BCE383A0E382BA` &&
        `E5A0B4E6898020312220E3818CE5BF85E8A681E381A7E381993A20E5908CE38198E8A18CE381A720494E434F325F4C2028E381BEE3819FE381AF20494E434F322920E38292` ).
     a( `E585A5E58A9BE38199E3828BE3818BE38081E382A4E383B3E382B3E382BFE383BCE383A0E382BAE38292E7A9BAE381ABE38197E381A6E3818FE381A0E38195E38184` ).
+  ENDMETHOD.
+
+  METHOD load5.
     a( `202D20E5858DE999A4E79086E794B1E38081E5858DE999A4E795AAE58FB7E381BEE3819FE381AFE5858DE999A4E78E87E381AEE38182E3828BE6BA90E6B389E5BEB4E58F8EE7A88EE8A18CE381ABE381AFE5858DE999A4` ).
     a( `E69C9FE99693202857545F4558444620EFBD9E2057545F455844542920E3818CE5BF85E8A681E381A7E38199E38082E5858DE999A4E3818CE381AAE38184E5A0B4E59088E381AFE5858DE999A4E996A2E980A3E381AEE58897E3` &&
        `8292E38199E381B9E381A6E7A9BAE381ABE38197E381A6E3818FE381A0E38195E38184` ).
@@ -1269,9 +1290,6 @@ CLASS lcl_t IMPLEMENTATION.
     a( `E4BD95E38282E799BBE98CB2E38195E3828CE381A6E38184E381BEE3819BE38293202D20E69CAAE799BBE98CB23A20E38393E382B8E3838DE382B9E38391E383BCE38388E3838AE38081` ).
     a( `20E381AFE4BF9DE5AD98E38195E3828CE381BEE38197E3819FE3818CE38081` ).
     a( `E3818CE383AAE383B3E382AFE38195E3828CE381A6E38184E381BEE3819BE38293202D2053415020E381AFE79086E794B1E38292204D44535F50504F3220E381ABE4BF9DE79599E38197E381BEE38197E3819F` ).
-  ENDMETHOD.
-
-  METHOD load5.
     a( `20E381AFE382B7E382B9E38386E383A020` ).
     a( `20E381AEE382AFE383A9E382A4E382A2E383B3E3838820` ).
     a( `20E381AB` ).
@@ -7992,6 +8010,20 @@ CLASS lcl_ul DEFINITION FINAL.
     CLASS-METHODS probe
       IMPORTING is_obj TYPE ty_obj
                 iv_obj TYPE string.
+    "! Partner functions copied with a sales area / purchasing organisation
+    "! (COPY_AREA) whose partner SAP does not take for the new one - a
+    "! customer that is not created in the new sales area ("Customer ...
+    "! has not been created for sales area ..." [F2 672]), a personnel
+    "! number without master record [F2 653]: the whole record was refused
+    "! for them (CCBJI, M4R, 24.12.2026). SAP's own check is asked before
+    "! the posting - nothing is saved by it - and a copied partner function
+    "! whose partner a refusal names is left out and said on its row; the
+    "! rest of the copy is posted. Copied ones only: what the file names
+    "! itself is SAP's to judge, and the record is never taken away as its
+    "! own partner.
+    CLASS-METHODS fit_copied
+      IMPORTING iv_obj TYPE string
+      CHANGING  cs_obj TYPE ty_obj.
     CLASS-METHODS reset_bp.
     "! Undo what is not committed and refresh the partner's buffers.
     CLASS-METHODS discard.
@@ -10949,6 +10981,7 @@ ELSE |The record has: { lv_have }| ) ).
             CONTINUE.
           ENDIF.
           add_chg( EXPORTING is_chg = VALUE #( row = ls_r-row grp = 'PART' key = lv_pk fld = ls_f new = lr_pv
+                                               copied = abap_true
                                                newx = lcl_val=>to_ext( is_f = ls_f iv_val = <lv_pv> ) )
                    CHANGING  cs_obj = cs_obj ).
         ENDLOOP.
@@ -14152,6 +14185,168 @@ ELSE |SAP's check names no further required field for { lv_what }| ) ).
     ENDIF.
   ENDMETHOD.
 
+  METHOD fit_copied.
+    DATA(lv_pn) = lcl_cat=>partner_name( ).
+    IF NOT line_exists( cs_obj-chg[ grp = 'PART' copied = abap_true ] ).
+      RETURN.
+    ENDIF.
+    DATA(ls_pg) = lcl_cat=>grp( 'PART' ).
+    " The keys a partner function has of its own (PARVW PARZA; a
+    " supplier's: LTSNR WERKS PARVW PARZA). What stands before them in the
+    " key of an entry is its sales area / purchasing organisation.
+    DATA lt_pk TYPE string_table.
+    CLEAR lt_pk.
+    DATA(lv_pkeys) = condense( CONV string( ls_pg-keys ) ).
+    SPLIT lv_pkeys AT ` ` INTO TABLE lt_pk.
+    DATA(lv_fx) = line_index( lt_pk[ table_line = `PARVW` ] ).
+    " The record itself is never taken away as its own partner.
+    DATA(lv_own) = condense( cs_obj-num ).
+    SHIFT lv_own LEFT DELETING LEADING '0'.
+
+    DATA ls_ext  TYPE cvis_ei_extern.
+    DATA lv_guid TYPE bu_partner_guid.
+    DATA lt_map  TYPE mdg_bs_bp_msgmap_t.
+    DATA lt_data TYPE cvis_ei_extern_t.
+    DATA lt_ret  TYPE bapiretm.
+    DATA lt_msg  TYPE STANDARD TABLE OF bapiret2 WITH EMPTY KEY.
+    DATA lt_drop TYPE string_table.
+    DATA lt_seg  TYPE string_table.
+    DATA ls_why  TYPE bapiret2.
+    DATA ls_r2   TYPE bapiret2.
+    DATA lv_num  TYPE string.
+    DATA lv_hit  TYPE abap_bool.
+    DATA lv_area TYPE string.
+    DATA lv_fn   TYPE string.
+    DATA lv_na   TYPE i.
+    FIELD-SYMBOLS: <lt_sub> TYPE ANY TABLE,
+                   <ls_sub> TYPE any.
+    " A partner left out can uncover the next refusal: asked again, a few
+    " times at most.
+    DO 3 TIMES.
+      CLEAR: ls_ext, lv_guid, lt_map, lt_data, lt_ret, lt_msg, lt_drop.
+      TRY.
+          build( EXPORTING is_obj = cs_obj IMPORTING es_ext = ls_ext ev_guid = lv_guid ).
+          IF lines( mt_skip ) > 0.
+            " A value that has no place in what goes to SAP: RUN builds the
+            " record again and says it.
+            RETURN.
+          ENDIF.
+          cl_md_bp_maintain=>validate_single( EXPORTING i_data        = ls_ext
+                                              IMPORTING et_return_map = lt_map ).
+          LOOP AT lt_map INTO DATA(ls_map) WHERE type CA 'EAX'.
+            APPEND VALUE #( id = ls_map-id number = ls_map-number message = ls_map-message ) TO lt_msg.
+          ENDLOOP.
+          IF lt_msg IS INITIAL.
+            " The check found nothing: what the posting itself would say -
+            " as a test run, nothing is saved.
+            discard( ).
+            APPEND ls_ext TO lt_data.
+            cl_md_bp_maintain=>maintain( EXPORTING i_data     = lt_data
+                                                   i_test_run = abap_true
+                                         IMPORTING e_return   = lt_ret ).
+            LOOP AT lt_ret ASSIGNING FIELD-SYMBOL(<ls_ret>).
+              ASSIGN COMPONENT 'OBJECT_MSG' OF STRUCTURE <ls_ret> TO <lt_sub>.
+              IF sy-subrc <> 0.
+                CONTINUE.
+              ENDIF.
+              LOOP AT <lt_sub> ASSIGNING <ls_sub>.
+                CLEAR ls_r2.
+                MOVE-CORRESPONDING <ls_sub> TO ls_r2.
+                IF ls_r2-type CA 'EAX'.
+                  APPEND ls_r2 TO lt_msg.
+                ENDIF.
+              ENDLOOP.
+            ENDLOOP.
+          ENDIF.
+        CATCH cx_root INTO DATA(lx).
+          discard( ).
+          mo_log->add( iv_row = cs_obj-row iv_obj = iv_obj iv_part = ls_pg-text iv_type = 'W'
+                       iv_msg = COND string( WHEN lcl_t=>ja = abap_true
+THEN lcl_t=>j( 573 ) &&
+|{ lx->get_text( ) }|
+ELSE |SAP could not be asked whether the copied partner functions fit: { lx->get_text( ) }| ) ).
+          RETURN.
+      ENDTRY.
+      " Nothing of the check stays in SAP's buffers.
+      discard( ).
+      IF lt_msg IS INITIAL.
+        EXIT.
+      ENDIF.
+      LOOP AT cs_obj-chg INTO DATA(ls_c) WHERE grp = 'PART' AND copied = abap_true.
+        " Nothing of the entry before.
+        CLEAR: ls_why, lv_num, lv_hit, lv_area, lv_fn, lv_na, lt_seg.
+        IF ls_c-fld-name <> lv_pn.
+          CONTINUE.
+        ENDIF.
+        lv_num = condense( ls_c-newx ).
+        SHIFT lv_num LEFT DELETING LEADING '0'.
+        " A number too short to be told from another number in a message
+        " is not judged by it.
+        IF strlen( lv_num ) < 4 OR lv_num = lv_own.
+          CONTINUE.
+        ENDIF.
+        LOOP AT lt_msg INTO DATA(ls_m).
+          CLEAR lv_hit.
+          IF lv_num CO '0123456789'.
+            " the number as a whole, with or without its leading zeros
+            FIND PCRE |(?<![0-9])0*{ lv_num }(?![0-9])| IN ls_m-message.
+            lv_hit = xsdbool( sy-subrc = 0 ).
+          ELSE.
+            lv_hit = xsdbool( ls_m-message CS lv_num ).
+          ENDIF.
+          " SAP's own reason rather than the "plausibility check failed"
+          " [CVI_API] that follows every one of them.
+          IF lv_hit = abap_true AND ( ls_why IS INITIAL OR ls_m-id <> 'CVI_API' ).
+            ls_why = ls_m.
+          ENDIF.
+        ENDLOOP.
+        IF ls_why IS INITIAL.
+          CONTINUE.
+        ENDIF.
+        SPLIT ls_c-key AT `|` INTO TABLE lt_seg.
+        lv_na = lines( lt_seg ) - lines( lt_pk ).
+        LOOP AT lt_seg INTO DATA(lv_seg).
+          IF sy-tabix <= lv_na.
+            lv_area = COND #( WHEN lv_area IS INITIAL THEN lv_seg ELSE |{ lv_area }/{ lv_seg }| ).
+          ELSEIF sy-tabix = lv_na + lv_fx.
+            lv_fn = lv_seg.
+          ENDIF.
+        ENDLOOP.
+        mo_log->add( iv_row = ls_c-row iv_obj = iv_obj iv_part = ls_pg-text iv_field = lv_pn
+                     iv_new = ls_c-newx iv_type = 'W'
+                     iv_msg = COND string( WHEN lcl_t=>ja = abap_true
+THEN lcl_t=>j( 574 ) &&
+|{ lv_fn }| &&
+lcl_t=>j( 575 ) &&
+|{ ls_c-newx }| &&
+lcl_t=>j( 576 ) &&
+|{ lv_area }| &&
+lcl_t=>j( 577 )
+ELSE |Partner function { lv_fn } with partner { ls_c-newx } is NOT copied to { lv_area }: | ) &&
+                              COND string( WHEN lcl_t=>ja = abap_true
+THEN lcl_t=>j( 578 )
+ELSE |SAP does not take the partner there. | ) &&
+                              |SAP: { ls_why-message } [{ ls_why-id } { ls_why-number }]. | &&
+                              COND string( WHEN lcl_t=>ja = abap_true
+THEN lcl_t=>j( 579 )
+ELSE |The copy goes on without it. | ) &&
+                              COND string( WHEN lcl_t=>ja = abap_true
+THEN lcl_t=>j( 580 ) &&
+|{ lv_area }| &&
+lcl_t=>j( 581 )
+ELSE |To add this partner function later: make the partner valid for { lv_area }, then upload it in a row of its own| ) ).
+        APPEND ls_c-key TO lt_drop.
+      ENDLOOP.
+      IF lt_drop IS INITIAL.
+        EXIT.
+      ENDIF.
+      LOOP AT lt_drop INTO DATA(lv_dk).
+        DELETE cs_obj-chg WHERE grp = 'PART' AND key = lv_dk.
+        DELETE cs_obj-ent WHERE grp = 'PART' AND key = lv_dk.
+      ENDLOOP.
+    ENDDO.
+  ENDMETHOD.
+
   METHOD reset_bp.
     " The business partner keeps a global memory for the unit of work just
     " closed - the save mode included - and a COMMIT does not clear it.
@@ -14160,11 +14355,11 @@ ELSE |SAP's check names no further required field for { lv_what }| ) ).
         CALL FUNCTION 'BUP_MEMORY_CENTRAL_INIT'.
       CATCH cx_sy_dyn_call_illegal_func INTO DATA(lx_r1).
         lcl_note=>add( COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 573 )
+THEN lcl_t=>j( 582 )
 ELSE |The business partner's memory could not be reset between records (BUP_MEMORY_CENTRAL_INIT: | ) &&
                        COND string( WHEN lcl_t=>ja = abap_true
 THEN |{ lx_r1->get_text( ) }| &&
-lcl_t=>j( 574 )
+lcl_t=>j( 583 )
 ELSE |{ lx_r1->get_text( ) }) - a record after the first may be refused for it| ) ).
     ENDTRY.
     " The customer and the supplier API keep a buffer of their own, which
@@ -14179,22 +14374,22 @@ ELSE |{ lx_r1->get_text( ) }) - a record after the first may be refused for it| 
         CALL METHOD ('CMD_EI_API')=>('INITIALIZE').
       CATCH cx_sy_dyn_call_error INTO DATA(lx_r2).
         lcl_note=>add( COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 575 )
+THEN lcl_t=>j( 584 )
 ELSE |The customer API's buffer could not be reset between records (CMD_EI_API=>INITIALIZE: | ) &&
                        COND string( WHEN lcl_t=>ja = abap_true
 THEN |{ lx_r2->get_text( ) }| &&
-lcl_t=>j( 576 )
+lcl_t=>j( 585 )
 ELSE |{ lx_r2->get_text( ) }) - a new record after the first may be refused for it| ) ).
     ENDTRY.
     TRY.
         CALL METHOD ('VMD_EI_API')=>('INITIALIZE').
       CATCH cx_sy_dyn_call_error INTO DATA(lx_r3).
         lcl_note=>add( COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 577 )
+THEN lcl_t=>j( 586 )
 ELSE |The supplier API's buffer could not be reset between records (VMD_EI_API=>INITIALIZE: | ) &&
                        COND string( WHEN lcl_t=>ja = abap_true
 THEN |{ lx_r3->get_text( ) }| &&
-lcl_t=>j( 576 )
+lcl_t=>j( 585 )
 ELSE |{ lx_r3->get_text( ) }) - a new record after the first may be refused for it| ) ).
     ENDTRY.
   ENDMETHOD.
@@ -14203,61 +14398,72 @@ ELSE |{ lx_r3->get_text( ) }) - a new record after the first may be refused for 
     rv = COND #(
       WHEN is_ret-id = 'CVI_MAPPING' AND is_ret-number = '002'
       THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 578 )
+THEN lcl_t=>j( 587 )
 ELSE ` - the business partner's standard industry has no industry key assigned in CVI ` ) &&
            COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 579 )
+THEN lcl_t=>j( 588 )
 ELSE `"Assign Industries" (direction business partner to customer / supplier), SAP KBA 3581473` )
       WHEN is_ret-id = 'AM' AND is_ret-number = '228'
       THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 580 )
+THEN lcl_t=>j( 589 )
 ELSE ` - a warning only: the street is saved in full, some forms print 35 characters of it` )
       " A required indicator: XK01 / BP let a required checkbox stay empty,
       " the business partner interface does not (CCBJI, 10.12.2026: LFM1-WEBRE
       " and LFB1-REPRF, empty on the existing suppliers).
       WHEN is_ret-id = 'CVI_API' AND is_ret-number = '003'
       THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 581 )
+THEN lcl_t=>j( 590 )
 ELSE ` - the field is a required entry in the field status of the account group (or of the company ` ) &&
            COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 582 )
+THEN lcl_t=>j( 591 )
 ELSE `code / the activity). A required indicator must be X in the file; if it may stay empty, as on ` ) &&
            COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 583 )
+THEN lcl_t=>j( 592 )
 ELSE `existing records, the field status has to be set to optional` )
       " A new sales area sent without its partner functions: the interface
       " does not add the mandatory ones itself, as the BP screen does.
       WHEN is_ret-id = 'CMD_API' AND is_ret-number = '100'
       THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 584 )
+THEN lcl_t=>j( 593 )
 ELSE ` - a new sales area needs its mandatory partner functions: add them to the file ` ) &&
            COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 585 )
-ELSE `(KNVP-PARVW with KNVP-PARTNER), or copy the sales area with column COPY_FROM` )
+THEN lcl_t=>j( 594 )
+ELSE `(KNVP-PARVW with KNVP-PARTNER), or copy the sales area with column COPY_FROM` ) &&
+           COND string( WHEN lcl_t=>ja = abap_true
+THEN lcl_t=>j( 595 )
+ELSE `. A partner function that could not be copied is named in a line above` )
       " A sales office that is not assigned to the sales area, a sales
       " group that is not assigned to the sales office (CCBJI, M4R,
       " 23.12.2026 - a sales area copied to another sales organization).
       WHEN is_ret-id = 'F2' AND is_ret-number = '712'
       THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 586 )
+THEN lcl_t=>j( 596 )
 ELSE ` - give a sales office that is assigned to this sales area in column KNVV-VKBUR` )
-      WHEN is_ret-id = 'CVI_API' AND is_ret-number = '007'
+      " "...: Plausibility check failed" [CVI_API 007] gets no advice: it
+      " follows every refusal of a customer's / supplier's field, whatever
+      " the field. Until 24.12.2026 it said "the sales group has to belong
+      " to the sales office" - below refused partner functions and a
+      " personnel number as well (CCBJI, M4R).
+      WHEN is_ret-id = 'F2' AND is_ret-number = '672'
       THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 587 )
-ELSE ` - the sales group has to belong to the sales office: check columns KNVV-VKBUR and KNVV-VKGRP` )
+THEN lcl_t=>j( 597 )
+ELSE ` - a partner function names this customer, but it is not created in that sales area: ` ) &&
+           COND string( WHEN lcl_t=>ja = abap_true
+THEN lcl_t=>j( 598 )
+ELSE `create it there first, or name another partner` )
       WHEN is_ret-id = 'V2' AND is_ret-number = '860'
       THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 588 )
+THEN lcl_t=>j( 599 )
 ELSE ` - with Incoterms (INCO1) SAP needs "Incoterms location 1": fill INCO2_L (or INCO2) in the ` ) &&
            COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 589 )
+THEN lcl_t=>j( 600 )
 ELSE `same row, or leave the Incoterms empty` )
       WHEN is_ret-message CS 'EXEMPT'
       THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 590 )
+THEN lcl_t=>j( 601 )
 ELSE ` - a withholding tax line with an exemption reason, number or rate needs its exemption ` ) &&
            COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 591 )
+THEN lcl_t=>j( 602 )
 ELSE `period (WT_EXDF to WT_EXDT); leave all exemption columns empty where there is none` )
       ELSE `` ).
   ENDMETHOD.
@@ -14273,7 +14479,7 @@ ELSE `period (WT_EXDF to WT_EXDT); leave all exemption columns empty where there
       LOOP AT lt_vderr INTO DATA(lv_vderr).
         mo_log->add( iv_row = is_obj-row iv_obj = iv_num iv_type = 'W'
                      iv_msg = COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 592 ) &&
+THEN lcl_t=>j( 603 ) &&
 |{ lv_vderr }|
 ELSE |The record could not be read again after the save - check it in BP. { lv_vderr }| ) ).
       ENDLOOP.
@@ -14319,7 +14525,7 @@ ELSE |The record could not be read again after the save - check it in BP. { lv_v
   METHOD post.
     rv = abap_true.
     DATA(lv_obj) = COND string( WHEN is_obj-num IS NOT INITIAL THEN is_obj-num ELSE COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 593 ) &&
+THEN lcl_t=>j( 604 ) &&
 |{ is_obj-row }| &&
 lcl_t=>j( 111 )
 ELSE |new (row { is_obj-row })| ) ).
@@ -14332,7 +14538,7 @@ ELSE |new (row { is_obj-row })| ) ).
         discard( ).
         mo_log->add( iv_row = is_obj-row iv_obj = lv_obj iv_type = 'E'
                      iv_msg = COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 594 ) &&
+THEN lcl_t=>j( 605 ) &&
 |{ lx1->get_text( ) }|
 ELSE |Validation failed: { lx1->get_text( ) }| ) ).
         rv = abap_false.
@@ -14366,7 +14572,7 @@ ELSE |Validation failed: { lx1->get_text( ) }| ) ).
         discard( ).
         mo_log->add( iv_row = is_obj-row iv_obj = lv_obj iv_type = 'E'
                      iv_msg = COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 595 ) &&
+THEN lcl_t=>j( 606 ) &&
 |{ lx2->get_text( ) }|
 ELSE |Maintain failed: { lx2->get_text( ) }| ) ).
         rv = abap_false.
@@ -14411,13 +14617,13 @@ ELSE |Maintain failed: { lx2->get_text( ) }| ) ).
     IF ls_cret-type CA 'EAX'.
       mo_log->add( iv_row = is_obj-row iv_obj = lv_obj iv_type = 'E'
                    iv_msg = COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 596 ) &&
+THEN lcl_t=>j( 607 ) &&
 |{ ls_cret-message }| &&
 lcl_t=>j( 241 )
 ELSE |The update did not go through - nothing was saved: { ls_cret-message } | ) &&
                             |{ COND string( WHEN ls_cret-id IS NOT INITIAL THEN |[{ ls_cret-id } { ls_cret-number }] | ) }| &&
                             COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 597 )
+THEN lcl_t=>j( 608 )
 ELSE |- see the update requests (SM13)| ) ).
       rv = abap_false.
       RETURN.
@@ -14435,7 +14641,7 @@ ELSE |- see the update requests (SM13)| ) ).
                      iv_msg = COND string(
                        WHEN lv_nbp IS INITIAL
                        THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 598 )
+THEN lcl_t=>j( 609 )
 ELSE `Nothing was created - no business partner and no ` ) &&
                             COND string( WHEN gc_side = 'C' THEN COND string( WHEN lcl_t=>ja = abap_true
 THEN lcl_t=>j( 78 )
@@ -14445,7 +14651,7 @@ ELSE `supplier` ) )
                        ELSE COND string( WHEN lcl_t=>ja = abap_true
 THEN lcl_t=>j( 197 ) &&
 |{ lv_nbp ALPHA = OUT }| &&
-lcl_t=>j( 599 )
+lcl_t=>j( 610 )
 ELSE |Business partner { lv_nbp ALPHA = OUT } was saved, but no | ) &&
                             |{ COND string( WHEN gc_side = 'C' THEN COND string( WHEN lcl_t=>ja = abap_true
 THEN lcl_t=>j( 78 )
@@ -14453,7 +14659,7 @@ ELSE `customer` ) ELSE COND string( WHEN lcl_t=>ja = abap_true
 THEN lcl_t=>j( 77 )
 ELSE `supplier` ) ) } | &&
                             COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 600 )
+THEN lcl_t=>j( 611 )
 ELSE |is linked to it - SAP parked the reason in MDS_PPO2| ) ) ).
         rv = abap_false.
       ENDIF.
@@ -14581,18 +14787,18 @@ ELSE |is linked to it - SAP parked the reason in MDS_PPO2| ) ) ).
         mo_log->add( iv_row = <ls_o>-row iv_obj = <ls_o>-tag iv_type = 'E'
                      iv_msg = COND string( WHEN lcl_t=>ja = abap_true
 THEN |{ <ls_o>-num }| &&
-lcl_t=>j( 601 ) &&
+lcl_t=>j( 612 ) &&
 |{ sy-sysid }| &&
-lcl_t=>j( 602 ) &&
+lcl_t=>j( 613 ) &&
 |{ sy-mandt }| &&
-lcl_t=>j( 603 ) &&
+lcl_t=>j( 614 ) &&
 |{ COND string( WHEN gc_side = 'C' THEN COND string( WHEN lcl_t=>ja = abap_true
 THEN lcl_t=>j( 78 )
 ELSE `customer` )
                                 ELSE COND string( WHEN lcl_t=>ja = abap_true
 THEN lcl_t=>j( 77 )
 ELSE `supplier` ) ) }| &&
-lcl_t=>j( 604 )
+lcl_t=>j( 615 )
 ELSE |{ <ls_o>-num } does not exist as { COND string( WHEN gc_side = 'C' THEN COND string( WHEN lcl_t=>ja = abap_true
 THEN lcl_t=>j( 78 )
 ELSE `customer` )
@@ -14600,7 +14806,7 @@ ELSE `customer` )
 THEN lcl_t=>j( 77 )
 ELSE `supplier` ) ) } in client { sy-mandt } of system { sy-sysid } | ) &&
                               COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 605 ) &&
+THEN lcl_t=>j( 616 ) &&
 |{ lcl_cat=>grp( 'CENT' )-tab }| &&
 lcl_t=>j( 111 )
 ELSE |(table { lcl_cat=>grp( 'CENT' )-tab })| ) && why_missing( <ls_o>-num ) ).
@@ -14611,7 +14817,7 @@ ELSE |(table { lcl_cat=>grp( 'CENT' )-tab })| ) && why_missing( <ls_o>-num ) ).
         mo_log->add( iv_row = <ls_o>-row iv_obj = <ls_o>-tag iv_type = 'E'
                      iv_msg = COND string( WHEN lcl_t=>ja = abap_true
 THEN |{ <ls_o>-num }| &&
-lcl_t=>j( 606 )
+lcl_t=>j( 617 )
 ELSE |{ <ls_o>-num } exists already - choose Change to change it| ) ).
         <ls_o>-err = abap_true.
         CONTINUE.
@@ -14641,7 +14847,7 @@ ELSE |{ <ls_o>-num } exists already - choose Change to change it| ) ).
     DATA lv_part TYPE i.
     LOOP AT lt_obj INTO ls_o.
       DATA(lv_obj) = COND string( WHEN ls_o-num IS NOT INITIAL THEN ls_o-num ELSE COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 593 ) &&
+THEN lcl_t=>j( 604 ) &&
 |{ ls_o-row }| &&
 lcl_t=>j( 111 )
 ELSE |new (row { ls_o-row })| ) ).
@@ -14655,10 +14861,10 @@ ELSE |new (row { ls_o-row })| ) ).
         " One line that says what the errors above mean for the record.
         mo_log->add( iv_row = ls_o-row iv_obj = lv_obj iv_type = 'E'
                      iv_msg = COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 607 )
+THEN lcl_t=>j( 618 )
 ELSE 'NOT POSTED - this record has the errors listed above. Nothing of it was changed; ' ) &&
                               COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 608 )
+THEN lcl_t=>j( 619 )
 ELSE 'correct the cells named and upload the record again' ) ).
         lv_bad = lv_bad + 1.
         CONTINUE.
@@ -14676,7 +14882,7 @@ ELSE 'correct the cells named and upload the record again' ) ).
           CONTINUE.
         ENDIF.
         mo_log->add( iv_row = ls_o-row iv_obj = lv_obj iv_type = 'I' iv_msg = COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 609 )
+THEN lcl_t=>j( 620 )
 ELSE 'No change - the file matches SAP' ) ).
         lv_none = lv_none + 1.
         CONTINUE.
@@ -14692,6 +14898,9 @@ ELSE 'No change - the file matches SAP' ) ).
       DATA lv_posted TYPE abap_bool.
       DATA lv_saved  TYPE string.
       CLEAR: lv_posted, lv_saved.
+      " A partner function copied with a new sales area that SAP does not
+      " take there is left out, so the rest of the copy can be posted.
+      fit_copied( EXPORTING iv_obj = lv_obj CHANGING cs_obj = ls_o ).
       " One record that breaks stops nobody else: whatever goes wrong while
       " it is built, posted or read again is caught, said, and discarded.
       TRY.
@@ -14705,7 +14914,7 @@ ELSE 'No change - the file matches SAP' ) ).
             ENDLOOP.
             mo_log->add( iv_row = ls_o-row iv_obj = lv_obj iv_type = 'E'
                          iv_msg = COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 610 )
+THEN lcl_t=>j( 621 )
 ELSE 'NOT POSTED - the value(s) above cannot be sent to SAP. Nothing of this record was changed' ) ).
             lv_bad = lv_bad + 1.
             CONTINUE.
@@ -14741,16 +14950,16 @@ ELSE 'NOT POSTED - the value(s) above cannot be sent to SAP. Nothing of this rec
           discard( ).
           mo_log->add( iv_row = ls_o-row iv_obj = lv_obj iv_type = 'E'
                        iv_msg = COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 611 ) &&
+THEN lcl_t=>j( 622 ) &&
 |{ lx_rec->get_text( ) }| &&
-lcl_t=>j( 612 )
+lcl_t=>j( 623 )
 ELSE |Unexpected error in this record: { lx_rec->get_text( ) }. | ) &&
                                 COND string( WHEN lv_posted = abap_true AND p_test = abap_false
                                              THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 613 )
+THEN lcl_t=>j( 624 )
 ELSE `The record WAS saved - check it in BP` )
                                              ELSE COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 614 )
+THEN lcl_t=>j( 625 )
 ELSE `It was not posted; the other records are not affected` ) ) ).
           IF lv_posted = abap_false OR p_test = abap_true.
             lv_bad = lv_bad + 1.
@@ -14769,32 +14978,32 @@ ELSE `It was not posted; the other records are not affected` ) ) ).
                                        ELSE 'S' )
                      iv_msg = COND string(
                        WHEN lv_posted = abap_false THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 615 )
+THEN lcl_t=>j( 626 )
 ELSE `Not saved - see the error above` )
                        WHEN lv_nottaken = abap_true
                        THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 616 ) &&
+THEN lcl_t=>j( 627 ) &&
 |{ ls_bad-now }| &&
-lcl_t=>j( 617 )
+lcl_t=>j( 628 )
 ELSE |NOT taken over - SAP shows "{ ls_bad-now }" after the save. | ) &&
                             COND string( WHEN ls_ch-fld-api = 'BRSCH'
                                          THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 618 )
+THEN lcl_t=>j( 629 )
 ELSE `SAP derives the industry key from the business partner's ` ) &&
                                               COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 619 )
+THEN lcl_t=>j( 630 )
 ELSE `standard industry (CVI "Assign Industries")` )
                                          ELSE COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 620 )
+THEN lcl_t=>j( 631 )
 ELSE `Check the record in BP and the postprocessing desk (MDS_PPO2)` ) )
                        WHEN p_test = abap_true    THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 621 )
+THEN lcl_t=>j( 632 )
 ELSE `Would change (test run)` )
                        WHEN ls_ch-clear = abap_true THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 622 )
+THEN lcl_t=>j( 633 )
 ELSE `Cleared` )
                        ELSE COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 623 )
+THEN lcl_t=>j( 634 )
 ELSE `Changed` ) ) ).
       ENDLOOP.
       LOOP AT ls_o-ent INTO DATA(ls_en) WHERE task = gc_del OR ( task = gc_ins AND grp <> 'COMP' AND grp <> 'SALE' AND grp <> 'PURC' ).
@@ -14805,18 +15014,18 @@ ELSE `Changed` ) ) ).
                      iv_msg = COND string(
                        WHEN lv_entbad = abap_true AND ls_en-task = gc_del
                        THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 624 )
+THEN lcl_t=>j( 635 )
 ELSE `Entry NOT deleted - SAP still shows it after the save` )
                        WHEN lv_entbad = abap_true
                        THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 625 ) &&
+THEN lcl_t=>j( 636 ) &&
 |{ COND string( WHEN gc_side = 'C' THEN COND string( WHEN lcl_t=>ja = abap_true
 THEN lcl_t=>j( 78 )
 ELSE `customer` )
                              ELSE COND string( WHEN lcl_t=>ja = abap_true
 THEN lcl_t=>j( 77 )
 ELSE `supplier` ) ) }| &&
-lcl_t=>j( 626 )
+lcl_t=>j( 637 )
 ELSE |Entry NOT added - it is not on the { COND string( WHEN gc_side = 'C' THEN COND string( WHEN lcl_t=>ja = abap_true
 THEN lcl_t=>j( 78 )
 ELSE `customer` )
@@ -14824,9 +15033,9 @@ ELSE `customer` )
 THEN lcl_t=>j( 77 )
 ELSE `supplier` ) ) } after the save. Check the record in BP and MDS_PPO2| )
                        WHEN ls_en-task = gc_del THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 627 )
+THEN lcl_t=>j( 638 )
 ELSE `Entry deleted` ) ELSE COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 628 )
+THEN lcl_t=>j( 639 )
 ELSE `Entry added` ) ) ).
       ENDLOOP.
       " A company code, sales area or purchasing organisation that did not arrive.
@@ -14835,7 +15044,7 @@ ELSE `Entry added` ) ) ).
           mo_log->add( iv_row = ls_en-row iv_obj = lv_obj iv_part = lcl_cat=>grp( ls_en-grp )-text
                        iv_field = ls_en-key iv_type = 'W'
                        iv_msg = COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 629 )
+THEN lcl_t=>j( 640 )
 ELSE `NOT created - SAP does not show it after the save. Check the record in BP and MDS_PPO2` ) ).
         ENDIF.
       ENDLOOP.
@@ -14843,10 +15052,10 @@ ELSE `NOT created - SAP does not show it after the save. Check the record in BP 
       IF lv_posted = abap_false.
         mo_log->add( iv_row = ls_o-row iv_obj = lv_obj iv_type = 'E'
                      iv_msg = COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 630 )
+THEN lcl_t=>j( 641 )
 ELSE 'NOT POSTED - SAP refused the record for the reason(s) above (lines starting ' ) &&
                               COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 631 )
+THEN lcl_t=>j( 642 )
 ELSE '"SAP:"). Nothing of it was changed' ) ).
         lv_bad = lv_bad + 1.
         CONTINUE.
@@ -14855,7 +15064,7 @@ ELSE '"SAP:"). Nothing of it was changed' ) ).
       IF p_test = abap_true.
         mo_log->add( iv_row = ls_o-row iv_obj = lv_obj iv_type = 'S'
                      iv_msg = COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 632 )
+THEN lcl_t=>j( 643 )
 ELSE 'Test run OK - nothing was posted' ) ).
       ELSE.
         " "Saved" only for what SAP shows; the rest is said, with its count.
@@ -14865,25 +15074,25 @@ ELSE 'Test run OK - nothing was posted' ) ).
         ENDIF.
         DATA(lv_rest) = COND string( WHEN lv_nb > 0
                                      THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 633 ) &&
+THEN lcl_t=>j( 644 ) &&
 |{ lv_nb }| &&
-lcl_t=>j( 634 )
+lcl_t=>j( 645 )
 ELSE | - but { lv_nb } value(s) or entr(ies) were NOT taken over, see the | ) &&
                                           COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 635 )
+THEN lcl_t=>j( 646 )
 ELSE |yellow lines above| ) ).
         IF ls_o-exists = abap_false.
           mo_log->add( iv_row = ls_o-row iv_obj = lv_saved iv_type = COND #( WHEN lv_nb > 0 THEN 'W' ELSE 'S' )
                        iv_msg = COND string( WHEN lcl_t=>ja = abap_true
 THEN |{ lv_saved }| &&
-lcl_t=>j( 636 ) &&
+lcl_t=>j( 647 ) &&
 |{ lcl_cfg=>bp_by_guid( lv_guid ) }| &&
 |{ lv_rest }|
 ELSE |Created { lv_saved } - business partner { lcl_cfg=>bp_by_guid( lv_guid ) }{ lv_rest }| ) ).
         ELSE.
           mo_log->add( iv_row = ls_o-row iv_obj = lv_obj iv_type = COND #( WHEN lv_nb > 0 THEN 'W' ELSE 'S' )
                        iv_msg = COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 637 ) &&
+THEN lcl_t=>j( 648 ) &&
 |{ lv_rest }|
 ELSE |Saved{ lv_rest }| ) ).
         ENDIF.
@@ -14904,12 +15113,12 @@ ELSE |Saved{ lv_rest }| ) ).
                    iv_msg = COND string( WHEN lcl_t=>ja = abap_true
 THEN lcl_t=>j( 225 ) &&
 |{ ls_left-last }| &&
-lcl_t=>j( 638 )
+lcl_t=>j( 649 )
 ELSE |Contact person { ls_left-last } was not created - its record was not posted (see the | ) &&
                             COND string( WHEN lcl_t=>ja = abap_true
 THEN lcl_t=>j( 355 ) &&
 |{ ls_left-row }| &&
-lcl_t=>j( 639 )
+lcl_t=>j( 650 )
 ELSE |lines of row { ls_left-row } above)| ) ).
     ENDLOOP.
 
@@ -14918,24 +15127,24 @@ ELSE |lines of row { ls_left-row } above)| ) ).
       mo_log->add( iv_row = ls_zs-row iv_field = ls_zs-name iv_old = ls_zs-sap iv_new = ls_zs-file iv_type = 'I'
                    iv_msg = COND string( WHEN lcl_t=>ja = abap_true
 THEN |{ ls_zs-name }| &&
-lcl_t=>j( 640 ) &&
+lcl_t=>j( 651 ) &&
 |{ ls_zs-cnt }| &&
-lcl_t=>j( 641 )
+lcl_t=>j( 652 )
 ELSE |{ ls_zs-name }: { ls_zs-cnt } value(s) of the file are SAP's value without its leading | ) &&
                             COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 642 ) &&
+THEN lcl_t=>j( 653 ) &&
 |{ ls_zs-row }| &&
-lcl_t=>j( 643 ) &&
+lcl_t=>j( 654 ) &&
 |{ ls_zs-sap }| &&
-lcl_t=>j( 644 ) &&
+lcl_t=>j( 655 ) &&
 |{ ls_zs-file }| &&
-lcl_t=>j( 645 )
+lcl_t=>j( 656 )
 ELSE |zeros (row { ls_zs-row }: "{ ls_zs-file }" for "{ ls_zs-sap }") - read as SAP's value, | ) &&
                             COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 646 )
+THEN lcl_t=>j( 657 )
 ELSE |nothing changed. Format the column as text in Excel to keep the zeros; to really | ) &&
                             COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 647 )
+THEN lcl_t=>j( 658 )
 ELSE |remove them, change the value in BP| ) ).
       CLEAR ls_zs.
     ENDLOOP.
@@ -14946,33 +15155,33 @@ ELSE |remove them, change the value in BP| ) ).
     ENDLOOP.
 
     mo_log->show( |{ COND string( WHEN p_test = abap_true THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 648 )
+THEN lcl_t=>j( 659 )
 ELSE `TEST RUN - ` ) ) }| &&
                   COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 651 ) &&
+THEN lcl_t=>j( 662 ) &&
 |{ lv_ok }| &&
-lcl_t=>j( 652 ) &&
+lcl_t=>j( 663 ) &&
 |{ COND string( WHEN p_test = abap_true THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 649 )
+THEN lcl_t=>j( 660 )
 ELSE `would be posted` ) ELSE COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 650 )
+THEN lcl_t=>j( 661 )
 ELSE `posted` ) ) }|
 ELSE |{ lv_ok } record(s) { COND string( WHEN p_test = abap_true THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 649 )
+THEN lcl_t=>j( 660 )
 ELSE `would be posted` ) ELSE COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 650 )
+THEN lcl_t=>j( 661 )
 ELSE `posted` ) ) }| ) &&
                   |{ COND string( WHEN lv_part > 0 THEN COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 653 ) &&
+THEN lcl_t=>j( 664 ) &&
 |{ lv_part }| &&
-lcl_t=>j( 654 )
+lcl_t=>j( 665 )
 ELSE | ({ lv_part } of them not completely - see the yellow lines)| ) ) }, | &&
                   COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 655 ) &&
+THEN lcl_t=>j( 666 ) &&
 |{ lv_bad }| &&
-lcl_t=>j( 656 ) &&
+lcl_t=>j( 667 ) &&
 |{ lv_none }| &&
-lcl_t=>j( 657 )
+lcl_t=>j( 668 )
 ELSE |{ lv_bad } with errors, { lv_none } unchanged| ) ).
   ENDMETHOD.
 
@@ -15061,9 +15270,9 @@ CLASS lcl_app IMPLEMENTATION.
         " In a variable first: MESSAGE takes its text from a data object,
         " and the text has a Japanese form (LCL_T).
         DATA(lv_nokto) = COND string( WHEN lcl_t=>ja = abap_true
-THEN lcl_t=>j( 658 ) &&
+THEN lcl_t=>j( 669 ) &&
 |{ p_ktogr }| &&
-lcl_t=>j( 659 )
+lcl_t=>j( 670 )
 ELSE |Account group { p_ktogr } does not exist| ).
         MESSAGE lv_nokto TYPE 'E'.
       ENDIF.
@@ -15077,7 +15286,7 @@ ELSE |Account group { p_ktogr } does not exist| ).
         DATA(lv_nogrp) = COND string( WHEN lcl_t=>ja = abap_true
 THEN lcl_t=>j( 139 ) &&
 |{ p_bpgrp }| &&
-lcl_t=>j( 659 )
+lcl_t=>j( 670 )
 ELSE |BP grouping { p_bpgrp } does not exist| ).
         MESSAGE lv_nogrp TYPE 'E'.
       ENDIF.
