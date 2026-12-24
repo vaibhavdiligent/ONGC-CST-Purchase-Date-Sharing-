@@ -169,7 +169,13 @@
 *&     [F2 653] - is left out with a line that names it, and the rest of
 *&     the copy is posted (24.12.2026; M4R: customer 500000185, sales
 *&     area 0803/Z1/Z0, refused as a whole for five ship-to customers and
-*&     a personnel number of sales area 0801). CCBJI uploaded a file of
+*&     a personnel number of sales area 0801). A message longer than the
+*&     128 characters an ALV grid cell shows goes on in the next line(s)
+*&     of the result list instead of losing its end (24.12.2026, version
+*&     24.12.2026/2). The download of such a file also writes the two
+*&     columns of a partner function (function, partner number), empty,
+*&     before COPY_FROM - for a partner the new sales area needs and the
+*&     copy cannot bring. CCBJI uploaded a file of
 *&     customer and sales area only, to extend three customers, and was
 *&     told "The file has key columns only" - that message now says how a
 *&     sales area is added, and a new one a row gives no data for is
@@ -403,7 +409,7 @@ TYPES: BEGIN OF ty_log,
 " to the program (see the notes in the header), with /2, /3 ... for a
 " further change on that day. tools/ccej/audit_bp_lessons.py holds it to
 " the newest date of those notes.
-CONSTANTS gc_version TYPE string VALUE '24.12.2026'.
+CONSTANTS gc_version TYPE string VALUE '24.12.2026/2'.
 
 CONSTANTS:
   " An empty cell leaves the field as it is - in every file. A cell
@@ -6774,9 +6780,53 @@ CLASS lcl_log IMPLEMENTATION.
       MESSAGE 'Nothing to report'(024) TYPE 'S'.
       RETURN.
     ENDIF.
+    " The ALV grid shows the first 128 characters of a cell and no more -
+    " SAP's own limit, which a wider column does not lift (SAP Notes 422660,
+    " 857823). A longer message lost its end: "... SAP: Customer 5000" (CCBJI,
+    " M4R, 24.12.2026). It goes on in the next line(s) of the list, cut at
+    " a blank, each beginning with "... ". The other columns are repeated,
+    " so a filter or a sort keeps the lines of one message together.
+    CONSTANTS lc_w TYPE i VALUE 120.
+    DATA lt_out  TYPE tt_log.
+    DATA ls_out  TYPE ty_log.
+    DATA lv_rest TYPE string.
+    DATA lv_head TYPE string.
+    DATA lv_cut  TYPE i.
+    DATA lv_sp   TYPE i.
+    DATA lv_more TYPE abap_bool.
+    CLEAR lt_out.
+    LOOP AT mt_log INTO DATA(ls_l).
+      " Nothing of the line before.
+      CLEAR: ls_out, lv_rest, lv_head, lv_cut, lv_sp, lv_more.
+      ls_out  = ls_l.
+      lv_rest = ls_l-msg.
+      WHILE strlen( lv_rest ) > lc_w.
+        lv_head = substring( val = lv_rest len = lc_w ).
+        " at the last blank of the width; a text without blanks (Japanese)
+        " at the width itself
+        lv_cut = lc_w.
+        lv_sp  = find( val = lv_head sub = ` ` occ = -1 ).
+        IF lv_sp > 60.
+          lv_cut = lv_sp.
+        ENDIF.
+        lv_head    = substring( val = lv_rest len = lv_cut ).
+        ls_out-msg = COND #( WHEN lv_more = abap_true THEN `... ` && lv_head ELSE lv_head ).
+        APPEND ls_out TO lt_out.
+        lv_rest = substring( val = lv_rest off = lv_cut ).
+        SHIFT lv_rest LEFT DELETING LEADING ` `.
+        lv_more = abap_true.
+      ENDWHILE.
+      IF lv_more = abap_false.
+        APPEND ls_out TO lt_out.
+      ELSEIF lv_rest IS NOT INITIAL.
+        ls_out-msg = `... ` && lv_rest.
+        APPEND ls_out TO lt_out.
+      ENDIF.
+      CLEAR: ls_out, lv_rest, lv_head, lv_cut, lv_sp, lv_more.
+    ENDLOOP.
     TRY.
         cl_salv_table=>factory( IMPORTING r_salv_table = DATA(lo_alv)
-                                CHANGING  t_table      = mt_log ).
+                                CHANGING  t_table      = lt_out ).
         lo_alv->get_functions( )->set_all( abap_true ).
         lo_alv->get_columns( )->set_optimize( abap_true ).
         DATA(lo_cols) = lo_alv->get_columns( ).
@@ -7381,6 +7431,22 @@ ELSE |fields again. Nothing was written| ).
         EXIT.
       ENDLOOP.
     ENDIF.
+    " Before it, the two columns of a partner function - function and
+    " partner number - empty: a new sales area / purchasing organisation
+    " often needs a partner the copy cannot bring, a personnel number above
+    " all (CCBJI, M4R, 24.12.2026: sales representative ZR refused in the
+    " new sales area; the user had to type the two headings by hand - "when
+    " I download the template those fields are not coming"). Left empty
+    " they change nothing. Not when the file has partner function columns
+    " of its own.
+    DATA(lv_ppar) = abap_false.
+    DATA(lv_pvh)  = |{ lcl_cat=>grp( 'PART' )-tab }-PARVW|.
+    IF lv_copy = abap_true AND NOT line_exists( lt_fld[ grp = 'PART' ] )
+       AND lcl_cat=>by_name( lv_pvh )-name IS NOT INITIAL.
+      lv_ppar = abap_true.
+      APPEND lv_pvh TO lt_head.
+      APPEND lcl_cat=>partner_name( ) TO lt_head.
+    ENDIF.
     IF lv_copy = abap_true.
       APPEND gc_copy TO lt_head.
     ENDIF.
@@ -7620,6 +7686,11 @@ ELSE |Nothing was written. { lt_dberr[ 1 ] }| ).
           ENDLOOP.
           " COPY_FROM: the sales area / purchasing organisation of the row,
           " where the row has one the record really has.
+          " The two partner function columns: for the user to fill.
+          IF lv_ppar = abap_true.
+            APPEND `` TO ls_row-cells.
+            APPEND `` TO ls_row-cells.
+          ENDIF.
           IF lv_copy = abap_true.
             DATA lv_cfrom TYPE string.
             CLEAR lv_cfrom.

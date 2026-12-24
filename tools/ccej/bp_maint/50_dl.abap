@@ -543,6 +543,22 @@ CLASS lcl_dl IMPLEMENTATION.
         EXIT.
       ENDLOOP.
     ENDIF.
+    " Before it, the two columns of a partner function - function and
+    " partner number - empty: a new sales area / purchasing organisation
+    " often needs a partner the copy cannot bring, a personnel number above
+    " all (CCBJI, M4R, 24.12.2026: sales representative ZR refused in the
+    " new sales area; the user had to type the two headings by hand - "when
+    " I download the template those fields are not coming"). Left empty
+    " they change nothing. Not when the file has partner function columns
+    " of its own.
+    DATA(lv_ppar) = abap_false.
+    DATA(lv_pvh)  = |{ lcl_cat=>grp( 'PART' )-tab }-PARVW|.
+    IF lv_copy = abap_true AND NOT line_exists( lt_fld[ grp = 'PART' ] )
+       AND lcl_cat=>by_name( lv_pvh )-name IS NOT INITIAL.
+      lv_ppar = abap_true.
+      APPEND lv_pvh TO lt_head.
+      APPEND lcl_cat=>partner_name( ) TO lt_head.
+    ENDIF.
     IF lv_copy = abap_true.
       APPEND gc_copy TO lt_head.
     ENDIF.
@@ -779,6 +795,11 @@ CLASS lcl_dl IMPLEMENTATION.
           ENDLOOP.
           " COPY_FROM: the sales area / purchasing organisation of the row,
           " where the row has one the record really has.
+          " The two partner function columns: for the user to fill.
+          IF lv_ppar = abap_true.
+            APPEND `` TO ls_row-cells.
+            APPEND `` TO ls_row-cells.
+          ENDIF.
           IF lv_copy = abap_true.
             DATA lv_cfrom TYPE string.
             CLEAR lv_cfrom.

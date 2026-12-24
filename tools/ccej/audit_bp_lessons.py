@@ -813,6 +813,25 @@ elif _dates and (_ver.group(3), _ver.group(2), _ver.group(1)) != max(_dates):
                 'the header (%s.%s.%s) - a changed program would show the version of the one before'
                 % (_ver.group(1), _ver.group(2), _ver.group(3), _n[2], _n[1], _n[0]))
 
+# ---- a message longer than an ALV grid cell shows (CCBJI, M4R, 24.12.2026) ----
+# "Partner function WE with partner 0500000217 is NOT copied to 0803/Z1/Z0: SAP does not take the partner there.
+# SAP: Customer 5000" - the list ended there. The grid shows 128 characters of a cell (SAP Notes 422660, 857823).
+_show = re.search(r"METHOD show\.(.*?)ENDMETHOD\.", RAW, re.S)
+_show = _show.group(1) if _show else ''
+if re.search(r"t_table\s+= mt_log", _show):
+    fail.append('the result list hands its lines to the ALV grid as they are - a message over 128 characters '
+                'loses its end (CCBJI, M4R, 24.12.2026)')
+need('a long message of the result list is not continued in further lines',
+     r"CONSTANTS lc_w TYPE i VALUE 120\..*?WHILE strlen\( lv_rest \) > lc_w\..*?APPEND ls_out TO lt_out\..*?"
+     r"ENDWHILE\..*?t_table\s+= lt_out \)\.")
+need('the rest of a long message is dropped after its last full line',
+     r"ELSEIF lv_rest IS NOT INITIAL\.\s*\n\s*ls_out-msg = `\.\.\. ` && lv_rest\.\s*\n\s*APPEND ls_out TO lt_out\.")
+need('a message that fits is not shown, or shown twice',
+     r"IF lv_more = abap_false\.\s*\n\s*APPEND ls_out TO lt_out\.\s*\n\s*ELSEIF")
+if len(re.findall(r"CLEAR: ls_out, lv_rest, lv_head, lv_cut, lv_sp, lv_more\.", _show)) < 2:
+    fail.append('the lines of the result list carry the text or the cut of the line before - not cleared at the '
+                'start and at the end of each line')
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:

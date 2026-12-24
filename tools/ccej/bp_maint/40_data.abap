@@ -1035,9 +1035,53 @@ CLASS lcl_log IMPLEMENTATION.
       MESSAGE 'Nothing to report'(024) TYPE 'S'.
       RETURN.
     ENDIF.
+    " The ALV grid shows the first 128 characters of a cell and no more -
+    " SAP's own limit, which a wider column does not lift (SAP Notes 422660,
+    " 857823). A longer message lost its end: "... SAP: Customer 5000" (CCBJI,
+    " M4R, 24.12.2026). It goes on in the next line(s) of the list, cut at
+    " a blank, each beginning with "... ". The other columns are repeated,
+    " so a filter or a sort keeps the lines of one message together.
+    CONSTANTS lc_w TYPE i VALUE 120.
+    DATA lt_out  TYPE tt_log.
+    DATA ls_out  TYPE ty_log.
+    DATA lv_rest TYPE string.
+    DATA lv_head TYPE string.
+    DATA lv_cut  TYPE i.
+    DATA lv_sp   TYPE i.
+    DATA lv_more TYPE abap_bool.
+    CLEAR lt_out.
+    LOOP AT mt_log INTO DATA(ls_l).
+      " Nothing of the line before.
+      CLEAR: ls_out, lv_rest, lv_head, lv_cut, lv_sp, lv_more.
+      ls_out  = ls_l.
+      lv_rest = ls_l-msg.
+      WHILE strlen( lv_rest ) > lc_w.
+        lv_head = substring( val = lv_rest len = lc_w ).
+        " at the last blank of the width; a text without blanks (Japanese)
+        " at the width itself
+        lv_cut = lc_w.
+        lv_sp  = find( val = lv_head sub = ` ` occ = -1 ).
+        IF lv_sp > 60.
+          lv_cut = lv_sp.
+        ENDIF.
+        lv_head    = substring( val = lv_rest len = lv_cut ).
+        ls_out-msg = COND #( WHEN lv_more = abap_true THEN `... ` && lv_head ELSE lv_head ).
+        APPEND ls_out TO lt_out.
+        lv_rest = substring( val = lv_rest off = lv_cut ).
+        SHIFT lv_rest LEFT DELETING LEADING ` `.
+        lv_more = abap_true.
+      ENDWHILE.
+      IF lv_more = abap_false.
+        APPEND ls_out TO lt_out.
+      ELSEIF lv_rest IS NOT INITIAL.
+        ls_out-msg = `... ` && lv_rest.
+        APPEND ls_out TO lt_out.
+      ENDIF.
+      CLEAR: ls_out, lv_rest, lv_head, lv_cut, lv_sp, lv_more.
+    ENDLOOP.
     TRY.
         cl_salv_table=>factory( IMPORTING r_salv_table = DATA(lo_alv)
-                                CHANGING  t_table      = mt_log ).
+                                CHANGING  t_table      = lt_out ).
         lo_alv->get_functions( )->set_all( abap_true ).
         lo_alv->get_columns( )->set_optimize( abap_true ).
         DATA(lo_cols) = lo_alv->get_columns( ).

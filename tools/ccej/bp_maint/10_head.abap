@@ -169,7 +169,13 @@
 *&     [F2 653] - is left out with a line that names it, and the rest of
 *&     the copy is posted (24.12.2026; M4R: customer 500000185, sales
 *&     area 0803/Z1/Z0, refused as a whole for five ship-to customers and
-*&     a personnel number of sales area 0801). CCBJI uploaded a file of
+*&     a personnel number of sales area 0801). A message longer than the
+*&     128 characters an ALV grid cell shows goes on in the next line(s)
+*&     of the result list instead of losing its end (24.12.2026, version
+*&     24.12.2026/2). The download of such a file also writes the two
+*&     columns of a partner function (function, partner number), empty,
+*&     before COPY_FROM - for a partner the new sales area needs and the
+*&     copy cannot bring. CCBJI uploaded a file of
 *&     customer and sales area only, to extend three customers, and was
 *&     told "The file has key columns only" - that message now says how a
 *&     sales area is added, and a new one a row gives no data for is
@@ -403,7 +409,7 @@ TYPES: BEGIN OF ty_log,
 " to the program (see the notes in the header), with /2, /3 ... for a
 " further change on that day. tools/ccej/audit_bp_lessons.py holds it to
 " the newest date of those notes.
-CONSTANTS gc_version TYPE string VALUE '24.12.2026'.
+CONSTANTS gc_version TYPE string VALUE '24.12.2026/2'.
 
 CONSTANTS:
   " An empty cell leaves the field as it is - in every file. A cell

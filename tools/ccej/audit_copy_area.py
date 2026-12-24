@@ -109,8 +109,22 @@ need('a sales area the record has already is copied over', CA,
 # ---- the download writes the column (22.12.2026: "why can't we add it when the user downloads sales data")
 need('the change download does not write the COPY_FROM column next to the sales area keys', DL,
      r"IF p_chg = abap_true\.\s*\n\s*LOOP AT lt_fld INTO ls_f WHERE key = abap_true AND grp = lv_copyg\.\s*\n\s*"
-     r"lv_copy = abap_true\.\s*\n\s*EXIT\.\s*\n\s*ENDLOOP\.\s*\n\s*ENDIF\.\s*\n\s*IF lv_copy = abap_true\.\s*\n\s*"
+     r"lv_copy = abap_true\.\s*\n\s*EXIT\.\s*\n\s*ENDLOOP\.\s*\n\s*ENDIF\.\s*\n.*?\n\s*IF lv_copy = abap_true\.\s*\n\s*"
      r"APPEND gc_copy TO lt_head\.")
+# ---- 24.12.2026 (M4R): a new sales area needed a sales representative (ZR, a personnel number) the copy could not
+# bring; the user had to type the headings KNVP-PARVW and KNVP-PARTNER into the file by hand - "when I download the
+# template those fields are not coming". The change download writes the two columns, empty, before COPY_FROM.
+need('the change download does not write the two partner function columns (function, partner) for a new sales area', DL,
+     r"IF lv_copy = abap_true AND NOT line_exists\( lt_fld\[ grp = 'PART' \] \)\s*\n\s*"
+     r"AND lcl_cat=>by_name\( lv_pvh \)-name IS NOT INITIAL\.\s*\n\s*lv_ppar = abap_true\.\s*\n\s*"
+     r"APPEND lv_pvh TO lt_head\.\s*\n\s*APPEND lcl_cat=>partner_name\( \) TO lt_head\.")
+need('the two partner function headings are written without their two cells in every row - the columns after '
+     'them (COPY_FROM) shift', DL,
+     r"IF lv_ppar = abap_true\.\s*\n\s*APPEND `` TO ls_row-cells\.\s*\n\s*APPEND `` TO ls_row-cells\.\s*\n\s*ENDIF\.")
+if 'APPEND lv_pvh TO lt_head.' in DL and DL.index('APPEND lv_pvh TO lt_head.') > DL.index('APPEND gc_copy TO lt_head.'):
+    fail.append('the partner function columns come after COPY_FROM in the heading but before it in the rows')
+if 'IF lv_ppar = abap_true.\n' in DL and DL.index('IF lv_ppar = abap_true.\n') > DL.index('APPEND lv_cfrom TO ls_row-cells.'):
+    fail.append('the partner function cells come after COPY_FROM in the rows but before it in the heading')
 need('the downloaded rows do not carry their own sales area in COPY_FROM, or carry the one of the row before', DL,
      r"IF lv_copy = abap_true\.\s*\n\s*DATA lv_cfrom TYPE string\.\s*\n\s*CLEAR lv_cfrom\.\s*\n\s*"
      r"IF ls_slot-skey IS NOT INITIAL\s*\n\s*AND lo_db->rec\( iv_grp = lv_copyg iv_num = lv_n iv_key = ls_slot-skey \) "
