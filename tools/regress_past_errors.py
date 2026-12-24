@@ -1352,6 +1352,12 @@ CASES = [
      [('src/zsd_mms_doc_upld.prog.abap', '            CLEAR ls_cms.\n', '')]),
     ('MMS doctors: saved credit data not read again', 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py',
      [('src/zsd_mms_doc_upld.prog.abap', "                MESSAGE lv_ukm_l TYPE 'S'.\n", '')]),
+    ('Credit: ADD sets interest indicator Z1 but not interest cycle 1 (CRQ, customer 144302, 24.12.2026)', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', "        IF lv_cyc IS INITIAL.\n          lv_cyc = '1'.\n        ENDIF.\n", '')]),
+    ("Credit: interest cycle 'updated' reported without reading it again", 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', '      IF sy-subrc <> 0 OR lv_znow <> lv_zwant.\n', '      IF 1 = 2.\n')]),
+    ('Credit: interest cycle wanted for the customer before compared for this one', 'src/zsds_cust_tmpl_download.prog.abap', 'audit_credit_upload.py',
+     [('src/zsds_cust_tmpl_download.prog.abap', '      CLEAR: lv_znow, lv_zwant.\n', '')]),
 ]
 
 

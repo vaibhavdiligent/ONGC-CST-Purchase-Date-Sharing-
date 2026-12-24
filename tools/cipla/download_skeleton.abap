@@ -5548,12 +5548,20 @@ CLASS lcl_credit IMPLEMENTATION.
       SPLIT lv_int AT ` ` INTO lv_ind lv_cyc.
       " The column is headed "Z1 Interest Indicator & Interest cycle", and
       " the MDM team writes ADD into it: set the indicator the heading
-      " names. "ADD 3" sets the cycle with it; ADD alone leaves the cycle.
+      " names. "ADD 3" sets the cycle with it.
+      " ADD alone is interest cycle 1 (MDM, 24.12.2026: "ADD always means
+      " interest indicator Z1 along with interest cycle 1"). Until then ADD
+      " alone left the cycle as it was - CRQ, customer 144302 / BP 1038420:
+      " "the interest indicator Z1 is getting updated whereas interest
+      " cycle 1 is not".
       IF to_upper( lv_ind ) = 'ADD'.
         lv_ind = 'Z1'.
+        IF lv_cyc IS INITIAL.
+          lv_cyc = '1'.
+        ENDIF.
         mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_type = 'I' iv_struc = 'KNB1' iv_fld = 'VZSKZ'
-                     iv_text = |"ADD" in the interest column is read as interest indicator Z1| &&
-                               COND string( WHEN lv_cyc IS INITIAL THEN ` - the interest cycle is left as it is` ) ).
+                     iv_text = |"ADD" in the interest column is read as interest indicator Z1 with interest | &&
+                               |cycle { lv_cyc }| ).
       ENDIF.
       " REMOVE (the MDM team's word; DELETE is read the same): the customer
       " is taken out of interest calculation - indicator and cycle are
@@ -5822,7 +5830,9 @@ CLASS lcl_credit IMPLEMENTATION.
                    iv_text = |{ COND string( WHEN lv_zterm IS NOT INITIAL AND lv_ind IS NOT INITIAL
                                              THEN |Payment terms { lv_zterm } and interest indicator { lv_ind }|
                                              WHEN lv_zterm IS NOT INITIAL THEN |Payment terms { lv_zterm }|
-                                             ELSE |Interest indicator { lv_ind }| ) } go to company code { lv_bukrs }| ).
+                                             ELSE |Interest indicator { lv_ind }| ) } go to company code { lv_bukrs }| &&
+                             COND string( WHEN lv_ind IS NOT INITIAL AND lv_cyc IS NOT INITIAL AND lv_cyc CO '0123456789'
+                                          THEN |, with interest cycle { lv_cyc }| ) ).
     ENDIF.
 
     IF ls_cust-company_data-company IS INITIAL AND ls_cust-sales_data-sales IS INITIAL.
@@ -5844,6 +5854,21 @@ CLASS lcl_credit IMPLEMENTATION.
                      iv_fld = 'VZSKZ'
                      iv_text = |Interest indicator NOT removed - company code { lv_bukrs } still holds | &&
                                |{ lv_vnow } after the save. Remove it in BP| ).
+      ENDIF.
+    ENDIF.
+    " The interest cycle as well: "updated" is what SAP holds after the save.
+    IF lv_posted = abap_true AND p_test = abap_false AND lv_ind IS NOT INITIAL AND lv_bukrs IS NOT INITIAL
+       AND lv_cyc IS NOT INITIAL AND lv_cyc CO '0123456789'.
+      DATA: lv_znow  TYPE knb1-zinrt,
+            lv_zwant TYPE knb1-zinrt.
+      CLEAR: lv_znow, lv_zwant.
+      lv_zwant = lv_cyc.
+      SELECT SINGLE zinrt FROM knb1 WHERE kunnr = @iv_kunnr AND bukrs = @lv_bukrs INTO @lv_znow.
+      IF sy-subrc <> 0 OR lv_znow <> lv_zwant.
+        mo_log->add( iv_row = iv_row iv_kunnr = iv_kunnr iv_bukrs = lv_bukrs iv_type = 'W' iv_struc = 'KNB1'
+                     iv_fld = 'ZINRT'
+                     iv_text = |Interest cycle { lv_cyc } NOT saved - company code { lv_bukrs } holds | &&
+                               |"{ lv_znow }" after the save. Enter it in BP| ).
       ENDIF.
     ENDIF.
   ENDMETHOD.

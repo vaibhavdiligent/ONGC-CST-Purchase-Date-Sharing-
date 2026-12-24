@@ -128,6 +128,24 @@ need('"removed" is not checked against what SAP holds after the save',
      r"SELECT SINGLE vzskz FROM knb1 WHERE kunnr = @iv_kunnr AND bukrs = @lv_bukrs INTO @lv_vnow\.\s*\n\s*"
      r"IF sy-subrc = 0 AND lv_vnow IS NOT INITIAL\.")
 
+# ---- 24.12.2026 (CRQ, customer 144302 / BP 1038420): "the interest indicator Z1 is getting updated whereas interest
+# cycle 1 is not". ADD alone set the indicator and left the cycle. MDM: "ADD always means interest indicator Z1 along
+# with interest cycle 1".
+need('ADD alone does not set interest cycle 1 with interest indicator Z1',
+     r"IF to_upper\( lv_ind \) = 'ADD'\.\s*\n\s*lv_ind = 'Z1'\.\s*\n\s*IF lv_cyc IS INITIAL\.\s*\n\s*lv_cyc = '1'\.\s*\n\s*ENDIF\.")
+if re.search(r"the interest cycle is left as it is", SRC):
+    fail.append('ADD alone is still said to leave the interest cycle as it is')
+need('the interest cycle read from the cell is not written with its change flag',
+     r"IF lv_cyc IS NOT INITIAL AND lv_cyc CO '0123456789'\.\s*\n\s*ls_comp-data-zinrt\s+= lv_cyc\.\s*\n\s*"
+     r"ls_comp-datax-zinrt = abap_true\.")
+need('the result list does not say which interest cycle goes to the company code',
+     r"\|, with interest cycle \{ lv_cyc \}\|")
+need('the interest cycle is not checked against what SAP holds after the save',
+     r"IF lv_posted = abap_true AND p_test = abap_false AND lv_ind IS NOT INITIAL AND lv_bukrs IS NOT INITIAL\s*\n\s*"
+     r"AND lv_cyc IS NOT INITIAL AND lv_cyc CO '0123456789'\.(?:(?!ENDMETHOD).)*CLEAR: lv_znow, lv_zwant\.\s*\n\s*"
+     r"lv_zwant = lv_cyc\.\s*\n\s*SELECT SINGLE zinrt FROM knb1 WHERE kunnr = @iv_kunnr AND bukrs = @lv_bukrs INTO @lv_znow\.\s*\n\s*"
+     r"IF sy-subrc <> 0 OR lv_znow <> lv_zwant\.")
+
 if fail:
     print(f'{len(fail)} problem(s):')
     for f in fail:
