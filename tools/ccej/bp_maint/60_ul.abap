@@ -1039,9 +1039,9 @@ CLASS lcl_ul IMPLEMENTATION.
 
   METHOD split_partners.
     rv = abap_true.
-    IF gc_side <> 'V'.
-      RETURN.
-    ENDIF.
+    " Both programs: the supplier's LSMW files have these columns, and the
+    " customer download writes them for the mandatory partner functions of
+    " a sales area (24.12.2026). Until then supplier only.
     " ---- the numbered columns: partner GPARN_nn, its function PARVW_nn
     TYPES: BEGIN OF ty_set,
              nn   TYPE string,
@@ -2446,6 +2446,7 @@ CLASS lcl_ul IMPLEMENTATION.
     DATA lv_have TYPE string.
     DATA lv_nf   TYPE i.
     DATA lv_np   TYPE i.
+    DATA lv_fpart TYPE abap_bool.
     LOOP AT cs_obj-rows INTO DATA(ls_r).
       " Nothing of one row reaches the next.
       CLEAR: ls_fake, lt_part, lv_from, lv_ref, lv_new, lv_refx, lv_newx, lv_have, lv_nf, lv_np.
@@ -2583,7 +2584,24 @@ CLASS lcl_ul IMPLEMENTATION.
       " mandatory ones itself (CMD_API 100 "Mandatory partner role is
       " missing for sales area"). One the file names for the new sales
       " area stays as the file has it.
+      " A row that names partner functions for the new one itself - the
+      " columns of the download for the mandatory ones - decides them:
+      " none is copied then. The partner functions of the one copied from
+      " often do not belong to the new one (other customers that are not
+      " created there - CCBJI, M4R, 24.12.2026: "it is taking the partners
+      " which are there").
+      CLEAR lv_fpart.
+      LOOP AT cs_obj-ent INTO DATA(ls_fe) WHERE grp = 'PART'.
+        IF strlen( ls_fe-key ) > strlen( lv_new ) + 1
+           AND substring( val = ls_fe-key len = strlen( lv_new ) + 1 ) = |{ lv_new }\||.
+          lv_fpart = abap_true.
+          EXIT.
+        ENDIF.
+      ENDLOOP.
       LOOP AT mo_db->records( iv_grp = 'PART' iv_num = cs_obj-num ) INTO DATA(ls_pr).
+        IF lv_fpart = abap_true.
+          EXIT.
+        ENDIF.
         " of the one copied from: its keys come first in the entry's key
         IF strlen( ls_pr-key ) <= strlen( lv_ref ) + 1.
           CONTINUE.
@@ -2616,9 +2634,14 @@ CLASS lcl_ul IMPLEMENTATION.
       mo_log->add( iv_row = ls_r-row iv_obj = cs_obj-tag iv_part = ls_ag-text iv_field = gc_copy
                    iv_new = lv_from iv_type = 'I'
                    iv_msg = |{ lv_newx } is new for this record: it is created as a copy of { lv_refx }. | &&
-                            |Copied: { lv_nf } field(s) and { lv_np } partner function(s); texts are not copied. | &&
+                            COND string(
+                              WHEN lv_fpart = abap_true
+                              THEN |Copied: { lv_nf } field(s); texts are not copied. | &&
+                                   |The partner functions of { lv_newx } are the ones the file gives: none is copied. |
+                              ELSE |Copied: { lv_nf } field(s) and { lv_np } partner function(s); texts are not copied. | ) &&
                             |A value that does not fit the new { lv_what } is named below. | &&
                             |Give the right one in a column of its own| ).
+      CLEAR lv_fpart.
       CLEAR: ls_fake, lt_part, lv_from, lv_ref, lv_new, lv_refx, lv_newx, lv_have, lv_nf, lv_np.
     ENDLOOP.
   ENDMETHOD.
@@ -4101,6 +4124,13 @@ CLASS lcl_ul IMPLEMENTATION.
     IF is_ret-id = 'CVI_EI' AND is_ret-number = '012' AND is_ret-type = 'W'.
       RETURN.
     ENDIF.
+    " "...: Plausibility check failed" [CVI_API 007] as a WARNING says
+    " nothing of its own: it follows the warning that names the reason, and
+    " doubled every line of a list (CCBJI, M4R, 24.12.2026). As an error it
+    " is shown.
+    IF is_ret-id = 'CVI_API' AND is_ret-number = '007' AND is_ret-type = 'W'.
+      RETURN.
+    ENDIF.
     DATA(lv_no) = COND string( WHEN is_ret-id IS NOT INITIAL THEN | [{ is_ret-id } { is_ret-number }]| ).
     DATA(lv_ty) = COND ty_msgty( WHEN is_ret-type = 'W' THEN 'W' ELSE 'E' ).
     " ---- a required field the record is refused for, and the file gives
@@ -5506,6 +5536,12 @@ CLASS lcl_ul IMPLEMENTATION.
       " the field. Until 24.12.2026 it said "the sales group has to belong
       " to the sales office" - below refused partner functions and a
       " personnel number as well (CCBJI, M4R).
+      " A personnel number that exists in HR and is refused all the same
+      " (CCBJI, M4R, 24.12.2026: 2000001, active in PA20, not in the search
+      " help of the partner number; another number of that help was taken).
+      WHEN is_ret-id = 'F2' AND is_ret-number = '653'
+      THEN ` - SAP does not accept this personnel number as a partner: ` &&
+           `give one it accepts (the search help of the partner number in BP lists them)`
       WHEN is_ret-id = 'F2' AND is_ret-number = '672'
       THEN ` - a partner function names this customer, but it is not created in that sales area: ` &&
            `create it there first, or name another partner`

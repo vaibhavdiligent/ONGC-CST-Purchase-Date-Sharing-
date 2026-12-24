@@ -496,6 +496,10 @@
   ". A partner function that could not be copied is named in a line above": "。コピーできなかった取引先機能は上の行に表示されます",
   " - a partner function names this customer, but it is not created in that sales area: ": " - 取引先機能がこの得意先を指定していますが、その販売エリアに登録されていません: ",
   "create it there first, or name another partner": "先にその販売エリアに登録するか、別の取引先を指定してください",
-  "The copy goes on without it. ": "これを除いてコピーを続行します。"
+  "The copy goes on without it. ": "これを除いてコピーを続行します。",
+  "Copied: {1} field(s); texts are not copied. ": "コピー: {1} 項目。テキストはコピーしません。",
+  "The partner functions of {1} are the ones the file gives: none is copied. ": "{1} の取引先機能はファイルの指定どおりです: コピーはしません。",
+  " - SAP does not accept this personnel number as a partner: ": " - SAP はこの従業員番号を取引先として受け付けません: ",
+  "give one it accepts (the search help of the partner number in BP lists them)": "受け付けられる番号を指定してください (BP の取引先番号の検索ヘルプに表示されます)"
  }
 }

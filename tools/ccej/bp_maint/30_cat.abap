@@ -2191,6 +2191,13 @@ CLASS lcl_cfg DEFINITION FINAL.
     CLASS-METHODS nrart
       IMPORTING VALUE(iv_parvw) TYPE parvw
       RETURNING VALUE(rv)       TYPE nrart.
+    "! The mandatory partner functions of a customer: those of the partner
+    "! determination procedure of its account group (TKUPA, TPAER-PAPFL),
+    "! in the sequence of the procedure. Empty: no procedure, none
+    "! mandatory, or not a customer program.
+    CLASS-METHODS mand_roles
+      IMPORTING iv_num    TYPE string
+      RETURNING VALUE(rt) TYPE string_table.
     " The business partner's bank details valid today (BUT0BK), and the
     " next free bank details ID - ended ones counted.
     TYPES: BEGIN OF ty_bk,
@@ -2488,6 +2495,35 @@ CLASS lcl_cfg IMPLEMENTATION.
 
   METHOD nrart.
     SELECT SINGLE nrart FROM tpar WHERE parvw = @iv_parvw INTO @rv.
+  ENDMETHOD.
+
+  METHOD mand_roles.
+    IF gc_side <> 'C' OR iv_num IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA lv_kunnr TYPE kunnr.
+    DATA lv_ktokd TYPE ktokd.
+    DATA lv_pargr TYPE pargr.
+    CLEAR: lv_kunnr, lv_ktokd, lv_pargr.
+    lv_kunnr = lcl_util=>alpha( iv_in = iv_num iv_len = 10 ).
+    SELECT SINGLE ktokd FROM kna1 WHERE kunnr = @lv_kunnr INTO @lv_ktokd.
+    IF sy-subrc <> 0 OR lv_ktokd IS INITIAL.
+      RETURN.
+    ENDIF.
+    SELECT SINGLE pargr FROM tkupa WHERE ktokd = @lv_ktokd INTO @lv_pargr.
+    IF sy-subrc <> 0 OR lv_pargr IS INITIAL.
+      RETURN.
+    ENDIF.
+    SELECT parvw, sortf FROM tpaer
+      WHERE pargr = @lv_pargr AND papfl = @abap_true
+      INTO TABLE @DATA(lt_p).
+    IF sy-subrc <> 0.
+      RETURN.
+    ENDIF.
+    SORT lt_p BY sortf parvw.
+    LOOP AT lt_p INTO DATA(ls_p).
+      APPEND CONV string( ls_p-parvw ) TO rt.
+    ENDLOOP.
   ENDMETHOD.
 
   METHOD bp_banks.

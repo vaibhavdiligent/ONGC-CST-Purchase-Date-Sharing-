@@ -543,21 +543,14 @@ CLASS lcl_dl IMPLEMENTATION.
         EXIT.
       ENDLOOP.
     ENDIF.
-    " Before it, the two columns of a partner function - function and
-    " partner number - empty: a new sales area / purchasing organisation
-    " often needs a partner the copy cannot bring, a personnel number above
-    " all (CCBJI, M4R, 24.12.2026: sales representative ZR refused in the
-    " new sales area; the user had to type the two headings by hand - "when
-    " I download the template those fields are not coming"). Left empty
-    " they change nothing. Not when the file has partner function columns
-    " of its own.
+    " Before it, the columns of the partner functions (see below, once the
+    " numbers are known). Not when the file has partner function columns of
+    " its own.
     DATA(lv_ppar) = abap_false.
     DATA(lv_pvh)  = |{ lcl_cat=>grp( 'PART' )-tab }-PARVW|.
     IF lv_copy = abap_true AND NOT line_exists( lt_fld[ grp = 'PART' ] )
        AND lcl_cat=>by_name( lv_pvh )-name IS NOT INITIAL.
       lv_ppar = abap_true.
-      APPEND lv_pvh TO lt_head.
-      APPEND lcl_cat=>partner_name( ) TO lt_head.
     ENDIF.
     IF lv_copy = abap_true.
       APPEND gc_copy TO lt_head.
@@ -567,6 +560,54 @@ CLASS lcl_dl IMPLEMENTATION.
     DATA lt_rows TYPE tt_row.
     DATA lv_nolink TYPE i.
     DATA(lt_nums) = numbers( IMPORTING ev_nolink = lv_nolink ).
+
+    " ---- the partner function columns of a file that can add a sales area
+    " A new sales area needs its mandatory partner functions, and the ones
+    " of the sales area copied from often do not fit it: other customers
+    " that are not created there, a personnel number SAP does not take
+    " (CCBJI, M4R, 24.12.2026: "it is taking the partners which are there
+    " ... we should have an option in the template to add all the partners
+    " which are mandatory, SP SH PY BP and ZR"). The file gets one pair of
+    " columns per mandatory partner function of the customer's partner
+    " determination procedure - PARVW_nn the function, GPARN_nn its partner
+    " - filled with what the sales area of the row has; the upload reads
+    " each filled pair as a partner function of its own (SPLIT_PARTNERS).
+    " Without a procedure: the two columns of one partner function, empty.
+    TYPES: BEGIN OF ty_mand,
+             num   TYPE string,
+             roles TYPE string_table,
+           END OF ty_mand.
+    DATA lt_mand  TYPE STANDARD TABLE OF ty_mand WITH EMPTY KEY.
+    DATA lv_npair TYPE i.
+    CLEAR: lt_mand, lv_npair.
+    IF lv_ppar = abap_true.
+      LOOP AT lt_nums INTO DATA(lv_mnum).
+        DATA(lt_mr) = lcl_cfg=>mand_roles( lv_mnum ).
+        APPEND VALUE #( num = lv_mnum roles = lt_mr ) TO lt_mand.
+        IF lines( lt_mr ) > lv_npair.
+          lv_npair = lines( lt_mr ).
+        ENDIF.
+        CLEAR lt_mr.
+      ENDLOOP.
+      IF lv_npair > 30.
+        lv_npair = 30.
+      ENDIF.
+      " COPY_FROM is the last heading: the pairs go in before it.
+      DATA(lv_mpos) = lines( lt_head ).
+      IF lv_npair = 0.
+        INSERT lv_pvh INTO lt_head INDEX lv_mpos.
+        INSERT lcl_cat=>partner_name( ) INTO lt_head INDEX lv_mpos + 1.
+      ELSE.
+        DO lv_npair TIMES.
+          DATA(lv_mnn) = |{ sy-index WIDTH = 2 ALIGN = RIGHT PAD = '0' }|.
+          INSERT |PARVW_{ lv_mnn }| INTO lt_head INDEX lv_mpos.
+          INSERT |GPARN_{ lv_mnn }| INTO lt_head INDEX lv_mpos + 1.
+          lv_mpos = lv_mpos + 2.
+        ENDDO.
+      ENDIF.
+    ENDIF.
+    DATA(ls_mpvf) = lcl_cat=>by_name( lv_pvh ).
+    DATA(ls_mppf) = lcl_cat=>by_name( lcl_cat=>partner_name( ) ).
     IF lt_nums IS NOT INITIAL.
       DATA lt_g TYPE string_table.
       LOOP AT lt_fld INTO ls_f.
@@ -578,6 +619,10 @@ CLASS lcl_dl IMPLEMENTATION.
           APPEND CONV string( lv_root ) TO lt_g.
         ENDIF.
       ENDLOOP.
+      " The partners of the mandatory functions are read with the rest.
+      IF lv_npair > 0 AND NOT line_exists( lt_g[ table_line = `PART` ] ).
+        APPEND `PART` TO lt_g.
+      ENDIF.
       DATA(lo_db) = NEW lcl_db( it_num = lt_nums it_grp = lt_g ).
       " A table that could not be read gives no file with empty cells: the
       " reason is said and nothing is written.
@@ -795,10 +840,53 @@ CLASS lcl_dl IMPLEMENTATION.
           ENDLOOP.
           " COPY_FROM: the sales area / purchasing organisation of the row,
           " where the row has one the record really has.
-          " The two partner function columns: for the user to fill.
-          IF lv_ppar = abap_true.
+          " The partner function columns: one empty pair for the user to
+          " fill, or a pair per mandatory function with the first partner
+          " the sales area of the row has for it.
+          IF lv_ppar = abap_true AND lv_npair = 0.
             APPEND `` TO ls_row-cells.
             APPEND `` TO ls_row-cells.
+          ENDIF.
+          IF lv_ppar = abap_true AND lv_npair > 0.
+            DATA lt_mroles TYPE string_table.
+            CLEAR lt_mroles.
+            READ TABLE lt_mand INTO DATA(ls_mand) WITH KEY num = lv_n.
+            IF sy-subrc = 0.
+              lt_mroles = ls_mand-roles.
+            ENDIF.
+            CLEAR ls_mand.
+            DO lv_npair TIMES.
+              DATA lv_mfun TYPE string.
+              DATA lv_mpno TYPE string.
+              DATA lv_mkey TYPE string.
+              DATA lv_mpre TYPE string.
+              CLEAR: lv_mfun, lv_mpno, lv_mkey, lv_mpre.
+              READ TABLE lt_mroles INTO DATA(lv_mrole) INDEX sy-index.
+              IF sy-subrc = 0 AND ls_slot-skey IS NOT INITIAL
+                 AND lo_db->rec( iv_grp = lv_copyg iv_num = lv_n iv_key = ls_slot-skey ) IS BOUND.
+                lv_mfun = lcl_val=>to_ext( is_f = ls_mpvf iv_val = CONV parvw( lv_mrole ) ).
+                " the entry of the function with the lowest counter
+                lv_mpre = |{ ls_slot-skey }\|{ lv_mrole }\||.
+                LOOP AT lo_db->records( iv_grp = 'PART' iv_num = lv_n ) INTO DATA(ls_mrec).
+                  IF strlen( ls_mrec-key ) > strlen( lv_mpre )
+                     AND substring( val = ls_mrec-key len = strlen( lv_mpre ) ) = lv_mpre
+                     AND ( lv_mkey IS INITIAL OR ls_mrec-key < lv_mkey ).
+                    lv_mkey = ls_mrec-key.
+                  ENDIF.
+                ENDLOOP.
+                IF lv_mkey IS NOT INITIAL.
+                  DATA(lr_mval) = lo_db->value( is_f = ls_mppf iv_num = lv_n iv_key = lv_mkey ).
+                  IF lr_mval IS BOUND.
+                    ASSIGN lr_mval->* TO FIELD-SYMBOL(<lv_mval>).
+                    lv_mpno = lcl_val=>to_ext( is_f = ls_mppf iv_val = <lv_mval> ).
+                  ENDIF.
+                  CLEAR lr_mval.
+                ENDIF.
+              ENDIF.
+              CLEAR lv_mrole.
+              APPEND lv_mfun TO ls_row-cells.
+              APPEND lv_mpno TO ls_row-cells.
+            ENDDO.
           ENDIF.
           IF lv_copy = abap_true.
             DATA lv_cfrom TYPE string.

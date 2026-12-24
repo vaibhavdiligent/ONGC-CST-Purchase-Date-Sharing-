@@ -114,17 +114,65 @@ need('the change download does not write the COPY_FROM column next to the sales 
 # ---- 24.12.2026 (M4R): a new sales area needed a sales representative (ZR, a personnel number) the copy could not
 # bring; the user had to type the headings KNVP-PARVW and KNVP-PARTNER into the file by hand - "when I download the
 # template those fields are not coming". The change download writes the two columns, empty, before COPY_FROM.
-need('the change download does not write the two partner function columns (function, partner) for a new sales area', DL,
+need('the change download does not write partner function columns for a new sales area', DL,
      r"IF lv_copy = abap_true AND NOT line_exists\( lt_fld\[ grp = 'PART' \] \)\s*\n\s*"
-     r"AND lcl_cat=>by_name\( lv_pvh \)-name IS NOT INITIAL\.\s*\n\s*lv_ppar = abap_true\.\s*\n\s*"
-     r"APPEND lv_pvh TO lt_head\.\s*\n\s*APPEND lcl_cat=>partner_name\( \) TO lt_head\.")
-need('the two partner function headings are written without their two cells in every row - the columns after '
-     'them (COPY_FROM) shift', DL,
-     r"IF lv_ppar = abap_true\.\s*\n\s*APPEND `` TO ls_row-cells\.\s*\n\s*APPEND `` TO ls_row-cells\.\s*\n\s*ENDIF\.")
-if 'APPEND lv_pvh TO lt_head.' in DL and DL.index('APPEND lv_pvh TO lt_head.') > DL.index('APPEND gc_copy TO lt_head.'):
-    fail.append('the partner function columns come after COPY_FROM in the heading but before it in the rows')
-if 'IF lv_ppar = abap_true.\n' in DL and DL.index('IF lv_ppar = abap_true.\n') > DL.index('APPEND lv_cfrom TO ls_row-cells.'):
+     r"AND lcl_cat=>by_name\( lv_pvh \)-name IS NOT INITIAL\.\s*\n\s*lv_ppar = abap_true\.")
+need('without a partner determination procedure the download has no partner function columns at all', DL,
+     r"IF lv_npair = 0\.\s*\n\s*INSERT lv_pvh INTO lt_head INDEX lv_mpos\.\s*\n\s*"
+     r"INSERT lcl_cat=>partner_name\( \) INTO lt_head INDEX lv_mpos \+ 1\.")
+need('the empty pair of partner function headings is written without its two cells in every row - COPY_FROM shifts', DL,
+     r"IF lv_ppar = abap_true AND lv_npair = 0\.\s*\n\s*APPEND `` TO ls_row-cells\.\s*\n\s*APPEND `` TO ls_row-cells\.\s*\n\s*ENDIF\.")
+# ---- 24.12.2026 (3), M4R: "it is taking the partners which are there and while copying it is saying it's not
+# created for 0803 ... we should have an option in the template to add all the partners which are mandatory,
+# SP SH PY BP and ZR". One pair of columns per mandatory partner function of the customer's procedure.
+CFG = open(os.path.join(P, '30_cat.abap'), encoding='utf-8').read()  # LCL_CFG=>MAND_ROLES
+need('the mandatory partner functions are not read from the partner determination procedure of the account group '
+     '(TKUPA, TPAER-PAPFL)', CFG,
+     r"METHOD mand_roles\.(?:(?!ENDMETHOD).)*SELECT SINGLE pargr FROM tkupa WHERE ktokd = @lv_ktokd INTO @lv_pargr\."
+     r"(?:(?!ENDMETHOD).)*FROM tpaer\s*\n\s*WHERE pargr = @lv_pargr AND papfl = @abap_true")
+need('a customer without account group or procedure is given the mandatory functions of the customer before', CFG,
+     r"METHOD mand_roles\.(?:(?!ENDMETHOD).)*CLEAR: lv_kunnr, lv_ktokd, lv_pargr\.(?:(?!ENDMETHOD).)*"
+     r"IF sy-subrc <> 0 OR lv_ktokd IS INITIAL\.\s*\n\s*RETURN\.(?:(?!ENDMETHOD).)*"
+     r"IF sy-subrc <> 0 OR lv_pargr IS INITIAL\.\s*\n\s*RETURN\.")
+need('the download does not write a pair of columns per mandatory partner function (PARVW_nn, GPARN_nn) before '
+     'COPY_FROM', DL,
+     r"DO lv_npair TIMES\.\s*\n\s*DATA\(lv_mnn\) = \|\{ sy-index WIDTH = 2 ALIGN = RIGHT PAD = '0' \}\|\.\s*\n\s*"
+     r"INSERT \|PARVW_\{ lv_mnn \}\| INTO lt_head INDEX lv_mpos\.\s*\n\s*"
+     r"INSERT \|GPARN_\{ lv_mnn \}\| INTO lt_head INDEX lv_mpos \+ 1\.\s*\n\s*lv_mpos = lv_mpos \+ 2\.")
+need('the pairs are not put in before COPY_FROM, the last heading', DL,
+     r"APPEND gc_copy TO lt_head\..*?DATA\(lv_mpos\) = lines\( lt_head \)\.")
+need('the partners of the mandatory functions are not read for the download', DL,
+     r"IF lv_npair > 0 AND NOT line_exists\( lt_g\[ table_line = `PART` \] \)\.\s*\n\s*APPEND `PART` TO lt_g\.")
+need('a row of the download does not get both cells of every pair - the columns after them (COPY_FROM) shift', DL,
+     r"IF lv_ppar = abap_true AND lv_npair > 0\..*?DO lv_npair TIMES\..*?"
+     r"APPEND lv_mfun TO ls_row-cells\.\s*\n\s*APPEND lv_mpno TO ls_row-cells\.\s*\n\s*ENDDO\.")
+need('a pair of the download carries the function or the partner of the pair before', DL,
+     r"CLEAR: lv_mfun, lv_mpno, lv_mkey, lv_mpre\.")
+need('a row of the download carries the mandatory functions of the customer before', DL,
+     r"CLEAR lt_mroles\.\s*\n\s*READ TABLE lt_mand INTO DATA\(ls_mand\) WITH KEY num = lv_n\.")
+need('the partner of a mandatory function is taken from another sales area than the one of the row', DL,
+     r"lv_mpre = \|\{ ls_slot-skey \}\\\|\{ lv_mrole \}\\\|\|\..*?"
+     r"substring\( val = ls_mrec-key len = strlen\( lv_mpre \) \) = lv_mpre")
+if DL.index('IF lv_ppar = abap_true AND lv_npair > 0.') > DL.index('APPEND lv_cfrom TO ls_row-cells.'):
     fail.append('the partner function cells come after COPY_FROM in the rows but before it in the heading')
+SP = body('split_partners')
+if re.search(r"IF gc_side <> 'V'\.\s*\n\s*RETURN\.", SP):
+    fail.append('the customer program does not read the numbered partner columns its own download writes '
+                '(SPLIT_PARTNERS returns for a customer)')
+need('a row that names partner functions for the new sales area still gets the ones of the sales area copied from', CA,
+     r"CLEAR lv_fpart\.\s*\n\s*LOOP AT cs_obj-ent INTO DATA\(ls_fe\) WHERE grp = 'PART'\.\s*\n\s*"
+     r"IF strlen\( ls_fe-key \) > strlen\( lv_new \) \+ 1\s*\n\s*AND substring\( val = ls_fe-key len = strlen\( lv_new \) \+ 1 \) "
+     r"= \|\{ lv_new \}\\\|\|\.\s*\n\s*lv_fpart = abap_true\..*?"
+     r"INTO DATA\(ls_pr\)\.\s*\n\s*IF lv_fpart = abap_true\.\s*\n\s*EXIT\.")
+need('the list does not say that the partner functions are the file\'s and none is copied', CA,
+     r"WHEN lv_fpart = abap_true\s*\n\s*THEN \|Copied: \{ lv_nf \} field\(s\); texts are not copied\. \| &&\s*\n\s*"
+     r"\|The partner functions of \{ lv_newx \} are the ones the file gives: none is copied\. \|")
+if len(re.findall(r"CLEAR lv_fpart\.", CA)) < 2:
+    fail.append('COPY_AREA keeps for the next row that the row before named its partner functions')
+need('"Personnel master record ... does not exist" [F2 653] comes without what to do', body('hint'),
+     r"WHEN is_ret-id = 'F2' AND is_ret-number = '653'\s*\n\s*THEN ` - SAP does not accept this personnel number as a partner")
+need('"...: Plausibility check failed" [CVI_API 007] doubles every warning of the list', body('sap_msg'),
+     r"IF is_ret-id = 'CVI_API' AND is_ret-number = '007' AND is_ret-type = 'W'\.\s*\n\s*RETURN\.")
 need('the downloaded rows do not carry their own sales area in COPY_FROM, or carry the one of the row before', DL,
      r"IF lv_copy = abap_true\.\s*\n\s*DATA lv_cfrom TYPE string\.\s*\n\s*CLEAR lv_cfrom\.\s*\n\s*"
      r"IF ls_slot-skey IS NOT INITIAL\s*\n\s*AND lo_db->rec\( iv_grp = lv_copyg iv_num = lv_n iv_key = ls_slot-skey \) "

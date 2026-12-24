@@ -175,7 +175,13 @@
 *&     24.12.2026/2). The download of such a file also writes the two
 *&     columns of a partner function (function, partner number), empty,
 *&     before COPY_FROM - for a partner the new sales area needs and the
-*&     copy cannot bring. CCBJI uploaded a file of
+*&     copy cannot bring. For a customer these are one pair of columns per
+*&     mandatory partner function of its partner determination procedure
+*&     (PARVW_nn the function, GPARN_nn the partner; TKUPA, TPAER), filled
+*&     with what the sales area of the row has; a row that names partner
+*&     functions for the new sales area decides them - none is copied then
+*&     (version 24.12.2026/3: "an option in the template to add all the
+*&     partners which are mandatory, SP SH PY BP and ZR"). CCBJI uploaded a file of
 *&     customer and sales area only, to extend three customers, and was
 *&     told "The file has key columns only" - that message now says how a
 *&     sales area is added, and a new one a row gives no data for is
@@ -409,7 +415,7 @@ TYPES: BEGIN OF ty_log,
 " to the program (see the notes in the header), with /2, /3 ... for a
 " further change on that day. tools/ccej/audit_bp_lessons.py holds it to
 " the newest date of those notes.
-CONSTANTS gc_version TYPE string VALUE '24.12.2026/2'.
+CONSTANTS gc_version TYPE string VALUE '24.12.2026/3'.
 
 CONSTANTS:
   " An empty cell leaves the field as it is - in every file. A cell

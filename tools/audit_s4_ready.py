@@ -54,7 +54,7 @@ GONE_TABLE = {'J_1IMOVEND', 'J_1IMOCUST', 'KNA1_OLD', 'BSIS', 'BSAS', 'BSID',
 KNOWN = {
     # texts and Customizing
     'T005', 'T005T', 'T077D', 'T077K', 'T077X', 'TSAD3T', 'T001', 'T001W',
-    'T024E', 'T052', 'T056', 'T059P', 'T059Z', 'T500W', 'TCURC', 'TPAR',
+    'T024E', 'T052', 'T056', 'T059P', 'T059Z', 'T500W', 'TCURC', 'TPAR', 'TKUPA', 'TPAER',
     'TSTL', 'TVV3', 'TVKO', 'TVKOV', 'TSPA', 'SKB1', 'DD02L',
     # business partner, and the link to the customer and the supplier
     'BUT000', 'BUT100', 'BUT0ID', 'BUT0BK', 'BUT020', 'BUT021_FS', 'CVI_CUST_LINK', 'CVI_VEND_LINK',
