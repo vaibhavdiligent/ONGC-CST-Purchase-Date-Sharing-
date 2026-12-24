@@ -1,4 +1,7 @@
 import zipfile, json, re
+import os as _os
+# the repository this audit lies in - not a fixed path: the regression suite runs it on copies
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 from xml.etree import ElementTree as ET
 NS='{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
 def rows(f):
@@ -19,7 +22,7 @@ def rows(f):
 # ---- field -> (domain, length), from every DDIC extract available -------
 FLD={}
 for f in ['/tmp/vm/vendor_master/tier_2.xlsx','/tmp/vm/vendor_master/dd03l_1.xlsx',
-          '/home/user/ONGC-CST-Purchase-Date-Sharing-/dd03l_new_2.xlsx']:
+          ROOT + '/dd03l_new_2.xlsx']:
     try: r=rows(f)
     except Exception as e: print('skip',f,e); continue
     h=r[0]
@@ -34,15 +37,15 @@ for f in ['/tmp/vm/vendor_master/tier_2.xlsx','/tmp/vm/vendor_master/dd03l_1.xls
         FLD.setdefault((x[ti],x[fi]),(d,L))
 # ---- domain -> convexit ------------------------------------------------
 CONV={}
-r=rows('/home/user/ONGC-CST-Purchase-Date-Sharing-/dd01l.xlsx'); h=r[0]
+r=rows(ROOT + '/dd01l.xlsx'); h=r[0]
 di,ci=h.index('DOMNAME'),h.index('CONVEXIT')
 for x in r[1:]:
     if len(x)>ci: CONV[x[di]]=x[ci]
 print(f'DDIC coverage: {len(FLD)} fields, {len(CONV)} domains with a known conversion exit setting')
 print(f'domains carrying ALPHA: {sorted(d for d,c in CONV.items() if c)}')
 
-VEN=open('/home/user/ONGC-CST-Purchase-Date-Sharing-/src/zmms_bp_mass_upload.prog.abap').read()
-CUS=open('/home/user/ONGC-CST-Purchase-Date-Sharing-/src/zsds_cust_tmpl_download.prog.abap').read()
+VEN=open(ROOT + '/src/zmms_bp_mass_upload.prog.abap').read()
+CUS=open(ROOT + '/src/zsds_cust_tmpl_download.prog.abap').read()
 
 def dom(tabs, f):
     for tb in tabs:

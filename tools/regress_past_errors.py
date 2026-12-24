@@ -4,15 +4,20 @@ Each case below is an error that reached the ABAP editor, a short dump or a
 wrong result during testing. It re-creates that error in the current source
 of both programs - the original faulty statement, or its exact twin where
 the program never had that statement - runs the audit that guards against
-it, and requires the audit to FAIL. The sources are restored after every
-case, whatever happens.
+it, and requires the audit to FAIL.
 
 A case that passes here means: if that mistake is made again, in either
 program, the audits say so before the code reaches SAP.
 
-    python3 tools/regress_past_errors.py
+The cases run in parallel (24.12.2026: one after the other they took ten
+minutes). Each worker has a copy of src/ and tools/ of its own and puts the
+errors back THERE; the repository itself is never changed, so a run that is
+interrupted leaves nothing behind.
+
+    python3 tools/regress_past_errors.py            # one worker per processor
+    python3 tools/regress_past_errors.py --jobs 1   # one after the other
 """
-import os, shutil, subprocess, sys, tempfile
+import os, queue, shutil, subprocess, sys, tempfile, threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 V = 'src/zmms_bp_mass_upload.prog.abap'
@@ -1334,18 +1339,101 @@ CASES = [
 ]
 
 
-def run(audit):
-    return subprocess.run([sys.executable, os.path.join('tools', audit)], cwd=ROOT,
+# What a case may change, and so what every worker gets a copy of. The rest of
+# the repository is linked, not copied.
+COPIED = ('src', 'tools')
+# Written by an audit into its working directory (AUDIT_CONVERSION_EXITS).
+WRITTEN = ('unknown_domains.txt',)
+
+
+def run(audit, root):
+    return subprocess.run([sys.executable, os.path.join('tools', audit)], cwd=root,
                           capture_output=True, text=True)
 
 
+def make_tree(dst):
+    """A worker's own repository: src/ and tools/ copied, everything else linked."""
+    for name in os.listdir(ROOT):
+        if name == '.git':
+            continue
+        src, new = os.path.join(ROOT, name), os.path.join(dst, name)
+        if name in COPIED:
+            shutil.copytree(src, new, ignore=shutil.ignore_patterns('__pycache__'))
+        elif name in WRITTEN:
+            shutil.copy(src, new)
+        else:
+            os.symlink(src, new)
+
+
+def one_case(case, root):
+    """Puts the error back into the worker's copy, runs the audit, restores the copy.
+    Returns (caught, problem): caught is None when the case itself is out of date."""
+    seen, prog, audit, edits = case
+    touched = []
+    try:
+        for f, old, new in edits:
+            path = os.path.join(root, f)
+            s = open(path, encoding='utf-8').read()
+            if s.count(old) != 1:
+                return None, (f'{os.path.basename(prog)} | {seen}: the statement to put back '
+                              f'is not in the source any more ({s.count(old)} matches) - '
+                              f'update this case')
+            touched.append(f)
+            open(path, 'w', encoding='utf-8').write(s.replace(old, new))
+        caught = run(audit, root).returncode != 0
+        return caught, (None if caught else f'{audit} did not catch: {seen} in {prog}')
+    finally:
+        for f in touched:
+            shutil.copy(os.path.join(ROOT, f), os.path.join(root, f))
+
+
+def work(jobs, results, root):
+    """One worker: takes the next job until there is none. A job is ('audit', name)
+    - the clean source has to pass it - or ('case', index)."""
+    while True:
+        try:
+            kind, what = jobs.get_nowait()
+        except queue.Empty:
+            return
+        try:
+            if kind == 'audit':
+                r = run(what, root)
+                results[(kind, what)] = (r.returncode == 0, r.stdout[-400:])
+            else:
+                results[(kind, what)] = one_case(CASES[what], root)
+        except Exception as e:                       # said, never lost: the case counts as failed
+            results[(kind, what)] = (False, f'{kind} {what}: {type(e).__name__}: {e}')
+
+
+def in_parallel(todo, trees):
+    jobs, results = queue.Queue(), {}
+    for j in todo:
+        jobs.put(j)
+    threads = [threading.Thread(target=work, args=(jobs, results, t)) for t in trees]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    return results
+
+
 def main():
-    files = {f for c in CASES for f, *_ in c[3]}
-    backup = tempfile.mkdtemp()
-    for f in files:
-        shutil.copy(os.path.join(ROOT, f), os.path.join(backup, os.path.basename(f)))
+    n = os.cpu_count() or 1
+    if '--jobs' in sys.argv:
+        n = int(sys.argv[sys.argv.index('--jobs') + 1])
+    n = max(1, min(n, len(CASES) or 1))
+    for c in CASES:
+        for f, *_ in c[3]:
+            if f.split('/')[0] not in COPIED:
+                sys.exit(f'{f}: a case changes a file outside {COPIED} - add its folder to COPIED')
+    base = tempfile.mkdtemp(prefix='regress_')
     bad = []
     try:
+        trees = []
+        for i in range(n):
+            trees.append(os.path.join(base, f'w{i}'))
+            os.mkdir(trees[-1])
+            make_tree(trees[-1])
         # the clean source has to pass every audit first, or a failure below
         # proves nothing
         # every audit under tools/ - an audit without a case of its own was never run here until
@@ -1356,39 +1444,22 @@ def main():
         every = {os.path.relpath(os.path.join(d, f), os.path.join(ROOT, 'tools')).replace(os.sep, '/')
                  for d, _, names in os.walk(os.path.join(ROOT, 'tools'))
                  for f in names if f.startswith('audit_') and f.endswith('.py')}
-        for audit in sorted({c[2] for c in CASES} | every):
-            r = run(audit)
-            if r.returncode != 0:
-                bad.append(f'{audit} fails on the clean source - fix that first:\n{r.stdout[-400:]}')
-        if bad:
-            raise SystemExit
-        for seen, prog, audit, edits in CASES:
-            try:
-                for f, old, new in edits:
-                    path = os.path.join(ROOT, f)
-                    s = open(path, encoding='utf-8').read()
-                    if s.count(old) != 1:
-                        bad.append(f'{os.path.basename(prog)} | {seen}: the statement to put back '
-                                   f'is not in the source any more ({s.count(old)} matches) - '
-                                   f'update this case')
-                        raise KeyError
-                    open(path, 'w', encoding='utf-8').write(s.replace(old, new))
-                r = run(audit)
-                caught = r.returncode != 0
-                print(f'  {"caught " if caught else "MISSED "} {os.path.basename(prog):38} {seen}')
-                if not caught:
-                    bad.append(f'{audit} did not catch: {seen} in {prog}')
-            except KeyError:
-                pass
-            finally:
-                for f in files:
-                    shutil.copy(os.path.join(backup, os.path.basename(f)), os.path.join(ROOT, f))
-    except SystemExit:
-        pass
+        audits = sorted({c[2] for c in CASES} | every)
+        res = in_parallel([('audit', a) for a in audits], trees)
+        for a in audits:
+            ok, out = res.get(('audit', a), (False, 'was not run'))
+            if not ok:
+                bad.append(f'{a} fails on the clean source - fix that first:\n{out}')
+        if not bad:
+            res = in_parallel([('case', i) for i in range(len(CASES))], trees)
+            for i, (seen, prog, audit, edits) in enumerate(CASES):
+                caught, problem = res.get(('case', i), (False, f'{audit}: case was not run: {seen}'))
+                if caught is not None:
+                    print(f'  {"caught " if caught else "MISSED "} {os.path.basename(prog):38} {seen}')
+                if problem:
+                    bad.append(problem)
     finally:
-        for f in files:
-            shutil.copy(os.path.join(backup, os.path.basename(f)), os.path.join(ROOT, f))
-        shutil.rmtree(backup)
+        shutil.rmtree(base, ignore_errors=True)
     print()
     if bad:
         print('\n'.join(bad))
