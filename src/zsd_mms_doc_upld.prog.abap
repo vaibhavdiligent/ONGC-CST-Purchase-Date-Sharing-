@@ -336,6 +336,14 @@ AT SELECTION-SCREEN OUTPUT.
 * job log instead of being swallowed.
 * And every record starts with the partner's memory emptied (POST), so a
 * leftover of any other step between two records cannot refuse the next.
+*
+* 24.12.2026: what MESSAGE_LOG writes to SAP Credit Management for a new
+* doctor, as the business showed it (BP 1040000386, role UKM000): check
+* rule Z04 "No Check", credit limit ZERO in the main credit segment 0000,
+* no other credit segment; the risk class is set (004) only where the
+* profile has none. Until then: limit 10000 in the segment of the credit
+* control area and risk class 006. What is saved is read again and a
+* difference is said in the job log.
 *----------------------------------------------------------------------*
 CLASS lcl_doc_bp DEFINITION FINAL.
   PUBLIC SECTION.
@@ -2234,12 +2242,12 @@ FORM message_log USING u_wa_xd01 LIKE wa_xd01.
 
   CONSTANTS: lc_s     TYPE char1 VALUE 'S',
              lc_e     TYPE char1 VALUE 'E',
-             lc_u     TYPE char1 VALUE 'U',
-             lc_klimk TYPE klimk VALUE '10000',
+             lc_u     TYPE char1 VALUE 'U'.
+*             lc_klimk TYPE klimk VALUE '10000',
 " Code Remediation changes S4 2025_A Conversion **BEGIN OF CHANGE BY ABAP7 29.06.2026 FOR ATC
 " Code Remediation changes S4 2025_A Conversion **BEGIN OF CHANGE BY ABAP7 03.07.2026 FOR ATC
 *             lc_ctlpc TYPE knkk-ctlpc VALUE '006'.
-             lc_ctlpc TYPE  CTLPC_CM VALUE '006'.
+*             lc_ctlpc TYPE  CTLPC_CM VALUE '006'.
 " Code Remediation changes S4 2025_A Conversion **END OF CHANGE BY ABAP7 03.07.2026 FOR ATC
 *             lc_ctlpc TYPE ctlpc VALUE '006'.
 " Code Remediation changes S4 2025_A Conversion **END OF CHANGE BY ABAP7 29.06.2026 FOR ATC
@@ -2251,6 +2259,18 @@ FORM message_log USING u_wa_xd01 LIKE wa_xd01.
 *         lwa_knka  TYPE knka,
 *         lwa_yknkk TYPE knkk,
 *         lwa_yknka TYPE knka.
+  " 24.12.2026 - what a new doctor gets in SAP Credit Management, as the
+  " business showed it on BP 1040000386 (role UKM000): check rule Z04 "No
+  " Check", credit limit ZERO in the main credit segment 0000, and no other
+  " credit segment from this program. Until then: limit 10000 in the
+  " segment of the credit control area and risk class 006, which wrote over
+  " the credit data ("credit limit should be zero, credit segment to be
+  " blank"; "Z04 should be there as per image").
+  CONSTANTS: lc_main TYPE ukm_credit_sgmnt VALUE '0000',
+             lc_rule TYPE ukm_check_rule   VALUE 'Z04',
+             " the risk class of the screen, for a profile that has none;
+             " one the profile has is left as it is
+             lc_risk TYPE ukm_risk_class   VALUE '004'.
   DATA : lv_partner TYPE bu_partner,
          lv_segment TYPE ukm_credit_sgmnt.
 " Code Remediation changes S4 2025_A Conversion **END OF CHANGE BY ABAP7 10.07.2026 FOR ATC
@@ -2322,25 +2342,45 @@ FORM message_log USING u_wa_xd01 LIKE wa_xd01.
 *  (known caveat - may need UKM_DB_UKMBP_CMS_EXECUTE). See note 2706489 / KBA 3744308.
         CLEAR: lv_partner, lv_segment.
         lv_partner = lwa_mess-msgv1.            "BP = customer number (CVI same-number)
-        SELECT SINGLE credit_sgmnt FROM ukm_kkber2sgm
-          INTO @lv_segment WHERE kkber = @lwa_mess-msgv3(4).
+        " 24.12.2026: the main credit segment - not the segment of the
+        " credit control area any more.
+*        SELECT SINGLE credit_sgmnt FROM ukm_kkber2sgm
+*          INTO @lv_segment WHERE kkber = @lwa_mess-msgv3(4).
+        lv_segment = lc_main.
         TRY.
             DATA(lo_facade)       = cl_ukm_facade=>create( i_activity = cl_ukm_cnst_eventing=>bp_maintenance ).
             DATA(lo_bupa_factory) = lo_facade->get_bupa_factory( ).
             DATA(lo_partner)      = lo_bupa_factory->get_business_partner( lv_partner ).
 *           Risk class (credit profile - BP level) - getters export, no RETURNING
             DATA ls_cms TYPE ukm_s_bp_cms.
+            " Nothing of the customer before.
+            CLEAR ls_cms.
             lo_partner->get_bp_cms( IMPORTING es_bp_cms = ls_cms ).
-            ls_cms-risk_class = lc_ctlpc.
+*            ls_cms-risk_class = lc_ctlpc.
+            ls_cms-check_rule = lc_rule.
+            IF ls_cms-risk_class IS INITIAL.
+              ls_cms-risk_class = lc_risk.
+            ENDIF.
             lo_partner->set_bp_cms( is_bp_cms = ls_cms ).
 *           Credit limit (credit segment - account level)
             DATA(lo_account) = lo_bupa_factory->get_credit_account(
                                  i_partner      = lv_partner
                                  i_credit_sgmnt = lv_segment ).
             DATA ls_sgm TYPE ukm_s_bp_cms_sgm.
+            CLEAR ls_sgm.
             lo_account->get_bp_cms_sgm( IMPORTING es_bp_cms_sgm = ls_sgm ).
-            ls_sgm-credit_limit = lc_klimk.
-            lo_account->set_bp_cms_sgm( is_bp_cms_sgm = ls_sgm ).
+*            ls_sgm-credit_limit = lc_klimk.
+*            lo_account->set_bp_cms_sgm( is_bp_cms_sgm = ls_sgm ).
+            " Limit zero is "limit defined, 0": the amount empty AND the
+            " flag (UKMBP_CMS_SGM-X_LIMIT_ZERO) - without the flag an empty
+            " amount reads "limit not defined". As an authorised change:
+            " without it SAP keeps a limit set by a program as a request
+            " (ZBP_CREATE_CUST, CRS, customer 147357, 22.12.2026).
+            CLEAR ls_sgm-credit_limit.
+            ls_sgm-x_limit_zero   = abap_true.
+            ls_sgm-limit_chg_date = sy-datum.
+            lo_account->set_bp_cms_sgm( is_bp_cms_sgm   = ls_sgm
+                                        i_is_authorized = abap_true ).
             lo_bupa_factory->save_all( EXPORTING i_upd_task = abap_true
                                        RECEIVING et_return  = DATA(lt_ukm_return) ).
             " S/4HANA, 23.12.2026 (CRQ, ZSD_MMS_DOC_LOG): every second new
@@ -2362,6 +2402,27 @@ FORM message_log USING u_wa_xd01 LIKE wa_xd01.
               DATA(lv_ukm_txt) = |Customer { lwa_mess-msgv1 }: credit limit / risk class not saved - | &&
                                  |{ ls_ukm_ret-message }|.
               MESSAGE lv_ukm_txt TYPE 'S'.
+            ELSE.
+              " "Saved" is read again: what is not as it was sent is said in
+              " the job log.
+              DATA: lv_rule_now TYPE ukm_check_rule,
+                    lv_lim_now  TYPE ukm_credit_limit,
+                    lv_zero_now TYPE abap_bool.
+              CLEAR: lv_rule_now, lv_lim_now, lv_zero_now.
+              SELECT SINGLE check_rule FROM ukmbp_cms WHERE partner = @lv_partner INTO @lv_rule_now.
+              IF sy-subrc <> 0 OR lv_rule_now <> lc_rule.
+                DATA(lv_ukm_r) = |Customer { lwa_mess-msgv1 }: check rule { lc_rule } is not on the credit profile | &&
+                                 |after the save (it reads "{ lv_rule_now }") - set it in BP, role UKM000|.
+                MESSAGE lv_ukm_r TYPE 'S'.
+              ENDIF.
+              SELECT SINGLE credit_limit, x_limit_zero FROM ukmbp_cms_sgm
+                WHERE partner = @lv_partner AND credit_sgmnt = @lc_main
+                INTO ( @lv_lim_now, @lv_zero_now ).
+              IF sy-subrc <> 0 OR lv_lim_now <> 0 OR lv_zero_now = abap_false.
+                DATA(lv_ukm_l) = |Customer { lwa_mess-msgv1 }: credit limit zero is not on credit segment { lc_main } | &&
+                                 |after the save - set it in BP, role UKM000|.
+                MESSAGE lv_ukm_l TYPE 'S'.
+              ENDIF.
             ENDIF.
           CATCH cx_root INTO DATA(lx_ukm).
             " Not swallowed: the customer is created, its credit data are

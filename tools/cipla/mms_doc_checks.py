@@ -224,3 +224,32 @@ if PROG == 'ZSD_MMS_SUCC_FACT_UPLD':
     need('the licence row of the employee before stays in the work area for the next one',
          r"ENDIF\.\s*\n\s*ENDIF\.\s*\n\s*CLEAR: ls_lic, lv_lic_kunnr\.\s*\n\s*ENDIF\.")
 
+# ---- 24.12.2026: "credit limit should be zero, credit segment to be blank", "Z04 should be there as per image"
+# (BP 1040000386, role UKM000). The doctor upload wrote limit 10000 into the segment of the credit control area and
+# risk class 006 for every new doctor, over the credit data the business wants: check rule Z04 "No Check", limit
+# ZERO in the main credit segment 0000, no other segment from this program.
+if PROG == 'ZSD_MMS_DOC_UPLD':
+    need('a new doctor does not get check rule Z04 "No Check"',
+         r"lc_rule TYPE ukm_check_rule\s+VALUE 'Z04',.*?ls_cms-check_rule = lc_rule\.")
+    if re.search(r"VALUE '10000'|ls_sgm-credit_limit = lc_klimk", SRC):
+        fail.append(f'{PROG}: a new doctor gets credit limit 10000 - the business wants zero')
+    need('the credit limit of a new doctor is not zero as a DEFINED limit (amount empty and X_LIMIT_ZERO), or is '
+         'kept by SAP as a request (not authorised)',
+         r"CLEAR ls_sgm-credit_limit\.\s*\n\s*ls_sgm-x_limit_zero\s+= abap_true\.\s*\n\s*ls_sgm-limit_chg_date = sy-datum\.\s*\n\s*"
+         r"lo_account->set_bp_cms_sgm\( is_bp_cms_sgm\s+= ls_sgm\s*\n\s*i_is_authorized = abap_true \)\.")
+    need('the limit of a new doctor goes to another credit segment than the main one (0000)',
+         r"lc_main TYPE ukm_credit_sgmnt VALUE '0000',.*?lv_segment = lc_main\.")
+    if re.search(r"FROM ukm_kkber2sgm", SRC):
+        fail.append(f'{PROG}: the credit segment of a new doctor is taken from the credit control area - a segment '
+                    'the business does not want is created ("credit segment to be blank")')
+    if re.search(r"ls_cms-risk_class = lc_ctlpc|VALUE '006'", SRC):
+        fail.append(f'{PROG}: risk class 006 is written over the risk class of the credit profile')
+    need('a risk class the credit profile has is written over',
+         r"IF ls_cms-risk_class IS INITIAL\.\s*\n\s*ls_cms-risk_class = lc_risk\.")
+    need('the credit data of the doctor before reach the next one (LS_CMS / LS_SGM not cleared)',
+         r"DATA ls_cms TYPE ukm_s_bp_cms\.\s*\n\s*CLEAR ls_cms\..*?DATA ls_sgm TYPE ukm_s_bp_cms_sgm\.\s*\n\s*CLEAR ls_sgm\.")
+    need('what was saved to SAP Credit Management is not read again, or a difference is not said',
+         r"FROM ukmbp_cms WHERE partner = @lv_partner INTO @lv_rule_now\.\s*\n\s*IF sy-subrc <> 0 OR lv_rule_now <> lc_rule\."
+         r".*?MESSAGE lv_ukm_r TYPE 'S'\..*?FROM ukmbp_cms_sgm\s*\n\s*WHERE partner = @lv_partner AND credit_sgmnt = @lc_main"
+         r".*?IF sy-subrc <> 0 OR lv_lim_now <> 0 OR lv_zero_now = abap_false\..*?MESSAGE lv_ukm_l TYPE 'S'\.")
+

@@ -1336,6 +1336,22 @@ CASES = [
      [('tools/ccej/bp_maint/60_ul.abap', "      CLEAR lv_fpart.\n      LOOP AT cs_obj-ent INTO DATA(ls_fe) WHERE grp = 'PART'.\n", "      LOOP AT cs_obj-ent INTO DATA(ls_fe) WHERE grp = 'PART'.\n")]),
     ("CCBJI: 'Customer: Plausibility check failed [CVI_API 007]' doubles every warning of the list (M4R, 24.12.2026)", 'tools/ccej/bp_maint/60_ul.abap', 'ccej/audit_copy_area.py',
      [('tools/ccej/bp_maint/60_ul.abap', "    IF is_ret-id = 'CVI_API' AND is_ret-number = '007' AND is_ret-type = 'W'.\n      RETURN.\n    ENDIF.\n", '')]),
+    ("MMS doctors: new doctor without check rule Z04 'No Check' - 'Z04 should be there as per image' (BP 1040000386, 24.12.2026)", 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_doc_upld.prog.abap', '            ls_cms-check_rule = lc_rule.\n', '')]),
+    ("MMS doctors: credit limit 10000 written for a new doctor - 'credit limit should be zero' (24.12.2026)", 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_doc_upld.prog.abap', '            CLEAR ls_sgm-credit_limit.\n', '            ls_sgm-credit_limit = lc_klimk.\n')]),
+    ("MMS doctors: limit zero written as 'limit not defined' (no X_LIMIT_ZERO)", 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_doc_upld.prog.abap', '            ls_sgm-x_limit_zero   = abap_true.\n', '')]),
+    ('MMS doctors: limit of a new doctor kept by SAP as a request (not authorised)', 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_doc_upld.prog.abap', '            lo_account->set_bp_cms_sgm( is_bp_cms_sgm   = ls_sgm\n                                        i_is_authorized = abap_true ).\n', '            lo_account->set_bp_cms_sgm( is_bp_cms_sgm = ls_sgm ).\n')]),
+    ("MMS doctors: credit segment of the credit control area created for a new doctor - 'credit segment to be blank'", 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_doc_upld.prog.abap', '        lv_segment = lc_main.\n', '        SELECT SINGLE credit_sgmnt FROM ukm_kkber2sgm\n          INTO @lv_segment WHERE kkber = @lwa_mess-msgv3(4).\n')]),
+    ('MMS doctors: risk class of the credit profile written over', 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_doc_upld.prog.abap', '            IF ls_cms-risk_class IS INITIAL.\n              ls_cms-risk_class = lc_risk.\n            ENDIF.\n', '            ls_cms-risk_class = lc_risk.\n')]),
+    ('MMS doctors: credit profile of the doctor before handed to the next one', 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_doc_upld.prog.abap', '            CLEAR ls_cms.\n', '')]),
+    ('MMS doctors: saved credit data not read again', 'src/zsd_mms_doc_upld.prog.abap', 'cipla/audit_mms_doc.py',
+     [('src/zsd_mms_doc_upld.prog.abap', "                MESSAGE lv_ukm_l TYPE 'S'.\n", '')]),
 ]
 
 
