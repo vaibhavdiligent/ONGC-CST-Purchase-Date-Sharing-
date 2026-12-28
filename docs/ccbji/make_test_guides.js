@@ -72,7 +72,9 @@ function sheet(head, rows) {
   const widths = Array(n).fill(w);
   widths[n - 1] = W - w * (n - 1);
   const small = (x, o = {}) => [new Paragraph({ spacing: { after: 20 }, children: [new TextRun({ text: x, size: 16, ...o })] })];
-  const trs = [new TableRow({ cantSplit: true, children: head.map((h, i) => cell(small(h, { font: 'Consolas', color: '1F3864' }), widths[i], { fill: 'EDEDED' })) })];
+  // the heading row stays on the page of the first data row
+  const smallH = (x, o = {}) => [new Paragraph({ spacing: { after: 20 }, keepNext: true, children: [new TextRun({ text: x, size: 16, ...o })] })];
+  const trs = [new TableRow({ cantSplit: true, children: head.map((h, i) => cell(smallH(h, { font: 'Consolas', color: '1F3864' }), widths[i], { fill: 'EDEDED' })) })];
   rows.forEach((r) => trs.push(new TableRow({ cantSplit: true, children: r.map((c, i) => cell(small(c, { font: FONT }), widths[i])) })));
   return new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: widths, rows: trs });
 }
@@ -129,8 +131,8 @@ function build(side) {
     [[['Transaction', 'b']], [[c.tcode, 'c'], ' (if created in the system)']],
     [[['What it maintains', 'b']], `The ${c.whol} master in SAP S/4HANA: the business partner with the ${c.whol} roles ${c.roles}.`],
     [[['Audience', 'b']], 'Functional consultant / key user testing the program'],
-    [[['Date', 'b']], '23.12.2026 (first issued 01.12.2026)'],
-    [[['Program version', 'b']], [['23.12.2026', 'c'], ' - shown at the bottom of the selection screen']],
+    [[['Date', 'b']], '24.12.2026 (first issued 01.12.2026)'],
+    [[['Program version', 'b']], [['24.12.2026/3', 'c'], ' - shown at the bottom of the selection screen']],
   ]));
   body.push(new Paragraph({ children: [new PageBreak()] }));
   body.push(new Paragraph({ children: [b('Contents', { size: 28, color: ACCENT })], spacing: { after: 120 } }));
@@ -142,12 +144,18 @@ function build(side) {
   body.push(H1('What is new since the guide of 07.12.2026'));
   body.push(P('The way of working is the same: choose fields, download, edit, upload. The points below were added or changed after tests at CCBJI. Each names the test scenario of section 10 that covers it.'));
   body.push(box('Check first', [
-    [['The selection screen shows ', ''], ['Program version 23.12.2026', 'c'], [' below the File block.', '']],
+    [['The selection screen shows ', ''], ['Program version 24.12.2026/3', 'c'], [' below the File block.', '']],
     'If the line is missing or shows an older date, the system still runs an earlier version: have the current one imported before testing (T50).',
   ]));
   const NEW = [
     [side === 'C' ? 'Change: a further sales area for a customer (COPY_FROM)' : 'Change: a further purchasing organisation for a supplier (COPY_FROM)',
       [`A change file that names the new ${c.area} in its key columns and, in column `, ['COPY_FROM', 'c'], `, the ${c.area} to copy from creates the new one with the data and partner functions of the other. See section 5.1.`], 'T51'],
+    [side === 'C' ? 'Partner functions of a new sales area' : 'Partner functions of a new purchasing organisation',
+      side === 'C'
+        ? ['The download of such a file brings one pair of columns per mandatory partner function of the customer (', ['PARVW_01', 'c'], ' / ', ['GPARN_01', 'c'], ' ...), filled with the partners of the sales area shown. A row that gives partner functions decides them - none is copied then. A row that gives none gets them copied; a copied partner SAP does not take for the new sales area is left out with a yellow line. See section 5.1.']
+        : ['The download of such a file brings the two columns of a partner function (', ['WYT3-PARVW', 'c'], ', ', ['WYT3-PARTNER', 'c'], '), empty, for a partner the copy cannot bring. A row that gives a partner function decides them - none is copied then. A copied partner SAP does not take for the new purchasing organisation is left out with a yellow line. See section 5.1.'],
+      'T53, T54'],
+    ['Long messages in the result list', 'SAP shows 128 characters of a cell in the list. A longer message now goes on in the next line(s) of the list, each beginning with "... ". Read them together.', 'T55'],
     ['Required field that the file does not give', `A required field of the account group that is missing is named as its column: "Required field ... is not in the file - add the column and fill it" - also for a new company code or ${c.area}.`, 'T52'],
     ['Program version on the selection screen', 'A screenshot now shows which version a system runs.', 'T50'],
     ['Change: download with several repeating parts', 'Bank details, partner functions, contact persons ... may be chosen together, also all fields. The file has one row per entry. Before, the download was refused with "Fields of one repeating part per file only".', 'T49'],
@@ -190,7 +198,7 @@ function build(side) {
   body.push(new Paragraph({ children: [new PageBreak()] }));
   body.push(H1('2. The selection screen'));
   body.push(P('The screen has seven blocks. Each is explained below with its own picture.'));
-  body.push(P([['Below the last block the screen shows the version of the program, for example ', ''], ['Program version 23.12.2026', 'c'], ['. It is the date of the last change. Include this line in every screenshot you send with a question.', '']]));
+  body.push(P([['Below the last block the screen shows the version of the program, for example ', ''], ['Program version 24.12.2026/3', 'c'], ['. It is the date of the last change. Include this line in every screenshot you send with a question.', '']]));
   body.push(img(`${c.pre}_annot.png`));
   body.push(cap(`Selection screen of ${c.prog} - the numbers refer to the sections 2.1 to 2.7.`));
   body.push(table([700, 2600, W - 3300], ['No.', 'Block', 'Used for'], [
@@ -397,6 +405,7 @@ function build(side) {
       ['1000045', '0803', 'Z1', 'Z0', '0801/Z1/Z0'],
       ['1000046', '0803', 'Z1', 'Z0', '0801/Z1/Z0'],
     ]));
+    body.push(P('The downloaded file has more columns than these - sales office, sales group, delivering plant and the partner functions, see below. The three things above are what every row needs.'));
   } else {
     body.push(sheet(['LFA1-LIFNR', 'LFM1-EKORG', 'COPY_FROM'], [
       ['2000010', '0803', '0801'],
@@ -426,6 +435,24 @@ function build(side) {
     'The list is what SAP reports. If SAP names only part of the required fields in one run, add them and run the test again.',
   ]));
 
+  body.push(H3(`Partner functions of the new ${c.area}`));
+  if (side === 'C') {
+    body.push(P(['A new sales area needs its mandatory partner functions (for example sold-to party, bill-to party, payer, ship-to party and, where the account group requires it, the sales representative). The partners of the sales area copied from often do not belong to the new one: another customer that is not created there, or a personnel number SAP does not accept there. The download therefore writes the partner functions into the file, just before ', ['COPY_FROM', 'c'], ':']));
+    body.push(sheet(['...', 'PARVW_01', 'GPARN_01', 'PARVW_02', 'GPARN_02', 'PARVW_03', 'GPARN_03', 'COPY_FROM'], [
+      ['...', 'SP', '1000045', 'BP', '1000045', 'SH', '1000311', '0801/Z1/Z0'],
+    ]));
+    body.push(BUL([['PARVW_nn', 'c'], ' is the partner function, ', ['GPARN_nn', 'c'], ' its partner number. There is one pair per mandatory partner function of the customer - which ones are mandatory is read from the partner determination procedure of the account group in SAP. The cells show the partners of the sales area downloaded.']));
+    body.push(BUL('For the new sales area, overwrite the partner numbers that do not belong to it - for example the ship-to party with the customer itself, the sales representative with a personnel number valid there. Leave the others as they are.'));
+    body.push(BUL([['A row that gives partner functions decides them', 'b'], ': the new sales area gets exactly the partner functions of the row, and none is copied from the other sales area. The list says so: "The partner functions of ... are the ones the file gives: none is copied".']));
+    body.push(BUL([['A row that gives none', 'b'], ' (all partner cells empty) gets the partner functions of the other sales area copied. A copied partner SAP does not take for the new sales area is then left out: yellow line "Partner function ... with partner ... is NOT copied to ...", with SAP\'s reason, and the copy goes on without it.']));
+    body.push(BUL('A partner the row gives itself is not left out: if SAP refuses it, the line is red and nothing of the record is posted - correct the partner number and upload again. "Customer ... has not been created for sales area ..." means the partner customer has to be extended to the new sales area first; "Personnel master record ... does not exist" means SAP does not accept that personnel number as a partner - give one from the search help of the partner number in BP.'));
+    body.push(BUL('If a mandatory partner function ends up without a partner, SAP refuses the record ("Mandatory partner role ... is missing" or "Fill partner ID for partner role ...") and nothing is posted.'));
+    body.push(BUL('The pairs are not written when you choose partner function fields (KNVP-...) for the download yourself. A file of your own can use either layout, not both in one file.'));
+  } else {
+    body.push(P(['The download writes the two columns of a partner function, ', ['WYT3-PARVW', 'c'], ' and ', ['WYT3-PARTNER', 'c'], ', empty, just before ', ['COPY_FROM', 'c'], '. Fill them for a partner the new purchasing organisation needs and the copy cannot bring; left empty they change nothing.']));
+    body.push(BUL([['A row that gives a partner function decides them', 'b'], ': none is copied from the other purchasing organisation then. A row that gives none gets them copied.']));
+    body.push(BUL('A copied partner SAP does not take for the new purchasing organisation is left out: yellow line "Partner function ... with partner ... is NOT copied to ...", with SAP\'s reason, and the copy goes on without it. A partner the row gives itself is not left out: if SAP refuses it, the line is red and nothing of the record is posted.'));
+  }
   // ---- 6 repeating example
   if (side === 'C') {
     body.push(H1('6. Example - partner functions'));
@@ -592,7 +619,15 @@ function build(side) {
     ['T49', 'Change: download with several repeating parts', `Change > Download for two or three ${c.whol}s with fields of bank details and of partner functions chosen together (and once with all fields). Upload the file unchanged in test mode; then change one bank field and one partner in it and upload productively.`, 'The file is written - no message "Fields of one repeating part per file only". It has one row per entry: a row with a bank account has the partner function cells empty and the other way round; the status line ends "- one row per entry ...". It has no ACTION column. The unchanged file gives "No change - the file matches SAP" for every record; the changed cells are posted and nothing else. To delete an entry, download that one part alone (file with ACTION column). Since 16.12.2026.'],
     ['T51', `Further ${c.area} with COPY_FROM`, `Section 5.1: a change file of number, new ${c.area} and COPY_FROM for two ${c.whol}s. Test run, then post. Then: (a) the same file again; (b) COPY_FROM naming a ${c.area} the ${c.whol} does not have; (c) the file without the COPY_FROM column; (d) a downloaded file uploaded unchanged${side === 'C' ? '; (e) a new sales area in another sales organization with the columns KNVV-VKBUR / VKGRP / VWERK left as downloaded, then with the values of the new sales area' : ''}.`, `Test run and posting show "... is created as a copy of ..." and "Saved"; the new ${c.area} is in BP with the data and partner functions of the other. (a) yellow "... already - nothing is copied", nothing changes. (b) red line with the ${c.area}s the record has. (c) "The file has key columns only ..." with the way to add a ${c.area}. (d) "Nothing to change", no error.${side === 'C' ? ' (e) first red lines that name the column and list what is assigned to the new sales area; with the right values the test run is OK.' : ''}`],
     ['T52', 'Required field not in the file', `Change > Upload, test run: (a) a row that adds a new ${c.area} with some of its fields but without one the account group requires; (b) a row with a new ${c.area}, another field of the ${c.whol} and an empty COPY_FROM; (c) a row with a new company code without its reconciliation account.`, 'Red line on each missing field: "Required field <TABLE-FIELD> (...) is not in the file - add the column and fill it", followed by SAP\'s own message. Nothing is posted - also not without Test run. With the columns added and filled the row goes through.'],
-    ['T50', 'Program version', 'Start the transaction and look below the File block.', 'The line "Program version 23.12.2026" is shown (Japanese logon: the same line in Japanese). If it is missing or older, stop: the system runs an earlier version of the program.'],
+    ['T53', `Partner functions of a new ${c.area} - copied`, `Section 5.1: extend a ${c.whol} whose ${c.area} to copy from has partner functions with partners that are not valid for the new ${c.area}${side === 'C' ? ' (ship-to parties that are not created there, a personnel number)' : ''}. Empty all partner cells of the row. Test run, then post.`, `"... is created as a copy of ... Copied: n field(s) and n partner function(s)". Yellow line per partner that does not fit: "Partner function ... with partner ... is NOT copied to ...: SAP does not take the partner there. SAP: ...". If no mandatory partner function is left without a partner the record is posted, and BP shows the new ${c.area} with the other partner functions. If one is, SAP refuses the record with a red line that names the partner function - then use T54.`],
+    ['T54', `Partner functions of a new ${c.area} - from the file`, side === 'C'
+      ? 'Section 5.1: download a change file with the sales area keys for a customer. Check the pairs PARVW_01 / GPARN_01 ... before COPY_FROM. Overwrite the sales area with a new one and give partners valid there (ship-to party = the customer itself, sales representative = a personnel number from the search help in BP). Test run, then post. Then: (a) leave a partner that is not created in the new sales area; (b) upload the downloaded file unchanged.'
+      : 'Section 5.1: download a change file with the purchasing organisation for a supplier. Check the columns WYT3-PARVW and WYT3-PARTNER before COPY_FROM. Overwrite the purchasing organisation with a new one and give a partner function with its partner. Test run, then post. Then upload the downloaded file unchanged.',
+      side === 'C'
+      ? 'The file has one pair per mandatory partner function, filled. Test run and posting: "Copied: n field(s); texts are not copied. The partner functions of ... are the ones the file gives: none is copied", then "Saved"; BP shows exactly the partner functions of the row. (a) red line "Customer ... has not been created for sales area ..." with the advice to create it there first or to name another partner; nothing is posted. (b) "Nothing to change", no error.'
+      : 'The two columns are in the file, empty. Test run and posting: "The partner functions of ... are the ones the file gives: none is copied", then "Saved"; BP shows the partner function of the row. Unchanged file: "Nothing to change", no error.'],
+    ['T55', 'Long message in the result list', 'Run T53 or T54 (a) and read the yellow / red lines of the partner functions.', 'A message longer than the cell goes on in the next line(s), each beginning with "... "; status, row, number and field are repeated on those lines. No message ends in the middle of a word or number.'],
+    ['T50', 'Program version', 'Start the transaction and look below the File block.', 'The line "Program version 24.12.2026/3" is shown (Japanese logon: the same line in Japanese). If it is missing or older, stop: the system runs an earlier version of the program.'],
   ];
   body.push(table([700, 2000, 3300, W - 6000], ['ID', 'Scenario', 'Steps', 'Expected result'], S));
 
@@ -602,7 +637,7 @@ function build(side) {
   body.push(BUL('Bank keys used in the file exist in the bank master (FI01 / FI03).'));
   body.push(BUL(`Industry keys: CVI customising "Assign Industries" assigns a business partner industry to each industry key used.`));
   body.push(BUL(`Authorisation to maintain business partners with the ${c.whol} roles in the company codes and organisations used.`));
-  body.push(BUL([['The current version of the program is active in the test system: the selection screen shows ', ''], ['Program version 23.12.2026', 'c'], ['.', '']]));
+  body.push(BUL([['The current version of the program is active in the test system: the selection screen shows ', ''], ['Program version 24.12.2026/3', 'c'], ['.', '']]));
   return body;
 }
 
