@@ -33,7 +33,8 @@ CONSTANTS:
   gc_dokar   TYPE dokar   VALUE 'QAI',
   gc_dokvr   TYPE dokvr   VALUE '00',
   gc_doktl   TYPE doktl_d VALUE '000',
-  gc_storage TYPE bapi_doc_files2-storagecategory VALUE 'Y_SD',
+* GAIL 28.12.2026: Y_GAIL for testing (as in YRVR098); design value Y_SD
+  gc_storage TYPE bapi_doc_files2-storagecategory VALUE 'Y_GAIL',
   gc_maxsize TYPE i       VALUE 153600,          " QAI file size limit
   gc_opted   TYPE c LENGTH 1 VALUE 'X',
   gc_update  TYPE c LENGTH 1 VALUE 'U',
