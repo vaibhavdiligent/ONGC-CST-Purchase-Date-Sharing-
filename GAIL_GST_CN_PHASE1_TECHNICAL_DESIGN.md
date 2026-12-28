@@ -52,7 +52,7 @@ records that it is superseded / deleted. If GAIL wants the DMS deletion flag, CP
 - Input **Zone** = sales office (VKBUR). Only zones where the user is in `YRVA_ZO_EMAIL`
   with `YY_PURPOSE = 'PG'` and `YY_USNAM = SY-UNAME` (GAIL: "restrict users to their sales office").
 - Customers of the zone: KNVV VKORG 5000, (VTWEG, SPART) = (10,20) or (20,20), VKBUR = zone,
-  not flagged for deletion; KNA1-KTOKD in Z002 / Z003 / Z007 (round 2: Z002 = 94 % of 1300).
+  not flagged for deletion; KNA1-KTOKD in Z002 / Z007 (round 2: Z002 = 94 % of 1300). GAIL UAT 28.12.2026: Z003 (CS) left out; customers with an order block (KNA1-AUFSD, or KNVV-AUFSD on every sales area of the zone) left out unless already opted. Upload checks first that TVK0 has value X.
   All customers are shown, blocked ones included (order-block column for information).
 - Status: KNA1-KATR10 = `X` → "Opted for GST credit note", else "Not Opted for GST credit note".
 - One customer at a time; one PDF, max 150 KB (QAI limit 153,600 bytes), PDF only.

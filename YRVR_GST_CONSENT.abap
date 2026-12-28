@@ -215,7 +215,13 @@ ENDFORM.
 *&      Form  select_data
 *&---------------------------------------------------------------------*
 *  Customers of the zone: KNVV 5000 / (10,20) or (20,20) / zone,
-*  account group Z002 Z003 Z007, not flagged for deletion.
+*  account group Z002 Z007, not flagged for deletion.
+*  GAIL UAT 28.12.2026: only active customers and no CS -
+*   - account group Z003 (CS / C&F agents) is left out;
+*   - customers with an order block (central KNA1-AUFSD, or on every
+*     sales area of the zone KNVV-AUFSD) are left out, unless they have
+*     already opted - those stay so the consent can still be displayed
+*     or withdrawn.
 *----------------------------------------------------------------------*
 FORM select_data.
   DATA: lt_kunnr TYPE STANDARD TABLE OF kunnr,
@@ -230,10 +236,27 @@ FORM select_data.
       AND v~spart = @gc_spart
       AND v~vtweg IN ( '10', '20' )
       AND v~loevm = @space
+      AND v~aufsd = @space
       AND v~kunnr IN @s_kunnr
-      AND k~ktokd IN ( 'Z002', 'Z003', 'Z007' )
+      AND k~ktokd IN ( 'Z002', 'Z007' )
       AND k~loevm = @space
+      AND k~aufsd = @space
     INTO TABLE @lt_kunnr.
+* blocked customers who have already opted stay on the list
+  SELECT DISTINCT v~kunnr FROM knvv AS v
+    INNER JOIN kna1 AS k ON k~kunnr = v~kunnr
+    WHERE v~vkorg = @gc_vkorg
+      AND v~vkbur = @p_vkbur
+      AND v~spart = @gc_spart
+      AND v~vtweg IN ( '10', '20' )
+      AND v~loevm = @space
+      AND v~kunnr IN @s_kunnr
+      AND k~ktokd IN ( 'Z002', 'Z007' )
+      AND k~loevm = @space
+      AND k~katr10 = @gc_opted
+    APPENDING TABLE @lt_kunnr.
+  SORT lt_kunnr.
+  DELETE ADJACENT DUPLICATES FROM lt_kunnr.
   IF lt_kunnr IS INITIAL.
     RETURN.
   ENDIF.
@@ -531,8 +554,19 @@ FORM do_upload USING iv_action TYPE c.
     RETURN.
   ENDIF.
 
-* 1. Business partner data (built first: no DMS document without a BP)
+* 0. Customer attribute 10 must have the value X (table TVK0), else the
+*    business partner cannot be updated (GAIL UAT 28.12.2026)
   IF iv_action = gc_act_upload.
+    SELECT SINGLE katr10 FROM tvk0
+      WHERE katr10 = @gc_opted
+      INTO @DATA(lv_tvk0).
+    IF sy-subrc <> 0.
+      lv_msg = |Customer attribute 10: value { gc_opted } is not set up | &&
+               |(table TVK0) - please inform BIS-SD|.
+    ENDIF.
+  ENDIF.
+* 1. Business partner data (built first: no DMS document without a BP)
+  IF iv_action = gc_act_upload AND lv_msg IS INITIAL.
     PERFORM bp_build USING gs_out-kunnr gc_opted CHANGING ls_bp lv_msg.
   ENDIF.
 * 2. DMS document with the PDF, linked to the customer
