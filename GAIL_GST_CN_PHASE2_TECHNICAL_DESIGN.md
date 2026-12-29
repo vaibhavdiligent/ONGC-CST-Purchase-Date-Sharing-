@@ -166,3 +166,23 @@ YRVG004 (L1), L2, L4, L5: no change. YRVG052 report: add GST amount and credit n
 3. Tables and split change; L3; L6 without IRN; test of tax and posting.
 4. IRN step and deferred mail; print; renunciation; report.
 5. PSD rebate.
+
+---
+
+## 8. System findings (PDR 300, display only, 29.12.2026) and what they change
+
+| # | Finding | Effect on the design |
+|---|---|---|
+| 1 | Invoices use procedure ZFACTG: JOCG 9 % + JOSG 9 % (same state) or JOIG 18 % (other state) on "Base Prices"; JOUG present. ZPETCR (rebate) has **no** GST step. | GST credit note needs its own procedure (ZPETCR + JOCG/JOSG/JOIG/JOUG). ZP09 has document pricing procedure Z → a **new order type** with another document pricing procedure is required (3.2 confirmed). Adding GST steps to ZPETCR itself would tax every existing commercial G2. |
+| 2 | IRN runs through SAP **eDocument** (type IN_EINV, tables EDOCUMENT / EDOINEINV, job ZEINVOICE_CREATE = EDOC_BACKGROUND every 5 min). J_1IG_INVREFNUM is not used. | No IRN program needed. Once GAIL maps the new billing type in the eDocument configuration, the IRN comes automatically. L6 only has to **read EDOINEINV** and send the mail when the IRN is there (3.5). |
+| 3 | Official document numbering per business place in J_1IG_OFNUM (e.g. UPG3A26212031573). | GAIL must give the new billing type a document class / prefix for each GAIL business place. |
+| 4 | Billing type **ZP04 "GAIL PC Credit Memo"** exists, copy control ZP09 → ZP04 is set up, not used in the last 90 days, no number range. No credit memo with GST exists in SD today. | Candidate for the GST credit note billing type – GAIL to decide (ZP04 or new). |
+| 5 | Business places: 6 carry a GAIL GSTIN (DLG3, GJG3, KAG3, MHG3, MPG3, UPG3; 12 plants). 35 carry the stockist's own GSTIN (44 plants). 96 plants have a business place without GSTIN, 6 have none. | The GST / non-GST decision can be **derived**: business place of the invoice (VBRK-BUPLA) has a GAIL GSTIN → GST credit note, else commercial. It follows the date automatically when GAIL moves a stock point to its own GSTIN. Table `YRVA_GST_PLANT` (3.1) is then only an optional override – to be confirmed. |
+| 6 | TVKWZ: channel 10 has 5010, 5020, 5030 and some CS plants; the GAIL depots (5180, 5181, 5190, 5195, 5199, 5204, 5212, 5213) are **only in channel 20**; 5010 is not in channel 20. | Pata and a UP depot share business place UPG3 but would sit on two orders (channel 10 / 20) → two credit notes, against requirement case 2 i (single credit note). Either GAIL allows the depots for channel 10, or the split key is "GST flag first, then channel". Groups become (GST flag, channel). |
+| 7 | REBATE(POLYMER): sales data only for 5000/**10**; plants 5010, 5101, 5166, 5170–5177, 5180; HSN 3901.20.00 only in 5010; tax class JOIG = 0, **JOCG / JOSG blank**. | Phase 1 too: a channel 20 rebate order and any other plant fail until the material is extended (PDR; QAR was extended for testing). CGST / SGST will not be found until JOCG / JOSG = 0 is maintained. |
+| 8 | Product HSN: 3901.40.10, 3901.40.90 (LLDPE), 3901.20.00 (HDPE), 3902.10.00 (PP). All 18 %. | GAIL tax to decide: one HSN on the credit note, or one rebate material per HSN (then the split key gets the HSN). |
+| 9 | ZCMU: fixed amount, group condition, header **and** item condition allowed. | Item-level ZCMU (mode I, Phase 1 default) is valid. |
+| 10 | Group (MLE) PFI, Oct 2026: one YCIS_APPRVL line, one ZP09 and one G2 **per member customer**. | No special group logic: consent and split work per member, as built (3.8 closed). |
+| 11 | GST invoice print: program YRLB_GST_INVOICE, PDF forms YRVA_GST_INVOICE / YRVA_GST_ZDIG_INV (ZRGS, ZDIG digitally signed). | GST credit note print should follow the same form family – layout and digital signature to be confirmed. |
+| 12 | Master data oddities: plant 5224 (MP) → business place UP55; 5236 (Odisha) → GJ52; dummy GSTIN on CH51 and VI02; plant 5250 exists in PDR (KAG3). | For GAIL to check; no program effect unless those plants supply PC customers. |
+| 13 | Renunciation to CS: T-code not known. | Still needed from GAIL. |
